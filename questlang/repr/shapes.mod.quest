@@ -11,6 +11,7 @@ import
     util/sort : util/Sort
 
     questlang/common/maps : questlang/common/Maps
+    namedUtil = questlang/common/named : questlang/common/Named
     questlang/common/strings : questlang/common/Strings
     questlang/modules/abstractTypes : questlang/modules/AbstractTypes
     questlang/types/canonical : questlang/types/Canonical
@@ -244,16 +245,14 @@ export
     let casesByName(t: Type): Type =
         case t.form
             when typeVariant with x then
-                let variants = sort.sorted(x.variants
-                        fun(a: model.VariantField b: model.VariantField): Int sort.stringCompare(a.name b.name))
+                let variants = namedUtil.sortByName(x.variants)
                 let var ordered = true
                 for i = 0 upto {extent variants - 1} do
                     if not(stringOp.equal(variants[i].name x.variants[i].name)) then ordered := false end
                 end
                 if ordered then t else model.variantType(variants) end
             when typeOption with x then
-                let options = sort.sorted(x.options
-                        fun(a: model.OptionField b: model.OptionField): Int sort.stringCompare(a.name b.name))
+                let options = namedUtil.sortByName(x.options)
                 let var ordered = true
                 for i = 0 upto {extent options - 1} do
                     if not(stringOp.equal(options[i].name x.options[i].name)) then ordered := false end

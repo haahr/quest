@@ -755,24 +755,9 @@ export
      * 3. Type and Kind Declarations Elaboration
      * ====================================================================== *)
 
-    (* Rejects a simultaneous declaration that declares one name twice *)
-    and checkDistinctMemberNames(members: vector.T(ast.TypeBinding)): Ok =
-        begin
-            let seen = maps.newStringSet()
-            for i = 0 upto {vector.length(members) - 1} do
-                let m = vector.get(members i)
-                if hashSet.contains(seen m.name) then
-                    diagnostics.fail(:Ok "Type '" <> m.name
-                        <> "' is declared more than once in one simultaneous declaration"
-                            m.offset)
-                end
-                hashSet.insert(seen m.name)
-            end
-        end
-
     and tupleTypeBindingMembers(members: vector.T(ast.TypeBinding) isGroup: Bool): vector.T(ast.TypeBinding) =
         begin
-            if isGroup then checkDistinctMemberNames(members) end
+            if isGroup then checks.checkDistinctNames(vector.toArray(members) "Type ") end
             members
         end
 
@@ -1004,7 +989,7 @@ export
 
     and elaborateTypeBindingGroup(members: vector.T(ast.TypeBinding) e: env.T): Array(symbols.TypeSymbol) =
         begin
-            checkDistinctMemberNames(members)
+            checks.checkDistinctNames(vector.toArray(members) "Type ")
             let n = vector.length(members)
             if vector.get(members 0).isRec then
                 let var anyOperator = false

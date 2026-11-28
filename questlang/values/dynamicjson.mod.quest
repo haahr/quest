@@ -14,6 +14,7 @@ import
     util/strutil : util/Strutil
 
     questlang/common/maps : questlang/common/Maps
+    questlang/common/named : questlang/common/Named
     questlang/common/strings : questlang/common/Strings
     questlang/modules/abstractTypes : questlang/modules/AbstractTypes
     tm = questlang/types/model : questlang/types/Model
@@ -247,8 +248,7 @@ export
     let placeholder: Node =
         tuple let shape = shape("" array of :String end array of :Bool end "" 0) let children = array of :Ref end end
 
-    let sortedRecordFields(fields: Array(tm.RecordField)): Array(tm.RecordField) =
-        sort.sorted(fields fun(a: tm.RecordField b: tm.RecordField): Int sort.stringCompare(a.name b.name))
+    let sortedRecordFields(fields: Array(tm.RecordField)): Array(tm.RecordField) = named.sortByName(fields)
 
     let refs(n: Int): Array(Ref) = array of(n builtin("Ok"))
 
@@ -361,8 +361,7 @@ export
                 when typeVariant with x then
                     (* Cases are listed by name, as compiled code numbers them
                      * (docs/dynamic.md section 2.2) *)
-                    let cases = sort.sorted(x.variants
-                            fun(a: tm.VariantField b: tm.VariantField): Int sort.stringCompare(a.name b.name))
+                    let cases = named.sortByName(x.variants)
                     let labels = array of(extent cases "")
                     let flags = array of(extent cases false)
                     let children = vector.new(:Ref)
@@ -373,8 +372,7 @@ export
                     end
                     make(shape("variant" labels flags "" 0) vector.toArray(children))
                 when typeOption with x then
-                    let cases = sort.sorted(x.options
-                            fun(a: tm.OptionField b: tm.OptionField): Int sort.stringCompare(a.name b.name))
+                    let cases = named.sortByName(x.options)
                     let labels = array of(extent cases "")
                     let flags = array of(extent cases false)
                     let children = vector.new(:Ref)

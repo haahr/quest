@@ -10,6 +10,7 @@ import
     collections/vector : collections/Vector
     sb = util/stringBuilder : util/StringBuilder
 
+    questlang/common/named : questlang/common/Named
     questlang/wasm/model : questlang/wasm/Model
 export
     Let Builder = sb.T
@@ -661,19 +662,11 @@ export
                 fields[k] := fieldNames(vector.get(types k))
             end
             subsection(s 4 typeNames)
-            let memoryNames = array of(vector.length(m.memories) "")
-            for k = 0 upto extent memoryNames - 1 do memoryNames[k] := vector.get(m.memories k).name end
-            subsection(s 6 spaceNames(m isMemory memoryNames))
-            let globalNames = array of(vector.length(m.globals) "")
-            for k = 0 upto extent globalNames - 1 do globalNames[k] := vector.get(m.globals k).name end
-            subsection(s 7 spaceNames(m isGlobal globalNames))
-            let dataNames = array of(vector.length(m.data) "")
-            for k = 0 upto extent dataNames - 1 do dataNames[k] := vector.get(m.data k).name end
-            subsection(s 9 dataNames)
+            subsection(s 6 spaceNames(m isMemory named.namesOf(m.memories)))
+            subsection(s 7 spaceNames(m isGlobal named.namesOf(m.globals)))
+            subsection(s 9 named.namesOf(m.data))
             indirect(s 10 typeIndices fields)
-            let tagNames = array of(vector.length(m.tags) "")
-            for k = 0 upto extent tagNames - 1 do tagNames[k] := vector.get(m.tags k).name end
-            subsection(s 11 spaceNames(m isTag tagNames))
+            subsection(s 11 spaceNames(m isTag named.namesOf(m.tags)))
             if sb.length(s) > 0 then
                 let custom = sb.new()
                 name(custom "name")

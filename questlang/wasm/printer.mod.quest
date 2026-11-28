@@ -10,6 +10,7 @@ import
     collections/vector : collections/Vector
     sb = util/stringBuilder : util/StringBuilder
 
+    namedUtil = questlang/common/named : questlang/common/Named
     questlang/wasm/model : questlang/wasm/Model
 export
     Let Builder = sb.T
@@ -267,16 +268,11 @@ export
     Def Names = Tuple functions: Array(String) globals: Array(String) tags: Array(String) data: Array(String) end
 
     let names(m: Module): Names =
-        begin
-            let functions = array of(vector.length(m.functions) "")
-            for k = 0 upto extent functions - 1 do functions[k] := vector.get(m.functions k).name end
-            let globals = array of(vector.length(m.globals) "")
-            for k = 0 upto extent globals - 1 do globals[k] := vector.get(m.globals k).name end
-            let tags = array of(vector.length(m.tags) "")
-            for k = 0 upto extent tags - 1 do tags[k] := vector.get(m.tags k).name end
-            let data = array of(vector.length(m.data) "")
-            for k = 0 upto extent data - 1 do data[k] := vector.get(m.data k).name end
-            tuple let functions = functions let globals = globals let tags = tags let data = data end
+        tuple
+            let functions = namedUtil.namesOf(m.functions)
+            let globals = namedUtil.namesOf(m.globals)
+            let tags = namedUtil.namesOf(m.tags)
+            let data = namedUtil.namesOf(m.data)
         end
 
     (* The field named by index in the struct type t *)

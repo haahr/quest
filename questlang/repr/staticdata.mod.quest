@@ -12,6 +12,7 @@ import
     util/sort : util/Sort
 
     questlang/common/maps : questlang/common/Maps
+    questlang/common/named : questlang/common/Named
     questlang/common/pyRepr : questlang/common/PyRepr
     questlang/repr/descriptors : questlang/repr/Descriptors
     questlang/repr/digests : questlang/repr/Digests
@@ -106,8 +107,6 @@ export
             else vector.toArray(vector.new(:model.RecordField))
         end
 
-    let compareFields(a: model.RecordField b: model.RecordField): Int = sort.stringCompare(a.name b.name)
-
     (* What tells record layouts apart: the record's shape's fields (the
      * structure of its canonical form, so that a record is named alike however
      * it is written), by name, with their types' tags and digests (records
@@ -121,7 +120,7 @@ export
             let s = shapes.opaqueShape(t)
             let unsorted = if shapes.kindIs(s shapes.shapeRecord) then recordFields(s.structure)
                 else recordFields(t) end
-            let fields = sort.sorted(unsorted compareFields)
+            let fields = named.sortByName(unsorted)
             let items = vector.new(:String)
             for i = 0 upto {extent fields - 1} do
                 let f = fields[i]
@@ -450,11 +449,7 @@ export
      * Types' parts
      * ====================================================================== *)
 
-    let sortedFields(t: Type): Array(model.RecordField) =
-        begin
-            let compare(a: model.RecordField b: model.RecordField): Int = sort.stringCompare(a.name b.name)
-            sort.sorted(recordFields(t) compare)
-        end
+    let sortedFields(t: Type): Array(model.RecordField) = named.sortByName(recordFields(t))
     let valueFields(t: Type): Array(model.ValueField) =
         case t.form
             when typeTuple with x then model.tupleValueFields(x.fields)

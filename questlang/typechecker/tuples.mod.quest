@@ -40,11 +40,11 @@ export
     Let KindDecl = Tuple name: String kindVal: ast.KindExpr end
     let nameOf(name: maybe.T(String)): String = maybe.unwrapOr(name "None")
     let namedTupleBinding(b: ast.TupleFieldBinding): checks.Named =
-        tuple let name = nameOf(b.name) let offset = b.offset end
+        tuple let offset = b.offset let name = nameOf(b.name) end
     let namedDecl(d: ast.Decl): checks.Named =
         case d.form
-            when declLetVal with x then tuple let name = x.name let offset = d.span.startOffset end
-            else tuple let name = "" let offset = d.span.startOffset end
+            when declLetVal with x then tuple let offset = d.span.startOffset let name = x.name end
+            else tuple let offset = d.span.startOffset let name = "" end
         end
     (* The name a declaration that cannot be a tuple's component has in the
      * error that says so *)
@@ -299,7 +299,7 @@ export
             let b = v.b
             if not(s.checking) andif maybe.isSome(v.group) andif {v.pos is 0} then
                 let members = vector.get(s.simGroups maybe.unwrap(v.group))
-                checks.checkDistinctNames(vector.toArray(vector.map(members namedTupleBinding)))
+                checks.checkDistinctNames(vector.toArray(vector.map(members namedTupleBinding)) "")
             end
             if maybe.isSome(b.name) then checks.checkBinder(maybe.unwrap(b.name) b.offset) end
             Let Labeled = Tuple value: typedAst.Expr name: maybe.T(String) type: Type isVar: Bool end
@@ -579,7 +579,7 @@ export
                 begin
                     let members = bindings.valueMembers(d)
                     if checking then
-                        checks.checkDistinctNames(vector.toArray(vector.map(members namedDecl)))
+                        checks.checkDistinctNames(vector.toArray(vector.map(members namedDecl)) "")
                     end
                     let group = vector.length(recGroupsAst)
                     vector.append(recGroupsAst tuple let decl = d let members = members end)
@@ -602,7 +602,7 @@ export
                     when fieldGroup with g then
                         begin
                             if checking then
-                                checks.checkDistinctNames(vector.toArray(vector.map(g.val namedTupleBinding)))
+                                checks.checkDistinctNames(vector.toArray(vector.map(g.val namedTupleBinding)) "")
                             end
                             let group = vector.length(simGroups)
                             vector.append(simGroups g.val)

@@ -73,8 +73,8 @@ export
      * checks.checkDistinctNames *)
     let named(d: ast.Decl): checks.Named =
         case d.form
-            when declLetVal with x then tuple let name = x.name let offset = d.span.startOffset end
-            else tuple let name = "" let offset = d.span.startOffset end
+            when declLetVal with x then tuple let offset = d.span.startOffset let name = x.name end
+            else tuple let offset = d.span.startOffset let name = "" end
         end
 
     (* Requires the type a parameter is written with to fit the expected
@@ -893,7 +893,7 @@ export
     and elaborateValueGroup(c: checker.T b: ast.Decl members: vector.T(ast.Decl)
             ): typedAst.Binding =
         begin
-            checks.checkDistinctNames(vector.toArray(vector.map(members named)))
+            checks.checkDistinctNames(vector.toArray(vector.map(members named)) "")
             let n = vector.length(members)
             let isRec = case vector.get(members 0).form when declLetVal with x then x.isRec else false end
             let typed = vector.new(:typedAst.LetValue)

@@ -5,6 +5,8 @@ import
     stringOp = string : StringOp
 
     util/maybe : util/Maybe
+
+    questlang/common/named : questlang/common/Named
 export
     let m(name: String offset: Int bytes: Int): Member = tuple let name = name let offset = offset let bytes = bytes end
     (* A pointer, a size_t, an int64_t, or a QVal, at offset *)
@@ -93,14 +95,7 @@ export
         end)
     end
 
-    let struct(name: String): maybe.T(Struct) =
-        begin
-            let var found = maybe.none(:Struct)
-            for i = 0 upto {extent structs - 1} do
-                if stringOp.equal(structs[i].name name) then found := maybe.some(structs[i]) end
-            end
-            found
-        end
+    let struct(name: String): maybe.T(Struct) = named.findByName(structs name)
 
     let unknown: Exception(String) = exception unknown: String end
 
@@ -108,13 +103,9 @@ export
         begin
             let found = struct(structName)
             if maybe.isNone(found) then raise unknown with structName end end
-            let members = maybe.unwrap(found).members
-            let var at = ~1
-            for i = 0 upto {extent members - 1} do
-                if stringOp.equal(members[i].name member) then at := members[i].offset end
-            end
-            if at < 0 then raise unknown with structName <> "." <> member end end
-            at
+            let foundMember = named.findByName(maybe.unwrap(found).members member)
+            if maybe.isNone(foundMember) then raise unknown with structName <> "." <> member end end
+            maybe.unwrap(foundMember).offset
         end
 
     let c(name: String value: Int): Constant = tuple let name = name let value = value end
@@ -151,11 +142,8 @@ export
 
     let constant(name: String): Int =
         begin
-            let var value = maybe.none(:Int)
-            for i = 0 upto {extent constants - 1} do
-                if stringOp.equal(constants[i].name name) then value := maybe.some(constants[i].value) end
-            end
-            if maybe.isNone(value) then raise unknown with name end end
-            maybe.unwrap(value)
+            let found = named.findByName(constants name)
+            if maybe.isNone(found) then raise unknown with name end end
+            maybe.unwrap(found).value
         end
 end
