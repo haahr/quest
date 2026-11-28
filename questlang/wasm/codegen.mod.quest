@@ -1510,7 +1510,8 @@ export
             runtimeUnitCall(f "wasm/core.viewPart")
         end
 
-    (* Component x.index of a tuple: an unboxed tuple's from its locals;
+    (* Component x.index of a tuple: an unboxed tuple's from its locals, or
+     * its globals if it is a global (read by a function other than main);
      * else read from its slots, through a proxy or the view map when it may
      * be read through one, and unboxed unless target is held boxed *)
     let tupleField(f: F x: ir.OpTupleField target: maybe.T(ir.Variable)): Ok =
@@ -1518,8 +1519,15 @@ export
             let s = shapeOf(ir.atomType(x.tup))
             let held = ir.atomVarOf(x.tup)
             if maybe.isSome(held) andif maybe.unwrap(held).unboxed then
-                let first = local(f maybe.unwrap(held)) + componentOffset(s x.index)
-                for j = 0 upto extent parts(componentType(s x.index)) - 1 do emit(f i1(ops.localGet first + j)) end
+                let v = maybe.unwrap(held)
+                let count = extent parts(componentType(s x.index))
+                if isGlobal(f v) then
+                    let first = global(f v) + componentOffset(s x.index)
+                    for j = 0 upto count - 1 do emit(f i1(ops.globalGet first + j)) end
+                else
+                    let first = local(f v) + componentOffset(s x.index)
+                    for j = 0 upto count - 1 do emit(f i1(ops.localGet first + j)) end
+                end
             else
                 atom(f x.tup)
                 if viewedRead(x.access x.viewMap)?proxy andif not(f.g.isRuntime) then
