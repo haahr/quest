@@ -37,7 +37,7 @@ export
         begin
             let ofVariant(variants: Array(model.VariantField) what: String t: Type): TagPayload =
                 begin
-                    let field = model.variantGetField(variants tag)
+                    let field = model.getField(variants tag)
                     if maybe.isNone(field) then
                         diagnostics.fail(:Ok "Tag '" <> tag <> "' is not a valid variant of " <> what <> " '"
                             <> model.show(t) <> "'" offset)
@@ -46,7 +46,7 @@ export
                 end
             let ofOption(options: Array(model.OptionField) what: String t: Type): TagPayload =
                 begin
-                    let opt = model.optionGetField(options tag)
+                    let opt = model.getField(options tag)
                     if maybe.isNone(opt) then
                         diagnostics.fail(:Ok "Tag '" <> tag <> "' is not a valid option of " <> what <> " '"
                             <> model.show(t) <> "'" offset)
@@ -136,7 +136,7 @@ export
                         end
                         for i = 0 upto {vector.length(x.fields) - 1} do
                             let b = vector.get(x.fields i)
-                            if maybe.isNone(model.recordGetField(expFields b.name)) then
+                            if maybe.isNone(model.getField(expFields b.name)) then
                                 vector.append(typedFields tuple
                                     let offset = b.offset
                                     let name = b.name
@@ -348,7 +348,7 @@ export
                         case targetType.form
                             when typeRecord with r then
                                 begin
-                                    let f = model.recordGetField(r.fields x.field)
+                                    let f = model.getField(r.fields x.field)
                                     if maybe.isNone(f) then
                                         diagnostics.fail(:Ok "Record type '" <> model.show(targetType)
                                             <> "' has no field named '"
@@ -363,7 +363,7 @@ export
                                             when typeRecord with r then r.fields
                                             else array of :model.RecordField end
                                         end
-                                    let f = model.recordGetField(fields x.field)
+                                    let f = model.getField(fields x.field)
                                     if maybe.isNone(f) then
                                         diagnostics.fail(:Ok "Bounded record type '" <> model.show(targetType)
                                             <> "' has no field named '" <> x.field <> "'" offset)
@@ -525,7 +525,7 @@ export
                         optionExpr(maybe.none() payloadTyped maybe.some(ordinalTyped))
                     else
                         let tag = maybe.unwrap(x.tag)
-                        let optField = model.optionGetField(options tag)
+                        let optField = model.getField(options tag)
                         if maybe.isNone(optField) then
                             diagnostics.fail(:Ok "Option type '" <> model.show(optType) <> "' has no variant tag '"
                                 <> tag <> "'"
@@ -568,7 +568,7 @@ export
                                         "Expected variant type in 'of' clause, got '"
                                     <> model.show(varType) <> "'" offset)
                         end
-                    let field = model.variantGetField(variants x.tag)
+                    let field = model.getField(variants x.tag)
                     if maybe.isNone(field) then
                         diagnostics.fail(:Ok "Variant type '" <> model.show(varType) <> "' has no tag '" <> x.tag
                             <> "'" offset)
