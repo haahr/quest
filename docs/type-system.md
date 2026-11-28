@@ -552,8 +552,8 @@ Following Cardelli (*Typeful Programming* §4.8), function signatures support re
   the checker gives an argument `@x` or `var(e)` the type `Var(T)` of the location it passes (`_check_lvalue_target`
   in `typechecker/application.py`, `checkLvalueTarget` in `questlang/typechecker/application`), and no value,
   variable, field, or element has one, so a location's type is always that of the variable or field itself. An
-  anonymous component of a tuple type or an interface written `:Var(T)` or `:Out(T)`, as the paper writes one, is
-  another spelling of `var :T` or `out :T`, a mode rather than a type, and stays.
+  anonymous component of a tuple type or an interface written `:Var(T)` or `:Out(T)`, as the report writes one (its
+  grammar's `HasMutType`), is another spelling of `var :T` or `out :T`, a mode rather than a type, and stays.
 
 #### 6.2.3. Closure Capture Restrictions
 These are *Typeful Programming*'s rules (§4.8), with one for parameters, which the paper does not discuss:

@@ -1309,9 +1309,19 @@ A local that is modified between `setjmp` and `longjmp` and is not `volatile` ha
 body before a raise was lost. Mutable locals (`let var`) assigned in the protected body of a `try` are therefore
 declared `volatile` (`volatile_vars` in `codegen/c/printer.py`, `printer.volatileVars` in the self-hosted compiler), and
 so is every local whose address a function with a `try` takes (`@x`), anywhere in it: a callee may assign it through
-the address, and once clang inlines the callee the assignment is the function's own. The address of a `volatile`
-local passed for a `var` or `out` argument is cast to a plain pointer. Named exceptions constructed locally are `volatile` for the same
-reason.
+the address, and once clang inlines the callee the assignment is the function's own. Named exceptions constructed
+locally are `volatile` for the same reason.
+
+**An assumption about the C compiler.** The address of a `volatile` local passed for a `var` or `out` argument is
+cast to a plain pointer, since the callee's parameter is not `volatile` (a callee does not know whether its caller
+has a `try`). Accessing a `volatile` object through a non-`volatile` lvalue is undefined behavior in C (C11
+§6.7.3p6), so both C backends rely on what clang does: a local whose address is taken is kept in memory, not in a
+register, at least where the address may be used, so a store through the plain pointer reaches the object that the
+handler then reads, and the `volatile` declaration keeps the `longjmp` from restoring a stale copy. Declaring every
+`var` and `out` parameter `volatile` would remove the assumption at the cost of every access through one, in every
+function; copying the argument through a `volatile` temporary around the call would lose the writes a callee makes
+before it raises, which is what the `volatile` declaration exists to keep
+(`tests/source/language/try_mutable_locals.quest`).
 
 ---
 
