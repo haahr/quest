@@ -103,12 +103,13 @@ The compilers were built in steps ([docs/roadmap.md](docs/roadmap.md)):
   structs and arrays, the engine's collector is Quest's, and the runtime is written in Quest. The compiler compiled by
   it runs in a browser page, where it compiles each REPL input to a module and loads it into the session
   ([docs/wasm.md](docs/wasm.md)).
-- **Performance:** on the MLton benchmark suite, translated from Standard ML, programs compiled as whole programs by
-  the arm64 backend take about 2.2 times as long as MLton's (geometric mean, 2026-11-06, against MLton's times of
-  2026-10-28; [docs/benchmarks.md](docs/benchmarks.md) §20.3), from 0.34 (fib) to 34 (peek). Compiled unit by unit,
-  before §20's optimizations, the C backend's took 2.4 times as long and arm64's 2.6 (§19). Compiled to WebAssembly
-  and run in node, the suite takes 7.2 times as long as MLton's, about 3.5 times arm64's; the compiler, compiled to
-  WebAssembly, compiles itself in node in 1.21 times the native time (§25, 2026-11-15).
+- **Performance:** on the MLton benchmark suite, translated from Standard ML, programs compiled by the arm64 backend,
+  the default, take about 1.5 times as long as MLton's (geometric mean over all 46, 2026-11-26, against MLton's times
+  of 2026-11-23; [docs/benchmarks.md](docs/benchmarks.md) §49.4), with a median of 1.2, from 0.31 (fib) to 36 (peek).
+  Whole-program compilation gives the same 1.5. Through the ssac backend, the SSA's passes and then clang, they take
+  1.14 times as long, and through the C backend 1.67. Compiled to WebAssembly and run in node, the suite took 7.2
+  times as long as MLton's, about 3.5 times arm64's then; the compiler, compiled to WebAssembly, compiles itself in
+  node in 1.21 times the native time (§25, 2026-11-15).
 
 ---
 
