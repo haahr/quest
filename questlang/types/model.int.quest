@@ -206,7 +206,6 @@ export
         kindType
         kindPower with bound: Type end
         kindAll with paramName: String paramId: Int paramKind: Kind resultKind: Kind end
-        kindVar with name: String symbolId: Int end
     end
     (* A component of a tuple type, in order, since later components may
      * refer to earlier type components (docs/type-system.md §4.1):
@@ -242,7 +241,6 @@ export
     typeKind: Kind
     powerKind(bound: Type): Kind
     allKind(paramName: String paramId: Int paramKind: Kind resultKind: Kind): Kind
-    kindVar(name: String symbolId: Int): Kind
 
     intType: Type
     realType: Type
@@ -295,12 +293,11 @@ export
      * 4. Looking up symbols, and lazy evaluation
      * ====================================================================== *)
 
-    (* What evaluation needs of an environment: the definition of a type symbol,
-     * and the kind of a kind symbol, by id (the bootstrap's TypeLookupEnv and
-     * KindLookupEnv) *)
+    (* What evaluation needs of an environment: the definition of a type
+     * symbol, by id (the bootstrap's TypeLookupEnv). Kinds need none, since a
+     * kind definition is expanded where it is used *)
     Def Lookup = Tuple
         typeDefinition: All(symbolId: Int) maybe.T(Type)
-        kindOf: All(symbolId: Int) maybe.T(Kind)
     end
     (* The lookup that finds nothing, as evaluation without an environment
      * does *)
@@ -332,9 +329,7 @@ export
      * ====================================================================== *)
 
     Def Subst = maps.IntMap(Type)
-    Def KindSubst = maps.IntMap(Kind)
     newSubst(): Subst
-    newKindSubst(): KindSubst
     (* A substitution of one id *)
     singleSubst(symbolId: Int t: Type): Subst
 
@@ -342,7 +337,6 @@ export
      * holds is substituted *)
     substitute(t: Type subst: Subst): Type
     substituteInKind(k: Kind subst: Subst): Kind
-    substituteKinds(k: Kind subst: KindSubst): Kind
     (* A tuple component substituted (a type formal's bound, a field's or
      * binding's type) *)
     substituteComponent(c: TupleComponent subst: Subst): TupleComponent

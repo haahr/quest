@@ -28,7 +28,6 @@ from quest.types.model import (
     QFunType,
     QIntType,
     QKind,
-    QKindVar,
     QOkType,
     QOptionField,
     QOptionType,
@@ -126,15 +125,6 @@ def check_kind_well_formed(kind: QKind, env: Optional[Any] = None) -> None:
                     env.pop_scope()
             else:
                 check_kind_well_formed(result_kind, env)
-            return
-
-        case QKindVar(name=name, symbol_id=symbol_id):
-            if env is not None:
-                sym = env.lookup_kind_by_id(symbol_id)
-                if sym is None:
-                    sym = env.lookup_kind(name)
-                if sym is None:
-                    raise KindError(f"Unbound kind variable '{name}' (#{symbol_id})")
             return
 
         case _:

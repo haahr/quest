@@ -1,0 +1,271 @@
+(TypedProgram
+  :phrases (
+    (TypedImport
+      :items (
+        (TypedImportItem ('conv') : 'Conv')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('writer') : 'Writer')
+      ))
+    (TypedLetValue 'print' :type Fun(s: String): Ok
+      :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+            :target (TypedVar 'writer' :type Module 'writer'))
+          :args (
+            (TypedSelect 'output' :type writer.T
+              :target (TypedVar 'writer' :type Module 'writer'))
+            (TypedInfix '<>' :type String
+              :left (TypedVar 's' :type String)
+              :right (TypedString '\n' :type String))
+          ))))
+    (TypedDefKind 'Named' :kind <: Tuple name: String end)
+    (TypedLetValue 'getName' :type All(A <: Tuple name: String end) Fun(x: A): String
+      :value (TypedFun :params (('x' : A)) :type All(A <: Tuple name: String end) Fun(x: A): String
+        :body (TypedSelect 'name' :type String
+          :target (TypedVar 'x' :type A))))
+    (TypedLetValue 'asNamed' :type All(A <: Tuple name: String end) Fun(x: A): Tuple name: String end
+      :value (TypedFun :params (('x' : A)) :type All(A <: Tuple name: String end) Fun(x: A): Tuple name: String end
+        :body (TypedVar 'x' :type A)))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedApp :type String
+            :func (TypedTypeApp [Tuple name: String value: Int end] :type Fun(x: Tuple name: String value: Int end): String
+              :func (TypedVar 'getName' :type All(A <: Tuple name: String end) Fun(x: A): String))
+            :args (
+              (TypedTuple :type Tuple name: String value: Int end
+                :elements (
+                  (TypedString 'tuple' :type String)
+                  (TypedInt 42 :type Int)
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedSelect 'name' :type String
+            :target (TypedApp :type Tuple name: String end
+              :func (TypedTypeApp [Tuple name: String size: Int end] :type Fun(x: Tuple name: String size: Int end): Tuple name: String end
+                :func (TypedVar 'asNamed' :type All(A <: Tuple name: String end) Fun(x: A): Tuple name: String end))
+              :args (
+                (TypedTuple :type Tuple name: String size: Int end
+                  :elements (
+                    (TypedString 'upcast' :type String)
+                    (TypedInt 1 :type Int)
+                  ))
+              )))
+        )))
+    (TypedDefKind 'Aged' :kind <: Record age: Int end)
+    (TypedDefKind 'Aged2' :kind <: Record age: Int end)
+    (TypedLetValue 'older' :type All(A <: Record age: Int end) Fun(x: A): Int
+      :value (TypedFun :params (('x' : A)) :type All(A <: Record age: Int end) Fun(x: A): Int
+        :body (TypedInfix '+' :type Int
+          :left (TypedSelect 'age' :type Int
+            :target (TypedVar 'x' :type A))
+          :right (TypedInt 1 :type Int))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedApp :type String
+            :func (TypedSelect 'int' :type Fun(n: Int): String
+              :target (TypedVar 'conv' :type Module 'conv'))
+            :args (
+              (TypedApp :type Int
+                :func (TypedTypeApp [Record age: Int speed: Int end] :type Fun(x: Record age: Int speed: Int end): Int
+                  :func (TypedVar 'older' :type All(A <: Record age: Int end) Fun(x: A): Int))
+                :args (
+                  (TypedRecord :type Record age: Int speed: Int end
+                    :fields (
+                      (TypedRecordField 'age'
+                        :value (TypedInt 41 :type Int))
+                      (TypedRecordField 'speed'
+                        :value (TypedInt 3 :type Int))
+                    ))
+                ))
+            ))
+        )))
+    (TypedLetType 'O' :kind TYPE)
+    (TypedDefKind 'Opt' :kind <: O)
+    (TypedLetValue 'extract' :type All(A <: O) Fun(o: A): Int
+      :value (TypedFun :params (('o' : A)) :type All(A <: O) Fun(o: A): Int
+        :body (TypedIf :type Int
+          :cond (TypedVariantCheck 'some' :type Bool
+            :target (TypedVar 'o' :type A))
+          :then (TypedSelect 'x' :type Int
+            :target (TypedVariantAssert 'some' :type Tuple Int x: Int end
+              :target (TypedVar 'o' :type A)))
+          :else (TypedInt 0 :type Int))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedApp :type String
+              :func (TypedSelect 'int' :type Fun(n: Int): String
+                :target (TypedVar 'conv' :type Module 'conv'))
+              :args (
+                (TypedApp :type Int
+                  :func (TypedTypeApp [Option some with Tuple x: Int end none end] :type Fun(o: Option some with Tuple x: Int end none end): Int
+                    :func (TypedVar 'extract' :type All(A <: O) Fun(o: A): Int))
+                  :args (
+                    (TypedOption 'some' :type O
+                      :payload (TypedTuple :type Tuple x: Int end
+                        :elements (
+                          (TypedInt 5 :type Int)
+                        )))
+                  ))
+              ))
+            :right (TypedInfix '<>' :type String
+              :left (TypedString ' ' :type String)
+              :right (TypedApp :type String
+                :func (TypedSelect 'int' :type Fun(n: Int): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedApp :type Int
+                    :func (TypedTypeApp [Option some with Tuple x: Int end none end] :type Fun(o: Option some with Tuple x: Int end none end): Int
+                      :func (TypedVar 'extract' :type All(A <: O) Fun(o: A): Int))
+                    :args (
+                      (TypedOption 'none' :type O)
+                    ))
+                ))))
+        )))
+    (TypedDefKind 'Picks' :kind <: Variant a: Bool q: Int end)
+    (TypedLetValue 'pick' :type All(Y <: Variant a: Bool q: Int end) Fun(y: Y): Int
+      :value (TypedFun :params (('y' : Y)) :type All(Y <: Variant a: Bool q: Int end) Fun(y: Y): Int
+        :body (TypedCase :type Int
+          :target (TypedVar 'y' :type Y)
+          :branches (
+            (TypedCaseBranch tags=(q) :binder 'n'
+              :body (TypedVar 'n' :type Int))
+            (TypedCaseBranch tags=(a) :binder 'b'
+              :body (TypedIf :type Int
+                :cond (TypedVar 'b' :type Bool)
+                :then (TypedInt 1 :type Int)
+                :else (TypedInt 0 :type Int)))
+          ))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedApp :type String
+            :func (TypedSelect 'int' :type Fun(n: Int): String
+              :target (TypedVar 'conv' :type Module 'conv'))
+            :args (
+              (TypedApp :type Int
+                :func (TypedTypeApp [Variant a: Bool q: Int end] :type Fun(y: Variant a: Bool q: Int end): Int
+                  :func (TypedVar 'pick' :type All(Y <: Variant a: Bool q: Int end) Fun(y: Y): Int))
+                :args (
+                  (TypedVariant 'q' :type Variant a: Bool q: Int end
+                    :payload (TypedInt 9 :type Int))
+                ))
+            ))
+        )))
+    (TypedLetValue 'viaAll' :type All(A <: Tuple name: String end) Fun(x: A): String
+      :value (TypedVar 'getName' :type All(A <: Tuple name: String end) Fun(x: A): String))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedApp :type String
+            :func (TypedTypeApp [Tuple name: String end] :type Fun(x: Tuple name: String end): String
+              :func (TypedVar 'viaAll' :type All(A <: Tuple name: String end) Fun(x: A): String))
+            :args (
+              (TypedTuple :type Tuple name: String end
+                :elements (
+                  (TypedString 'all' :type String)
+                ))
+            ))
+        )))
+    (TypedLetType 'AnyNamed' :kind TYPE)
+    (TypedLetValue 'pack' :type All(A <: Tuple name: String end) Fun(x: A): AnyNamed
+      :value (TypedFun :params (('x' : A)) :type All(A <: Tuple name: String end) Fun(x: A): AnyNamed
+        :body (TypedAuto :A :type AnyNamed
+          :payload (TypedTuple :type Tuple a: A end
+            :elements (
+              (TypedVar 'x' :type A)
+            )))))
+    (TypedLetValue 'packed' :type AnyNamed
+      :value (TypedApp :type AnyNamed
+        :func (TypedTypeApp [Tuple name: String n: Int end] :type Fun(x: Tuple name: String n: Int end): AnyNamed
+          :func (TypedVar 'pack' :type All(A <: Tuple name: String end) Fun(x: A): AnyNamed))
+        :args (
+          (TypedTuple :type Tuple name: String n: Int end
+            :elements (
+              (TypedString 'auto' :type String)
+              (TypedInt 1 :type Int)
+            ))
+        )))
+    (TypedLetValue 'unpack' :type Fun(p: AnyNamed): String
+      :value (TypedFun :params (('p' : AnyNamed)) :type Fun(p: AnyNamed): String
+        :body (TypedInspect :type String
+          :target (TypedVar 'p' :type AnyNamed)
+          :branches (
+            (TypedInspectBranch match=Tuple name: String end
+              :body (TypedSelect 'name' :type String
+                :target (TypedSelect 'a' :type Tuple name: String end
+                  :target (TypedVar 't' :type Tuple a: Tuple name: String end end))))
+          )
+          :else (TypedString 'no' :type String))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedApp :type String
+            :func (TypedVar 'unpack' :type Fun(p: AnyNamed): String)
+            :args (
+              (TypedVar 'packed' :type AnyNamed)
+            ))
+        )))
+    (TypedDefKind 'NamedOp' :kind ALL(A :: <: Tuple name: String end) TYPE)
+    (TypedLetType 'Boxed' :kind ALL(A :: <: Tuple name: String end) TYPE)
+    (TypedLetValue 'same' :type All(F :: ALL(A :: <: Tuple name: String end) TYPE) Fun(b: F(Tuple name: String end)): F(Tuple name: String end)
+      :value (TypedFun :params (('b' : F(Tuple name: String end))) :type All(F :: ALL(A :: <: Tuple name: String end) TYPE) Fun(b: F(Tuple name: String end)): F(Tuple name: String end)
+        :body (TypedVar 'b' :type F(Tuple name: String end))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedSelect 'name' :type String
+            :target (TypedSelect 'item' :type Tuple name: String end
+              :target (TypedApp :type Boxed(Tuple name: String end)
+                :func (TypedTypeApp [Boxed] :type Fun(b: Boxed(Tuple name: String end)): Boxed(Tuple name: String end)
+                  :func (TypedVar 'same' :type All(F :: ALL(A :: <: Tuple name: String end) TYPE) Fun(b: F(Tuple name: String end)): F(Tuple name: String end)))
+                :args (
+                  (TypedTuple :type Tuple item: Tuple name: String end end
+                    :elements (
+                      (TypedTuple :type Tuple name: String end
+                        :elements (
+                          (TypedString 'op' :type String)
+                        ))
+                    ))
+                ))))
+        )))
+    (TypedLetValue 'escaping' :type All(A <: Tuple name: String end) Fun(x: A): String
+      :value (TypedBlock :type All(A <: Tuple name: String end) Fun(x: A): String
+        :bindings (
+          (TypedDefKind 'Local' :kind <: Tuple name: String end)
+        )
+        :result (TypedFun :params (('x' : A)) :type All(A <: Tuple name: String end) Fun(x: A): String
+          :body (TypedSelect 'name' :type String
+            :target (TypedVar 'x' :type A)))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedApp :type String
+            :func (TypedTypeApp [Tuple name: String extra: Bool end] :type Fun(x: Tuple name: String extra: Bool end): String
+              :func (TypedVar 'escaping' :type All(A <: Tuple name: String end) Fun(x: A): String))
+            :args (
+              (TypedTuple :type Tuple name: String extra: Bool end
+                :elements (
+                  (TypedString 'escaped' :type String)
+                  (TypedBool true)
+                ))
+            ))
+        )))
+  ))

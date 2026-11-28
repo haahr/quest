@@ -285,10 +285,6 @@ class QKind(metaclass=_InternedNode):
         """Evaluates kind aliases lazily on demand."""
         return self
 
-    def substitute_kinds(self, subst: dict[int, QKind]) -> QKind:
-        """Substitutes kind variables keyed by symbol_id."""
-        return self
-
     def substitute_types(self, subst: dict[int, QType]) -> QKind:
         """Substitutes type variables inside power kind bounds."""
         return self
@@ -352,22 +348,6 @@ class QAllKind(QKind):
             result_kind=self.result_kind.evaluate_lazily(env),
         )
 
-    def substitute_kinds(self, subst: dict[int, QKind]) -> QKind:
-        if self.param_id in subst:
-            active_subst = {k: v for k, v in subst.items() if k != self.param_id}
-        else:
-            active_subst = subst
-        param_kind = self.param_kind.substitute_kinds(subst)
-        result_kind = self.result_kind.substitute_kinds(active_subst)
-        if param_kind is self.param_kind and result_kind is self.result_kind:
-            return self
-        return QAllKind(
-            param_name=self.param_name,
-            param_id=self.param_id,
-            param_kind=param_kind,
-            result_kind=result_kind,
-        )
-
     def substitute_types(self, subst: dict[int, QType]) -> QKind:
         param_kind = self.param_kind.substitute_types(subst)
         result_kind = self.result_kind.substitute_types(subst)
@@ -388,30 +368,6 @@ _TYPE_FIELDS[QAllKind] = lambda node: (node.param_name, node.param_id, node.para
 _REBUILD_TYPE[QAllKind] = lambda node, values: QAllKind(
     param_name=values[0], param_id=values[1], param_kind=values[2], result_kind=values[3],
 )
-
-
-@dataclass(frozen=True)
-class QKindVar(QKind):
-    """Kind variable reference."""
-    name: str
-    symbol_id: int
-
-    def evaluate_lazily(self, env: Optional[Any] = None) -> QKind:
-        if env is not None:
-            sym = env.lookup_kind_by_id(self.symbol_id)
-            if sym is not None:
-                return sym.kind.evaluate_lazily(env)
-        return self
-
-    def substitute_kinds(self, subst: dict[int, QKind]) -> QKind:
-        return subst.get(self.symbol_id, self)
-
-    def __str__(self) -> str:
-        return self.name
-
-
-_TYPE_FIELDS[QKindVar] = lambda node: (node.name, node.symbol_id)
-_REBUILD_TYPE[QKindVar] = lambda node, values: QKindVar(name=values[0], symbol_id=values[1])
 
 
 # Canonical singletons for kinds

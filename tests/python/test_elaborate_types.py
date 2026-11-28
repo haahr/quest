@@ -26,7 +26,6 @@ from quest.types import (
     QAllKind,
     QAllType,
     QFunType,
-    QKindVar,
     QOptionType,
     QPowerKind,
     QRecGroupType,
@@ -68,13 +67,12 @@ class TestKindElaboration(unittest.TestCase):
         self.assertEqual(k_all.result_kind, TYPE_KIND)
 
     def test_elaborate_kind_id_and_manifest(self):
-        # Declare kind alias: DEF MyKind = TYPE
+        # A kind alias elaborates to the kind it stands for: DEF MyKind = POWER(Int)
+        power = QPowerKind(INT_TYPE)
         self.env.global_scope.declare_kind(
-            KindSymbol(name="MyKind", symbol_id=self.env.fresh_symbol_id(), kind=TYPE_KIND)
+            KindSymbol(name="MyKind", symbol_id=self.env.fresh_symbol_id(), kind=power)
         )
-        k_id = elaborate_test_kind("MyKind", self.env)
-        self.assertIsInstance(k_id, QKindVar)
-        self.assertEqual(k_id.name, "MyKind")
+        self.assertIs(elaborate_test_kind("MyKind", self.env), power)
 
         # Unbound kind error
         with self.assertRaises(KindError):

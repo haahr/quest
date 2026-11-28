@@ -110,7 +110,6 @@ export
         kindType
         kindPower with bound: Type end
         kindAll with paramName: String paramId: Int paramKind: Kind resultKind: Kind end
-        kindVar with name: String symbolId: Int end
     end
     and TupleComponent = Option
         tupleField with name: maybe.T(String) type: Type isVar: Bool end
@@ -529,7 +528,6 @@ export
                         kKind(x.paramKind)
                         kKind(x.resultKind)
                     end
-                when kindVar with x then begin kTag(32) kStr(x.name) kInt(x.symbolId) end
             end
         end
 
@@ -606,8 +604,6 @@ export
             let paramKind = paramKind
             let resultKind = resultKind
         end)
-    let kindVar(name: String symbolId: Int): Kind =
-        makeKind(option kindVar of KindForm with let name = name let symbolId = symbolId end)
 
     let intType: Type = make(option typeInt of TypeForm end)
     let realType: Type = make(option typeReal of TypeForm end)
@@ -743,10 +739,8 @@ export
      * ====================================================================== *)
 
     Let Subst = maps.IntMap(Type)
-    Let KindSubst = maps.IntMap(Kind)
 
     let newSubst(): Subst = maps.newIntMap()
-    let newKindSubst(): KindSubst = maps.newIntMap()
     let singleSubst(symbolId: Int t: Type): Subst =
         begin
             let s = newSubst()
@@ -758,13 +752,6 @@ export
     let minus(subst: Subst id: Int): Subst =
         if hashMap.contains(subst id) then
             hashMap.filter(subst fun(k: Int v: Type): Bool k isnot id)
-        else
-            subst
-        end
-
-    let kindMinus(subst: KindSubst id: Int): KindSubst =
-        if hashMap.contains(subst id) then
-            hashMap.filter(subst fun(k: Int v: Kind): Bool k isnot id)
         else
             subst
         end
@@ -1099,22 +1086,6 @@ export
                 end
         end
 
-    let rec substituteKinds(k: Kind subst: KindSubst): Kind =
-        case k.form
-            when kindAll with x then
-                begin
-                    let paramKind = substituteKinds(x.paramKind subst)
-                    let resultKind = substituteKinds(x.resultKind kindMinus(subst x.paramId))
-                    if sameKind(paramKind x.paramKind) andif sameKind(resultKind x.resultKind) then
-                        k
-                    else
-                        allKind(x.paramName x.paramId paramKind resultKind)
-                    end
-                end
-            when kindVar with x then maybe.unwrapOr(hashMap.get(subst x.symbolId) k)
-            else k
-        end
-
     (* ======================================================================
      * 7. Unfolding recursive types, and lazy evaluation
      * ====================================================================== *)
@@ -1206,13 +1177,11 @@ export
 
     Let Lookup = Tuple
         typeDefinition: All(symbolId: Int) maybe.T(Type)
-        kindOf: All(symbolId: Int) maybe.T(Kind)
     end
 
     let noLookup: Lookup =
         tuple
             let typeDefinition = fun(symbolId: Int): maybe.T(Type) maybe.none()
-            let kindOf = fun(symbolId: Int): maybe.T(Kind) maybe.none()
         end
 
     (* The operator Fun(params) body applied to arguments: its body, with them
@@ -1292,11 +1261,6 @@ export
             when kindPower with x then powerKind(evaluateLazily(x.bound env))
             when kindAll with x then
                 allKind(x.paramName x.paramId evaluateKindLazily(x.paramKind env) evaluateKindLazily(x.resultKind env))
-            when kindVar with x then
-                begin
-                    let kind = env.kindOf(x.symbolId)
-                    if maybe.isSome(kind) then evaluateKindLazily(maybe.unwrap(kind) env) else k end
-                end
             else k
         end
 
@@ -2174,7 +2138,6 @@ export
             when kindPower with x then "<: " <> show(x.bound)
             when kindAll with x then
                 "ALL(" <> x.paramName <> " :: " <> showKind(x.paramKind) <> ") " <> showKind(x.resultKind)
-            when kindVar with x then x.name
         end
     and showField(f: RecordField): String = {if f.isVar then "var " else "" end} <> f.name <> ": " <> show(f.type)
     and showQuantifier(q: Quantifier): String =

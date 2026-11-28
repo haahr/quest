@@ -1,0 +1,161 @@
+import conv = "conv" : Conv
+import writer = "writer" : Writer
+main {
+  funs {
+    fun print(s: String): Ok {
+      let %1: writer.T = member writer.output @8:45
+      let %2: String = prim <>(s, "\n") @8:59
+      let %3: Ok = call writer.putString(%1, %2) @8:28
+      return %3
+    }
+  }
+  funs {
+    fun getName [A::<: Tuple name: String end](x: A): String {
+      let %4: String = tuple_field(x, 0) @12:38
+      return %4
+    }
+  }
+  funs {
+    fun asNamed [A::<: Tuple name: String end](x.1: A): Tuple name: String end {
+      return x.1
+    }
+  }
+  let name: String = "tuple" @14:32
+  let value: Int = 42 @14:52
+  let %5: Tuple name: String value: Int end = tuple(name, value) @14:15
+  let %6: String = call getName [Tuple name: String value: Int end](%5) @14:7
+  do call print(%6) @14:1
+  let name.1: String = "upcast" @15:32
+  let size: Int = 1 @15:52
+  let %7: Tuple name: String size: Int end = tuple(name.1, size) @15:15
+  let %8: Tuple name: String end = call asNamed [Tuple name: String size: Int end](%7) @15:7
+  let %9: String = tuple_field(%8, 0) @15:7
+  do call print(%9) @15:1
+  funs {
+    fun older [A::<: Record age: Int end](x.2: A): Int {
+      let %10: Int = record_field(x.2, age) @20:33
+      let %11: Int = prim +(%10, 1) @20:33
+      return %11
+    }
+  }
+  let %12: Record age: Int speed: Int end = record(age = 41, speed = 3) @21:22
+  let %13: Int = call older [Record age: Int speed: Int end](%12) @21:16
+  let %14: String = call conv.int(%13) @21:7
+  do call print(%14) @21:1
+  funs {
+    fun extract [A::<: O](o: A): Int {
+      join k1(r: Int) {
+        return r
+      } in {
+        let %15: Bool = is_tag(o, some) @26:36
+        if %15 { @26:33
+          let %16: Tuple Int x: Int end = payload(o, some) #0 @26:48
+          let %17: Int = tuple_field(%16, 1) @26:48
+          jump k1(%17) @26:33
+        } else {
+          jump k1(0) @26:33
+        }
+      }
+    }
+  }
+  let x.3: Int = 5 @27:46
+  let %18: Tuple x: Int end = tuple(x.3) @27:24
+  let %19: O = option(some, %18) @27:24
+  let %20: Int = call extract [Option some with Tuple x: Int end none end](%19) @27:16
+  let %21: String = call conv.int(%20) @27:7
+  let %22: O = option(none) @27:81
+  let %23: Int = call extract [Option some with Tuple x: Int end none end](%22) @27:73
+  let %24: String = call conv.int(%23) @27:64
+  let %25: String = prim <>(" ", %24) @27:57
+  let %26: String = prim <>(%21, %25) @27:7
+  do call print(%26) @27:1
+  funs {
+    fun pick [Y::<: Variant a: Bool q: Int end](y: Y): Int {
+      join k2(r.1: Int) {
+        return r.1
+      } in {
+        switch tag(y) { @29:32
+          case q (n: Int): {
+            jump k2(n) @29:32
+          }
+          case a (b: Bool): {
+            join k3(r.2: Int) {
+              jump k2(r.2) @29:32
+            } in {
+              if b { @29:79
+                jump k3(1) @29:79
+              } else {
+                jump k3(0) @29:79
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  let %27: Variant a: Bool q: Int end = variant(q, 9) @30:21
+  let %28: Int = call pick [Variant a: Bool q: Int end](%27) @30:16
+  let %29: String = call conv.int(%28) @30:7
+  do call print(%29) @30:1
+  let viaAll: All(A <: Tuple name: String end) Fun(x: A): String = getName @33:41
+  let name.2: String = "all" @34:31
+  let %30: Tuple name: String end = tuple(name.2) @34:14
+  let %31: String = call viaAll [Tuple name: String end](%30) @34:7
+  do call print(%31) @34:1
+  funs {
+    fun pack [A::<: Tuple name: String end](x.4: A): AnyNamed {
+      let a: A = x.4 @36:50
+      let %32: Tuple a: A end = tuple(a) @36:45
+      let %33: AnyNamed = auto[A](%32) @36:37
+      return %33
+    }
+  }
+  let name.3: String = "auto" @37:46
+  let n.1: Int = 1 @37:61
+  let %34: Tuple name: String n: Int end = tuple(name.3, n.1) @37:29
+  let packed: AnyNamed = call pack [Tuple name: String n: Int end](%34) @37:24
+  funs {
+    fun unpack(p: AnyNamed): String {
+      join k4(r.3: String) {
+        return r.3
+      } in {
+        inspect p { @38:35
+          case Tuple name: String end (t: Tuple a: Tuple name: String end end): {
+            let %35: Tuple name: String end = tuple_field(t, 0) @38:85
+            let %36: String = tuple_field(%35, 0) @38:85
+            jump k4(%36) @38:35
+          }
+          else: {
+            jump k4("no") @38:35
+          }
+        }
+      }
+    }
+  }
+  let %37: String = call unpack(packed) @39:7
+  do call print(%37) @39:1
+  funs {
+    fun same [F::ALL(A :: <: Tuple name: String end) TYPE](b.1: F(Tuple name: String end)): F(Tuple name: String end) {
+      return b.1
+    }
+  }
+  let name.4: String = "op" @45:53
+  let item: Tuple name: String end = tuple(name.4) @45:36
+  let %38: Tuple item: Tuple name: String end end = tuple(item) @45:19
+  let %39: Boxed(Tuple name: String end) = call same [Boxed](%38) @45:7
+  let %40: Tuple name: String end = tuple_field(%39, 0) @45:7
+  let %41: String = tuple_field(%40, 0) @45:7
+  do call print(%41) @45:1
+  funs {
+    fun escaping [A::<: Tuple name: String end](x.5: A): String {
+      let %42: String = tuple_field(x.5, 0) @50:32
+      return %42
+    }
+  }
+  let name.5: String = "escaped" @52:33
+  let extra: Bool = true @52:55
+  let %43: Tuple name: String extra: Bool end = tuple(name.5, extra) @52:16
+  let %44: String = call escaping [Tuple name: String extra: Bool end](%43) @52:7
+  do call print(%44) @52:1
+}
+

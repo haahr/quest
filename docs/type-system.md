@@ -143,6 +143,14 @@ compared within that proof, sharing its coinductive trail and fuel (`_is_subkind
 are subtypes of each other: the goal the bounds pose, `T1 <: T2`, is the one already assumed
 (`tests/source/language/recursive_auto_bounds.quest`).
 
+**Kind definitions are expanded where they are used.** A `DEF K = Kind` is an abbreviation, as Cardelli's manifest
+kinds are (*Typeful Programming* §7.2): Quest has no abstract kinds and no recursive kinds. So `elaborate_kind`
+(`elaborateKind` in the self-hosted compiler) returns `K`'s definition, already elaborated, for each use of `K` or
+`I_K`, and no kind variable reaches the type system. A parameter `A::Named`, for `DEF Named = POWER(Tuple name:
+String end)`, is bounded by `Tuple name: String end` everywhere, including in the passes that have no kind environment
+(`repr`, `ir`) and in a `.qi` file, which records the expansion. Printed kinds show the expansion, not `K`
+(`tests/source/language/kind_aliases.quest`, `tests/source/modules/kind_aliases_imported.quest`).
+
 **Substitution reaches kind bounds.** Applying an operator or instantiating a quantifier substitutes into every kind
 bound inside the type as well: an auto type's, a recursive type's, a type operator's parameters' (a telescope, as
 an All type's quantifiers are), and a type variable's. So `Box(Int)`, for `Box(X::TYPE) = Auto A <: X with a: A end`,

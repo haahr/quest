@@ -44,7 +44,6 @@ from quest.types.model import (
     QFunType,
     QIntType,
     QKind,
-    QKindVar,
     QOkType,
     QOptionType,
     QOutType,
@@ -696,8 +695,6 @@ def _is_subkind_in(sub: QKind, sup: QKind, env: Optional[Any], trail: SubtypeTra
                 return False
             renamed_sup_res = sup_lazy.result_kind.substitute_types({
                 sup_lazy.param_id: QTypeVar(sub_lazy.param_name, sub_lazy.param_id)
-            }).substitute_kinds({
-                sup_lazy.param_id: QKindVar(sub_lazy.param_name, sub_lazy.param_id)
             })
             return _is_subkind_in(sub_lazy.result_kind, renamed_sup_res, env, trail, fuel)
 

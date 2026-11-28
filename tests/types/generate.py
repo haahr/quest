@@ -45,7 +45,6 @@ from quest.types.model import (  # noqa: E402
     QExceptionType,
     QExternalType,
     QFunType,
-    QKindVar,
     QOptionField,
     QOptionType,
     QOutType,
@@ -177,8 +176,6 @@ class Emitter:
             case QAllKind():
                 return self.bind(k, f"model.allKind({qstr(k.param_name)} {qint(k.param_id)} "
                                     f"{self.kind(k.param_kind)} {self.kind(k.result_kind)})")
-            case QKindVar():
-                return self.bind(k, f"model.kindVar({qstr(k.name)} {qint(k.symbol_id)})")
         raise TypeError(k)
 
     def array(self, element_type: str, items: list[str]) -> str:
@@ -309,7 +306,6 @@ def build_cases(em: Emitter) -> list[tuple[str, str]]:
     show_kind("TYPE", TYPE_KIND)
     show_kind("power", QPowerKind(QRecordType((QRecordField("x", INT_TYPE),))))
     show_kind("all", QAllKind("A", 101, TYPE_KIND, TYPE_KIND))
-    show_kind("kind var", QKindVar("K", 104))
 
     # Primitives and simple types
     for name, t in [("Int", INT_TYPE), ("Real", REAL_TYPE), ("Bool", BOOL_TYPE), ("Char", CHAR_TYPE),
@@ -647,8 +643,6 @@ def build_judgments(em: Emitter) -> list[tuple[str, str]]:
     kind_check("check bound", INT_TYPE, QPowerKind(record_a))
     kind_check("check subkind", box, TYPE_KIND)
     kind_check("check power", record_ab, QPowerKind(record_a))
-    well_formed("well-formed kind var", QKindVar("K", 203))
-    well_formed("unbound kind var", QKindVar("Q", 298))
     well_formed("well-formed all", QAllKind("A", 101, TYPE_KIND, QPowerKind(A)))
 
     # Contractiveness
@@ -705,7 +699,7 @@ JUDGMENTS_PRELUDE = """import
     questlang/types/env : questlang/types/Env
     questlang/types/kinds : questlang/types/Kinds
     questlang/types/contractiveness : questlang/types/Contractiveness
-    collections/hashMap : collections/HashMap
+    collections/hashSet : collections/HashSet
     util/hash : util/Hash
     util/maybe : util/Maybe
     writer : Writer
@@ -720,10 +714,10 @@ let attempt(f: All() String): String =
 let showMaybe(t: maybe.T(model.Type)): String =
     if maybe.isSome(:model.Type t) then model.show(maybe.unwrap(:model.Type t)) else "none" end;
 
-let idSet(a: Array(Int)): hashMap.T(Int Bool) =
+let idSet(a: Array(Int)): hashSet.T(Int) =
     begin
-        let s = hashMap.new(:Int :Bool fun(x: Int y: Int): Bool x is y hash.int)
-        for i = 0 upto {extent a - 1} do hashMap.insert(:Int :Bool s a[i] true) end
+        let s = hashSet.new(:Int fun(x: Int y: Int): Bool x is y hash.int)
+        for i = 0 upto {extent a - 1} do hashSet.insert(:Int s a[i]) end
         s
     end;
 
@@ -746,6 +740,7 @@ PRELUDE = """import
     questlang/types/model : questlang/types/Model
     questlang/types/dump : questlang/types/Dump
     collections/hashMap : collections/HashMap
+    collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
     util/hash : util/Hash
     util/maybe : util/Maybe
@@ -781,10 +776,10 @@ let substOf(parts: Array(model.Subst)): model.Subst =
         s
     end;
 
-let idSet(a: Array(Int)): hashMap.T(Int Bool) =
+let idSet(a: Array(Int)): hashSet.T(Int) =
     begin
-        let s = hashMap.new(:Int :Bool fun(x: Int y: Int): Bool x is y hash.int)
-        for i = 0 upto {extent a - 1} do hashMap.insert(:Int :Bool s a[i] true) end
+        let s = hashSet.new(:Int fun(x: Int y: Int): Bool x is y hash.int)
+        for i = 0 upto {extent a - 1} do hashSet.insert(:Int s a[i]) end
         s
     end;
 

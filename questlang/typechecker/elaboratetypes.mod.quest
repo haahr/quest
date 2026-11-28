@@ -172,7 +172,11 @@ export
                     end
                     let s = maybe.unwrap(sym)
                     checkPoisoned(s.symbolId)
-                    model.kindVar(s.name s.symbolId)
+                    (* A kind definition is an abbreviation: its use is the
+                     * kind it stands for, already elaborated, so that every
+                     * pass sees a POWER or ALL kind as it is, without a kind
+                     * environment (docs/type-system.md) *)
+                    s.kind
                 end
             when kindManifest with x then
                 begin
@@ -186,7 +190,7 @@ export
                         diagnostics.fail(:Ok "Undefined kind '" <> x.kindName <> "' in interface '" <> x.interfaceName
                             <> "'" k.span.startOffset)
                     end
-                    model.kindVar(x.interfaceName <> "_" <> x.kindName maybe.unwrap(sym).symbolId)
+                    maybe.unwrap(sym).kind
                 end
             else diagnostics.fail("Unsupported AST kind node" k.span.startOffset)
         end

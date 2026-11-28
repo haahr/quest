@@ -1,0 +1,52 @@
+(* Kind definitions as transparent abbreviations: a type parameter, auto type
+ * or type operator parameter whose kind is a DEF for POWER(B) is bounded by B,
+ * as if POWER(B) were written in its place (docs/type-system.md §3.1) *)
+
+import conv : Conv
+import writer : Writer
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+
+(* 1. A tuple bound: field selection and subtyping to the bound *)
+DEF Named = POWER(Tuple name: String end)
+let getName(A::Named x: A): String = x.name
+let asNamed(A::Named x: A): Tuple name: String end = x
+print(getName(tuple let name = "tuple" let value = 42 end))
+print(asNamed(tuple let name = "upcast" let size = 1 end).name)
+
+(* 2. A record bound, through an alias of an alias *)
+DEF Aged = POWER(Record age: Int end)
+DEF Aged2 = Aged
+let older(A::Aged2 x: A): Int = x.age + 1
+print(conv.int(older(record age = 41 speed = 3 end)))
+
+(* 3. Option and variant bounds: case, ? and ! *)
+Let O = Option some with x: Int end none end
+DEF Opt = POWER(O)
+let extract(A::Opt o: A): Int = if o?some then o!some.x else 0 end
+print(conv.int(extract(option some of O with 5 end)) <> " " <> conv.int(extract(option none of O end)))
+DEF Picks = POWER(Variant a: Bool q: Int end)
+let pick(Y::Picks y: Y): Int = case y when q with n then n when a with b then if b then 1 else 0 end end
+print(conv.int(pick(variant q of Variant a: Bool q: Int end with 9 end)))
+
+(* 4. An All type and an Auto type whose bounds are aliases *)
+let viaAll: All(A::Named x: A) String = getName
+print(viaAll(tuple let name = "all" end))
+Let AnyNamed = Auto A::Named with a: A end
+let pack(A::Named x: A): AnyNamed = auto :A with x end
+let packed: AnyNamed = pack(tuple let name = "auto" let n = 1 end)
+let unpack(p: AnyNamed): String = inspect p when Tuple name: String end with t then t.a.name else "no" end
+print(unpack(packed))
+
+(* 5. An ALL alias whose parameter kind is a power alias *)
+DEF NamedOp = ALL(A::Named) TYPE
+Let Boxed::NamedOp = Fun(A::Named) Tuple item: A end
+let same(F::NamedOp b: F(Tuple name: String end)): F(Tuple name: String end) = b
+print(same(:Boxed tuple let item = tuple let name = "op" end end).item.name)
+
+(* 6. A DEF in a block, whose kind escapes it *)
+let escaping = begin
+        DEF Local = POWER(Tuple name: String end)
+    fun(A::Local x: A): String x.name
+end
+print(escaping(tuple let name = "escaped" let extra = true end))

@@ -28,7 +28,6 @@ from quest.types import (
     QTypeKind,
     QPowerKind,
     QAllKind,
-    QKindVar,
     QType,
     QTupleComponent,
     QTupleField,
@@ -114,7 +113,10 @@ def elaborate_kind(ast_kind: ast.Kind, env: Environment) -> QKind:
             sym = env.lookup_kind(name)
             if sym is None:
                 raise KindError(f"Undefined kind '{name}'", offset=offset)
-            return QKindVar(name=sym.name, symbol_id=sym.symbol_id)
+            # A kind definition is an abbreviation: its use is the kind it
+            # stands for, already elaborated, so that every pass sees a POWER
+            # or ALL kind as it is, without a kind environment
+            return sym.kind
 
         case ast.KindManifest(interface_name=iface_name, kind_name=kname, offset=offset):
             interface_scope = env.lookup_interface(iface_name)
@@ -130,10 +132,7 @@ def elaborate_kind(ast_kind: ast.Kind, env: Environment) -> QKind:
                     f"Undefined kind '{kname}' in interface '{iface_name}'",
                     offset=offset,
                 )
-            return QKindVar(
-                name=f"{iface_name}_{kname}",
-                symbol_id=sym.symbol_id,
-            )
+            return sym.kind
 
         case _:
             raise KindError(f"Unsupported AST kind node '{ast_kind}'", offset=ast_kind.offset)

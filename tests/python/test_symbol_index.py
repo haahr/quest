@@ -10,7 +10,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "bootstrap", "python"))
 
 from quest.types.env import Environment, KindSymbol, TypeSymbol
-from quest.types import INT_TYPE, STRING_TYPE, TYPE_KIND, QKindVar, QPowerKind, QTypeVar
+from quest.types import INT_TYPE, STRING_TYPE, TYPE_KIND, QPowerKind, QTypeVar
 
 
 class TestSymbolIndex(unittest.TestCase):
@@ -39,7 +39,6 @@ class TestSymbolIndex(unittest.TestCase):
             env.current_scope.declare_kind(KindSymbol("K", sym_id, power))
         self.assertIsNone(env.lookup_kind("K"))
         self.assertIs(env.lookup_kind_by_id(sym_id).kind, power)
-        self.assertIs(QKindVar("K", sym_id).evaluate_lazily(env).bound, INT_TYPE)
 
     def test_definition_can_be_supplied_once_but_not_replaced(self) -> None:
         sym = TypeSymbol("T", Environment().fresh_symbol_id(), TYPE_KIND)

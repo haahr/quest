@@ -24,7 +24,6 @@ from quest.types import (
     QTypeKind,
     QPowerKind,
     QAllKind,
-    QKindVar,
     QTupleType,
     QRecordField,
     QRecordType,

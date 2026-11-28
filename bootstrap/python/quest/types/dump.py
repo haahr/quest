@@ -33,7 +33,6 @@ from quest.types.model import (
     QFunType,
     QIntType,
     QKind,
-    QKindVar,
     QOkType,
     QOptionField,
     QOptionType,
@@ -87,8 +86,7 @@ def qtype_dump(item: Union[QType, QKind], indent: int = 0) -> str:
                 f"{pad}  :result_kind {qtype_dump(rkind, indent + 1)})"
             )
 
-        case QTypeVar(name=name, symbol_id=sym_id) | QAbstractType(name=name, symbol_id=sym_id) \
-             | QKindVar(name=name, symbol_id=sym_id):
+        case QTypeVar(name=name, symbol_id=sym_id) | QAbstractType(name=name, symbol_id=sym_id):
             return f"({item.__class__.__name__} '{name}' #{sym_id})"
 
         case QPathType(root_name=rname, root_symbol_id=rsym_id, field_name=fname):

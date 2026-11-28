@@ -50,7 +50,6 @@ from quest.types.model import (
     QFunType,
     QIntType,
     QKind,
-    QKindVar,
     QOkType,
     QOptionField,
     QOptionType,
