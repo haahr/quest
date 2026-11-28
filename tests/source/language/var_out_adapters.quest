@@ -118,3 +118,31 @@ let dt = dynamic.be(:All(var r: Super s: Sub) Ok dynamic.new(:All(var r: Super s
 let var w: Super = record z = 1 end
 try dt(@w record a = 1 z = 2 end) when Stop then print("raised") end
 print("written before the raise: " <> conv.int(w.z))
+
+(* Var parameters of one type whose cells differ: a closure made by generic
+ * code holds a var cell of A as a word, where native code holds a Bool or a
+ * Char in a byte, so it is called through its invoker even though its value
+ * parameters and result agree, and each cell is passed as a converted word.
+ * Called directly, it read false from b0 as the word holding b0 and the byte
+ * after it, b1, so true, and wrote a word into the byte b2 *)
+let copier(A::TYPE): dynamic.T =
+    begin
+        let copy(var r: A var s: A): Ok = s := r
+        dynamic.new(:All(var r: A var s: A) Ok copy)
+    end
+let var copierV = copier
+let copyBool = dynamic.be(:All(var r: Bool var s: Bool) Ok copierV(:Bool))
+let cells = array of true true true end
+let var b0 = false
+let var b1 = true
+let var b2 = false
+let var b3 = true
+copyBool(@b0 @cells[1])
+copyBool(@b1 @b2)
+print("generic bool cells: " <> conv.bool(cells[1]) <> " " <> conv.bool(b2) <> " " <> conv.bool(b3))
+let copyChar = dynamic.be(:All(var r: Char var s: Char) Ok copierV(:Char))
+let var c0 = 'q'
+let var c1 = 'z'
+let var c2 = 'w'
+copyChar(@c0 @c1)
+print("generic char cells: " <> conv.char(c0) <> conv.char(c1) <> conv.char(c2))

@@ -889,6 +889,15 @@ static QPassingClass quest_passing_class(const QTypeDescriptor *d, bool is_resul
     }
 }
 
+/* How the cell a var or out parameter's location points to holds a value of
+ * type d: a native Bool or Char in a byte, everything else in a word, as
+ * generic code holds every cell (a QVal). A record's or variant's cell is one
+ * word either way, its box's pointer, and a Real's is the same bits */
+static QPassingClass quest_cell_class(const QTypeDescriptor *d) {
+    QPassingClass c = quest_passing_class(d, false);
+    return c == QPASS_BOOL || c == QPASS_CHAR ? c : QPASS_WORD;
+}
+
 bool quest_fun_signature_equivalent(const QTypeDescriptor *from, const QTypeDescriptor *to) {
     if (from == to) return true;
     const QFunTypeDescriptor *f = (const QFunTypeDescriptor *)from->extra;
@@ -897,7 +906,16 @@ bool quest_fun_signature_equivalent(const QTypeDescriptor *from, const QTypeDesc
         return false;
     }
     for (size_t i = 0; i < t->param_count; ++i) {
-        if (t->params[i].is_var || t->params[i].is_out) continue;
+        if (t->params[i].is_var || t->params[i].is_out) {
+            /* A var or out parameter of one type (var parameters are
+             * invariant) may still be a cell of a byte in native code and of
+             * a word in a closure made by generic code, which would write a
+             * word into the byte, or read the bytes after it as part of its
+             * value: such a closure is called through its invoker, where the
+             * differing descriptors pass the argument as a converted QVal */
+            if (quest_cell_class(f->params[i].type) != quest_cell_class(t->params[i].type)) return false;
+            continue;
+        }
         if (quest_passing_class(f->params[i].type, false) != quest_passing_class(t->params[i].type, false)) return false;
     }
     return quest_passing_class(f->result_type, true) == quest_passing_class(t->result_type, true);

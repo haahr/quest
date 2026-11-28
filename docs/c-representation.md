@@ -989,7 +989,11 @@ struct QTypeDescriptor {
   subtype's (`mayBeStoredAsSubtype`), in the location's own representation; on the uniform path every one, as a
   `QVal` holding its `QVal` form, which the invoker reads as a cell of its own type (a cell's value starts at the
   word's first byte). Where the two descriptors are one, the location is passed as it is, so that the closure's
-  writes reach it as they are made, even if it then raises. Runtime subtyping of function
+  writes reach it as they are made, even if it then raises. The direct path also needs each `var` or `out` parameter's
+  cell to be held alike: native code holds a `Bool` or `Char` cell in a byte, and a closure made by generic code holds
+  every cell as a `QVal` word, so such a closure, whose descriptor for the parameter is a stored one, is called through
+  its invoker even where its value parameters and result agree (`quest_cell_class`), and the argument is passed as a
+  converted word. Runtime subtyping of function
   types is contravariant in value parameters, invariant in `var` parameters, and covariant in `out` parameters and
   the result. Polymorphic function types (`All(A::TYPE x: A) A`) are described the
   same way, plus `quantifier_count` and `quantifier_bounds`: their type parameters are passed as descriptors before the
