@@ -446,7 +446,20 @@ def elaborate_type(ast_type: ast.Type, env: Environment) -> QType:
                     )
                 check_kind(args[0], TYPE_KIND, env)
                 return QExceptionType(payload_type=args[0])
-            return type_app(ctor_type, args)
+            applied = type_app(ctor_type, args)
+            # Synthesizing its kind checks each argument against its
+            # parameter's kind (a bound's, substituted with the arguments
+            # before it), which a type written for a value is otherwise never
+            # checked for. A kind error is raised unlocated: it is the
+            # application's
+            try:
+                synth_kind(applied, env)
+            except KindError as error:
+                if error.offset:
+                    raise
+                error.offset = ast_type.offset
+                raise
+            return applied
 
         # All(...) R lists type parameters (A::K or A <: B) and value parameters
         # (x: T) together, as a function's signature does. The parser makes each

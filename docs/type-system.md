@@ -148,6 +148,12 @@ bound inside the type as well: an auto type's, a recursive type's, a type operat
 an All type's quantifiers are), and a type variable's. So `Box(Int)`, for `Box(X::TYPE) = Auto A <: X with a: A end`,
 is `Auto A <: Int with a: A end`, and no `Box(String)` (`tests/source/language/parameterized_auto_bounds.quest`).
 
+**Arguments have their parameters' kinds.** Every application written in a type is kind-checked where it is
+elaborated, in a value's annotation as in a type definition: each argument must have its parameter's kind, its bound
+substituted with the arguments before it. So `P(String)`, for `P(Y <: Int)`, and `Pair(String Int)`, for
+`Pair(X::TYPE Y <: X)`, are errors (`tests/errors/typecheck/operator_argument_bound.quest`,
+`operator_argument_dependent_bound.quest`).
+
 **Applications of operators** are curried, as operator kinds are: `Fun(A::TYPE B::TYPE) T` has kind
 `ALL(A::TYPE) ALL(B::TYPE) TYPE`, so it may be applied to fewer arguments than its parameters, and a curried
 `Fun(A::TYPE) Fun(B::TYPE) T` to both at once. `type_app` (`types/model.py`; `model.typeApp` in the self-hosted

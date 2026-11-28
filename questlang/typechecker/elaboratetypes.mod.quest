@@ -315,7 +315,25 @@ export
                                         checkKind(vector.get(args 0) model.typeKind e)
                                         model.exceptionOf(vector.get(args 0))
                                     end
-                                else model.typeApp(ctor vector.toArray(args))
+                                else
+                                    (* Synthesizing its kind checks each
+                                     * argument against its parameter's kind (a
+                                     * bound's, substituted with the arguments
+                                     * before it), which a type written for a
+                                     * value is otherwise never checked for *)
+                                    let applied = model.typeApp(ctor vector.toArray(args))
+                                    try
+                                        kinds.synthKind(applied maybe.some(e))
+                                    when diagnostics.compilerError with err then
+                                        (* A kind error is raised unlocated:
+                                         * it is the application's *)
+                                        if {err.offset isnot 0} orif err.isFatal orif err.silent then
+                                            diagnostics.raiseError(:Kind err)
+                                        end
+                                        diagnostics.raiseError(:Kind diagnostics.locatedAt(err offset
+                                                {t.span.endOffset - offset} maybe.none()))
+                                    end
+                                    applied
                             end
                         end
                     end
