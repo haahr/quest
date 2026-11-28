@@ -15,7 +15,7 @@ export
     Let Diagnostic = Tuple
         severity: Severity
         message: String
-        sp: location.Span
+        span: location.Span
         labels: vector.T(Label)
         notes: vector.T(String)
         var help: maybe.T(String)
@@ -27,7 +27,7 @@ export
         tuple
             let severity = sev
             let message = msg
-            let sp = sp
+            let span = sp
             let labels = vector.new()
             let notes = vector.new()
             let var help = maybe.none()
@@ -40,14 +40,6 @@ export
     let error(msg: String sp: location.Span): Diagnostic = make(option error of Severity end msg sp)
 
     let warning(msg: String sp: location.Span): Diagnostic = make(option warning of Severity end msg sp)
-
-    let severity(d: Diagnostic): Severity = d.severity
-    let message(d: Diagnostic): String = d.message
-    let span(d: Diagnostic): location.Span = d.sp
-    let labels(d: Diagnostic): vector.T(Label) = d.labels
-    let notes(d: Diagnostic): vector.T(String) = d.notes
-    let help(d: Diagnostic): maybe.T(String) = d.help
-    let code(d: Diagnostic): maybe.T(String) = d.code
 
     let addLabel(d: Diagnostic sp: location.Span msg: String isPrimary: Bool): Ok =
         begin
@@ -105,7 +97,7 @@ export
         begin
             let var replaced = false
             for i = 0 upto {vector.length(sources.maps) - 1} do
-                if stringOp.equal(location.file(vector.get(sources.maps i)) location.file(sm)) then
+                if stringOp.equal(vector.get(sources.maps i).file sm.file) then
                     vector.set(sources.maps i sm)
                     replaced := true
                 end
@@ -119,7 +111,7 @@ export
             let var found = sm
             for i = 0 upto {vector.length(sources.maps) - 1} do
                 let m = vector.get(sources.maps i)
-                if stringOp.equal(location.file(m) file) then found := m end
+                if stringOp.equal(m.file file) then found := m end
             end
             found
         end
@@ -136,7 +128,7 @@ export
         begin
             let sb = stringBuilder.new()
             let sevStr = severityString(d.severity)
-            let sp = d.sp
+            let sp = d.span
             let sm = sourceOf(sp.file sm0)
             let located = {stringOp.length(sp.file) > 0} andif {sp.startOffset >= 0}
             let pos = location.locate(sm if located then sp.startOffset else 0 end)

@@ -130,7 +130,7 @@ export
                 if maybe.isNone(found) orif maybe.isNone(line) orif maybe.isNone(col) then
                     nowhere
                 else
-                    let text = location.text(maybe.unwrap(found))
+                    let text = maybe.unwrap(found).text
                     let var offset = 0
                     let var lines = 1
                     while {lines < maybe.unwrap(line)} andif {offset < stringOp.length(text)} do
@@ -207,10 +207,10 @@ export
             elaboration.hooks.elaborateBinding := saved
             for i = 0 upto {extent m.imports - 1} do
                 let imp = m.imports[i]
-                importedAt(fun(): Ok loadModuleFile(s imp.name imp.source) imp.offset location.file(m.sourceMap))
+                importedAt(fun(): Ok loadModuleFile(s imp.name imp.source) imp.offset m.sourceMap.file)
             end
             compileAndLoad(s m.unit)
-            hashMap.insert(s.sources location.file(m.sourceMap) m.sourceMap)
+            hashMap.insert(s.sources m.sourceMap.file m.sourceMap)
             hashSet.insert(s.loaded canonical)
             vector.append(s.loadedNow canonical)
         end
@@ -327,14 +327,14 @@ export
             let number = s.count
             let name = linked.phraseModuleName(number)
             hashMap.insert(s.sources sourcePrefix <> conv.int(number) sourceMap)
-            let compiled = location.newSourceMap(sourcePrefix <> conv.int(number) location.text(sourceMap))
+            let compiled = location.newSourceMap(sourcePrefix <> conv.int(number) sourceMap.text)
             let unit =
                 try lower.lowerPhrases(program s.e maybe.some(compiled) number s.earlier echo
                         printResult capture)
                 when nodes.irError with m then fail(:nodes.Unit m)
                 end
             for i = 0 upto {extent unit.imports - 1} do
-                loadImported(s unit.imports[i] program location.file(sourceMap))
+                loadImported(s unit.imports[i] program sourceMap.file)
             end
             (* The input's own module, qj_N, which lowerPhrases puts after
              * the modules the input declares *)

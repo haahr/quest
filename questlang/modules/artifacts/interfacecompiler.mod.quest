@@ -296,11 +296,11 @@ export
                 let result = parse(toks sm bag)
                 if diagbag.hasErrors(bag) then
                     diagnostics.fail(:A "malformed type '" <> text <> "': "
-                        <> diagnostics.message(diagbag.get(bag 0)) 0)
+                        <> diagbag.get(bag 0).message 0)
                 end
                 result
             when diagbag.fatalError with d then
-                diagnostics.fail("malformed type '" <> text <> "': " <> diagnostics.message(d) 0)
+                diagnostics.fail("malformed type '" <> text <> "': " <> d.message 0)
             end
         end
 
@@ -668,7 +668,7 @@ export
             e.programDir := programDir
             let searchPaths = vector.toArray(e.includePaths)
             Let Elaborated = Tuple decl: ast.InterfaceDecl scope: Scope end
-            let elaborated = env.withUnitSource(e location.file(sm) fun(): Elaborated
+            let elaborated = env.withUnitSource(e sm.file fun(): Elaborated
                 begin
                     let prog = units.parseUnit(sm)
                     let found =
@@ -1061,6 +1061,17 @@ export
                             end
                         elsif r.isManifest andif {stringOp.length(r.manifest) > 0} then
                             symbols.defineType(r.sym elaborateTypeText(r.manifest e))
+                        end
+                    end
+                    (* Re-elaborate non-manifest kinds now that every manifest
+                     * type's definition is populated, so POWER(...) bounds
+                     * resolve manifest types declared in the same interface *)
+                    for i = 0 upto {n - 1} do
+                        let r = vector.get(records i)
+                        if not(r.isManifest) andif {stringOp.length(r.kind) > 0} andif not(eq(r.kind "TYPE")) then
+                            let kind = elaborateKindText(r.kind e)
+                            symbols.declareType(ifaceScope symbols.newTypeSymbol(r.name r.sym.symbolId kind
+                                    r.sym.definition))
                         end
                     end
                     let kindItems = itemsOf(fieldOf(rec0 "kinds"))

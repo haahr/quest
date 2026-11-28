@@ -959,6 +959,13 @@ def load_interface_from_qi_file(file_path: Path, env: Environment) -> Scope:
                     concrete_def = _parse_and_elaborate_type_in_env(manifest_str, env)
                     type_sym.definition = concrete_def
 
+            # Re-elaborate non-manifest kinds now that every manifest type's
+            # definition is populated, so POWER(...) bounds resolve manifest
+            # types declared in the same interface.
+            for t_name, is_manifest, kind_str, manifest_str, type_sym, group in type_records_list:
+                if not is_manifest and kind_str and kind_str != "TYPE":
+                    type_sym.kind = _parse_and_elaborate_kind_in_env(kind_str, env)
+
         for k_item in rec.fields["kinds"].elements:
             iface_scope.declare_kind(KindSymbol(
                 name=str(k_item.fields["name"].value),

@@ -46,22 +46,22 @@ export
     (* A diagnostic as a problem: its message followed by its help and notes *)
     let problemOf(d: diagnostics.Diagnostic path: String): Problem =
         begin
-            let var message = diagnostics.message(d)
-            let help = diagnostics.help(d)
+            let var message = d.message
+            let help = d.help
             if maybe.isSome(help) then message := message <> "\nhelp: " <> maybe.unwrap(help) end
-            let notes = diagnostics.notes(d)
+            let notes = d.notes
             for i = 0 upto {vector.length(notes) - 1} do message := message <> "\nnote: " <> vector.get(notes i) end
             let related = vector.new(:Tuple place: Place message: String end)
-            let labels = diagnostics.labels(d)
+            let labels = d.labels
             for i = 0 upto {vector.length(labels) - 1} do
                 let l = vector.get(labels i)
                 if not(l.isPrimary) then
                     vector.append(related tuple let place = placeOf(l.sp path) let message = l.message end)
                 end
             end
-            let isWarning = case diagnostics.severity(d) when warning then true when info then true else false end
+            let isWarning = case d.severity when warning then true when info then true else false end
             tuple
-                let place = placeOf(diagnostics.span(d) path)
+                let place = placeOf(d.span path)
                 let message = message
                 let isWarning = isWarning
                 let related = vector.toArray(related)
@@ -300,7 +300,7 @@ export
             typedAst.stopRecording()
             for i = 0 upto {diagbag.count(bag) - 1} do
                 let d = diagbag.get(bag i)
-                if not(isStubError(diagnostics.message(d))) then vector.append(problems problemOf(d path)) end
+                if not(isStubError(d.message)) then vector.append(problems problemOf(d path)) end
             end
             tuple
                 let path = path

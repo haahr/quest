@@ -204,14 +204,14 @@ export
 
     let stoppedAt(d: diagnostics.Diagnostic endOffset: Int): Int =
         begin
-            let code = diagnostics.code(d)
+            let code = d.code
             let has = fun(c: String): Bool maybe.isSome(code) andif stringOp.equal(maybe.unwrap(code) c)
-            let var at = diagnostics.span(d).startOffset
+            let var at = d.span.startOffset
             if has(stoppedAtEndCode) then
                 at := endOffset
             elsif has(stoppedHereCode) then
                 (* At its one secondary label *)
-                let labels = diagnostics.labels(d)
+                let labels = d.labels
                 for i = 0 upto {vector.length(labels) - 1} do
                     let l = vector.get(labels i)
                     if not(l.isPrimary) then at := l.sp.startOffset end
@@ -227,12 +227,12 @@ export
             let kept = vector.filter(toks fun(tok: tokens.Token): Bool not(isEof(tok)))
             vector.append(kept
                     if vector.empty(toks) then
-                        tokens.eofToken(location.file(sm) 0)
+                        tokens.eofToken(sm.file 0)
                     else
                         vector.last(toks)
                     end)
             tuple
-                let file = location.file(sm)
+                let file = sm.file
                 let sm = sm
                 let bag = bag
                 let toks = vector.toArray(kept)
