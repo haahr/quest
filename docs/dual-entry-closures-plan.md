@@ -17,13 +17,15 @@ represent pass applies it there too, so that every backend accepts the same
 programs. This document describes six ways to lift it in C, ssac, arm64 and
 the JIT, and what each one costs. §3 compares them in one table; §4 to §9
 describe them; §10 gives refinements several of them share; §11 recommends
-one, and §12 says what to check and measure before starting it.
+one, and §12 has what was checked and what is still to measure.
 
 Reviewed 2026-11-29 against the represent pass and the runtime. The review
 corrected which signatures differ (§2), found that no uniform entry exists
 natively (§4), that Design 2's and Design 6's checks were placed by the wrong
 rule (§5, §9), and that Design 3 reaches further than type variables (§6);
-and it added §10 and the recommendation.
+and it added §10 and the recommendation. §12's two checks were then made
+(2026-11-29): the class fits in the layout, as a number, and bounded abstract
+types need nothing.
 
 ## 1. An example
 
@@ -130,20 +132,22 @@ Terms used below:
   class.
 - **A risky signature** is one a closure of another class may arrive at: it
   varies, or it has a parameter or result of an abstract type or a type
-  variable, which another view may see as a `Real`, a `Bool` or a record. The
-  client's `Fun(x: steps.T): steps.T` doesn't vary and is risky. Only a
-  signature all of whose parts are concrete and of the word class is safe.
-  Code that must check what it reads checks at risky signatures, since from
-  one view alone it can't tell more.
+  variable without a bound, which another view may see as a `Real`, a `Bool`
+  or a record. The client's `Fun(x: steps.T): steps.T` doesn't vary and is
+  risky. A bounded abstract type or type variable has its bound's class in
+  every view (§12.1), so it adds no risk of its own. Only a signature all of
+  whose parts are of the word class in every view is safe. Code that must
+  check what it reads checks at risky signatures, since from one view alone it
+  can't tell more.
 - **The uniform signature** of a function type takes every parameter and
   returns its result as a `QVal`. Views of one type share it as far as
-  registers go. It doesn't settle what a `QVal` holds where the views
-  themselves differ: a module's bounded abstract type is held at its bound
-  outside the module and at its own view inside (c-representation.md §5.1), a
-  parameter that is itself a function has a signature of its own, and a tuple
-  may be a proxy on one side. So a uniform signature must name one view for
-  each such part (the most abstract one any side can see), and what converts
-  to and from it is an `adapt` plan's whole conversion, not only boxing.
+  registers go. It doesn't settle what a `QVal` holds where a part's own
+  form differs between views: a parameter that is itself a function has a
+  signature of its own, and a tuple with such a component is a proxy on one
+  side. So a uniform signature takes each such part in its own uniform form,
+  and what converts to and from it is an `adapt` plan's whole conversion,
+  nested thunks included, not only boxing. A value of a bounded abstract type
+  is the same on every side (§12.1) and needs nothing.
 - **A trampoline** is a closure that converts its arguments, calls another
   closure, and converts the result back. The compiler emits one per pair of
   signatures, as it emits adapters today.
@@ -181,9 +185,10 @@ WebAssembly's design (wasm.md §3.1), ported:
   uniform entry is new code. One stub per signature class serves, since it can
   unbox, call the closure's own entry and box the result.
 - **The closure's class is recorded** where a caller can find it: in a word of
-  the closure, or in its layout (§10.1). The class is a pointer to static
-  data, which holds the uniform stub. It must tell views apart as well as
-  registers (§2): two record parameters at different views are of two classes.
+  the closure, or in its layout (§10.1), with the uniform stub beside it. The
+  class covers the signatures of function-typed parameters and results as
+  well as the passing classes (§2): `Fun(f: Fun(x: Real): Real): Int` and
+  `Fun(f: Fun(x: T): T): Int` are of two classes, though both take a word.
 - **An indirect call compares** the recorded class with its static
   signature's. If they're equal, it calls the native entry as now. If not, it
   converts the arguments, calls the uniform stub, and converts the result.
@@ -403,23 +408,37 @@ the refusal, arrays of such functions can't go to generic code.
 ### 10.1. The class in the layout, not the closure
 
 A heap object's header word, before the object, holds its layout's address
-in its low 48 bits (collector.md §3.2), and each capturing function has a
-closure layout of its own (`quest_layout_closure_qf_<name>`). A field of
-`QLayout` can hold the class, so that no closure grows. Finding it costs a
-load, a mask and a load. Three kinds of closure have no such layout:
+in its low 48 bits (collector.md §3.2), with `--nogc` too. Two fields added
+to `QLayout` hold a closure's class and its uniform stub, so that no closure
+grows. Checked 2026-11-29 for each kind of closure:
 
-- **Static closures** have no header. One word of static data before each
-  serves as one.
-- **Stack-allocated closures** have none either. A check can reach one (a
-  closure passed bare to generic code and handed back), so each needs the word
-  beside it on the stack, or isn't stack-allocated where it is passed at a
-  type variable.
-- **Adapters** share one layout whatever their signature
-  (`quest_layout_adapt_closure`), so theirs must record the class in a word of
-  the adapter, with a layout flag saying so.
+| Closure | Where its class goes |
+|---|---|
+| capturing, made by `makeClosure` | its layout, which is already the function's own (`closure_<code>`, in both the SSA builder and the C printer) |
+| a unit's static closure (`<code>_closure`) | a header word of static data before it, naming a static layout; string literals have such headers already |
+| the runtime's 22 operator closures (`qv_sym_plus_closure` and the rest, quest_runtime.c) | the same, by a macro |
+| stack-allocated | nothing: no check can reach one. The escape pass keeps a closure on the stack only if its pointer is loaded from, stored into, or passed to its own code (ssa/passes/escape) |
+| an adapt plan's (`QAdaptClosure`) | a layout for each class, of the one shape, in place of the shared `quest_layout_adapt_closure`; the bootstrap's static ones as static closures |
+| the runtime's adapters (`QFunAdapterClosure`) | made at run time from descriptors, so the runtime computes the class from the `to` descriptor (it has `quest_passing_class`) and stores it in a word added to the adapter, which a layout flag says to read |
 
-Designs 1 and 2 use this. It changes `QLayout`, so it is an ABI change, though
-not to closures.
+**The class is a number, not an address.** The object writers have no
+coalesced symbols, and the JIT's units arrive at run time, so two units can't
+share one class object without interning it when they load. A 64-bit number
+needs none: four bits for each parameter's and the result's class (the cell
+classes of `var` and `out` parameters among them) and the count, which is
+exact for up to fourteen parameters. A signature it can't hold exactly, a
+longer one or one with a function-typed part of a varying signature, gets a
+hash of its full form with a bit saying so, or the one class that matches
+nothing, so that every such call takes the uniform path.
+
+**The check** is then a load of the header, a mask, a load of the class and
+a compare with a constant: two loads that depend on the element's, where a
+word in the closure would take one.
+
+Designs 1 and 2 use this. It changes `QLayout` and static closures, so it is
+an ABI change, though not to heap closures. The bootstrap compiler needs the
+static headers, since the runtime is shared; whether it also lifts the
+refusal is the two-compilers question, not settled here.
 
 ### 10.2. A read called at once allocates nothing
 
@@ -477,7 +496,8 @@ stores and most closure calls must cost nothing more. Then:
 **Design 2 is recommended,** in this order:
 
 1. `sameSlots` agrees for functions whose classes agree (§10.5).
-2. The class in the layout, and a uniform stub per class.
+2. The class in the layout (§10.1's table, kind by kind), and a uniform stub
+   per class.
 3. The check plan, at slot reads and at conversions from type variables and
    abstract types, with the call made at once where the value is called.
 4. The refusal lifted, for WebAssembly as well.
@@ -485,24 +505,39 @@ stores and most closure calls must cost nothing more. Then:
 Fewer classes (§10.4) is separate, and worth measuring first if predicates
 turn out to be most of what is checked.
 
-**If the layout can't hold the class** (§12), Design 4 is the fallback, with
-static pairs (§10.3), the tag bit of §6, and reads called at once. It then
-needs the module-boundary conversions and the layout changes of §6 settled
+The layout can hold the class (§12.1). Design 4 was the fallback had it not:
+with static pairs (§10.3), the tag bit of §6, and reads called at once, and
+with the module-boundary conversions and the layout changes of §6 to settle
 first.
 
 ## 12. Before starting
 
-Check:
+### 12.1. Checked (2026-11-29)
 
-- **That `QLayout` can hold the class** for every closure a check can reach:
-  static closures, stack-allocated ones, adapters and the runtime's own
-  (§10.1).
-- **Bounded abstract types:** a test with `T <: Record ... end` and an array
-  of functions over `T`, in WebAssembly today and in the design chosen, to
-  show whether a class must tell views apart (§2). wasm.md §3.1's claim that
-  a function may sit in any array hasn't been tested against it.
+- **`QLayout` can hold the class** for every closure a check can reach;
+  §10.1 has the table. It costs more than one field: static closures gain a
+  header, adapt closures a layout for each class, and the runtime's adapters
+  a word.
+- **Bounded abstract types need nothing.** Two programs were run through the
+  interpreter, the JIT, C and WebAssembly: one with `R::POWER(Record y: Int
+  end)` represented by `Record x: Int y: Int end`, and one with
+  `O::POWER(Option a b with x: Int end end)` represented by `Option b with x:
+  Int y: Int end end`, whose case the bound numbers otherwise. Each passes a
+  closure over the type out of the module and one into it. All four print the
+  same, and the represented IR has no conversion on either side: a value of
+  such a type is the same words inside and out, read outside through a view
+  map, so a closure over it has one signature in every view. With an array of
+  such functions added, the JIT and WebAssembly both refuse the module, by
+  `sameSlots`'s rule for every function and nothing more, so §10.5's first
+  step admits these arrays as it admits function_arrays. wasm.md §3.1's claim
+  stands for them.
 
-Measure, on the compiler's own build and the MLton programs:
+Not checked: a function-typed parameter whose own signature varies, which
+today's adapters convert by a nested thunk, and which §4's class must cover.
+
+### 12.2. To measure
+
+On the compiler's own build and the MLton programs:
 
 - **Reads that would be checked:** function-typed array elements, `var`
   components and cells at risky signatures, and how many are in generic
