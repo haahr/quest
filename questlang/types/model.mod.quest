@@ -2063,18 +2063,51 @@ export
         end
 
     let powerBoundOf(t: Type): maybe.T(Type) =
-        begin
-            let bound =
-                case t.form
-                    when typeVariable with x then x.bound
-                    when typeAbstract with x then maybe.some(x.bound)
-                    when typePath with x then maybe.some(x.bound)
-                    else maybe.none(:Kind)
+        case t.form
+            when typeApp with x then
+                let ctor = stripAliases(prune(x.constructor))
+                let ctorBound =
+                    case ctor.form
+                        when typeVariable with v then v.bound
+                        when typeAbstract with a then maybe.some(a.bound)
+                        when typePath with p then maybe.some(p.bound)
+                        else maybe.none(:Kind)
+                    end
+                if maybe.isNone(ctorBound) then
+                    maybe.none(:Type)
+                else
+                    let var k = maybe.unwrap(ctorBound)
+                    let subst = newSubst()
+                    let var matched = true
+                    for i = 0 upto {extent x.arguments - 1} do
+                        case k.form
+                            when kindAll with a then
+                                begin
+                                    hashMap.insert(subst a.paramId x.arguments[i])
+                                    k := a.resultKind
+                                end
+                            else matched := false
+                        end
+                    end
+                    if matched andif isPower(k) then
+                        let b = powerBound(k)
+                        maybe.some(if extent x.arguments > 0 then substitute(b subst) else b end)
+                    else
+                        maybe.none(:Type)
+                    end
                 end
-            if maybe.isSome(bound) andif isPower(maybe.unwrap(bound)) then
-                maybe.some(powerBound(maybe.unwrap(bound)))
             else
-                maybe.none()
-            end
+                let bound =
+                    case t.form
+                        when typeVariable with x then x.bound
+                        when typeAbstract with x then maybe.some(x.bound)
+                        when typePath with x then maybe.some(x.bound)
+                        else maybe.none(:Kind)
+                    end
+                if maybe.isSome(bound) andif isPower(maybe.unwrap(bound)) then
+                    maybe.some(powerBound(maybe.unwrap(bound)))
+                else
+                    maybe.none()
+                end
         end
 end

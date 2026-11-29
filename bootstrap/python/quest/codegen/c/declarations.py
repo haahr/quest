@@ -67,6 +67,7 @@ from quest.types import (
     STRING_TYPE,
     type_fields,
 )
+from quest.types.reduce import applied_power_bound
 
 
 def module_function_signature(
@@ -605,7 +606,12 @@ class CDeclarationEmitter:
                 if isinstance(dt.bound, QPowerKind):
                     visit(dt.bound.bound)
             elif form.kind == "stored":
-                visit(dt.bound.bound)
+                if isinstance(dt, QTypeApp):
+                    for a in dt.arguments:
+                        visit(a)
+                    visit(applied_power_bound(dt))
+                else:
+                    visit(dt.bound.bound)
             elif form.kind == "opaque" and isinstance(dt, QTypeApp):
                 for a in dt.arguments:
                     visit(a)
@@ -740,12 +746,28 @@ class CDeclarationEmitter:
             lines.append("")
 
         for form in forms.get("stored", []):
-            # A module's bounded abstract type: its opaque type, held as a value
-            # of its bound
-            lines.extend(type_descriptor(f"{form.tag}_abstract", "QTYPE_KIND_OPAQUE", form.name, "sizeof(QVal)", "NULL"))
+            # A module's bounded abstract type (or application of a bounded
+            # abstract type operator): its opaque type, held as a value of its
+            # bound
+            extra = "NULL"
+            if isinstance(form.type, QTypeApp):
+                args = [desc_fn(a) for a in form.type.arguments]
+                lines.append(
+                    f"static const QTypeDescriptor *const qopaque_args_{form.tag}[{c_int(max(1, len(args)))}] "
+                    f"Q_UNUSED = {{ {comma(args or ['NULL'])} }};"
+                )
+                lines.append(
+                    f"static const QOpaqueTypeDescriptor qopaque_desc_{form.tag} Q_UNUSED = "
+                    f"{{ .arg_count = {c_int(len(args))}, .args = qopaque_args_{form.tag} }};"
+                )
+                extra = f"&qopaque_desc_{form.tag}"
+                storage = desc_fn(applied_power_bound(form.type))
+            else:
+                storage = desc_fn(form.type.bound.bound)
+            lines.extend(type_descriptor(f"{form.tag}_abstract", "QTYPE_KIND_OPAQUE", form.name, "sizeof(QVal)", extra))
             lines.append(
                 f"static const QStoredDescriptor qstored_desc_{form.tag} Q_UNUSED = "
-                f"{{ .type = &quest_type_{form.tag}_abstract, .storage = {desc_fn(form.type.bound.bound)}, "
+                f"{{ .type = &quest_type_{form.tag}_abstract, .storage = {storage}, "
                 f".viewed = true }};"
             )
             lines.extend(type_descriptor(

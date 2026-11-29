@@ -43,6 +43,7 @@ from quest.types import (
     QVarType,
     QOutType,
 )
+from quest.types.reduce import applied_power_bound
 
 
 def _opaque_name(t: QType) -> str:
@@ -136,6 +137,11 @@ def descriptor_form(t: QType, ctx: Optional["RecordNamingContext"] = None) -> De
         # module in the representation of its bound, viewed at the bound (a
         # stored descriptor, `viewed`)
         return DescriptorForm("stored", tag=f"stored_{text_digest(global_name)}", name=global_name, type=t)
+    if isinstance(t, QTypeApp) and applied_power_bound(t) is not None:
+        # An application of a module's bounded abstract type operator
+        # (T::ALL(A::TYPE) POWER(...)): opaque with its arguments, held outside
+        # the module in the representation of its substituted bound
+        return DescriptorForm("stored", tag=f"stored_{type_digest(t)}", name=_opaque_name(t.constructor), type=t)
     # A type variable bounded by a record, variant, or option type is described
     # by its bound
     held = resolved_shape(s)

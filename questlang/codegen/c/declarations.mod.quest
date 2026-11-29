@@ -669,11 +669,22 @@ export
                         <> "{ .arg_count = " <> cInt(extent x.args) <> ", .args = qopaque_args_" <> tag <> " };")
                     plain("&qopaque_desc_" <> tag)
                 when payloadStored with x then
-                    (* A module's bounded abstract type: its opaque type, held
+                    (* A module's bounded abstract type (or application of a
+                     * bounded abstract type operator): its opaque type, held
                      * as a value of its bound *)
+                    let var extra = "NULL"
+                    if extent x.args > 0 then
+                        let args = vector.new(:String)
+                        for j = 0 upto {extent x.args - 1} do vector.append(args x.args[j].expr) end
+                        add(lines "static const QTypeDescriptor *const qopaque_args_" <> tag <> "["
+                            <> cInt(extent x.args) <> "] Q_UNUSED = { " <> syntax.comma(args) <> " };")
+                        add(lines "static const QOpaqueTypeDescriptor qopaque_desc_" <> tag <> " Q_UNUSED = "
+                            <> "{ .arg_count = " <> cInt(extent x.args) <> ", .args = qopaque_args_" <> tag <> " };")
+                        extra := "&qopaque_desc_" <> tag
+                    end
                     typeDescriptor(lines tag
                         <> "_abstract" staticdata.kindConstant(option formOpaque of staticdata.FormKind end) d.name
-                            "sizeof(QVal)" "NULL")
+                            "sizeof(QVal)" extra)
                     add(lines "static const QStoredDescriptor qstored_desc_" <> tag <> " Q_UNUSED = "
                         <> "{ .type = &quest_type_" <> tag <> "_abstract, .storage = " <> x.storage.expr
                         <> ", .viewed = true };")

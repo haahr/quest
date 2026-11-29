@@ -1,0 +1,44 @@
+module boundedDeq : BoundedDeq
+export
+    Let T = Fun(A::TYPE) Tuple var length: Int var head: Int var buf: Array(A) end
+
+    let new(A::TYPE): T(A) = tuple let var length = 0 let var head = 0 let var buf = array of :A end end
+
+    let grow(A::TYPE d: T(A) fill: A): Ok =
+        begin
+            let cap = extent d.buf
+            let newCap = if cap is 0 then 2 else cap * 2 end
+            let next = array of(newCap fill)
+            for i = 0 upto {d.length - 1} do next[i] := d.buf[{d.head + i} % cap] end
+            d.buf := next
+            d.head := 0
+        end
+
+    let pushBack(A::TYPE d: T(A) x: A): Ok =
+        begin
+            if d.length is extent d.buf then grow(d x) end
+            let cap = extent d.buf
+            d.buf[{d.head + d.length} % cap] := x
+            d.length := d.length + 1
+        end
+
+    let pushFront(A::TYPE d: T(A) x: A): Ok =
+        begin
+            if d.length is extent d.buf then grow(d x) end
+            let cap = extent d.buf
+            d.head := {{d.head - 1} + cap} % cap
+            d.buf[d.head] := x
+            d.length := d.length + 1
+        end
+
+    let get(A::TYPE d: T(A) i: Int): A = d.buf[{d.head + i} % extent d.buf]
+
+    let popFront(A::TYPE d: T(A)): A =
+        begin
+            let cap = extent d.buf
+            let x = d.buf[d.head]
+            d.head := {d.head + 1} % cap
+            d.length := d.length - 1
+            x
+        end
+end

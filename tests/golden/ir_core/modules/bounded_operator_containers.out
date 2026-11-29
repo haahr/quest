@@ -1,0 +1,151 @@
+import deq = "boundedDeq" : BoundedDeq
+import vec = "boundedVec" : BoundedVec
+import conv = "conv" : Conv
+import writer = "writer" : Writer
+main {
+  funs {
+    fun print(s: String): Ok {
+      let %1: writer.T = member writer.output @13:45
+      let %2: String = prim <>(s, "\n") @13:59
+      let %3: Ok = call writer.putString(%1, %2) @13:28
+      return %3
+    }
+  }
+  funs {
+    fun pairLength [A::<: Tuple length: Int end B::<: Tuple length: Int end](a: A, b: B): Int {
+      let %4: Int = tuple_field(a, 0) @15:52
+      let %5: Int = tuple_field(b, 0) @15:63
+      let %6: Int = prim +(%4, %5) @15:52
+      return %6
+    }
+  }
+  funs {
+    fun totalLength [C::<: Tuple length: Int end](xs: Array(C)): Int {
+      var sum: Int = 0 @19:9
+      let %7: Int = prim extent(xs) @20:25
+      let %8: Int = prim -(%7, 1) @20:25
+      var i: Int = 0 @20:9
+      let %9: Bool = prim <=(i, %8) @20:9
+      if %9 { @20:9
+        loop L1 {
+          let i.1: Int = i @20:9
+          let %10: C = index(xs, i.1) @20:56
+          let %11: Int = tuple_field(%10, 0) @20:56
+          let %12: Int = prim +(sum, %11) @20:50
+          sum := %12 @20:43
+          let %13: Bool = prim is(i, %8) @20:9
+          if %13 { @20:9
+            break L1 @20:9
+          }
+          let %14: Int = prim +(i, 1) @20:9
+          i := %14 @20:9
+        }
+      }
+      return sum
+    }
+  }
+  funs {
+    fun lengthOf [C::<: Tuple length: Int end](c: C): Int {
+      let %15: Int = tuple_field(c, 0) @25:64
+      return %15
+    }
+  }
+  let vi: boundedVec.T(Int) = type_app vec.new [Int] @28:10
+  do call vec.push [Int](vi, 10) @29:1
+  do call vec.push [Int](vi, 20) @30:1
+  do call vec.push [Int](vi, 30) @31:1
+  let ds: boundedDeq.T(String) = type_app deq.new [String] @33:10
+  do call deq.pushBack [String](ds, "b") @34:1
+  do call deq.pushFront [String](ds, "a") @35:1
+  do call deq.pushBack [String](ds, "c") @36:1
+  let %16: Int = tuple_field(vi, 0) @38:25
+  let %17: String = call conv.int(%16) @38:16
+  let %18: Int = tuple_field(ds, 0) @38:55
+  let %19: String = call conv.int(%18) @38:46
+  let %20: Int = call pairLength [boundedVec.T(Int) boundedDeq.T(String)](vi, ds) @38:85
+  let %21: String = call conv.int(%20) @38:76
+  let %22: String = prim <>(" ", %21) @38:69
+  let %23: String = prim <>(%19, %22) @38:46
+  let %24: String = prim <>(" ", %23) @38:39
+  let %25: String = prim <>(%17, %24) @38:16
+  let %26: String = prim <>("1: ", %25) @38:7
+  do call print(%26) @38:1
+  let %27: Int = call vec.pop [Int](vi) @39:25
+  let %28: String = call conv.int(%27) @39:16
+  let %29: String = call deq.popFront [String](ds) @39:48
+  let %30: Int = call lengthOf [boundedVec.T(Int)](vi) @39:84
+  let %31: String = call conv.int(%30) @39:75
+  let %32: Int = call lengthOf [boundedDeq.T(String)](ds) @40:17
+  let %33: String = call conv.int(%32) @40:8
+  let %34: String = prim <>(" ", %33) @39:101
+  let %35: String = prim <>(%31, %34) @39:75
+  let %36: String = prim <>(" ", %35) @39:68
+  let %37: String = prim <>(%29, %36) @39:48
+  let %38: String = prim <>(" ", %37) @39:41
+  let %39: String = prim <>(%28, %38) @39:16
+  let %40: String = prim <>("2: ", %39) @39:7
+  do call print(%40) @39:1
+  let vr: boundedVec.T(Real) = type_app vec.new [Real] @43:10
+  do call vec.push [Real](vr, 1.5) @44:1
+  do call vec.push [Real](vr, 2.5) @45:1
+  let dr: boundedDeq.T(Real) = type_app deq.new [Real] @46:10
+  do call deq.pushFront [Real](dr, 3.5) @47:1
+  let %41: Real = call vec.get [Real](vr, 0) @48:26
+  let %42: Real = call vec.get [Real](vr, 1) @48:43
+  let %43: Real = call deq.get [Real](dr, 0) @48:60
+  let %44: Real = prim ++(%42, %43) @48:43
+  let %45: Real = prim ++(%41, %44) @48:26
+  let %46: String = call conv.real(%45) @48:16
+  let %47: Int = call pairLength [boundedVec.T(Real) boundedDeq.T(Real)](vr, dr) @48:94
+  let %48: String = call conv.int(%47) @48:85
+  let %49: String = prim <>(" ", %48) @48:78
+  let %50: String = prim <>(%46, %49) @48:16
+  let %51: String = prim <>("3: ", %50) @48:7
+  do call print(%51) @48:1
+  let vt: boundedVec.T(Entry) = type_app vec.new [Entry] @51:10
+  let k: Int = 1 @52:27
+  let v: String = "one" @52:37
+  let %52: Tuple k: Int v: String end = tuple(k, v) @52:13
+  do call vec.push [Tuple k: Int v: String end](vt, %52) @52:1
+  let k.1: Int = 2 @53:27
+  let v.1: String = "two" @53:37
+  let %53: Tuple k: Int v: String end = tuple(k.1, v.1) @53:13
+  do call vec.push [Tuple k: Int v: String end](vt, %53) @53:1
+  let %54: Int = tuple_field(vt, 0) @54:25
+  let %55: String = call conv.int(%54) @54:16
+  let %56: Tuple k: Int v: String end = call vec.get [Tuple k: Int v: String end](vt, 1) @54:46
+  let %57: String = tuple_field(%56, 1) @54:46
+  let %58: String = prim <>(" ", %57) @54:39
+  let %59: String = prim <>(%55, %58) @54:16
+  let %60: String = prim <>("4: ", %59) @54:7
+  do call print(%60) @54:1
+  let vi2: boundedVec.T(Int) = type_app vec.new [Int] @57:11
+  do call vec.push [Int](vi2, 99) @58:1
+  let vecs: Array(boundedVec.T(Int)) = array(vi, vi2) @59:12
+  let ds2: boundedDeq.T(String) = type_app deq.new [String] @60:11
+  do call deq.pushBack [String](ds2, "x") @61:1
+  do call deq.pushBack [String](ds2, "y") @62:1
+  do call deq.pushBack [String](ds2, "z") @63:1
+  let deqs: Array(boundedDeq.T(String)) = array(ds, ds2) @64:12
+  let %61: Int = call totalLength [boundedVec.T(Int)](vecs) @65:25
+  let %62: String = call conv.int(%61) @65:16
+  let %63: Int = call totalLength [boundedDeq.T(String)](deqs) @65:63
+  let %64: String = call conv.int(%63) @65:54
+  let %65: String = prim <>(" ", %64) @65:47
+  let %66: String = prim <>(%62, %65) @65:16
+  let %67: String = prim <>("5: ", %66) @65:7
+  do call print(%67) @65:1
+  let %68: boundedVec.T(Int) = index(vecs, 1) @66:10
+  do call vec.push [Int](%68, 100) @66:1
+  let %69: boundedDeq.T(String) = index(deqs, 0) @67:15
+  do call deq.pushFront [String](%69, "z") @67:1
+  let %70: Int = call totalLength [boundedVec.T(Int)](vecs) @68:25
+  let %71: String = call conv.int(%70) @68:16
+  let %72: Int = call totalLength [boundedDeq.T(String)](deqs) @68:63
+  let %73: String = call conv.int(%72) @68:54
+  let %74: String = prim <>(" ", %73) @68:47
+  let %75: String = prim <>(%71, %74) @68:16
+  let %76: String = prim <>("6: ", %75) @68:7
+  do call print(%76) @68:1
+}
+

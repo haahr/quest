@@ -15,11 +15,13 @@ from typing import Optional
 
 from quest.types import (
     QAbstractType,
+    QAllKind,
     QAllType,
     QArrayType,
     QAutoType,
     QExceptionType,
     QFunType,
+    QKind,
     QOptionType,
     QOutType,
     QPathType,
@@ -145,19 +147,51 @@ def _normalize_uncached(t: QType) -> QType:
     return t
 
 
-def resolve_type_bound(t: QType) -> QType:
-    """t, or for a type variable, abstract type, or path type bounded by
-    POWER(T), the type its bounds resolve to."""
+def applied_power_bound(t: QType) -> Optional[QType]:
+    """For an application of an abstract type operator whose result kind is
+    POWER(B), B with the type arguments substituted; otherwise None."""
     curr = strip_aliases(pruned(t))
-    visited = set()
-    while isinstance(curr, (QTypeVar, QAbstractType, QPathType)) and isinstance(curr.bound, QPowerKind):
-        # (A path type is told apart by itself, not by a symbol of its own)
-        sym_id = id(curr) if isinstance(curr, QPathType) else curr.symbol_id
-        if sym_id in visited:
-            break
-        visited.add(sym_id)
-        curr = curr.bound.bound
-        curr = pruned(curr)
+    if not isinstance(curr, QTypeApp):
+        return None
+    ctor = strip_aliases(pruned(curr.constructor))
+    if not isinstance(ctor, (QTypeVar, QAbstractType, QPathType)) or ctor.bound is None:
+        return None
+    k: QKind = ctor.bound
+    subst: dict[int, QType] = {}
+    for arg in curr.arguments:
+        if not isinstance(k, QAllKind):
+            return None
+        subst[k.param_id] = arg
+        k = k.result_kind
+    if isinstance(k, QPowerKind):
+        return k.bound.substitute(subst) if subst else k.bound
+    return None
+
+
+def resolve_type_bound(t: QType) -> QType:
+    """t, or for a type variable, abstract type, path type, or applied type
+    operator bounded by POWER(T), the type its bounds resolve to."""
+    curr = strip_aliases(pruned(t))
+    visited: set[int] = set()
+    while True:
+        if isinstance(curr, (QTypeVar, QAbstractType, QPathType)) and isinstance(curr.bound, QPowerKind):
+            # (A path type is told apart by itself, not by a symbol of its own)
+            sym_id = id(curr) if isinstance(curr, QPathType) else curr.symbol_id
+            if sym_id in visited:
+                break
+            visited.add(sym_id)
+            curr = strip_aliases(pruned(curr.bound.bound))
+            continue
+        if isinstance(curr, QTypeApp):
+            app_bound = applied_power_bound(curr)
+            if app_bound is not None:
+                key = id(curr)
+                if key in visited:
+                    break
+                visited.add(key)
+                curr = strip_aliases(pruned(app_bound))
+                continue
+        break
     return curr
 
 

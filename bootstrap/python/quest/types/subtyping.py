@@ -72,6 +72,7 @@ from quest.types.model import (
     structurally_equal,
     unalias,
 )
+from quest.types.reduce import applied_power_bound
 from quest.types.symbols import allocate_symbol_id, meaning_generation
 
 # ============================================================================
@@ -404,6 +405,10 @@ def _prove_subtype_step(sub: QType, sup: QType, env: Optional[Any], trail: Subty
         if sub_lazy.bound and isinstance(sub_lazy.bound, QPowerKind):
             if _prove_subtype(sub_lazy.bound.bound, sup_lazy, env, trail, fuel):
                 return True
+    elif isinstance(sub_lazy, QTypeApp):
+        app_bound = applied_power_bound(sub_lazy)
+        if app_bound is not None and _prove_subtype(app_bound, sup_lazy, env, trail, fuel):
+            return True
 
     # 7. Pattern matching across type pairs
     match (sub_lazy, sup_lazy):

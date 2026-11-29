@@ -55,6 +55,7 @@ from quest.types.model import (
     QVarType,
     unalias,
 )
+from quest.types.reduce import applied_power_bound
 from quest.types.subtyping import is_subkind, is_subtype
 
 # ============================================================================
@@ -137,7 +138,9 @@ def check_kind(type_val: QType, expected_kind: QKind, env: Optional[Any] = None)
 
     Against POWER(B) the check is subtyping, type_val <: B, rather than a
     comparison of kinds: a type's synthesized kind is TYPE (or its bound, for a
-    type variable), not the POWER of each of its supertypes.
+    type variable), not the POWER of each of its supertypes. Against ALL(A::K1)
+    K2, a type operator Fun(A::K1') Body checks K1 <:: K1' and checks Body
+    against K2 under A::K1 so that a POWER result kind checks Body <: B.
     """
     expected_lazy = expected_kind.evaluate_lazily(env)
     if isinstance(expected_lazy, QPowerKind):
@@ -146,6 +149,37 @@ def check_kind(type_val: QType, expected_kind: QKind, env: Optional[Any] = None)
         raise KindError(
             f"Kind mismatch: type '{type_val}' is not a subtype of bound '{expected_lazy.bound}'"
         )
+    if isinstance(expected_lazy, QAllKind):
+        val_lazy = type_val.evaluate_lazily(env)
+        while isinstance(val_lazy, QAliasType):
+            val_lazy = val_lazy.target.evaluate_lazily(env)
+        if isinstance(val_lazy, QTypeFun) and val_lazy.params:
+            p0 = val_lazy.params[0]
+            if not is_subkind(expected_lazy.param_kind, p0.bound, env):
+                raise KindError(
+                    f"Kind mismatch: parameter '{p0.name}' of '{type_val}' has kind '{p0.bound}', "
+                    f"which is not a superkind of '{expected_lazy.param_kind}'"
+                )
+            p_var = QTypeVar(name=p0.name, symbol_id=p0.symbol_id, bound=expected_lazy.param_kind)
+            rest_body = (
+                val_lazy.body
+                if len(val_lazy.params) == 1
+                else QTypeFun(params=val_lazy.params[1:], body=val_lazy.body)
+            )
+            rest_body = rest_body.substitute({p0.symbol_id: p_var})
+            rest_kind = expected_lazy.result_kind.substitute({expected_lazy.param_id: p_var})
+            if env is not None:
+                env.push_scope("check_all_kind")
+                try:
+                    env.current_scope.declare_type_variable(
+                        name=p0.name, symbol_id=p0.symbol_id, kind=expected_lazy.param_kind
+                    )
+                    check_kind(rest_body, rest_kind, env)
+                finally:
+                    env.pop_scope()
+            else:
+                check_kind(rest_body, rest_kind, env)
+            return
     synthesized = synth_kind(type_val, env)
     if not is_subkind(synthesized, expected_lazy, env):
         raise KindError(
@@ -444,6 +478,8 @@ def _resolve_bound(t: QType, env: Optional[Any], wanted: tuple[type, ...]) -> Op
                 return None
             unfolded.append(curr_lazy)
             step = unfold_head(curr_lazy)
+            if step is None and isinstance(curr_lazy, QTypeApp):
+                step = applied_power_bound(curr_lazy)
             if step is None:
                 return None
             curr = step

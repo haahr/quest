@@ -256,6 +256,18 @@ export
                      * viewed at the bound (a stored descriptor) *)
                     let g = maybe.unwrap(abstractName)
                     described(option formStored of FormKind end "stored_" <> digests.textDigest(g) maybe.some(t) g)
+                elsif {case t.form when typeApp then maybe.isSome(model.powerBoundOf(t)) else false end} then
+                    (* An application of a module's bounded abstract type
+                     * operator (T::ALL(A::TYPE) POWER(...)): opaque with its
+                     * arguments, held outside the module at its substituted
+                     * bound *)
+                    case t.form
+                        when typeApp with x then
+                            described(option formStored of FormKind end "stored_" <> digests.typeDigest(t) maybe.some(t)
+                                    opaqueName(x.constructor))
+                        else described(option formStored of FormKind end "stored_" <> digests.typeDigest(t)
+                                maybe.some(t) dump.shortTypeName(t))
+                    end
                 elsif shapes.kindIs(held shapes.shapeRecord) then
                     (* A type variable bounded by a record, variant, or option
                      * type is described by its bound *)
@@ -462,7 +474,11 @@ export
             maybe.none()
         end
     let variableBound(t: Type): maybe.T(Type) =
-        case t.form when typeVariable with v then kindBound(v.bound) else maybe.none() end
+        case t.form
+            when typeVariable with v then kindBound(v.bound)
+            when typeApp then model.powerBoundOf(t)
+            else maybe.none()
+        end
 
     let funShapeSignature(t: Type): ShapeSignature =
         begin
@@ -575,6 +591,13 @@ export
                         case typeOf(f).form when typeException with x then visit(x.payload) else ok end
                     elsif kind?formHole orif kind?formStored then
                         visitMaybe(variableBound(typeOf(f)))
+                        if kind?formStored then
+                            case typeOf(f).form
+                                when typeApp with x then
+                                    for i = 0 upto {extent x.arguments - 1} do visit(x.arguments[i]) end
+                                else ok
+                            end
+                        end
                     elsif kind?formOpaque andif maybe.isSome(f.type) then
                         case typeOf(f).form
                             when typeApp with x then
@@ -690,9 +713,17 @@ export
                 made(f.name pointerSize("sizeof(QVal)") payload)
             elsif kind?formStored then
                 let bound = maybe.unwrap(variableBound(t))
+                let args =
+                    case t.form
+                        when typeApp with x then
+                            let a = array of(extent x.arguments nullRef)
+                            for j = 0 upto {extent x.arguments - 1} do a[j] := refType(x.arguments[j]) end
+                            a
+                        else array of :Ref end
+                    end
                 made(f.name
                         size("sizeof(" <> layout.cType(t) <> ")" layout.representationBytes(t))
-                        option payloadStored of Payload with let storage = refType(bound) end)
+                        option payloadStored of Payload with let storage = refType(bound) let args = args end)
             elsif kind?formHole then
                 let bound = variableBound(t)
                 let bounded = maybe.isSome(bound)

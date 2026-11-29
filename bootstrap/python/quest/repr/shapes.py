@@ -66,6 +66,7 @@ from quest.types import (
     strip_aliases,
     pruned,
 )
+from quest.types.reduce import applied_power_bound
 
 # The kinds of shapes
 SCALAR_KINDS = ("int", "real", "bool", "char", "string", "ok", "word", "bottom")
@@ -424,9 +425,13 @@ def _build(t: QType) -> Shape:
             s.bound = _kind_bound(bound)
         case QTypeApp():
             # An application of an abstract type operator (normalize_type
-            # reduced every other): opaque
+            # reduced every other): opaque, with its substituted POWER bound
+            # if the operator's result kind is POWER(...)
             s = Shape("abstract", t)
             s.name = short_type_name(t)
+            app_bound = applied_power_bound(t)
+            if app_bound is not None:
+                s.bound = _shape(app_bound)
         case QExternalType(c_type=c_type):
             s = Shape("external", t)
             s.name = c_type

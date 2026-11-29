@@ -152,9 +152,22 @@ export
                     put(ws 0 s "rep" int(0))
                     extra("qopaque_desc_" <> tag ws)
                 when payloadStored with x then
+                    let var abstractExtra = int(0)
+                    if extent x.args > 0 then
+                        let args = vector.new(:ssa.Word)
+                        for j = 0 upto {extent x.args - 1} do add(args refWord(x.args[j])) end
+                        vector.append(res datum("qopaque_args_" <> tag args))
+                        let os = "QOpaqueTypeDescriptor"
+                        let ows = struct(os)
+                        put(ows 0 os "arg_count" int(extent x.args))
+                        put(ows 0 os "args" address("qopaque_args_" <> tag))
+                        put(ows 0 os "rep" int(0))
+                        vector.append(res datum("qopaque_desc_" <> tag ows))
+                        abstractExtra := address("qopaque_desc_" <> tag)
+                    end
                     descriptor("quest_type_" <> tag
                         <> "_abstract" staticdata.kindConstant(option formOpaque of staticdata.FormKind end) d.name 8
-                            int(0))
+                            abstractExtra)
                     let s = "QStoredDescriptor"
                     let ws = struct(s)
                     put(ws 0 s "type" address("quest_type_" <> tag <> "_abstract"))

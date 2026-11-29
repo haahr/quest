@@ -1,0 +1,517 @@
+(TypedProgram
+  :phrases (
+    (TypedImport
+      :items (
+        (TypedImportItem ('deq') : 'BoundedDeq')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('vec') : 'BoundedVec')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('conv') : 'Conv')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('writer') : 'Writer')
+      ))
+    (TypedDefKind 'SIZED' :kind <: Tuple length: Int end)
+    (TypedLetValue 'print' :type Fun(s: String): Ok
+      :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+            :target (TypedVar 'writer' :type Module 'writer'))
+          :args (
+            (TypedSelect 'output' :type writer.T
+              :target (TypedVar 'writer' :type Module 'writer'))
+            (TypedInfix '<>' :type String
+              :left (TypedVar 's' :type String)
+              :right (TypedString '\n' :type String))
+          ))))
+    (TypedLetValue 'pairLength' :type All(A <: Tuple length: Int end B <: Tuple length: Int end) Fun(a: A b: B): Int
+      :value (TypedFun :params (('a' : A) ('b' : B)) :type All(A <: Tuple length: Int end B <: Tuple length: Int end) Fun(a: A b: B): Int
+        :body (TypedInfix '+' :type Int
+          :left (TypedSelect 'length' :type Int
+            :target (TypedVar 'a' :type A))
+          :right (TypedSelect 'length' :type Int
+            :target (TypedVar 'b' :type B)))))
+    (TypedLetValue 'totalLength' :type All(C <: Tuple length: Int end) Fun(xs: Array(C)): Int
+      :value (TypedFun :params (('xs' : Array(C))) :type All(C <: Tuple length: Int end) Fun(xs: Array(C)): Int
+        :body (TypedBlock :type Int
+          :bindings (
+            (TypedLetValue 'sum' :type Int
+              :value (TypedInt 0 :type Int))
+            (TypedExprStmt
+              :expr (TypedFor 'i' :upto
+                :start (TypedInt 0 :type Int)
+                :stop (TypedInfix '-' :type Int
+                  :left (TypedApp :type Int
+                    :func (TypedTypeApp [C] :type Fun(a: Array(C)): Int
+                      :func (TypedVar 'extent' :type All(A :: TYPE) Fun(a: Array(A)): Int))
+                    :args (
+                      (TypedVar 'xs' :type Array(C))
+                    ))
+                  :right (TypedInt 1 :type Int))
+                :body (TypedAssign
+                  :target (TypedVar 'sum' :type Var(Int))
+                  :value (TypedInfix '+' :type Int
+                    :left (TypedDerefCell :type Int
+                      :target (TypedVar 'sum' :type Var(Int)))
+                    :right (TypedSelect 'length' :type Int
+                      :target (TypedIndex :type C
+                        :target (TypedVar 'xs' :type Array(C))
+                        :index (TypedVar 'i' :type Int)))))))
+          )
+          :result (TypedDerefCell :type Int
+            :target (TypedVar 'sum' :type Var(Int))))))
+    (TypedLetValue 'lengthOf' :type All(C <: Tuple length: Int end) Fun(c: C): Int
+      :value (TypedFun :params (('c' : C)) :type All(C <: Tuple length: Int end) Fun(c: C): Int
+        :body (TypedSelect 'length' :type Int
+          :target (TypedVar 'c' :type C))))
+    (TypedLetValue 'vi' :type boundedVec.T(Int)
+      :value (TypedTypeApp [Int] :type boundedVec.T(Int)
+        :func (TypedSelect 'new' :type All(A :: TYPE) boundedVec.T(A)
+          :target (TypedVar 'vec' :type Module 'vec'))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: boundedVec.T(Int) x: Int): Ok
+          :func (TypedSelect 'push' :type All(A :: TYPE) Fun(v: boundedVec.T(A) x: A): Ok
+            :target (TypedVar 'vec' :type Module 'vec')))
+        :args (
+          (TypedVar 'vi' :type boundedVec.T(Int))
+          (TypedInt 10 :type Int)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: boundedVec.T(Int) x: Int): Ok
+          :func (TypedSelect 'push' :type All(A :: TYPE) Fun(v: boundedVec.T(A) x: A): Ok
+            :target (TypedVar 'vec' :type Module 'vec')))
+        :args (
+          (TypedVar 'vi' :type boundedVec.T(Int))
+          (TypedInt 20 :type Int)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: boundedVec.T(Int) x: Int): Ok
+          :func (TypedSelect 'push' :type All(A :: TYPE) Fun(v: boundedVec.T(A) x: A): Ok
+            :target (TypedVar 'vec' :type Module 'vec')))
+        :args (
+          (TypedVar 'vi' :type boundedVec.T(Int))
+          (TypedInt 30 :type Int)
+        )))
+    (TypedLetValue 'ds' :type boundedDeq.T(String)
+      :value (TypedTypeApp [String] :type boundedDeq.T(String)
+        :func (TypedSelect 'new' :type All(A :: TYPE) boundedDeq.T(A)
+          :target (TypedVar 'deq' :type Module 'deq'))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [String] :type Fun(d: boundedDeq.T(String) x: String): Ok
+          :func (TypedSelect 'pushBack' :type All(A :: TYPE) Fun(d: boundedDeq.T(A) x: A): Ok
+            :target (TypedVar 'deq' :type Module 'deq')))
+        :args (
+          (TypedVar 'ds' :type boundedDeq.T(String))
+          (TypedString 'b' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [String] :type Fun(d: boundedDeq.T(String) x: String): Ok
+          :func (TypedSelect 'pushFront' :type All(A :: TYPE) Fun(d: boundedDeq.T(A) x: A): Ok
+            :target (TypedVar 'deq' :type Module 'deq')))
+        :args (
+          (TypedVar 'ds' :type boundedDeq.T(String))
+          (TypedString 'a' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [String] :type Fun(d: boundedDeq.T(String) x: String): Ok
+          :func (TypedSelect 'pushBack' :type All(A :: TYPE) Fun(d: boundedDeq.T(A) x: A): Ok
+            :target (TypedVar 'deq' :type Module 'deq')))
+        :args (
+          (TypedVar 'ds' :type boundedDeq.T(String))
+          (TypedString 'c' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '1: ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'int' :type Fun(n: Int): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedSelect 'length' :type Int
+                    :target (TypedVar 'vi' :type boundedVec.T(Int)))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' ' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedApp :type String
+                    :func (TypedSelect 'int' :type Fun(n: Int): String
+                      :target (TypedVar 'conv' :type Module 'conv'))
+                    :args (
+                      (TypedSelect 'length' :type Int
+                        :target (TypedVar 'ds' :type boundedDeq.T(String)))
+                    ))
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedString ' ' :type String)
+                    :right (TypedApp :type String
+                      :func (TypedSelect 'int' :type Fun(n: Int): String
+                        :target (TypedVar 'conv' :type Module 'conv'))
+                      :args (
+                        (TypedApp :type Int
+                          :func (TypedTypeApp [boundedVec.T(Int) boundedDeq.T(String)] :type Fun(a: boundedVec.T(Int) b: boundedDeq.T(String)): Int
+                            :func (TypedVar 'pairLength' :type All(A <: Tuple length: Int end B <: Tuple length: Int end) Fun(a: A b: B): Int))
+                          :args (
+                            (TypedVar 'vi' :type boundedVec.T(Int))
+                            (TypedVar 'ds' :type boundedDeq.T(String))
+                          ))
+                      )))))))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '2: ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'int' :type Fun(n: Int): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedApp :type Int
+                    :func (TypedTypeApp [Int] :type Fun(v: boundedVec.T(Int)): Int
+                      :func (TypedSelect 'pop' :type All(A :: TYPE) Fun(v: boundedVec.T(A)): A
+                        :target (TypedVar 'vec' :type Module 'vec')))
+                    :args (
+                      (TypedVar 'vi' :type boundedVec.T(Int))
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' ' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedApp :type String
+                    :func (TypedTypeApp [String] :type Fun(d: boundedDeq.T(String)): String
+                      :func (TypedSelect 'popFront' :type All(A :: TYPE) Fun(d: boundedDeq.T(A)): A
+                        :target (TypedVar 'deq' :type Module 'deq')))
+                    :args (
+                      (TypedVar 'ds' :type boundedDeq.T(String))
+                    ))
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedString ' ' :type String)
+                    :right (TypedInfix '<>' :type String
+                      :left (TypedApp :type String
+                        :func (TypedSelect 'int' :type Fun(n: Int): String
+                          :target (TypedVar 'conv' :type Module 'conv'))
+                        :args (
+                          (TypedApp :type Int
+                            :func (TypedTypeApp [boundedVec.T(Int)] :type Fun(c: boundedVec.T(Int)): Int
+                              :func (TypedVar 'lengthOf' :type All(C <: Tuple length: Int end) Fun(c: C): Int))
+                            :args (
+                              (TypedVar 'vi' :type boundedVec.T(Int))
+                            ))
+                        ))
+                      :right (TypedInfix '<>' :type String
+                        :left (TypedString ' ' :type String)
+                        :right (TypedApp :type String
+                          :func (TypedSelect 'int' :type Fun(n: Int): String
+                            :target (TypedVar 'conv' :type Module 'conv'))
+                          :args (
+                            (TypedApp :type Int
+                              :func (TypedTypeApp [boundedDeq.T(String)] :type Fun(c: boundedDeq.T(String)): Int
+                                :func (TypedVar 'lengthOf' :type All(C <: Tuple length: Int end) Fun(c: C): Int))
+                              :args (
+                                (TypedVar 'ds' :type boundedDeq.T(String))
+                              ))
+                          )))))))))
+        )))
+    (TypedLetValue 'vr' :type boundedVec.T(Real)
+      :value (TypedTypeApp [Real] :type boundedVec.T(Real)
+        :func (TypedSelect 'new' :type All(A :: TYPE) boundedVec.T(A)
+          :target (TypedVar 'vec' :type Module 'vec'))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Real] :type Fun(v: boundedVec.T(Real) x: Real): Ok
+          :func (TypedSelect 'push' :type All(A :: TYPE) Fun(v: boundedVec.T(A) x: A): Ok
+            :target (TypedVar 'vec' :type Module 'vec')))
+        :args (
+          (TypedVar 'vr' :type boundedVec.T(Real))
+          (TypedReal 1.5 :type Real)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Real] :type Fun(v: boundedVec.T(Real) x: Real): Ok
+          :func (TypedSelect 'push' :type All(A :: TYPE) Fun(v: boundedVec.T(A) x: A): Ok
+            :target (TypedVar 'vec' :type Module 'vec')))
+        :args (
+          (TypedVar 'vr' :type boundedVec.T(Real))
+          (TypedReal 2.5 :type Real)
+        )))
+    (TypedLetValue 'dr' :type boundedDeq.T(Real)
+      :value (TypedTypeApp [Real] :type boundedDeq.T(Real)
+        :func (TypedSelect 'new' :type All(A :: TYPE) boundedDeq.T(A)
+          :target (TypedVar 'deq' :type Module 'deq'))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Real] :type Fun(d: boundedDeq.T(Real) x: Real): Ok
+          :func (TypedSelect 'pushFront' :type All(A :: TYPE) Fun(d: boundedDeq.T(A) x: A): Ok
+            :target (TypedVar 'deq' :type Module 'deq')))
+        :args (
+          (TypedVar 'dr' :type boundedDeq.T(Real))
+          (TypedReal 3.5 :type Real)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '3: ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'real' :type Fun(r: Real): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedInfix '++' :type Real
+                    :left (TypedApp :type Real
+                      :func (TypedTypeApp [Real] :type Fun(v: boundedVec.T(Real) i: Int): Real
+                        :func (TypedSelect 'get' :type All(A :: TYPE) Fun(v: boundedVec.T(A) i: Int): A
+                          :target (TypedVar 'vec' :type Module 'vec')))
+                      :args (
+                        (TypedVar 'vr' :type boundedVec.T(Real))
+                        (TypedInt 0 :type Int)
+                      ))
+                    :right (TypedInfix '++' :type Real
+                      :left (TypedApp :type Real
+                        :func (TypedTypeApp [Real] :type Fun(v: boundedVec.T(Real) i: Int): Real
+                          :func (TypedSelect 'get' :type All(A :: TYPE) Fun(v: boundedVec.T(A) i: Int): A
+                            :target (TypedVar 'vec' :type Module 'vec')))
+                        :args (
+                          (TypedVar 'vr' :type boundedVec.T(Real))
+                          (TypedInt 1 :type Int)
+                        ))
+                      :right (TypedApp :type Real
+                        :func (TypedTypeApp [Real] :type Fun(d: boundedDeq.T(Real) i: Int): Real
+                          :func (TypedSelect 'get' :type All(A :: TYPE) Fun(d: boundedDeq.T(A) i: Int): A
+                            :target (TypedVar 'deq' :type Module 'deq')))
+                        :args (
+                          (TypedVar 'dr' :type boundedDeq.T(Real))
+                          (TypedInt 0 :type Int)
+                        ))))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedSelect 'int' :type Fun(n: Int): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedApp :type Int
+                      :func (TypedTypeApp [boundedVec.T(Real) boundedDeq.T(Real)] :type Fun(a: boundedVec.T(Real) b: boundedDeq.T(Real)): Int
+                        :func (TypedVar 'pairLength' :type All(A <: Tuple length: Int end B <: Tuple length: Int end) Fun(a: A b: B): Int))
+                      :args (
+                        (TypedVar 'vr' :type boundedVec.T(Real))
+                        (TypedVar 'dr' :type boundedDeq.T(Real))
+                      ))
+                  )))))
+        )))
+    (TypedLetType 'Entry' :kind TYPE)
+    (TypedLetValue 'vt' :type boundedVec.T(Entry)
+      :value (TypedTypeApp [Entry] :type boundedVec.T(Entry)
+        :func (TypedSelect 'new' :type All(A :: TYPE) boundedVec.T(A)
+          :target (TypedVar 'vec' :type Module 'vec'))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Tuple k: Int v: String end] :type Fun(v: boundedVec.T(Tuple k: Int v: String end) x: Tuple k: Int v: String end): Ok
+          :func (TypedSelect 'push' :type All(A :: TYPE) Fun(v: boundedVec.T(A) x: A): Ok
+            :target (TypedVar 'vec' :type Module 'vec')))
+        :args (
+          (TypedVar 'vt' :type boundedVec.T(Entry))
+          (TypedTuple :type Tuple k: Int v: String end
+            :elements (
+              (TypedInt 1 :type Int)
+              (TypedString 'one' :type String)
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Tuple k: Int v: String end] :type Fun(v: boundedVec.T(Tuple k: Int v: String end) x: Tuple k: Int v: String end): Ok
+          :func (TypedSelect 'push' :type All(A :: TYPE) Fun(v: boundedVec.T(A) x: A): Ok
+            :target (TypedVar 'vec' :type Module 'vec')))
+        :args (
+          (TypedVar 'vt' :type boundedVec.T(Entry))
+          (TypedTuple :type Tuple k: Int v: String end
+            :elements (
+              (TypedInt 2 :type Int)
+              (TypedString 'two' :type String)
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '4: ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'int' :type Fun(n: Int): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedSelect 'length' :type Int
+                    :target (TypedVar 'vt' :type boundedVec.T(Entry)))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' ' :type String)
+                :right (TypedSelect 'v' :type String
+                  :target (TypedApp :type Tuple k: Int v: String end
+                    :func (TypedTypeApp [Tuple k: Int v: String end] :type Fun(v: boundedVec.T(Tuple k: Int v: String end) i: Int): Tuple k: Int v: String end
+                      :func (TypedSelect 'get' :type All(A :: TYPE) Fun(v: boundedVec.T(A) i: Int): A
+                        :target (TypedVar 'vec' :type Module 'vec')))
+                    :args (
+                      (TypedVar 'vt' :type boundedVec.T(Entry))
+                      (TypedInt 1 :type Int)
+                    ))))))
+        )))
+    (TypedLetValue 'vi2' :type boundedVec.T(Int)
+      :value (TypedTypeApp [Int] :type boundedVec.T(Int)
+        :func (TypedSelect 'new' :type All(A :: TYPE) boundedVec.T(A)
+          :target (TypedVar 'vec' :type Module 'vec'))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: boundedVec.T(Int) x: Int): Ok
+          :func (TypedSelect 'push' :type All(A :: TYPE) Fun(v: boundedVec.T(A) x: A): Ok
+            :target (TypedVar 'vec' :type Module 'vec')))
+        :args (
+          (TypedVar 'vi2' :type boundedVec.T(Int))
+          (TypedInt 99 :type Int)
+        )))
+    (TypedLetValue 'vecs' :type Array(boundedVec.T(Int))
+      :value (TypedArray :type Array(boundedVec.T(Int))
+        :elements (
+          (TypedVar 'vi' :type boundedVec.T(Int))
+          (TypedVar 'vi2' :type boundedVec.T(Int))
+        )))
+    (TypedLetValue 'ds2' :type boundedDeq.T(String)
+      :value (TypedTypeApp [String] :type boundedDeq.T(String)
+        :func (TypedSelect 'new' :type All(A :: TYPE) boundedDeq.T(A)
+          :target (TypedVar 'deq' :type Module 'deq'))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [String] :type Fun(d: boundedDeq.T(String) x: String): Ok
+          :func (TypedSelect 'pushBack' :type All(A :: TYPE) Fun(d: boundedDeq.T(A) x: A): Ok
+            :target (TypedVar 'deq' :type Module 'deq')))
+        :args (
+          (TypedVar 'ds2' :type boundedDeq.T(String))
+          (TypedString 'x' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [String] :type Fun(d: boundedDeq.T(String) x: String): Ok
+          :func (TypedSelect 'pushBack' :type All(A :: TYPE) Fun(d: boundedDeq.T(A) x: A): Ok
+            :target (TypedVar 'deq' :type Module 'deq')))
+        :args (
+          (TypedVar 'ds2' :type boundedDeq.T(String))
+          (TypedString 'y' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [String] :type Fun(d: boundedDeq.T(String) x: String): Ok
+          :func (TypedSelect 'pushBack' :type All(A :: TYPE) Fun(d: boundedDeq.T(A) x: A): Ok
+            :target (TypedVar 'deq' :type Module 'deq')))
+        :args (
+          (TypedVar 'ds2' :type boundedDeq.T(String))
+          (TypedString 'z' :type String)
+        )))
+    (TypedLetValue 'deqs' :type Array(boundedDeq.T(String))
+      :value (TypedArray :type Array(boundedDeq.T(String))
+        :elements (
+          (TypedVar 'ds' :type boundedDeq.T(String))
+          (TypedVar 'ds2' :type boundedDeq.T(String))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '5: ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'int' :type Fun(n: Int): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedApp :type Int
+                    :func (TypedTypeApp [boundedVec.T(Int)] :type Fun(xs: Array(boundedVec.T(Int))): Int
+                      :func (TypedVar 'totalLength' :type All(C <: Tuple length: Int end) Fun(xs: Array(C)): Int))
+                    :args (
+                      (TypedVar 'vecs' :type Array(boundedVec.T(Int)))
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedSelect 'int' :type Fun(n: Int): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedApp :type Int
+                      :func (TypedTypeApp [boundedDeq.T(String)] :type Fun(xs: Array(boundedDeq.T(String))): Int
+                        :func (TypedVar 'totalLength' :type All(C <: Tuple length: Int end) Fun(xs: Array(C)): Int))
+                      :args (
+                        (TypedVar 'deqs' :type Array(boundedDeq.T(String)))
+                      ))
+                  )))))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: boundedVec.T(Int) x: Int): Ok
+          :func (TypedSelect 'push' :type All(A :: TYPE) Fun(v: boundedVec.T(A) x: A): Ok
+            :target (TypedVar 'vec' :type Module 'vec')))
+        :args (
+          (TypedIndex :type boundedVec.T(Int)
+            :target (TypedVar 'vecs' :type Array(boundedVec.T(Int)))
+            :index (TypedInt 1 :type Int))
+          (TypedInt 100 :type Int)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [String] :type Fun(d: boundedDeq.T(String) x: String): Ok
+          :func (TypedSelect 'pushFront' :type All(A :: TYPE) Fun(d: boundedDeq.T(A) x: A): Ok
+            :target (TypedVar 'deq' :type Module 'deq')))
+        :args (
+          (TypedIndex :type boundedDeq.T(String)
+            :target (TypedVar 'deqs' :type Array(boundedDeq.T(String)))
+            :index (TypedInt 0 :type Int))
+          (TypedString 'z' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '6: ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'int' :type Fun(n: Int): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedApp :type Int
+                    :func (TypedTypeApp [boundedVec.T(Int)] :type Fun(xs: Array(boundedVec.T(Int))): Int
+                      :func (TypedVar 'totalLength' :type All(C <: Tuple length: Int end) Fun(xs: Array(C)): Int))
+                    :args (
+                      (TypedVar 'vecs' :type Array(boundedVec.T(Int)))
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedSelect 'int' :type Fun(n: Int): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedApp :type Int
+                      :func (TypedTypeApp [boundedDeq.T(String)] :type Fun(xs: Array(boundedDeq.T(String))): Int
+                        :func (TypedVar 'totalLength' :type All(C <: Tuple length: Int end) Fun(xs: Array(C)): Int))
+                      :args (
+                        (TypedVar 'deqs' :type Array(boundedDeq.T(String)))
+                      ))
+                  )))))
+        )))
+  ))

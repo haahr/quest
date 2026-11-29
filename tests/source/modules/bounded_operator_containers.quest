@@ -1,0 +1,68 @@
+(* Higher-kinded bounded abstract type operators (T::ALL(A::TYPE) POWER(Tuple
+ * length: Int end)) across two container implementations, exercising direct
+ * .length access, shared SIZED polymorphism (specialized and first-class),
+ * multiple element representations (Int, Real, String, Tuple), and arrays of
+ * bounded container instances *)
+import deq = boundedDeq : BoundedDeq
+import vec = boundedVec : BoundedVec
+import conv : Conv
+import writer : Writer
+
+DEF SIZED = POWER(Tuple length: Int end)
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+
+let pairLength(A::SIZED B::SIZED a: A b: B): Int = a.length + b.length
+
+let totalLength(C::SIZED xs: Array(C)): Int =
+    begin
+        let var sum = 0
+        for i = 0 upto {extent xs - 1} do sum := sum + xs[i].length end
+        sum
+    end
+
+(* First-class polymorphic function over SIZED to test generic dispatch *)
+let lengthOf: All(C::SIZED c: C) Int = fun(C::SIZED c: C): Int c.length
+
+(* 1. Int vector and String deque with direct .length and heterogeneous SIZED *)
+let vi = vec.new(:Int)
+vec.push(vi 10)
+vec.push(vi 20)
+vec.push(vi 30)
+
+let ds = deq.new(:String)
+deq.pushBack(ds "b")
+deq.pushFront(ds "a")
+deq.pushBack(ds "c")
+
+print("1: " <> conv.int(vi.length) <> " " <> conv.int(ds.length) <> " " <> conv.int(pairLength(vi ds)))
+print("2: " <> conv.int(vec.pop(vi)) <> " " <> deq.popFront(ds) <> " " <> conv.int(lengthOf(vi)) <> " "
+    <> conv.int(lengthOf(ds)))
+
+(* 2. Real and Tuple element types (non-Int slot layouts) *)
+let vr = vec.new(:Real)
+vec.push(vr 1.5)
+vec.push(vr 2.5)
+let dr = deq.new(:Real)
+deq.pushFront(dr 3.5)
+print("3: " <> conv.real(vec.get(vr 0) ++ vec.get(vr 1) ++ deq.get(dr 0)) <> " " <> conv.int(pairLength(vr dr)))
+
+Let Entry = Tuple k: Int v: String end
+let vt = vec.new(:Entry)
+vec.push(vt tuple let k = 1 let v = "one" end)
+vec.push(vt tuple let k = 2 let v = "two" end)
+print("4: " <> conv.int(vt.length) <> " " <> vec.get(vt 1).v)
+
+(* 3. Arrays of bounded container instances shared with SIZED helpers *)
+let vi2 = vec.new(:Int)
+vec.push(vi2 99)
+let vecs = array of vi vi2 end
+let ds2 = deq.new(:String)
+deq.pushBack(ds2 "x")
+deq.pushBack(ds2 "y")
+deq.pushBack(ds2 "z")
+let deqs = array of ds ds2 end
+print("5: " <> conv.int(totalLength(vecs)) <> " " <> conv.int(totalLength(deqs)))
+vec.push(vecs[1] 100)
+deq.pushFront(deqs[0] "z")
+print("6: " <> conv.int(totalLength(vecs)) <> " " <> conv.int(totalLength(deqs)))
