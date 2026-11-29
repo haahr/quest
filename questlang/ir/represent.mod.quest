@@ -383,9 +383,17 @@ export
                             (* A scalar, string, or external type's slot:
                              * alike if of one C type *)
                             layout.slotsHeldAlike(ss ts)
-                        elsif boundedView(ss) orif boundedView(ts) orif ownViewed(ss) orif ownViewed(ts)
-                                orif layout.heldAtBound(ss) orif layout.heldAtBound(ts) then
+                        elsif boundedView(ss) orif boundedView(ts) orif ownViewed(ss) orif ownViewed(ts) then
                             false
+                        elsif layout.heldAtBound(ss) orif layout.heldAtBound(ts) then
+                            let sBound = layout.heldAtBound(ss)
+                            let tBound = layout.heldAtBound(ts)
+                            if {sBound is tBound} orif not(shapes.kindIs(s shapes.shapeTuple))
+                                    orif not(shapes.kindIs(t shapes.shapeTuple)) then
+                                false
+                            else
+                                boundedTupleAgree(s.components t.components sBound)
+                            end
                         else
                             if not(shapes.kindIs(s t.kind)) then
                                 false
@@ -401,6 +409,35 @@ export
                                 false
                             end
                         end
+                    end
+                end
+            (* Prefix components of a bounded abstract tuple and its wider
+             * concrete tuple: same names, bound never adds var, and each
+             * prefix slot agrees *)
+            and boundedTupleAgree(a: Array(shapes.Component) b: Array(shapes.Component) aIsBound: Bool): Bool =
+                begin
+                    let boundLen = if aIsBound then extent a else extent b end
+                    let concreteLen = if aIsBound then extent b else extent a end
+                    if concreteLen < boundLen then
+                        false
+                    else
+                        let var all = true
+                        for i = 0 upto {boundLen - 1} do
+                            let x = a[i]
+                            let y = b[i]
+                            let bx = if aIsBound then x else y end
+                            let cx = if aIsBound then y else x end
+                            if not(eq(maybe.unwrapOr(x.name "") maybe.unwrapOr(y.name "")))
+                                    orif {bx.isVar andif not(cx.isVar)}
+                                    orif {maybe.isSome(x.shape) isnot maybe.isSome(y.shape)} then
+                                all := false
+                            elsif all andif maybe.isSome(x.shape) then
+                                if not(agree(maybe.unwrap(x.shape).type maybe.unwrap(y.shape).type)) then
+                                    all := false
+                                end
+                            end
+                        end
+                        all
                     end
                 end
             (* Components in the same order, of the same names and var flags,

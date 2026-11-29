@@ -565,9 +565,17 @@ def _same_slots(source0: QType, target0: QType) -> bool:
         if s.kind not in aggregates and t.kind not in aggregates:
             # A scalar, string, or external type's slot: alike if of one C type
             return shape_slot_representation(ss) == shape_slot_representation(ts)
-        if (_bounded_view(ss) or _bounded_view(ts) or _own_viewed(ss) or _own_viewed(ts)
-                or held_at_bound(ss) or held_at_bound(ts)):
+        if _bounded_view(ss) or _bounded_view(ts) or _own_viewed(ss) or _own_viewed(ts):
             return False
+        s_bound, t_bound = held_at_bound(ss), held_at_bound(ts)
+        if s_bound or t_bound:
+            # A module's bounded abstract tuple (T <: Tuple ... end) and its
+            # concrete tuple share prefix offsets (with var possibly stripped
+            # on the bound); no outsider can construct a narrower T, and Array
+            # is invariant.
+            if s_bound == t_bound or s.kind != "tuple" or t.kind != "tuple":
+                return False
+            return bounded_tuple_agree(s.components, t.components, s_bound)
         if s.kind != t.kind:
             return False
         if s.kind == "array":
@@ -577,6 +585,20 @@ def _same_slots(source0: QType, target0: QType) -> bool:
         if s.kind == "record":
             return components_agree(s.sorted_components(), t.sorted_components())
         return components_agree(s.cases, t.cases)
+
+    def bounded_tuple_agree(a, b, a_is_bound: bool) -> bool:
+        """Prefix components of a bounded abstract tuple and its wider concrete
+        tuple: same names, bound never adds var, and each prefix slot agrees."""
+        bound, concrete = (a, b) if a_is_bound else (b, a)
+        if len(concrete) < len(bound):
+            return False
+        for x, y in zip(a, b):
+            bx, cx = (x, y) if a_is_bound else (y, x)
+            if x.name != y.name or (bx.is_var and not cx.is_var) or (x.shape is None) != (y.shape is None):
+                return False
+            if x.shape is not None and not agree(x.shape.type, y.shape.type):
+                return False
+        return True
 
     def components_agree(a, b) -> bool:
         """Components in the same order, of the same names and var flags, each
