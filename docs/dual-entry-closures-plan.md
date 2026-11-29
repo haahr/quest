@@ -238,7 +238,9 @@ restriction than today's, and can be lifted later.
 **Costs:**
 - **Each checked read** costs the loads that find the class and a compare.
   Generic code pays it where it reads a function over its own type parameters
-  from a `var` component (`lazy`'s thunk) or an array.
+  from a function-typed `var` component, cell or array element. `lazy` doesn't:
+  its `var` component holds an option, `State(A)`, whose thunk is an immutable
+  payload, and the thunk was adapted when passed to `make` at `All() A`.
 - **A mismatched call** converts through the uniform stub, several times a
   native call's cost. A mismatched value that is kept allocates a trampoline.
 - **Each closure** grows by a word only if the layout can't hold the class.
@@ -427,9 +429,13 @@ share one class object without interning it when they load. A 64-bit number
 needs none: four bits for each parameter's and the result's class (the cell
 classes of `var` and `out` parameters among them) and the count, which is
 exact for up to fourteen parameters. A signature it can't hold exactly, a
-longer one or one with a function-typed part of a varying signature, gets a
-hash of its full form with a bit saying so, or the one class that matches
-nothing, so that every such call takes the uniform path.
+longer one or one with a function-typed part of a varying signature, gets the
+one class that matches nothing, so that every such call takes the uniform
+path. A hash of its full form, with a bit saying so, can't serve alone: two
+signatures whose hashes collide would compare equal, and the call would take
+the native entry at the wrong signature. A hashed class is usable only if an
+equal hash is followed by a comparison of the full forms, which the class
+would then have to point to.
 
 **The check** is then a load of the header, a mask, a load of the class and
 a compare with a constant: two loads that depend on the element's, where a
@@ -541,7 +547,9 @@ On the compiler's own build and the MLton programs:
 
 - **Reads that would be checked:** function-typed array elements, `var`
   components and cells at risky signatures, and how many are in generic
-  library code.
+  library code; and the conversions that would be checked, a polymorphic
+  result becoming a risky function type (`vector.get` or `maybe.unwrap` of
+  closures over abstract types), at each call site.
 - **How many risky signatures vary only by a `Bool`, `Char` or `Ok` result**
   (what §10.4 would remove).
 - **Closures with varying signatures passed bare through type variables**
