@@ -4258,3 +4258,34 @@ fixes, the manifest definitions) are neutral on these programs. Without string-c
   also tests the string for null and loads its length and data on every iteration, which hoisting would remove,
   and a small hot loop could be kept from straddling a page by aligning it.
 - **zern:** the same instructions and cycles in every build; its 1.65 and 0.60 in §50.1 are the runs' noise.
+
+## 51. Loads hoisted past a rotated loop's null test (2026-11-29)
+
+A loop over a string's or array's elements tests the pointer for null in its header. Rotation copies that test into
+the guard before the loop, but the loads of the length and data stayed in the loop, since nothing outside it showed
+the pointer was not null. Now the guard's test, passed, marks the pointer not null, and rotation moves the loop's
+safe invariant loads into the block after the guard (`hoisting.mod.quest`, `passed` and `moveSafeLoads`).
+
+Every program at a thirty-second of the counts, against `6520271e` (§50.2), built by `run.py check`; the counts are in
+`benchmarks/mlton/baselines/2026-11-29/counts-6520271e-hoist.jsonl`. Instructions are 0.9945 by geometric mean and
+cycles 0.9867. Three programs move by more than 1%:
+
+| Program | Instructions | Cycles |
+|---|--:|--:|
+| string-concat | 0.814 | 0.559 |
+| mpuz | 0.975 | 0.988 |
+| vliw | 0.990 | 0.999 |
+
+string-concat's loop is now 8 instructions (32 bytes) with no load but its element's, 1.10 G cycles to 0.62 G: below
+§50.2's 0.76 G for the loop away from the page boundary. That boundary still costs as much. Linked with `nop`s
+before `main` as in §50.2, 4.23 G instructions in each:
+
+| Padding | The loop's 32 bytes | Cycles |
+|--:|---|--:|
+| 0 to 128, by 16 | `0x23028`–`0x23047` to `0x230a8`–`0x230c7` | 0.62 G to 0.63 G |
+| 4024 | `0x23fd8`–`0x23ff7` | 0.62 G |
+| 4032 | `0x23fe8`–`0x24007` | 1.11 G |
+| 4048 | `0x23ff8`–`0x24017` | 1.11 G |
+
+The current layout is clear of the boundary, but any small hot loop that crosses a page runs at about 1.8 times
+the cycles. Aligning such loops to their size (32 bytes here) would keep them from crossing it.

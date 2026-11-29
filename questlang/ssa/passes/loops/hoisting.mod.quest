@@ -575,6 +575,42 @@ export
             option termBranch of ssa.Terminator with let cond = cond let ifTrue = stay let ifFalse = leave end
         end
 
+    (* Marks not null the invariant pointer that d, a test left on its true
+     * edge if leavesIfTrue (else on its false one), shows is not null where
+     * the loop goes on: a null test that leaves when it finds a null *)
+    let passed(x: Hoist defs: Array(maybe.T(ssa.Inst)) d: ssa.Inst leavesIfTrue: Bool): Ok =
+        if {ssa.isOp(d ssa.opPeq) andif leavesIfTrue} orif {ssa.isOp(d ssa.opPne) andif not(leavesIfTrue)} then
+            for j = 0 upto 1 do
+                let a = d.args[j]
+                let other = d.args[1 - j]
+                if maybe.isSome(defs[other]) andif ssa.isOp(maybe.unwrap(defs[other]) ssa.opNull)
+                        andif x.invariant[a] then
+                    x.nonNull[a] := true
+                end
+            end
+        end
+
+    (* Moves to block b the invariant loads, anywhere in the loop, that the
+     * tests before b have made safe, and that were not moved before them *)
+    let moveSafeLoads(l: Loop b: Int): Ok =
+        begin
+            let x = l.x
+            for r = 0 upto {extent l.g.order - 1} do
+                let lb = l.g.order[r]
+                if x.inside[lb] then
+                    let blk = ssa.block(x.f lb)
+                    for k = 0 upto {vector.length(blk.insts) - 1} do
+                        let i = vector.get(blk.insts k)
+                        if steady(l i) andif not(l.moved[i.results[0]]) andif argumentsReady(x l.defs i)
+                                andif safeAddress(x l.defs i.args[0]) then
+                            l.moved[i.results[0]] := true
+                            moveTo(x l.defs b i)
+                        end
+                    end
+                end
+            end
+        end
+
     (* Each check of checks (its block's), of a copy of its comparison, in a
      * block of its own after the guard's, starting at tail, then the
      * invariant loads it makes safe; the block after the last *)
@@ -604,19 +640,7 @@ export
                                         ssa.target(tc.ifFalse.block copied(tc.ifFalse.args)) false)
                             end
                         ssa.block(f tail).termLoc := cb.termLoc
-                        (* A null test passed: its pointer is not null after
-                         * it *)
-                        if {ssa.isOp(d ssa.opPeq) andif raisesTrue}
-                                orif {ssa.isOp(d ssa.opPne) andif not(raisesTrue)} then
-                            for j = 0 upto 1 do
-                                let a = d.args[j]
-                                let other = d.args[1 - j]
-                                if maybe.isSome(defs[other]) andif ssa.isOp(maybe.unwrap(defs[other]) ssa.opNull)
-                                        andif x.invariant[a] then
-                                    x.nonNull[a] := true
-                                end
-                            end
-                        end
+                        passed(x defs d raisesTrue)
                         tail := next
                         (* The loads this check's block and the next make
                          * safe *)
@@ -650,7 +674,13 @@ export
             ssa.block(f l.pre).term :=
                     branch(renamed(r cond) ssa.target(start array of :Int end) renamedTarget(r leaving) leaves)
             ssa.block(f l.pre).termLoc := l.hb.termLoc
+            (* The header's test, passed, may show a pointer is not null: a
+             * string's or array's that a loop over its elements tests *)
+            if {cond < extent l.defs} andif maybe.isSome(l.defs[cond]) then
+                passed(l.x l.defs maybe.unwrap(l.defs[cond]) leaves)
+            end
             let tail = moveChecks(l checks start)
+            moveSafeLoads(l tail)
             ssa.block(f tail).term :=
                     option termJump of ssa.Terminator with
                         let target = renamedTarget(r if leaves then ifFalse else ifTrue end)
