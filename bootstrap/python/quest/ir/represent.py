@@ -546,11 +546,11 @@ def _same_slots(source0: QType, target0: QType) -> bool:
     does; anything held at a bounded type parameter's own view or a module's
     bound, and a function whose closure's signature would differ, does not. A
     pair met again within itself (a recursive type's) agrees."""
-    seen: set = set()
+    seen: set[tuple[int, int]] = set()
     aggregates = ("array", "tuple", "record", "variant", "option")
 
     def agree(source: QType, target: QType) -> bool:
-        key = (source, target)
+        key = (id(source), id(target))
         if key in seen:
             return True
         if _equal(source, target) and _same_views(source, target):
