@@ -44,33 +44,14 @@ export
     (* The unit's builder and each function's *)
     (* An entry of a unit's root table: a global's symbol and its words *)
     Def RootEntry = Tuple symbol: String words: Int end
-    Def UnitBuilder = Tuple
+    UnitBuilder <: Tuple
         (* The IR unit being built, and the SSA unit it is built into *)
         unit: ir.Unit
         built: ssa.Unit
-        (* The unit's global variables, by id (walk.globalVariables): those its
-         * top-level bodies bind that functions or other bodies name, which
-         * live in static data rather than in values or slots *)
-        globals: maps.IntSet
-        (* The symbols of the unit's global variables and functions, by id,
-         * each made the first time it is asked for (globalSymbol, codeName),
-         * and every symbol so far made, so that a fresh one is unique *)
-        globalSymbols: maps.IntMap(String)
-        codeNames: maps.IntMap(String)
-        usedNames: maps.StringSet
         (* The closure each lifted function is made by, by function id, and
          * the closures variables are bound to, by variable id *)
         closuresOf: maps.IntMap(ir.OpMakeClosure)
         closureVars: maps.IntMap(ir.OpMakeClosure)
-        (* String literals' symbols, by text, and how many there are, which
-         * numbers the next *)
-        strings: maps.StringMap(String)
-        var stringCount: Int
-        (* String literals' static objects' symbols, by text *)
-        stringObjects: maps.StringMap(String)
-        (* The tables of options of cases without components, by option
-         * struct (docs/c-representation.md section 5.3) *)
-        optionTables: maps.StringMap(String)
         (* Names records and their offset tables as the unit's static data
          * does *)
         naming: staticdata.RecordNaming
@@ -82,6 +63,7 @@ export
          * with its words *)
         roots: vector.T(RootEntry)
     end
+    newUnitBuilder(unit: ir.Unit globals: maps.IntSet): UnitBuilder
     (* The blocks of a loop: its head, where continue jumps, and the block
      * after it, where break jumps *)
     Def LoopTargets = Tuple head: Int after: Int end
@@ -94,31 +76,11 @@ export
      * or an enclosing let rec's), so the environment's words for them are
      * stored after the body of the let rec that binds them. *)
     Def Deferred = Tuple vars: maps.IntSet captures: vector.T(DeferredCapture) end
-    (* How a variable of the function being built is held: as SSA values (an
-     * immutable variable), in a stack slot (a mutable one), at the location a
-     * var or out parameter points to, in a handler's copy of the exception
-     * state (the handler's variable), or in the unit's static data (a global,
-     * which no function's table holds) *)
-    Def Binding = Option
-        bindValues with values: Array(Int) end
-        bindSlot with slot: Int end
-        bindPointer with address: Int end
-        bindHandler with state: Int end
-        bindGlobal
-    end
-    Def Fn = Tuple
+    Fn <: Tuple
         u: UnitBuilder
         f: Function
         (* The block instructions are emitted into *)
         var cur: Int
-        (* The calls emitted so far that may collect, and the objects whose
-         * initializing stores are being emitted, outermost first, each with
-         * the calls emitted before its allocation ended (beginInit) *)
-        var calls: Int
-        initObjects: vector.T(Int)
-        initMarks: vector.T(Int)
-        (* How each variable is held, by variable id *)
-        bindings: maps.IntMap(Binding)
         (* Each join point's block, by its label, and how many parts (block
          * parameters) each of the join's parameters takes. A join point is
          * the IR's sJoin: a labelled continuation that a jump in its body

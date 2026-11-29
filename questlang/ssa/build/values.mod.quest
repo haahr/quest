@@ -46,6 +46,102 @@ export
      * The unit's builder and each function's
      * ====================================================================== *)
 
+    Let UnitBuilder = Tuple
+        (* The IR unit being built, and the SSA unit it is built into *)
+        unit: ir.Unit
+        built: ssa.Unit
+        (* The closure each lifted function is made by, by function id, and
+         * the closures variables are bound to, by variable id *)
+        closuresOf: maps.IntMap(ir.OpMakeClosure)
+        closureVars: maps.IntMap(ir.OpMakeClosure)
+        (* Names records and their offset tables as the unit's static data
+         * does *)
+        naming: staticdata.RecordNaming
+        layouts: objectLayout.Table
+        roots: vector.T(RootEntry)
+        (* The unit's global variables, by id (walk.globalVariables): those its
+         * top-level bodies bind that functions or other bodies name, which
+         * live in static data rather than in values or slots *)
+        globals: maps.IntSet
+        (* The symbols of the unit's global variables and functions, by id,
+         * each made the first time it is asked for (globalSymbol, codeName),
+         * and every symbol so far made, so that a fresh one is unique *)
+        globalSymbols: maps.IntMap(String)
+        codeNames: maps.IntMap(String)
+        usedNames: maps.StringSet
+        (* String literals' symbols, by text, and how many there are, which
+         * numbers the next *)
+        strings: maps.StringMap(String)
+        var stringCount: Int
+        stringObjects: maps.StringMap(String)
+        optionTables: maps.StringMap(String)
+    end
+
+    let newUnitBuilder(unit: ir.Unit globals: maps.IntSet): UnitBuilder =
+        tuple
+            let unit = unit
+            let built = ssa.newUnit()
+            let closuresOf = maps.newIntMap(:ir.OpMakeClosure)
+            let closureVars = maps.newIntMap(:ir.OpMakeClosure)
+            let naming = staticdata.newRecordNaming()
+            let layouts = objectLayout.newTable()
+            let roots = vector.new(:RootEntry)
+            let globals = globals
+            let globalSymbols = maps.newIntMap(:String)
+            let codeNames = maps.newIntMap(:String)
+            let usedNames = maps.newStringSet()
+            let strings = maps.newStringMap(:String)
+            let var stringCount = 0
+            let stringObjects = maps.newStringMap(:String)
+            let optionTables = maps.newStringMap(:String)
+        end
+
+    (* How a variable of the function being built is held: as SSA values (an
+     * immutable variable), in a stack slot (a mutable one), at the location a
+     * var or out parameter points to, in a handler's copy of the exception
+     * state (the handler's variable), or in the unit's static data (a global,
+     * which no function's table holds) *)
+    Let Binding = Option
+        bindValues with values: Array(Int) end
+        bindSlot with slot: Int end
+        bindPointer with address: Int end
+        bindHandler with state: Int end
+        bindGlobal
+    end
+
+    Let Fn = Tuple
+        u: UnitBuilder
+        f: Function
+        (* The block instructions are emitted into *)
+        var cur: Int
+        (* Each join point's block, by its label, and how many parts (block
+         * parameters) each of the join's parameters takes. A join point is
+         * the IR's sJoin: a labelled continuation that a jump in its body
+         * enters with arguments, like a local function called only in tail
+         * position. *)
+        joins: maps.StringMap(Int)
+        joinParts: maps.StringMap(Array(Int))
+        (* The blocks of each loop, by its label *)
+        loops: maps.StringMap(LoopTargets)
+        (* The function's IR closure (its environment's layout), if it is a
+         * lifted function's *)
+        closure: maybe.T(ir.OpMakeClosure)
+        (* The let recs being built, innermost last: a let rec's body may hold
+         * another, whose closures may capture the outer one's variables too *)
+        deferred: vector.T(Deferred)
+        (* The handler records of the trys entered, innermost last, and for
+         * each loop and join point the number entered where it is defined *)
+        handlers: vector.T(Int)
+        labelDepth: maps.StringMap(Int)
+        (* The calls emitted so far that may collect, and the objects whose
+         * initializing stores are being emitted, outermost first, each with
+         * the calls emitted before its allocation ended (beginInit) *)
+        var calls: Int
+        initObjects: vector.T(Int)
+        initMarks: vector.T(Int)
+        (* How each variable is held, by variable id *)
+        bindings: maps.IntMap(Binding)
+    end
     let freshName(u: UnitBuilder base: String): String =
         begin
             let var n = 1
@@ -696,10 +792,6 @@ export
             let u = u
             let f = f
             let var cur = 0
-            let var calls = 0
-            let initObjects = vector.new()
-            let initMarks = vector.new()
-            let bindings = maps.newIntMap()
             let joins = maps.newStringMap()
             let joinParts = maps.newStringMap()
             let loops = maps.newStringMap()
@@ -707,6 +799,10 @@ export
             let deferred = vector.new()
             let handlers = vector.new()
             let labelDepth = maps.newStringMap()
+            let var calls = 0
+            let initObjects = vector.new()
+            let initMarks = vector.new()
+            let bindings = maps.newIntMap()
         end
 
     (* Finishes a function: blocks nothing reaches the end of end in

@@ -29,18 +29,18 @@ export
      * quantifier, and the call's offset *)
     Def PendingTypeArg = Tuple meta: model.Type quantifier: model.Quantifier offset: Int end
 
-    Def Rec T = Tuple
+    T <: Tuple
         env: env.T
         (* The number of loops enclosing the code being checked, for checking
          * exit: one more inside each loop's body (inLoop), and 0 inside a
          * function's body (inFunction), where exit cannot leave an enclosing
          * function's loop *)
-        var loopDepth: Int
+        loopDepth: Int
         (* The number of functions enclosing the code being checked; one more
          * inside each function body (inFunction). A symbol records the depth
          * it was declared at, and a use from a deeper function is a capture
          * (checkCapturable). *)
-        var functionDepth: Int
+        functionDepth: Int
         (* The type arguments of the polymorphic call whose arguments are being
          * checked, to which nested calls may defer theirs *)
         var pendingTypeArgs: maybe.T(vector.T(PendingTypeArg))
@@ -48,9 +48,6 @@ export
         errors: vector.T(diagnostics.CompilerError)
         (* The warnings found, in order, which do not stop elaboration *)
         warnings: vector.T(diagnostics.CompilerError)
-        (* The dispatch, which typecheck defines *)
-        checkHook: All(c: T expr: ast.Expr expected: model.Type) typedAst.Expr
-        synthHook: All(c: T expr: ast.Expr isCallee: Bool) typedAst.Expr
     end
 
     (* A checker of the environment at loopDepth, with its dispatch *)

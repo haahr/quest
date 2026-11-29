@@ -352,8 +352,8 @@ def create_module_export_scope(
     module_export_scope.module_name = module_name
     export_type_subst: dict[int, QType] = {}
 
-    # The abstract types first, since a manifest type may mention one, before
-    # or after it
+    # The abstract types first, since a manifest type or a later abstract
+    # type's POWER bound may mention one
     abstract_symbols: dict[str, TypeSymbol] = {}
     for type_name, interface_type_symbol in target_interface_scope.types.items():
         if interface_type_symbol.definition is None:
@@ -366,17 +366,22 @@ def create_module_export_scope(
                 ext_def: Optional[QType] = concrete_defs[type_name]
             else:
                 ext_def = None
+            exported_kind = (
+                interface_type_symbol.kind.substitute(export_type_subst)
+                if interface_type_symbol.kind is not None
+                else None
+            )
             opaque_type_symbol = TypeSymbol(
                 name=type_name,
                 symbol_id=export_sym_id,
-                kind=interface_type_symbol.kind,
+                kind=exported_kind,
                 definition=ext_def,
             )
             abstract_symbols[type_name] = opaque_type_symbol
             opaque_type = QTypeVar(
                 name=f"{module_name}.{type_name}",
                 symbol_id=export_sym_id,
-                bound=interface_type_symbol.kind,
+                bound=exported_kind,
             )
             export_type_subst[interface_type_symbol.symbol_id] = opaque_type
             if ext_def is None:
@@ -676,7 +681,12 @@ def elaborate_module(
                     f"from interface '{decl.interface_name}'",
                     offset=decl.offset,
                 )
-            satisfies_kind(type_name, mod_type_symbol, interface_type_symbol.kind)
+            expected_kind = (
+                interface_type_symbol.kind.substitute(type_subst)
+                if interface_type_symbol.kind is not None
+                else None
+            )
+            satisfies_kind(type_name, mod_type_symbol, expected_kind)
             type_subst[interface_type_symbol.symbol_id] = (
                 mod_type_symbol.definition
                 if mod_type_symbol.definition is not None

@@ -181,8 +181,9 @@ export
                         else
                             maybe.none(:Type)
                         end
-                    hashMap.insert(abstractSyms typeName symbols.newTypeSymbol(typeName exportId ifaceSym.kind extDef))
-                    let opaque = model.typeVariable(moduleName <> "." <> typeName exportId maybe.some(ifaceSym.kind))
+                    let exportedKind = model.substituteInKind(ifaceSym.kind subst)
+                    hashMap.insert(abstractSyms typeName symbols.newTypeSymbol(typeName exportId exportedKind extDef))
+                    let opaque = model.typeVariable(moduleName <> "." <> typeName exportId maybe.some(exportedKind))
                     hashMap.insert(subst ifaceSym.symbolId opaque)
                     if maybe.isNone(extDef) then
                         abstractTypes.registerExportedAbstractType(canon <> "." <> typeName opaque)
@@ -709,7 +710,7 @@ export
                             <> entry.key <> "' from interface '" <> decl.interfaceName <> "'" offset)
                     end
                     let modSym = maybe.unwrap(found)
-                    satisfiesKind(entry.key modSym ifaceSym.kind)
+                    satisfiesKind(entry.key modSym model.substituteInKind(ifaceSym.kind subst))
                     hashMap.insert(subst ifaceSym.symbolId typeOf(modSym))
                 end
             end
