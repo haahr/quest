@@ -383,7 +383,7 @@ Tuples are ordered collections of 64-bit values. In Quest, tuple components can 
     (a `QReal` or a record's register pair for a `QVal`). An array of such elements, used at another type, is the
     program's error ("Compiled code cannot use an array of type ..."; `errors/run/function_arrays`). The WebAssembly
     backend's closures could serve there (wasm.md §3.1); [dual-entry-closures-plan.md](dual-entry-closures-plan.md)
-    would give the native backends the same.
+    compares six ways to lift the restriction in the native backends, and their costs.
   - **Abstract Types (Generic Layout Outside the Module):** a value of an application of a module's abstract type
     operator (`handler.T(Real)`, for `Let T = Fun(K::TYPE) Tuple f: All(k: K) K end`) is opaque outside the module,
     which cannot convert it, so it has one layout there whoever made it: the module's generic code's, its
