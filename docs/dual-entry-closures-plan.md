@@ -16,7 +16,14 @@ WebAssembly's closures don't need the restriction (wasm.md §3.1), although the
 represent pass applies it there too, so that every backend accepts the same
 programs. This document describes six ways to lift it in C, ssac, arm64 and
 the JIT, and what each one costs. §3 compares them in one table; §4 to §9
-describe them; §10 says what to measure before choosing.
+describe them; §10 gives refinements several of them share; §11 recommends
+one, and §12 says what to check and measure before starting it.
+
+Reviewed 2026-11-29 against the represent pass and the runtime. The review
+corrected which signatures differ (§2), found that no uniform entry exists
+natively (§4), that Design 2's and Design 6's checks were placed by the wrong
+rule (§5, §9), and that Design 3 reaches further than type variables (§6);
+and it added §10 and the recommendation.
 
 ## 1. An example
 
@@ -88,11 +95,28 @@ real_function_arrays.
 An indirect call casts the closure's function pointer to the call site's own
 signature (c-representation.md §6.2). A closure made where a parameter is a
 `Real`, called where it is a `QVal`, gets that argument in the wrong
-register: a float register on one side, a general one on the other. A record
-is a register pair, two words, against a `QVal`'s one. Ints, bools and
-pointers go in general registers either way, so the signatures that differ
-are those with a `Real` or a record as a parameter or result (what `sameSlots`
-compares). The rest of this document calls these *varying* signatures.
+register: a float register on one side, a general one on the other.
+
+**Passing classes.** The runtime sorts each parameter and result into a
+class (`quest_passing_class` in runtime/quest_views.c), and two signatures
+agree when their classes do, place by place:
+
+| Class | Types | How it is passed |
+|---|---|---|
+| word | `Int`, `Word`, pointers, a `QVal`, an `Ok` parameter | a general register |
+| real | `Real` | a float register |
+| bool, char | `Bool`, `Char` | a general register whose high bits aren't defined |
+| record, variant | records, variants | a register pair |
+| none | an `Ok` result | not returned at all |
+
+The cell a `var` or `out` parameter points to adds one case: a `Bool` or
+`Char` is a byte there, and a `QVal` a word. So more signatures differ than
+those with a `Real` or a record. A predicate differs from the same function
+seen with its result abstract: rejected_layout's functions return a `Bool`.
+
+**What is refused is wider than what differs.** `sameSlots` refuses every
+pair of unequal function types, without comparing classes: function_arrays
+is refused with `T = Int`, though an `Int` and a `QVal` are both words.
 
 The represent pass converts a closure that changes signature by wrapping it in
 an adapter (`qa_adapt`). A closure in shared data can't be wrapped: the
@@ -100,11 +124,26 @@ other side would see a copy, and a store into the copy would never reach the
 original. Adapters can't fix the example: wrapping each element would make a
 second array, and the client's store would never reach `run`.
 
-Two terms used below:
+Terms used below:
 
+- **A varying signature** has a parameter or result that isn't of the word
+  class.
+- **A risky signature** is one a closure of another class may arrive at: it
+  varies, or it has a parameter or result of an abstract type or a type
+  variable, which another view may see as a `Real`, a `Bool` or a record. The
+  client's `Fun(x: steps.T): steps.T` doesn't vary and is risky. Only a
+  signature all of whose parts are concrete and of the word class is safe.
+  Code that must check what it reads checks at risky signatures, since from
+  one view alone it can't tell more.
 - **The uniform signature** of a function type takes every parameter and
-  returns its result as a `QVal`. Every view of a type has the same uniform
-  signature, whether a parameter is seen as `Real`, `steps.T` or `A`.
+  returns its result as a `QVal`. Views of one type share it as far as
+  registers go. It doesn't settle what a `QVal` holds where the views
+  themselves differ: a module's bounded abstract type is held at its bound
+  outside the module and at its own view inside (c-representation.md §5.1), a
+  parameter that is itself a function has a signature of its own, and a tuple
+  may be a proxy on one side. So a uniform signature must name one view for
+  each such part (the most abstract one any side can see), and what converts
+  to and from it is an `adapt` plan's whole conversion, not only boxing.
 - **A trampoline** is a closure that converts its arguments, calls another
   closure, and converts the result back. The compiler emits one per pair of
   signatures, as it emits adapters today.
@@ -114,78 +153,95 @@ Two terms used below:
 | | 1. Dual entries | 2. Class-tagged closures | 3. Uniform storage | 4. Uniform storage, trampolines kept | 5. Descriptor boxes | 6. Proxies of shared data |
 |---|---|---|---|---|---|---|
 | **Every indirect call** | a compare and a branch | nothing | nothing | nothing | nothing | nothing |
-| **Every closure** | one more word; ABI change | one more word; ABI change | nothing | nothing | nothing | nothing |
+| **Every closure** | nothing, if the layout holds the class (§10.1); else one more word | as 1 | nothing | nothing | nothing | nothing |
 | **A store into shared data** | nothing | nothing | a trampoline allocated, varying signatures only | a larger object allocated, varying signatures only | a box allocated | a tag check; through a proxy, a trampoline allocated |
-| **A read from shared data** | nothing | a compare; a trampoline allocated on a mismatch | a check; a trampoline allocated on a mismatch | a compare; a trampoline allocated only at a third view | a runtime conversion | a tag check; through a proxy, a trampoline allocated |
-| **A call of what was read** | full speed | full speed, or through a trampoline | full speed, or through one or two trampolines | full speed, or through one trampoline | interpreted conversion on every call | full speed, or through a trampoline |
-| **Closures through type variables** | nothing | a compare where `A` becomes a function type | a trampoline in and a peel out, varying signatures only | as 3 | a box in and out | refused at the call site (or every `Array(A)` access checks) |
+| **A read from shared data** | nothing | a check, at risky signatures | a check at a native view | a check at a native view | a runtime conversion | a tag check |
+| **A call of what was read** | full speed | full speed, or through the class's uniform stub | full speed, or through the uniform signature | as 3 | interpreted conversion on every call | full speed, or through a trampoline |
+| **A mismatched read that isn't called at once** | nothing | a trampoline allocated | a trampoline allocated | a trampoline allocated only at a third view | a runtime conversion | a trampoline allocated |
+| **Closures through type variables and abstract types** | nothing | a check where the value becomes a function | a trampoline in and a peel out; tuples and lists of them stop agreeing (§6) | as 3 | a box in and out | refused at the call site (or every `Array(A)` access checks) |
 | **Identity of arrays, vars, cells** | kept | kept | kept | kept | kept | kept (`is` sees through) |
-| **Identity of elements** | kept | kept, but not across a mismatched read | lost across views | lost across views | lost | lost through a proxy |
-| **Today's adapters** | mostly go | stay | stay | stay | stay | stay, and more |
-| **Backend work** | every indirect call, in every backend and both compilers | shared-data reads and type-variable conversions | the represent pass's plans and thunks | as 3, and the stored object's layout | runtime conversion code | the represent pass's array proxies |
+| **Identity of elements** | kept | kept, but not across a mismatched read that escapes | lost across views | lost across views | lost | lost through a proxy |
+| **Today's adapters** | those that only box and unbox go | stay | stay | stay | stay | stay, and more |
+| **Backend work** | every indirect call, in every backend and both compilers; a uniform stub per class | a check plan in the represent pass; a uniform stub per class | the represent pass's plans and thunks, module boundaries, every layout over a function | as 3, and the stored object's layout | runtime conversion code | the represent pass's array proxies |
 
-Read across a row for one cost, down a column for one design. Designs 1 and 2
-spread a small cost over all closures; 3 to 6 put the whole cost on closures
-in shared data, and differ in what they do with generic code.
+Read across a row for one cost, down a column for one design. Design 1 puts a
+small cost on every call. Designs 2 to 6 put the cost on closures in shared
+data, and differ in whether the store or the read pays and in what they do
+with generic code.
 
 ## 4. Design 1: dual entries, checked at every call
 
 WebAssembly's design (wasm.md §3.1), ported:
 
 - **Each closure has a native entry, at its own signature, and a uniform
-  entry.** Native functions already keep a uniform entry: the environment,
-  then the descriptors, then the parameters at their generic layouts
-  (inlining.md §2).
-- **The closure records its native signature's class:** a small integer, or a
-  pointer to an interned signature descriptor, in `QClosure` beside the entry.
+  entry.** Native code has no uniform entry today. A function has one entry,
+  at its own types (`QReal qf_square(void *, QReal)`, c-representation.md
+  §6.2); what inlining.md §2 calls the uniform entry is that one, whose
+  generic layouts are those of the function's own type parameters. So the
+  uniform entry is new code. One stub per signature class serves, since it can
+  unbox, call the closure's own entry and box the result.
+- **The closure's class is recorded** where a caller can find it: in a word of
+  the closure, or in its layout (§10.1). The class is a pointer to static
+  data, which holds the uniform stub. It must tell views apart as well as
+  registers (§2): two record parameters at different views are of two classes.
 - **An indirect call compares** the recorded class with its static
   signature's. If they're equal, it calls the native entry as now. If not, it
-  boxes the arguments, calls the uniform entry, and unboxes the result.
-- **The represent pass** needs no adapter for a closure that changes
-  signature, and shared data of functions passes as it is: `sameSlots` treats
-  functions as agreeing.
+  converts the arguments, calls the uniform stub, and converts the result.
+- **The represent pass** needs no adapter for a closure whose signature only
+  changes class, and shared data of functions passes as it is: `sameSlots`
+  treats functions as agreeing.
 
 **Costs:**
-- **Every indirect call** gains a compare and a branch, usually predicted. The
-  compiler's own build and the MLton programs make many calls through closures
-  (hash maps' functions, iterators).
-- **Every closure** grows by a word, unless the class can share the entry's
-  word. It's an ABI change.
+- **Every indirect call** gains the loads that find the class, a compare and
+  a branch, usually predicted. The compiler's own build and the MLton programs
+  make many calls through closures (hash maps' functions, iterators).
+- **Every closure** grows by a word, unless the layout holds the class.
 - **Every backend's indirect call** changes: the JIT's and arm64's call
   sequences, the C printer's indirect calls and the ssac printer, in both
   compilers.
 
 **What it gains:** nothing is lost. Elements keep their identity, generic code
-needs nothing, and today's adapters for function conversions could mostly go,
-which might pay for the compare.
+needs nothing, and the adapters that only box and unbox could go, which might
+pay for the compare. Adapters that change a view (function subtyping, record
+views) stay.
 
 ## 5. Design 2: class-tagged closures, checked at the boundaries
 
-Design 1's closures, without its call sites. Each closure gains one word,
-pointing to static information: its uniform entry and its signature class.
-Ordinary calls don't use it. Only the places where a function value can
-arrive at another view check it:
+Design 1's closures, without its call sites. Each closure's class can be
+found, as in Design 1, and ordinary calls don't look for it. Only the places
+where a function value can arrive at another view check it:
 
 - **reads of function-typed elements, `var` components and cells** whose
-  static signature varies;
-- **conversions from a type variable to a function type** with a varying
-  signature, which are casts today.
+  static signature is risky (§2);
+- **conversions from a type variable or an abstract type to a function type**
+  with a risky signature, which are casts today: a polymorphic call's result,
+  and a parameter of a closure that generic code calls.
 
-If the class matches, the closure is used as it is. If not, it's wrapped in a
-trampoline to its uniform entry. Stores never convert.
+Whether to check is decided by risk, not by whether the reader's own
+signature varies. The client's read of `steps.steps[0]` is at
+`Fun(x: steps.T): steps.T`, all words, and what it reads takes a `Real`.
+
+If the class matches, the closure is used as it is. If not, a call made at
+once goes through the class's uniform stub (§10.2), and a value kept is
+wrapped in a trampoline to it. Stores never convert.
+
+Tuples and options keep today's proxies, which adapt an immutable closure
+component once. An array of tuples whose function components differ stays
+refused, unless reads of such components check too; that is a narrower
+restriction than today's, and can be lifted later.
 
 **Costs:**
-- **Every allocated closure** grows by 8 bytes, so allocation and collection
-  are slightly slower everywhere. The static closures need the word too. It's
-  an ABI change.
-- **Each checked read** costs a compare, and a mismatched one allocates a
-  trampoline.
-- **Each function with a varying signature** needs a uniform entry, if the
-  generic-layout entry of §4 doesn't already serve.
+- **Each checked read** costs the loads that find the class and a compare.
+  Generic code pays it where it reads a function over its own type parameters
+  from a `var` component (`lazy`'s thunk) or an array.
+- **A mismatched call** converts through the uniform stub, several times a
+  native call's cost. A mismatched value that is kept allocates a trampoline.
+- **Each closure** grows by a word only if the layout can't hold the class.
+- **Each signature class** needs a uniform stub.
 
-**What it gives up:** a closure read at a mismatched view is a trampoline, not
-the closure stored. Everything else keeps its identity, and generic code needs
-no refusal.
+**What it gives up:** a closure read at a mismatched view and kept is a
+trampoline, not the closure stored. Everything else keeps its identity, and
+generic code needs no refusal.
 
 ## 6. Design 3: uniform storage
 
@@ -195,16 +251,17 @@ form, so the module, the client and generic code share the array as it is.
 Arrays already treat records this way: each element is in its `QVal` form,
 boxed (c-representation.md §5.4).
 
-- **A closure whose native signature doesn't vary** is stored and read as it
-  is. The client's `steps.T` function in §1 is stored untouched.
+- **A closure whose native signature is the uniform one** is stored and read
+  as it is. The client's `steps.T` function in §1 is stored untouched.
 - **A store of a closure with a varying signature** wraps it in a
   native-to-uniform trampoline. The trampoline records its inner closure and
   that closure's class. A trampoline is never wrapped again.
 - **A read at the uniform view** calls the element directly.
 - **A read at a native view** (the module's `run`) checks whether the element
   is a trampoline whose inner closure has this view's class. If so, it peels
-  it and calls the original directly. If not, it wraps the element in a
-  uniform-to-native trampoline.
+  it and calls the original directly. If not, it calls the element at the
+  uniform signature, or wraps it in a uniform-to-native trampoline if the
+  value is kept.
 - **Function values at type variables are uniform too.** Generic code over
   `Array(A)`, at `A = Fun(x: Real): Real`, may return an element as a bare
   `A`. If `A`'s generic layout for a function stayed native (a cast, today),
@@ -213,24 +270,45 @@ boxed (c-representation.md §5.4).
   polymorphic call and peeled coming back, as closures passed at `Fun(A)...`
   are already adapted (c-representation.md §5.1).
 
+The rule reaches further than type variables:
+
+- **Abstract types.** With `T = Fun(x: Real): Real` wholly abstract and an
+  exported `Array(T)`, a client reads an element as a word, a uniform
+  trampoline, and passes it to a function of the module that takes a `T`,
+  which expects a native closure. So a value of an abstract type whose
+  representation is such a function must be uniform outside its module too,
+  converted at the module's boundary.
+- **Immutable slots.** Once a bare `A` at a function type is uniform, a
+  `Tuple a: A end` or a `list.T(A)` laid out by generic code no longer agrees
+  with its native layout, where it is a cast today. Those values gain proxies
+  or conversions, and arrays of them a new rejection.
+
+The form that has neither gap is the rule taken whole: **every slot holds a
+function in its uniform form**, as every slot holds a record boxed. That would
+retire the closure cases of proxies, `quest_convert` and the rejections. It
+would also charge every tuple and record of functions with varying
+signatures (an iterator's `more`, returning a `Bool`) a wrap when made and a
+check when called.
+
 **Costs:**
-- **Stores** of closures with varying signatures allocate a trampoline.
-- **Reads at a native view** cost a check, and allocate a trampoline when the
-  element isn't one to peel. A closure that keeps crossing views gains a
-  trampoline per mismatch: in the example, `run` calls the client's function
-  through a uniform-to-native trampoline that calls it.
-- **Closures with varying signatures passed bare through type variables**
-  allocate a trampoline on the way in: `vector`, `maybe`, `hashMap` values and
-  iterators of such closures. This is the one cost outside shared data itself.
-- **Nothing else:** closures, `QClosure` and indirect calls are unchanged, and
-  there's no ABI word.
+- **Stores** of closures with varying signatures allocate a trampoline, unless
+  the function is known and its trampoline static (§10.3).
+- **Reads at a native view** cost a check.
+- **Closures with varying signatures passed bare through type variables or
+  abstract types** allocate a trampoline on the way in: `vector`, `maybe`,
+  `hashMap` values and iterators of such closures.
+- **Layouts over such closures** convert where they are casts today, or every
+  slot of a function pays, as above.
+- **Nothing else:** closures, `QClosure` and indirect calls are unchanged.
 
 **What it gives up:** elements read at another view are trampolines, and a
 closure passed bare through generic code comes back as itself only when it was
 peeled. Arrays, `var` components and cells keep their identity.
 
-**Open:** how a trampoline is recognized for peeling (a layout tag on its
-allocation, or a marker beside its entry).
+**Open:** how a trampoline is recognized for peeling. A low bit set in the
+element's word, as proxies have (`QUEST_PROXY_TAG`), needs no load, but then
+every read of a risky function slot tests and clears it, the uniform view's
+included.
 
 ## 7. Design 4: uniform storage, with each view's trampoline kept
 
@@ -242,13 +320,15 @@ offset beside it, with its class.
 - **A read at the uniform view** calls the element directly.
 - **A read at the storer's view** compares the class and takes the native
   closure from its offset: no allocation, no chain to follow.
-- **A read at a third view** allocates a trampoline, as in Design 3.
+- **A read at a third view** calls at the uniform signature, or allocates a
+  trampoline if the value is kept.
 
 **Costs, against Design 3:**
-- **Each store** allocates a larger object.
+- **Each store** allocates a larger object. A known function's pair is static
+  (§10.3).
 - **Each read at the storer's view** is a compare and a load, with no
   trampoline.
-- **Type variables** cost as in Design 3.
+- **Type variables, abstract types and layouts** cost as in Design 3.
 
 **What it gives up:** the same identity as Design 3. Its gain is only in
 reads: worth it if elements are read far more often than stored.
@@ -295,13 +375,14 @@ refused today:
 
 **Costs:**
 - **Reads and writes of arrays that may be proxies check the tag,** as reads
-  of tuples that may be proxies do: arrays of functions with varying
-  signatures. That includes the module's own side (`Array(Fun(Real): Real)`),
+  of tuples that may be proxies do: arrays of functions with risky signatures
+  (§2). The proxy in the example is the client's array, whose element type
+  doesn't vary. The module's own side (`Array(Fun(Real): Real)`) checks too,
   since a client can hand it a proxy of an array the client made. Arrays of
   other types never are proxies.
-- **Each read through a proxy** allocates an adapter. A tuple proxy caches its
-  immutable components, but array elements change, so a cache would need
-  clearing on every store.
+- **Each read through a proxy** allocates an adapter, unless the element is
+  called at once (§10.2). A tuple proxy caches its immutable components, but
+  array elements change, so a cache would need clearing on every store.
 - **Generic code:** a client may pass `steps.steps` to a function over
   `Array(A)` (a sort, a map, `collections/vector`) instantiated at
   `A = Fun(x: steps.T): steps.T`, and that code must read converted elements.
@@ -317,35 +398,129 @@ refused today:
 **What it gives up:** elements read through a proxy are adapters, and with
 the refusal, arrays of such functions can't go to generic code.
 
-## 10. Choosing
+## 10. Refinements several designs share
 
-What decides it is how often each cost would be paid, which these counts
-show, on the compiler's own build and the MLton programs:
+### 10.1. The class in the layout, not the closure
 
-- **Indirect calls** (Design 1's cost): their number, and the time a compare
-  and a branch on each adds.
-- **Closures allocated** (Design 2's): their number and bytes.
+A heap object's header word, before the object, holds its layout's address
+in its low 48 bits (collector.md §3.2), and each capturing function has a
+closure layout of its own (`quest_layout_closure_qf_<name>`). A field of
+`QLayout` can hold the class, so that no closure grows. Finding it costs a
+load, a mask and a load. Three kinds of closure have no such layout:
+
+- **Static closures** have no header. One word of static data before each
+  serves as one.
+- **Stack-allocated closures** have none either. A check can reach one (a
+  closure passed bare to generic code and handed back), so each needs the word
+  beside it on the stack, or isn't stack-allocated where it is passed at a
+  type variable.
+- **Adapters** share one layout whatever their signature
+  (`quest_layout_adapt_closure`), so theirs must record the class in a word of
+  the adapter, with a layout flag saying so.
+
+Designs 1 and 2 use this. It changes `QLayout`, so it is an ABI change, though
+not to closures.
+
+### 10.2. A read called at once allocates nothing
+
+Most reads of a function from shared data call it: `steps[i](y)`. Such a
+read needs no trampoline on a mismatch. The call site checks and either calls
+natively or converts its arguments and calls through the uniform signature,
+which is Design 1's call sequence at these sites only. A trampoline is
+allocated only when a mismatched value is kept. This serves Designs 2, 3, 4
+and 6.
+
+### 10.3. Known functions' trampolines are static
+
+`array of square addOne end` stores two known functions that capture nothing.
+Their trampolines, or Design 4's pairs, can be static data, as their closures
+are, so such a store allocates nothing in Designs 3 and 4.
+
+### 10.4. Fewer classes
+
+A `Bool` or `Char` passed in a closure's signature as a whole word, zero
+extended, would be of the word class, and so would an `Ok` result returned as
+`Q_OK_VAL`. arm64 and the JIT choose their own convention; the C printers
+would declare such parameters as words. That leaves reals, records and
+variants as the varying classes, and takes predicates out of every design's
+costs. It also removes adapters made today for those cases. It is a change to
+every indirect call's signature, to be measured apart.
+
+### 10.5. Functions that already agree
+
+Whatever is chosen, `sameSlots` can first let two function types agree where
+their classes do, place by place, as `quest_fun_signature_equivalent` judges
+at run time. function_arrays (`T = Int`) then passes with no mechanism at
+all. The client's later reads are still at a risky signature, so this step
+stays sound once a design's checks arrive.
+
+## 11. Recommendation
+
+Assume that stores into arrays of closures are rare, and that most array
+stores and most closure calls must cost nothing more. Then:
+
+- **Design 1 is out:** it charges every indirect call.
+- **Design 5 is dominated:** it pays on every call of what it converts.
+- **Design 6** charges the tag check to both sides and still refuses generic
+  code.
+- **Designs 3 and 4** charge the store, which the assumption allows, but they
+  also wrap closures passed through type variables and abstract types, and
+  disturb layouts that are casts today (§6).
+- **Design 2, with the class in the layout (§10.1) and reads called at once
+  (§10.2),** charges nothing to stores, to making a closure, or to ordinary
+  calls. It charges a check to reads of function-typed array elements, `var`
+  components and cells at risky signatures, and to a type variable's or
+  abstract type's value becoming such a function. Elements keep their
+  identity. In the represent pass it is one new plan, a class check, where a
+  cast or a plain slot read is today.
+
+**Design 2 is recommended,** in this order:
+
+1. `sameSlots` agrees for functions whose classes agree (§10.5).
+2. The class in the layout, and a uniform stub per class.
+3. The check plan, at slot reads and at conversions from type variables and
+   abstract types, with the call made at once where the value is called.
+4. The refusal lifted, for WebAssembly as well.
+
+Fewer classes (§10.4) is separate, and worth measuring first if predicates
+turn out to be most of what is checked.
+
+**If the layout can't hold the class** (§12), Design 4 is the fallback, with
+static pairs (§10.3), the tag bit of §6, and reads called at once. It then
+needs the module-boundary conversions and the layout changes of §6 settled
+first.
+
+## 12. Before starting
+
+Check:
+
+- **That `QLayout` can hold the class** for every closure a check can reach:
+  static closures, stack-allocated ones, adapters and the runtime's own
+  (§10.1).
+- **Bounded abstract types:** a test with `T <: Record ... end` and an array
+  of functions over `T`, in WebAssembly today and in the design chosen, to
+  show whether a class must tell views apart (§2). wasm.md §3.1's claim that
+  a function may sit in any array hasn't been tested against it.
+
+Measure, on the compiler's own build and the MLton programs:
+
+- **Reads that would be checked:** function-typed array elements, `var`
+  components and cells at risky signatures, and how many are in generic
+  library code.
+- **How many risky signatures vary only by a `Bool`, `Char` or `Ok` result**
+  (what §10.4 would remove).
 - **Closures with varying signatures passed bare through type variables**
-  (Designs 3 to 5's cost outside shared data): the compiler's grammar actions
-  and pass tables may be closures in vectors.
-- **Stores and reads of function-typed elements, `var` components and cells
-  with varying signatures** (Designs 3 to 6's): few, if any, outside the error
-  tests.
-- **Adapters made for function conversions today** (what Design 1 would
-  remove).
+  (what Designs 3 and 4 would wrap): the compiler's grammar actions and pass
+  tables may be closures in vectors.
+- **Indirect calls** (Design 1's cost), and **adapters made for function
+  conversions today** (what Design 1 and §10.4 would remove), for the record.
 
-If closures with varying signatures rarely pass through type variables,
-Design 3 costs nothing anywhere else, and needs no ABI change and no refusal.
-Design 4 is its refinement if reads dominate. Design 6 is the choice if
-generic code makes Design 3 too costly and the refusal is acceptable. Design 1
-is the choice if the compare on every call measures as noise. Designs 2 and 5
-are dominated: 2 pays on every allocation for what 3 pays only in shared data,
-and 5 pays on every call of what it converts.
-
-## 11. Done when
+## 13. Done when
 
 The function error tests above and the example in §1 run in every mode, with
-the chosen design (Design 6's with its generic-code refusal tested), and the
-benchmarks show its cost. The represent pass's refusal is lifted for
-WebAssembly at the same time, so that every backend accepts the same
-programs.
+the chosen design, and the benchmarks show its cost. A test covers a
+mismatched read that is kept, and one a closure that crosses through a type
+variable. The represent pass's refusal is lifted for WebAssembly at the same
+time, so that every backend accepts the same programs. What stays refused
+(arrays of tuples whose function components differ, under Design 2) has an
+error test and a line in tasklist.md.
