@@ -25,7 +25,12 @@ natively (§4), that Design 2's and Design 6's checks were placed by the wrong
 rule (§5, §9), and that Design 3 reaches further than type variables (§6);
 and it added §10 and the recommendation. §12's two checks were then made
 (2026-11-29): the class fits in the layout, as a number, and bounded abstract
-types need nothing.
+types need nothing. A second pass (2026-11-29) clarified per-signature stubs
+for sentinel-class closures and `CLASS_DYNAMIC` for runtime adapters (§10.1),
+`var`/`out` byte cells and aggregates of functions under Design 2 (§5), why
+per-array class tags fail under generic `Array(A)` stores (§5), `Real`-in-GPR
+for indirect calls (§10.4), and putting §10.4 ahead of Design 2's check sites
+(§11).
 
 ## 1. An example
 
@@ -231,9 +236,25 @@ once goes through the class's uniform stub (§10.2), and a value kept is
 wrapped in a trampoline to it. Stores never convert.
 
 Tuples and options keep today's proxies, which adapt an immutable closure
-component once. An array of tuples whose function components differ stays
-refused, unless reads of such components check too; that is a narrower
-restriction than today's, and can be lifted later.
+component once. An array of tuples or options whose function components differ
+(including `Array(maybe.T(F))`, or a `hashMap` whose entries store options or
+tuples over `F`) stays refused, unless reads of risky function fields and
+payloads check too; that is a narrower restriction than today's, and can be
+lifted later.
+
+Two edge cases for Design 2's uniform stubs and checks:
+
+- **`var` and `out` `Bool`/`Char` parameters.** A `uint8_t *` vs `QVal *`
+  mismatch needs copy-in/copy-out in the uniform stub. If the callee raises an
+  exception after mutating the parameter, or aliases the cell through a
+  callback, naive copy-in/copy-out loses the write or breaks aliasing, so the
+  stub needs exception writeback or an explicit restriction on such cells.
+- **Why not a per-array class tag.** Because stores into closure arrays are
+  rare, tagging `QArray` itself with a homogeneous `elem_class` (updated on
+  store, checked once and hoisted out of loops like `for i = ... do
+  steps[i](y)`) is tempting. It fails when generic `Array(A)` code stores into
+  the array without knowing `A` is a function, unless every generic array store
+  invalidates the tag, which would tax every array store.
 
 **Costs:**
 - **Each checked read** costs the loads that find the class and a compare.
@@ -421,7 +442,7 @@ grows. Checked 2026-11-29 for each kind of closure:
 | the runtime's 22 operator closures (`qv_sym_plus_closure` and the rest, quest_runtime.c) | the same, by a macro |
 | stack-allocated | nothing: no check can reach one. The escape pass keeps a closure on the stack only if its pointer is loaded from, stored into, or passed to its own code (ssa/passes/escape) |
 | an adapt plan's (`QAdaptClosure`) | a layout for each class, of the one shape, in place of the shared `quest_layout_adapt_closure`; the bootstrap's static ones as static closures |
-| the runtime's adapters (`QFunAdapterClosure`) | made at run time from descriptors, so the runtime computes the class from the `to` descriptor (it has `quest_passing_class`) and stores it in a word added to the adapter, which a layout flag says to read |
+| the runtime's adapters (`QFunAdapterClosure`) | made at run time from descriptors, so the runtime computes the class from the `to` descriptor (it has `quest_passing_class`) and stores it in a word added to the adapter; its shared layout holds a `CLASS_DYNAMIC` sentinel so the inline fast path stays one compare with no flag test, and only the slow path reads the adapter's class word |
 
 **The class is a number, not an address.** The object writers have no
 coalesced symbols, and the JIT's units arrive at run time, so two units can't
@@ -430,12 +451,15 @@ needs none: four bits for each parameter's and the result's class (the cell
 classes of `var` and `out` parameters among them) and the count, which is
 exact for up to fourteen parameters. A signature it can't hold exactly, a
 longer one or one with a function-typed part of a varying signature, gets the
-one class that matches nothing, so that every such call takes the uniform
-path. A hash of its full form, with a bit saying so, can't serve alone: two
-signatures whose hashes collide would compare equal, and the call would take
-the native entry at the wrong signature. A hashed class is usable only if an
-equal hash is followed by a comparison of the full forms, which the class
-would then have to point to.
+one sentinel class that matches nothing, so that every such call takes the
+uniform path. Closures with that sentinel class cannot share one uniform stub:
+each gets a per-signature uniform stub stored in its `QLayout.uniform_stub`,
+and a caller taking that path must convert any function-typed (or
+tuple-with-function) arguments to uniform form before calling the stub. A hash
+of its full form, with a bit saying so, can't serve alone: two signatures whose
+hashes collide would compare equal, and the call would take the native entry at
+the wrong signature. A hashed class is usable only if an equal hash is followed
+by a comparison of the full forms, which the class would then have to point to.
 
 **The check** is then a load of the header, a mask, a load of the class and
 a compare with a constant: two loads that depend on the element's, where a
@@ -461,15 +485,27 @@ and 6.
 Their trampolines, or Design 4's pairs, can be static data, as their closures
 are, so such a store allocates nothing in Designs 3 and 4.
 
-### 10.4. Fewer classes
+### 10.4. Fewer classes (and `Real` in GPRs for indirect calls)
 
 A `Bool` or `Char` passed in a closure's signature as a whole word, zero
 extended, would be of the word class, and so would an `Ok` result returned as
 `Q_OK_VAL`. arm64 and the JIT choose their own convention; the C printers
 would declare such parameters as words. That leaves reals, records and
-variants as the varying classes, and takes predicates out of every design's
-costs. It also removes adapters made today for those cases. It is a change to
-every indirect call's signature, to be measured apart.
+variants as the varying classes, and takes predicates (`Bool`) and procedures
+(`Ok`) — a large share of closures stored in maps, vectors and tables — out of
+every design's costs. It also removes adapters made today for those cases.
+
+Going one step further: passing `Real` bits in general registers (`fmov` on
+arm64, `uint64_t` in C) **for indirect calls only** (direct calls keep float
+registers and full native ABI) eliminates `Real` as a varying class as well,
+with zero allocation and zero branches. Only `Record`, `Variant`, and
+`var`/`out` `Bool`/`Char` cells would remain non-word classes, and §1's
+`Steps`, `function_arrays`, `real_function_arrays` and `rejected_layout` would
+all work with no checks or trampolines at all. The cost is a ~1-cycle `fmov`
+per `Real` argument or result on indirect calls (records and variants are not
+boxed on indirect calls, since that would allocate). Both changes are to be
+measured on the MLton benchmarks before deciding whether to include
+`Real`-in-GPR.
 
 ### 10.5. Functions that already agree
 
@@ -499,17 +535,22 @@ stores and most closure calls must cost nothing more. Then:
   identity. In the represent pass it is one new plan, a class check, where a
   cast or a plain slot read is today.
 
-**Design 2 is recommended,** in this order:
+**Design 2 is recommended,** paired with §10.4 upfront, in this order:
 
-1. `sameSlots` agrees for functions whose classes agree (§10.5).
-2. The class in the layout (§10.1's table, kind by kind), and a uniform stub
-   per class.
-3. The check plan, at slot reads and at conversions from type variables and
-   abstract types, with the call made at once where the value is called.
-4. The refusal lifted, for WebAssembly as well.
-
-Fewer classes (§10.4) is separate, and worth measuring first if predicates
-turn out to be most of what is checked.
+1. `sameSlots` agrees for functions whose classes agree (§10.5), together with
+   fewer classes (§10.4: word-width `Bool`/`Char`/`Ok` on indirect calls, and
+   measuring `Real`-in-GPR on the MLton benchmarks to decide whether to include
+   it). Doing §10.4 first removes predicates and `Ok` callbacks from risky
+   signatures before any check sites are added.
+2. §12.2 measurements on the risky reads that remain once `Bool`/`Char`/`Ok`
+   (and optionally `Real`) are word-class.
+3. The class in the layout (§10.1's table, using `CLASS_DYNAMIC` for
+   `QFunAdapterClosure`), with a uniform stub per exact class and a
+   per-signature uniform stub for sentinel-class closures.
+4. The check plan, at slot reads and at conversions from type variables and
+   abstract types, with the call made at once where the value is called
+   (§10.2).
+5. The refusal lifted, for WebAssembly as well.
 
 The layout can hold the class (§12.1). Design 4 was the fallback had it not:
 with static pairs (§10.3), the tag bit of §6, and reads called at once, and
@@ -551,7 +592,8 @@ On the compiler's own build and the MLton programs:
   result becoming a risky function type (`vector.get` or `maybe.unwrap` of
   closures over abstract types), at each call site.
 - **How many risky signatures vary only by a `Bool`, `Char` or `Ok` result**
-  (what §10.4 would remove).
+  (what §10.4 removes), and the benchmark cost of passing `Real` bits in GPRs
+  on indirect calls (§10.4).
 - **Closures with varying signatures passed bare through type variables**
   (what Designs 3 and 4 would wrap): the compiler's grammar actions and pass
   tables may be closures in vectors.
