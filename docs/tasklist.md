@@ -169,6 +169,33 @@ measured slower (wasm.md §9.2).
 **Done when.** Each one's time is accounted for, and what would fix it is a task or a note in
 optimization-experiments.md.
 
+## Small hot loops kept from crossing a 4 KB page (arm64)
+
+**Problem.** A small loop that crosses a 4 KB page runs at about 1.8 times the cycles: string-concat's loop, 32
+bytes after hoisting, takes 1.11 G cycles instead of 0.62 G when `nop`s before `main` move it across `0x24000`
+(benchmarks.md §50.2, §51). Hoisting moved this build's loop clear of the boundary, but any change to preceding code
+can put a loop back across one. A loop of S bytes that starts on a multiple of a power of two at least S never
+crosses that power of two, nor a page.
+
+**Where to start.**
+- **Which loops:** innermost loops (`machine.loopDepths`) whose blocks are contiguous in the layout and whose hot part
+  is at most 64 bytes (perhaps 128), cold blocks left out. In `chains`, `questlang/codegen/arm64/codegen.mod.quest`,
+  mark each one's first laid-out block with the next power of two at least its size, at most 64.
+- **Assembly:** before a marked block, `asm.mod.quest` emits `.p2align 5, , MAX` (or 6), MAX limiting the `nop`s
+  (say 12 bytes), so the assembler pads only when the loop would cross. A function with a marked loop starts on that
+  alignment; the others keep 16 (`functionStart`, §20).
+- **The JIT:** `encode.mod.quest` does the same, placing such functions on the same alignment and inserting the
+  same `nop`s; it knows exact offsets, so it can pad only when the loop would cross.
+- **The `nop`s' cost:** they run once per entry when a rotated loop's guard falls into the loop. The cap bounds that;
+  better, where the block before the loop ends in an unconditional branch or a return, the padding goes there.
+
+**Done when.**
+- The padding sweep on string-concat (0 to 128 bytes, and the pads near 4 KB, §51), also built without the hoisting,
+  shows flat cycles.
+- All 46 programs are counted (instructions, cycles, code size), fib and tak watched for §20's layout swings.
+- The arm64 goldens are updated and the JIT tests pass.
+- It is kept if it removes the penalty with no losses elsewhere, or recorded in optimization-experiments.md if not.
+
 ## Function-type adapters as IR functions
 
 **Problem.** A function-type descriptor's thunk, adapter, and invoker are still built twice, by the C backend
