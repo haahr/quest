@@ -39,13 +39,6 @@ export
     Let Type = model.Type
     Let Scope = symbols.Scope
 
-    Let Hooks = Tuple
-        var loadInterface: All(name: String e: env.T) symbols.Scope
-        var loadModule: All(name: String expectedInterface: String e: env.T) typedAst.Binding
-        var elaborateBinding: All(b: ast.Decl e: env.T loopDepth: Int) maybe.T(typedAst.Binding)
-        var keepMembers: All(name: String members: Array(typedAst.Binding) scope: symbols.Scope) Ok
-    end
-
     let hooks: Hooks = tuple
         let var loadInterface = fun(name: String e: env.T): symbols.Scope
             diagnostics.internal("no unit loader is installed" 0)
@@ -673,7 +666,10 @@ export
         end
 
     (* 3. A module's conformance to its interface *)
-    let checkConformance(decl: ast.ModuleDecl offset: Int targetInterface: Scope internalScope: Scope e: env.T): Ok =
+    let checkConformance(
+            decl: ast.ModuleDecl offset: Int targetInterface: Scope internalScope: Scope
+            bindings: vector.T(typedAst.Binding) e: env.T
+            ): Ok =
         begin
             let lookup = env.symbolLookup
             (* The interface's abstract types, as the module defines them: the
@@ -717,34 +713,31 @@ export
                     hashMap.insert(subst ifaceSym.symbolId typeOf(modSym))
                 end
             end
-            (* A manifest type need not be repeated (Typeful Programming
-             * section 7.2), but one the module repeats must be the very type *)
-            for i = 0 upto {extent types - 1} do
-                let entry = types[i]
-                let ifaceSym = entry.value
-                let found = lookupLocal(internalScope.types entry.key)
-                if maybe.isSome(ifaceSym.definition) andif maybe.isSome(found) then
-                    let modSym = maybe.unwrap(found)
-                    let expected = model.substitute(maybe.unwrap(ifaceSym.definition) subst)
-                    if not(subtyping.isTypeEqual(typeOf(modSym) expected lookup)) then
-                        diagnostics.fail(:Ok "Module '" <> decl.name <> "' defines manifest type '" <> entry.key
-                            <> "' incompatibly with interface '" <> decl.interfaceName <> "'" offset)
+            (* The interface's manifest types and kinds are the module's
+             * (Typeful Programming section 7.2, moduleView), which therefore
+             * does not define them again *)
+            let repeated(name: String what: String at: Int): Ok =
+                diagnostics.fail(:Ok "Module '" <> decl.name <> "' defines " <> what <> " '" <> name
+                    <> "', which its interface '" <> decl.interfaceName
+                    <> "' defines; a module does not repeat its interface's manifest definitions" at)
+            let checkType(name: String at: Int): Ok =
+                begin
+                    let iface = lookupLocal(targetInterface.types name)
+                    if maybe.isSome(iface) andif maybe.isSome(maybe.unwrap(iface).definition) then
+                        repeated(name "type" at)
                     end
-                    satisfiesKind(entry.key modSym model.substituteInKind(ifaceSym.kind subst))
                 end
-            end
-            let kindEntries = pairs(targetInterface.kinds)
-            for i = 0 upto {extent kindEntries - 1} do
-                let entry = kindEntries[i]
-                let found = symbols.lookupKindLocal(internalScope entry.key)
-                if maybe.isSome(found) then
-                    let mine = maybe.unwrap(found).kind
-                    let expected = model.substituteInKind(entry.value.kind subst)
-                    if not(subtyping.isSubkind(mine expected lookup)
-                            andif subtyping.isSubkind(expected mine lookup)) then
-                        diagnostics.fail(:Ok "Module '" <> decl.name <> "' defines manifest kind '" <> entry.key
-                            <> "' incompatibly with interface '" <> decl.interfaceName <> "'" offset)
-                    end
+            for i = 0 upto {vector.length(bindings) - 1} do
+                let b = vector.get(bindings i)
+                case b.form
+                    when bindLetType with x then checkType(x.value.name x.value.offset)
+                    when bindLetTypeGroup with x then
+                        for j = 0 upto {extent x.members - 1} do checkType(x.members[j].name x.members[j].offset) end
+                    when bindDefKind with x then
+                        if maybe.isSome(symbols.lookupKindLocal(targetInterface x.name)) then
+                            repeated(x.name "kind" b.offset)
+                        end
+                    else ok
                 end
             end
             let values = pairs(targetInterface.values)
@@ -792,9 +785,10 @@ export
      *    hooks.elaborateBinding (the type checker's, which typecheck
      *    registers, since this module is below the checker).
      * 3. The module must conform to its interface (checkConformance). It must
-     *    define every type the interface names: a type the interface defines
-     *    (T = ...) the same way, and a type the interface leaves abstract with
-     *    a kind that fits its bound. It must define every value, with a type
+     *    define every type the interface leaves abstract, with a kind that
+     *    fits its bound, and none that the interface defines (Def T = ...),
+     *    which the module has from its view of the interface (moduleView).
+     *    It must define every value, with a type
      *    that is a subtype of the interface's, in which the interface's
      *    abstract types are replaced by the module's definitions, since inside
      *    the module they are known.
@@ -967,7 +961,7 @@ export
                         (* A member that failed was reported: the module fails
                          * without another error *)
                         if state.failed then diagnostics.raiseError(:Ok diagnostics.silentError) end
-                        checkConformance(decl offset targetInterface internalScope e)
+                        checkConformance(decl offset targetInterface internalScope typedBindings e)
                     end)
             else with r then
                 e.ownInterface := savedOwn

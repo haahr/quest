@@ -28,11 +28,6 @@ import
     questlang/ssa/runtimeFunctions : questlang/ssa/RuntimeFunctions
     questlang/types/model : questlang/types/Model
 export
-    Let Type = model.Type
-    Let Variable = ir.Variable
-    Let Atom = ir.Atom
-    Let Function = ssa.Function
-
     let unsupported: Exception(String) = exception unsupported: String end
 
     let eq(a: String b: String): Bool = stringOp.equal(a b)
@@ -50,97 +45,6 @@ export
     (* =========================================================================
      * The unit's builder and each function's
      * ====================================================================== *)
-
-    Def RootEntry = Tuple symbol: String words: Int end
-    Def UnitBuilder = Tuple
-        (* The IR unit being built, and the SSA unit it is built into *)
-        unit: ir.Unit
-        built: ssa.Unit
-        (* The unit's global variables, by id (walk.globalVariables): those its
-         * top-level bodies bind that functions or other bodies name, which
-         * live in static data rather than in values or slots *)
-        globals: maps.IntSet
-        (* The symbols of the unit's global variables and functions, by id,
-         * each made the first time it is asked for (globalSymbol, codeName),
-         * and every symbol so far made, so that a fresh one is unique *)
-        globalSymbols: maps.IntMap(String)
-        codeNames: maps.IntMap(String)
-        usedNames: maps.StringSet
-        (* The closure each lifted function is made by, by function id, and
-         * the closures variables are bound to, by variable id *)
-        closuresOf: maps.IntMap(ir.OpMakeClosure)
-        closureVars: maps.IntMap(ir.OpMakeClosure)
-        (* String literals' symbols, by text, and how many there are, which
-         * numbers the next *)
-        strings: maps.StringMap(String)
-        var stringCount: Int
-        stringObjects: maps.StringMap(String)
-        optionTables: maps.StringMap(String)
-        (* Names records and their offset tables as the unit's static data
-         * does *)
-        naming: staticdata.RecordNaming
-        layouts: objectLayout.Table
-        roots: vector.T(RootEntry)
-    end
-
-    (* The blocks of a loop: its head, where continue jumps, and the block
-     * after it, where break jumps *)
-    Def LoopTargets = Tuple head: Int after: Int end
-    (* A capture of a variable a let rec binds, stored once the let rec's body
-     * has run: the environment, the capture's offset in it, and the atom *)
-    Def DeferredCapture = Tuple env: Int offset: Int a: Atom end
-    (* A let rec being built: the variables it binds, by id, and the
-     * captures of them made so far. A closure of a let rec captures
-     * variables that the let rec has not bound yet (its own, or a sibling's,
-     * or an enclosing let rec's), so the closure's words for them are stored
-     * after the body of the let rec that binds them. *)
-    Def Deferred = Tuple vars: maps.IntSet captures: vector.T(DeferredCapture) end
-
-    (* How a variable of the function being built is held: as SSA values (an
-     * immutable variable), in a stack slot (a mutable one), at the location a
-     * var or out parameter points to, in a handler's copy of the exception
-     * state (the handler's variable), or in the unit's static data (a global,
-     * which no function's table holds) *)
-    Def Binding = Option
-        bindValues with values: Array(Int) end
-        bindSlot with slot: Int end
-        bindPointer with address: Int end
-        bindHandler with state: Int end
-        bindGlobal
-    end
-    Def Fn = Tuple
-        u: UnitBuilder
-        f: Function
-        (* The block instructions are emitted into *)
-        var cur: Int
-        (* The calls emitted so far that may collect, and the objects whose
-         * initializing stores are being emitted, outermost first, each with
-         * the calls emitted before its allocation ended (beginInit) *)
-        var calls: Int
-        initObjects: vector.T(Int)
-        initMarks: vector.T(Int)
-        (* How each variable is held, by variable id *)
-        bindings: maps.IntMap(Binding)
-        (* Each join point's block, by its label, and how many parts (block
-         * parameters) each of the join's parameters takes. A join point is
-         * the IR's sJoin: a labelled continuation that a jump in its body
-         * enters with arguments, like a local function called only in tail
-         * position. *)
-        joins: maps.StringMap(Int)
-        joinParts: maps.StringMap(Array(Int))
-        (* The blocks of each loop, by its label *)
-        loops: maps.StringMap(LoopTargets)
-        (* The function's IR closure (its environment's layout), if it is a
-         * lifted function's *)
-        closure: maybe.T(ir.OpMakeClosure)
-        (* The let recs being built, innermost last: a let rec's body may hold
-         * another, whose closures may capture the outer one's variables too *)
-        deferred: vector.T(Deferred)
-        (* The handler records of the trys entered, innermost last, and for
-         * each loop and join point the number entered where it is defined *)
-        handlers: vector.T(Int)
-        labelDepth: maps.StringMap(Int)
-    end
 
     let freshName(u: UnitBuilder base: String): String =
         begin

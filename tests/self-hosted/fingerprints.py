@@ -37,7 +37,6 @@ end
 
 BASE_MOD = """module base : fp/Base
 export
-    Let Pair = Tuple a: Int b: Int end
     let origin = tuple let a = 0 let b = 0 end
 end
 """
@@ -58,7 +57,6 @@ import
     fp/base : fp/Base
 export
     Let T = base.Pair
-    Let Size = Int
     let make(p: base.Pair): T = p
     let width(s: T): Size = s.a
 end
@@ -130,7 +128,7 @@ end
 """
 
 SHAPE_INT_RETYPED = SHAPE_INT.replace("Def Size = Int", "Def Size = Bool")
-SHAPE_MOD_RETYPED = SHAPE_MOD.replace("Let Size = Int", "Let Size = Bool").replace("= s.a", "= s.a > 0")
+SHAPE_MOD_RETYPED = SHAPE_MOD.replace("= s.a", "= s.a > 0")
 BASE_INT_WIDENED = BASE_INT.replace("b: Int end", "b: Int c: Int end")
 BASE_MOD_WIDENED = BASE_MOD.replace("let b = 0 end", "let b = 0 let c = 0 end").replace("b: Int end", "b: Int c: Int end")
 

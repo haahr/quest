@@ -25,26 +25,6 @@ export
      * 1. Values
      * ====================================================================== *)
 
-    (* An object's members are two arrays in insertion order, names and
-     * values, the first count of them in use. Past smallSize members, index
-     * finds a name's position; below it, a scan does, which for the small
-     * objects most documents are made of (a .qi file's type nodes have one
-     * or two) is quicker than hashing and needs no table *)
-    Let Rec Value = Option
-        jNull
-        jBool with b: Bool end
-        jNumber with text: String isInteger: Bool end
-        jString with s: String end
-        jArray with items: vector.T(Value) end
-        jObject with o: Object end
-    end
-    and Object = Tuple
-        var names: Array(String)
-        var values: Array(Value)
-        var count: Int
-        var index: hashMap.T(String Int)
-    end
-
     let smallSize: Int = 8
 
     (* Where every object starts, never written: an object's arrays are
@@ -56,7 +36,6 @@ export
     let noValues = array of :Value end
     let noIndex = hashMap.new(:String :Int stringOp.equal hash.string)
 
-    Let Failure = Tuple message: String offset: Int end
     let error: Exception(Failure) = exception error: Failure end
 
     let failAt(A::TYPE)(message: String offset: Int): A =
@@ -200,7 +179,6 @@ export
      * 2. Parsing
      * ====================================================================== *)
 
-    Let ParseOptions = Record unique: Bool utf8: Bool end
     let parsing: ParseOptions = record unique = false utf8 = false end
     let parsingDynamic: ParseOptions = record unique = true utf8 = false end
     let parsingUtf8: ParseOptions = record unique = false utf8 = true end
@@ -517,7 +495,6 @@ export
      * 3. Printing
      * ====================================================================== *)
 
-    Let PrintOptions = Record indent: Int utf8: Bool end
     let compact: PrintOptions = record indent = 0 utf8 = false end
     let compactUtf8: PrintOptions = record indent = 0 utf8 = true end
     let indented(n: Int): PrintOptions = record indent = n utf8 = false end

@@ -160,7 +160,6 @@ class Phase6ModulesInterfacesTest(unittest.TestCase):
         end;
 
         module math : Math export
-            Let Number = Int
             let zero = 0
         end;
         """

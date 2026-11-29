@@ -21,14 +21,14 @@ Quest implements a first-order module system as described by Luca Cardelli in *T
     preventing clients from depending on its internal representation.
   - A manifest type declared in an interface (`Def T = Int` or `Let T = Int`) is transparent, and its definition is
     known to all clients.
-  - **Manifest definitions belong to the interface** (*Typeful Programming* §7.2). A module need not repeat its
+  - **Manifest definitions belong to the interface** (*Typeful Programming* §7.2). A module does not repeat its
     interface's manifest types (`Def Foo = ...`) or kinds (`DEF K = ...`). Inside `module m : I` they are visible by
     name and as `I_Foo`. A definition that mentions one of the interface's abstract types has the module's
     definition of that type in its place, and is visible once the module defines it. For `T::TYPE` and `Def Pair =
     Tuple a: T b: T end`, after the module's `Let T = Int`, `Pair` is `Tuple a: Int b: Int end` in the module and
-    `Tuple a: m.T b: m.T end` outside it. A module may still repeat a manifest definition, but it must be equal to
-    the interface's, with the module's types for the abstract ones. Outside the module, a client names the
-    interface's kinds as `I_K`; the module exports no kinds.
+    `Tuple a: m.T b: m.T end` outside it. A module does not define its interface's manifest types or kinds again:
+    one that does is an error ("Module 'm' defines type 'Foo', which its interface 'I' defines"). Outside the
+    module, a client names the interface's kinds as `I_K`; the module exports no kinds.
 - **Exported `var`s:** An interface may declare a value `var` (`var count: Int`). The module must then bind it with
   `let var`, at the interface's type itself rather than a subtype, since code outside both reads and writes it
   (`c.count := 5`, `bump(@c.count)`). It is one location, a `var` field of the module's record, which every importer's

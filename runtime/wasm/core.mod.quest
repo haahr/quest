@@ -24,19 +24,6 @@ import
 export
     Let Any = external "eqref"
 
-    Def Rec Desc = Tuple
-        kind: Int
-        name: String
-        parts: Array(Desc)
-        labels: Array(String)
-        positions: Array(Int)
-        texts: Array(String)
-        (* each part's flags: 1 var, 2 out, 4 a function's result, 8 a
-         * quantifier's bound, 16 an abstract type's representation a
-         * document recorded, 32 an auto type's bound *)
-        flags: Array(Int)
-    end
-
     let kindNone = 0
     let kindInt = 1
     let kindReal = 2
@@ -280,7 +267,6 @@ export
                 result
             end
         end
-
 
     (* The registry of abstract types' representations, by global name
      * (quest_register_abstract_type; see "Abstract types" below); the first
@@ -797,7 +783,6 @@ export
      * layout, which it was made with *)
     let viewDict(payload: Any view: Desc): Any = recordDict(storedType(view) anyDesc(recordLayoutAny(payload)))
 
-
     (* ======================================================================
      * Proxies (quest_views.c's quest_make_proxy, quest_proxy_element, and
      * the rest; docs/c-representation.md section 5.8): a tuple or option
@@ -1266,7 +1251,6 @@ export
             end
         end
 
-
     (* A record field read as its payload stores it, v, seen at to through
      * the table dict, which says whether it is stored at another type *)
     let storedField(v: Any dict: Any i: Int to: Desc): Any =
@@ -1278,7 +1262,6 @@ export
                 if {i >= extent ds} orif {ds[i].kind is kindNone} then v else convert(v ds[i] to) end
             end
         end
-
 
     (* A view map (quest_view_map, docs/c-representation.md section 5.1):
      * generic code holds a value of a type parameter bounded by a record,
@@ -1962,11 +1945,6 @@ export
     let isDirectory(path: String): Bool = fileType(path) is 3
 
     let systemError(): Ok = raise system.error end
-
-    Def Stat = Tuple
-        kind: Int size: Int mode: Int accessTime: Real modifiedTime: Real changeTime: Real accessNs: Int
-        modifiedNs: Int changeNs: Int
-    end
 
     (* Seconds, as Python computes st_mtime from st_mtime_ns *)
     let seconds(ns: Int): Real = realOp.int(ns / 1000000000) ++ {realOp.int(ns % 1000000000) ** 0.000000001}

@@ -28,7 +28,6 @@ import
     collections/vector : collections/Vector
     util/maybe : util/Maybe
 export
-    Let Point = Tuple x: Int y: Int end
     Let Base = Tuple x: Int end
     let total(v: vector.T(Int)): Int =
         begin
@@ -94,11 +93,11 @@ class TestReportInferable(unittest.TestCase):
         found = self.report("--report-inferable")
         self.assertEqual(found["main.quest"], [(5, 1, "from the arguments", ":Int ")])
         self.assertEqual(found["calls.mod.quest"], [
-            (11, 29, "from the arguments", ":Int "),
-            (11, 72, "from the arguments", ":Int "),
+            (10, 29, "from the arguments", ":Int "),
+            (10, 72, "from the arguments", ":Int "),
             # An alias: an equal type, though not the same node
-            (14, 44, "from the arguments", ":Point "),
-            (15, 35, "with the expected type", ":Int"),
+            (13, 44, "from the arguments", ":Point "),
+            (14, 35, "with the expected type", ":Int"),
         ])
         # Not reported: maybe.some(:Base p), which inference would make a
         # maybe.T(Point), and maybe.some(:Int 3), in a call whose own type
@@ -109,11 +108,11 @@ class TestReportInferable(unittest.TestCase):
         found = self.report("--report-inferable", wasm=True)
         self.assertEqual(found["main.quest"], [(5, 1, "from the arguments", ":Int ")])
         self.assertEqual([call[:2] for call in found.get("calls.mod.quest", [])],
-                         [(11, 29), (11, 72), (14, 44), (15, 35)])
+                         [(10, 29), (10, 72), (13, 44), (14, 35)])
 
     def test_exact(self) -> None:
         found = self.report("--report-inferable=exact")
-        self.assertEqual([call[:2] for call in found["calls.mod.quest"]], [(11, 29), (11, 72), (15, 35)])
+        self.assertEqual([call[:2] for call in found["calls.mod.quest"]], [(10, 29), (10, 72), (14, 35)])
 
     def test_without_the_flag(self) -> None:
         self.report("--report-inferable")

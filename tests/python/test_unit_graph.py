@@ -42,7 +42,7 @@ class TestUnitGraph(unittest.TestCase):
             "interface Counter import :Base export new(): Base.T end;\n", encoding="utf-8"
         )
         (self.util / "counter.mod.quest").write_text(
-            "module counter : Counter export Def T = Int let new(): T = 0 end;\n", encoding="utf-8"
+            "module counter : Counter export let new(): T = 0 end;\n", encoding="utf-8"
         )
         self.roots = Roots.of([self.lib], self.prog)
 

@@ -130,51 +130,6 @@ export
             else t
         end
 
-    (* The state of lowering a unit's typed program (or module) to Core IR.
-     *
-     * Core IR (docs/ir.md) is flat: an operation's operands are atoms,
-     * variables and constants, never nested expressions, so every
-     * intermediate value is named by a let. Where control paths meet again,
-     * as after an if expression's branches, the IR has a join point, a local
-     * block that the paths jump to with their values. So
-     *
-     *     let abs(n: Int): Int = if n < 0 then 0 - n else n end;
-     *
-     * is lowered to (as --stop-after ir_core prints it)
-     *
-     *     fun abs(n: Int): Int {
-     *       join k1(r: Int) {
-     *         return r
-     *       } in {
-     *         let %1: Bool = prim <(n, 0)
-     *         if %1 {
-     *           let %2: Int = prim -(0, n)
-     *           jump k1(%2)
-     *         } else {
-     *           jump k1(n)
-     *         }
-     *       }
-     *     }
-     *
-     * Statements are appended to the current body, body, which a construct
-     * with bodies of its own (the if's branches, a function, a join point)
-     * replaces while it lowers them (inBody). The rest of the state:
-     *
-     * - vars, the IR variable of each typed-AST symbol whose binder has been
-     *   lowered, and builtins, the builtin values' names by symbol;
-     * - loops, the labels of the enclosing loops, innermost last: an exit
-     *   expression leaves the innermost; labelCounts numbers the labels made;
-     * - imports and moduleRefs, the modules the unit imports and defines;
-     * - frame, the name of the code being lowered as exception tracebacks
-     *   show it;
-     * - echo and printResult, whether every phrase's result is printed
-     *   (--echo) or only the last one's (--print-result), and sourceMap, the
-     *   file in which the offsets of nodes that can raise are.
-     *
-     * value and effect, under Values and Effects below, are the entry points
-     * for expressions. *)
-    Let Earlier = Tuple holder: String field: String recordType: Type isVar: Bool boxed: Bool end
-
     Let Lowerer = Tuple
         vars: maps.IntMap(Variable)
         builtins: maps.IntMap(String)

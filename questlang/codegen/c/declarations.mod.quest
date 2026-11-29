@@ -70,8 +70,6 @@ export
      * Signatures
      * ====================================================================== *)
 
-    Let FunctionSignature = Tuple result: String name: String params: vector.T(String) end
-
     let moduleFunctionSignature(cleanMod: String name: String t: Type): maybe.T(FunctionSignature) =
         begin
             let q = written.quantified(t)
@@ -118,13 +116,6 @@ export
     (* =========================================================================
      * The aggregates types reach
      * ====================================================================== *)
-
-    Let Aggregate = Tuple name: String type: Type end
-    Let Aggregates = Tuple
-        aggregates: vector.T(Aggregate)
-        variants: vector.T(Type)
-        all: vector.T(Type)
-    end
 
     let collectAggregateTypes(ts: Array(Type) ctx: staticdata.RecordNaming): Aggregates =
         begin
@@ -219,57 +210,6 @@ export
     (* =========================================================================
      * The emitter
      * ====================================================================== *)
-
-    Let Pair = Tuple target: Type source: Type end
-    Let ModuleRecord = Tuple name: String recordType: maybe.T(Type) end
-
-    (* Writes the declarations at the top of a unit's C, and of an interface's
-     * C header, section by section: each emitter returns the lines of one
-     * section. The printer asks for them in this order (declarationLines in
-     * codegen/c/printer, then importDeclarations):
-     *
-     * - emitForwardTypedefs and emitAggregateStructs: a struct for each
-     *   tuple, record, and option type the unit uses, named by the type's tag
-     *   (a name made from the type's structure, the same in every unit). Every
-     *   struct is declared before any is defined, so that structs can point
-     *   to one another, as a recursive type's do. Let Point = Record x: Int
-     *   y: Int end gives
-     *
-     *       struct QT_record_4c2b32032208f9d9 {
-     *           QRecordHeader header;
-     *           QInt qf_x;
-     *           QInt qf_y;
-     *       };
-     *
-     * - emitEvidenceDictionaries: records have structural subtyping, so a
-     *   function of p: Record x: Int end may be passed a Point, whose x is
-     *   where Point's struct puts it. A record value is therefore a pair: a
-     *   pointer to its struct and a pointer to a table of the offsets of the
-     *   fields its static type has, its evidence dictionary. The function
-     *   reads p.x at p.val plus p.dict's offset_x. This section defines each
-     *   record type's dictionary struct and the static dictionaries the unit's
-     *   code uses (docs/c-representation.md section 5.2).
-     * - emitCoercionTables: static assertions that a tuple's components are
-     *   where its supertype's are, so that it is used at the supertype as it
-     *   is, and the tables renumbering a variant's tags as a supertype's.
-     * - emitTypeDescriptors: each type's runtime description (a
-     *   QTypeDescriptor, quest_type_<tag>), which dynamic values, inspect,
-     *   printing, and conversions at run time read.
-     * - emitFunTypeAdapters: for each function type with a descriptor, the
-     *   functions that convert a closure to it at run time.
-     * - emitPrecompiledModuleDeclarations: extern declarations of the
-     *   functions exported by the modules the unit imports, which are
-     *   compiled on their own.
-     *
-     * An interface's header (codegen/c/headers) takes only the forward
-     * typedefs and structs. *)
-    Let Emitter = Tuple
-        ctx: staticdata.RecordNaming
-        var emittedDescriptorTags: vector.T(String)
-        var emittedFunTypes: vector.T(Aggregate)
-        emittedBefore: maps.StringSet
-        definedStructs: maps.StringSet
-    end
 
     let newEmitter(ctx: staticdata.RecordNaming): Emitter =
         tuple

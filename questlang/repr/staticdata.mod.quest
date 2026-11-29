@@ -30,11 +30,6 @@ export
 
     let missingDescriptor: Exception(String) = exception missingDescriptor: String end
 
-    Def FormKind = Option
-        formBase formRecord formTuple formVariant formOption formArray formException formFun formAuto formOpaque
-        formStored formHole
-    end
-
     let kindName(k: FormKind): String =
         case k
             when formBase then "base"
@@ -66,18 +61,6 @@ export
             when formStored then "QTYPE_KIND_STORED"
             when formHole then "QTYPE_KIND_HOLE"
         end
-
-    Def DescriptorForm = Tuple
-        kind: FormKind
-        tag: String
-        type: maybe.T(Type)
-        name: String
-        expr: String
-        struct: String
-        display: maybe.T(Type)
-        symbol: String
-        index: Int
-    end
 
     (* A descriptor of the runtime's, element index of the array symbol *)
     let base(expr: String symbol: String index: Int): DescriptorForm =
@@ -114,8 +97,6 @@ export
      * compiler writes the key's text as repr would (common/pyRepr), and gives
      * every record the bootstrap's name for it.
      * ====================================================================== *)
-
-    Def RecordNaming = Tuple canonicalNames: maps.StringMap(String) end
 
     let newRecordNaming(): RecordNaming = tuple let canonicalNames = maps.newStringMap() end
 
@@ -488,12 +469,6 @@ export
     let variableBound(t: Type): maybe.T(Type) =
         case t.form when typeVariable with v then kindBound(v.bound) else maybe.none() end
 
-    Def ShapeSignature = Tuple
-        bounds: vector.T(maybe.T(Type))
-        params: vector.T(model.Param)
-        result: Type
-    end
-
     let funShapeSignature(t: Type): ShapeSignature =
         begin
             let var s = shapes.shape(t)
@@ -534,11 +509,6 @@ export
         option formFun of FormKind end option formAuto of FormKind end option formException of FormKind end
         option formArray of FormKind end option formRecord of FormKind end option formTuple of FormKind end
         option formVariant of FormKind end option formOption of FormKind end
-    end
-
-    Def Collected = Tuple
-        tags: vector.T(String)
-        byKind: maps.StringMap(vector.T(DescriptorForm))
     end
 
     let formsOf(c: Collected kind: FormKind): vector.T(DescriptorForm) = hashMap.find(c.byKind kindName(kind))
@@ -662,41 +632,11 @@ export
      * Descriptors as data
      * ====================================================================== *)
 
-    Def Ref = Tuple expr: String symbol: String index: Int end
     let nullRef: Ref = tuple let expr = "NULL" let symbol = "" let index = 0 end
     let refOf(f: DescriptorForm): Ref = tuple let expr = cExpr(f) let symbol = f.symbol let index = f.index end
 
-    Def Size = Tuple c: String bytes: Int end
     let size(c: String bytes: Int): Size = tuple let c = c let bytes = bytes end
     let pointerSize(c: String): Size = size(c 8)
-
-    Def Component = Tuple name: maybe.T(String) type: Ref offset: Size isVar: Bool end
-    Def FunParam = Tuple type: Ref isVar: Bool isOut: Bool end
-    Def Case = Tuple name: String payload: Ref tagIndex: Int isVar: Bool end
-    Def TypeComponentText = Tuple position: Int text: String end
-
-    Def Payload = Option
-        payloadNone
-        payloadOpaque with args: Array(Ref) end
-        payloadStored with storage: Ref end
-        payloadHole with index: Int storage: Ref end
-        payloadFun with params: Array(FunParam) result: Ref bounds: Array(Ref) end
-        payloadAuto with bound: Ref payloadSize: Size components: Array(Component) end
-        payloadException with payloadType: Ref end
-        payloadArray with element: Ref end
-        payloadRecord with fields: Array(Component) end
-        payloadTuple with typeComponents: Array(TypeComponentText) elements: Array(Component) end
-        payloadVariant with cases: Array(Case) end
-        payloadOption with cases: Array(Case) end
-    end
-
-    Def Descriptor = Tuple
-        form: DescriptorForm
-        tag: String
-        name: String
-        size: Size
-        payload: Payload
-    end
 
     let structOr(f: DescriptorForm otherwise: String): String =
         if stringOp.length(f.struct) > 0 then f.struct else otherwise end
@@ -931,8 +871,6 @@ export
      * Offset tables and tag maps
      * ====================================================================== *)
 
-    Def OffsetTableData = Tuple symbol: String struct: String offsets: Array(Size) end
-
     let describeOffsetTable(ctx: RecordNaming view: Type layout: Type): OffsetTableData =
         begin
             let sourceStruct = recordStructName(layout maybe.some(ctx))
@@ -952,8 +890,6 @@ export
                 let offsets = offsets
             end
         end
-
-    Def TagMapData = Tuple symbol: String entries: Array(Int) end
 
     let describeTagMap(target: Type source: Type): TagMapData =
         begin

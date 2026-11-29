@@ -18,19 +18,6 @@ import
     questlang/types/model : questlang/types/Model
     questlang/types/symbols : questlang/types/Symbols
 export
-    Let PendingTypeArg = Tuple meta: model.Type quantifier: model.Quantifier offset: Int end
-
-    Let Rec T = Tuple
-        env: env.T
-        var loopDepth: Int
-        var functionDepth: Int
-        var pendingTypeArgs: maybe.T(vector.T(PendingTypeArg))
-        errors: vector.T(diagnostics.CompilerError)
-        warnings: vector.T(diagnostics.CompilerError)
-        checkHook: All(c: T expr: ast.Expr expected: model.Type) typedAst.Expr
-        synthHook: All(c: T expr: ast.Expr isCallee: Bool) typedAst.Expr
-    end
-
     let new(e: env.T loopDepth: Int checkHook: All(c: T expr: ast.Expr expected: model.Type) typedAst.Expr
             synthHook: All(c: T expr: ast.Expr isCallee: Bool) typedAst.Expr): T =
         tuple
@@ -121,13 +108,6 @@ export
         else
             maybe.none()
         end
-
-    Let JoinedBodies = Tuple
-        type: model.Type
-        initial: maybe.T(typedAst.Expr)
-        bodies: Array(typedAst.Expr)
-        elseBranch: maybe.T(typedAst.Expr)
-    end
 
     let joinBodies(initial: maybe.T(typedAst.Expr) bodies: Array(typedAst.Expr) elseBranch: maybe.T(typedAst.Expr)
             e: env.T offset: Int errorMessage: String): JoinedBodies =

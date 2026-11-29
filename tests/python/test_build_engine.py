@@ -679,13 +679,13 @@ class TestIndirectlyImportedInterfaces(unittest.TestCase):
         "Int": (
             "interface Base export Def T = Int one(): T two(): T pair(x: T y: T): String end;\n",
             "module base : Base import conv: Conv export\n"
-            "    Def T = Int let one(): T = 1 let two(): T = 2 let pair(x: T y: T): String = conv.int(x)\n"
+            "    let one(): T = 1 let two(): T = 2 let pair(x: T y: T): String = conv.int(x)\n"
             "end;\n",
         ),
         "Real": (
             "interface Base export Def T = Real one(): T two(): T pair(x: T y: T): String end;\n",
             "module base : Base import conv: Conv export\n"
-            "    Def T = Real let one(): T = 1.25 let two(): T = 2.5 let pair(x: T y: T): String = conv.real(x)\n"
+            "    let one(): T = 1.25 let two(): T = 2.5 let pair(x: T y: T): String = conv.real(x)\n"
             "end;\n",
         ),
     }

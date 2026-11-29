@@ -34,8 +34,6 @@ export
     let fail(A::TYPE): A = model.raiseException(model.dynamicError none)
     let intKey(i: Int): String = conv.int(i)
 
-    (* A type ref: a built-in type's name, or a node's index *)
-    Let Ref = Tuple name: String index: Int end
     let builtin(name: String): Ref = tuple let name = name let index = ~1 end
     let nodeRef(index: Int): Ref = tuple let name = "" let index = index end
 
@@ -217,13 +215,6 @@ export
      * auto types out from it.
      * ====================================================================== *)
 
-    (* A node's shape: its kind; the labels of fields, cases, or parameter
-     * modes; flags (a case's payload, an auto type's bound); text (an
-     * external type's C type, an abstract type's global name); and count (an
-     * abstract type's arguments, a param node's depth) *)
-    Let Shape = Tuple kind: String labels: Array(String) flags: Array(Bool) text: String count: Int end
-    Let Node = Tuple shape: Shape children: Array(Ref) end
-
     let shape(kind: String labels: Array(String) flags: Array(Bool) text: String count: Int): Shape =
         tuple let kind = kind let labels = labels let flags = flags let text = text let count = count end
 
@@ -242,43 +233,6 @@ export
             for i = 0 upto {extent s.flags - 1} do sb.char(b if s.flags[i] then 't' else 'f' end) end
             sb.toString(b)
         end
-
-    (* Graph holds the types a value mentions, from which canonicalTable builds
-     * the document's type table.
-     *
-     * ref(g t) returns how the table refers to t: a built-in type by its name
-     * ("Int", "String", "Dynamic"), and any other type by the index of its
-     * node, which it adds, with the nodes of its parts, the first time it
-     * meets the type. A node is a shape (its constructor and labels: a
-     * record's field names, an option's case names) and the refs of its
-     * parts, so that
-     *
-     *     Let Rec L = Option nil cons with head: Int tail: L end end
-     *
-     * is two nodes, the option and its payload tuple, and the tuple's tail
-     * refers back to the option:
-     *
-     *     {"option": {"cons": 1, "nil": null}}
-     *     {"tuple": [["head", "Int"], ["tail", 0]]}
-     *
-     * Nodes are keyed by the id of a type's structure: types are hash-consed
-     * (made once for each structure), so equal types written alike share one,
-     * and a recursive type becomes a cycle as its unfolding reaches the type
-     * again. Equal types written differently may make separate nodes, which
-     * the canonical table merges.
-     *
-     * Inside an auto type (a value packed with a type it hides, its witness),
-     * an occurrence of its type parameter is a param node numbered by how many
-     * auto types lie between it and its binder (0 for the nearest), and a type
-     * that mentions such parameters is a node for each way it refers to
-     * them. *)
-    Let Graph = Tuple
-        nodes: vector.T(Node)
-        index: maps.StringMap(Int)
-        (* The type parameters of the auto types around the type being added,
-         * innermost last *)
-        binders: vector.T(Int)
-    end
 
     let newGraph(): Graph =
         tuple
@@ -487,8 +441,6 @@ export
     (* ======================================================================
      * 3. The canonical table
      * ====================================================================== *)
-
-    Let Table = Tuple types: json.Value index: maps.IntMap(Int) end
 
     let refJson(r: Ref t: Table): json.Value =
         if isBuiltin(r) then json.string(r.name) else json.int(hashMap.find(t.index r.index)) end

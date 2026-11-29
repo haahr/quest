@@ -51,6 +51,9 @@ from quest.modules.paths import (
 )
 from quest.typechecker.typed_ast import (
     TypedBinding,
+    TypedDefKind,
+    TypedLetType,
+    TypedLetTypeGroup,
     TypedImport,
     TypedImportItem,
     TypedInterface,
@@ -520,9 +523,9 @@ def elaborate_module(
        binding_elaborator (the type checker's, passed in or registered, since
        this module is below the checker).
     3. The module must conform to its interface. It must define every type the
-       interface names: a type the interface defines (T = ...) the same way, and
-       a type the interface leaves abstract with a kind that fits its bound. It
-       must define every value, with a type that is a subtype of the
+       interface leaves abstract, with a kind that fits its bound, and none that
+       the interface defines (Def T = ...), which the module has from its view
+       of the interface (_ModuleView). It must define every value, with a type that is a subtype of the
        interface's, in which the interface's abstract types are replaced by the
        module's definitions, since inside the module they are known.
     4. What the outside sees is built from the interface, not from the module.
@@ -679,40 +682,31 @@ def elaborate_module(
                 if mod_type_symbol.definition is not None
                 else mod_type_symbol.type_val
             )
-        # A manifest type need not be repeated (Typeful Programming section
-        # 7.2), but one the module repeats must be the very type
-        for type_name, interface_type_symbol in target_interface_scope.types.items():
-            mod_type_symbol = module_internal_scope.lookup_type_local(type_name)
-            if interface_type_symbol.definition is None or mod_type_symbol is None:
-                continue
-            mod_def = (
-                mod_type_symbol.definition
-                if mod_type_symbol.definition is not None
-                else mod_type_symbol.type_val
+        # The interface's manifest types and kinds are the module's (Typeful
+        # Programming section 7.2, _ModuleView), which therefore does not
+        # define them again
+        def repeated(name: str, what: str, offset: int) -> None:
+            raise QuestTypeError(
+                f"Module '{decl.name}' defines {what} '{name}', which its interface "
+                f"'{decl.interface_name}' defines; a module does not repeat its interface's "
+                "manifest definitions",
+                offset=offset,
             )
-            if not is_type_equal(mod_def, interface_type_symbol.definition.substitute(type_subst), env):
-                raise QuestTypeError(
-                    f"Module '{decl.name}' defines manifest type '{type_name}' "
-                    f"incompatibly with interface '{decl.interface_name}'",
-                    offset=decl.offset,
-                )
-            satisfies_kind(
-                type_name,
-                mod_type_symbol,
-                interface_type_symbol.kind.substitute(type_subst) if interface_type_symbol.kind else None,
-            )
-        for kind_name, interface_kind_symbol in target_interface_scope.kinds.items():
-            mod_kind_symbol = module_internal_scope.lookup_kind_local(kind_name)
-            if mod_kind_symbol is None:
-                continue
-            expected_kind = interface_kind_symbol.kind.substitute(type_subst)
-            if not (is_subkind(mod_kind_symbol.kind, expected_kind, env)
-                    and is_subkind(expected_kind, mod_kind_symbol.kind, env)):
-                raise QuestTypeError(
-                    f"Module '{decl.name}' defines manifest kind '{kind_name}' "
-                    f"incompatibly with interface '{decl.interface_name}'",
-                    offset=decl.offset,
-                )
+
+        def check_type(member: TypedLetType) -> None:
+            iface_sym = target_interface_scope.lookup_type_local(member.name)
+            if iface_sym is not None and iface_sym.definition is not None:
+                repeated(member.name, "type", member.offset)
+
+        for typed_b in typed_bindings:
+            if isinstance(typed_b, TypedLetType):
+                check_type(typed_b)
+            elif isinstance(typed_b, TypedLetTypeGroup):
+                for member in typed_b.members:
+                    check_type(member)
+            elif isinstance(typed_b, TypedDefKind):
+                if target_interface_scope.lookup_kind_local(typed_b.name) is not None:
+                    repeated(typed_b.name, "kind", typed_b.offset)
 
         for val_name, interface_val_symbol in target_interface_scope.values.items():
             mod_val_symbol = module_internal_scope.lookup_value_local(val_name)

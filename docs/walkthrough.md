@@ -146,7 +146,6 @@ the signature of a function the module must provide. Elsewhere, a module impleme
 <!-- excerpt: examples/argmax/scoring.mod.quest source -->
 ```quest
 module scoring: Scoring export
-    Let Candidate = Tuple name: String years: Int rating: Real end
     let score(c: Candidate): Real = c.rating
 end
 ```

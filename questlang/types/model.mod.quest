@@ -20,16 +20,6 @@ export
      * 1. Reserved symbol ids
      * ====================================================================== *)
 
-    Let ReservedSymbolUse = Option
-        dynamicParam
-        boundVar
-        canonicalQuantifier
-        recSelf
-        canonicalRec
-        canonicalBinder
-        hole
-    end
-
     let reservedIndexLimit = 4294967296
     (* How many uses there are: ReservedSymbolUse's last case, hole, and one
      * more, since a use's prefix is its ordinal plus 1 *)
@@ -37,8 +27,6 @@ export
 
     let reservedSymbolId(use: ReservedSymbolUse index: Int): Int =
         ~1 * {{{ordinal(use) + 1} * reservedIndexLimit} + index}
-
-    Let Decoded = Tuple use: ReservedSymbolUse index: Int end
 
     let reservedSymbolUse(symbolId: Int): maybe.T(Decoded) =
         begin
@@ -61,69 +49,6 @@ export
     (* ======================================================================
      * 2. Types, kinds, and their components
      * ====================================================================== *)
-
-    Let Rec Type = Tuple
-        id: Int
-        form: TypeForm
-        fv: Array(Int)
-        hasMeta: Bool
-        var unfolded: maybe.T(Type)
-        var siblings: Array(Type)
-    end
-    and TypeForm = Option
-        typeInt
-        typeReal
-        typeBool
-        typeChar
-        typeString
-        typeOk
-        typeBottom
-        typeException with payload: Type end
-        typeExternal with name: String cType: String end
-        typeTuple with fields: Array(TupleComponent) end
-        typeRecord with fields: Array(RecordField) provenance: maybe.T(String) end
-        typeVariant with variants: Array(VariantField) end
-        typeOption with options: Array(OptionField) end
-        typeFun with params: Array(Param) result: Type end
-        typeVar with element: Type end
-        typeArray with element: Type end
-        typeOut with element: Type end
-        typeAll with quantifiers: Array(Quantifier) body: Type end
-        typeAuto with typeParam: String symbolId: Int kindBound: Kind signature: Array(RecordField) end
-        typeOperator with params: Array(TypeFormal) body: Type end
-        typeApp with constructor: Type arguments: Array(Type) end
-        typeRec with varName: String symbolId: Int bound: Kind body: Type end
-        typeRecGroup with bindings: Array(RecBinding) activeIndex: Int end
-        typeVariable with name: String symbolId: Int bound: maybe.T(Kind) end
-        typeAbstract with name: String symbolId: Int bound: Kind end
-        typePath with rootName: String rootSymbolId: Int fieldName: String bound: Kind end
-        typeAlias with name: String symbolId: Int target: Type end
-        typeMeta with meta: Meta end
-    end
-    and Kind = Tuple
-        id: Int
-        form: KindForm
-        fv: Array(Int)
-        hasMeta: Bool
-    end
-    and KindForm = Option
-        kindType
-        kindPower with bound: Type end
-        kindAll with paramName: String paramId: Int paramKind: Kind resultKind: Kind end
-    end
-    and TupleComponent = Option
-        tupleField with name: maybe.T(String) type: Type isVar: Bool end
-        tupleTypeFormal with name: String symbolId: Int bound: Kind end
-        tupleTypeBinding with name: String type: Type bound: maybe.T(Kind) end
-    end
-    and RecordField = Tuple name: String type: Type isVar: Bool end
-    and VariantField = Tuple name: String type: maybe.T(Type) isVar: Bool end
-    and OptionField = Tuple name: String payload: maybe.T(Type) end
-    and Param = Tuple name: String type: Type isVar: Bool isOut: Bool end
-    and Quantifier = Tuple name: String symbolId: Int bound: Kind end
-    and TypeFormal = Tuple name: String symbolId: Int bound: Kind end
-    and RecBinding = Tuple name: String symbolId: Int bound: Kind body: Type end
-    and Meta = Tuple symbolId: Int bound: Kind name: String var instance: maybe.T(Type) end
 
     let same(a: Type b: Type): Bool = a.id is b.id
     let sameKind(a: Kind b: Kind): Bool = a.id is b.id
@@ -738,8 +663,6 @@ export
      * 6. Substitution
      * ====================================================================== *)
 
-    Let Subst = maps.IntMap(Type)
-
     let newSubst(): Subst = maps.newIntMap()
     let singleSubst(symbolId: Int t: Type): Subst =
         begin
@@ -1175,10 +1098,6 @@ export
             unfolded
         end
 
-    Let Lookup = Tuple
-        typeDefinition: All(symbolId: Int) maybe.T(Type)
-    end
-
     let noLookup: Lookup =
         tuple
             let typeDefinition = fun(symbolId: Int): maybe.T(Type) maybe.none()
@@ -1267,8 +1186,6 @@ export
     (* ======================================================================
      * 8. Components and queries
      * ====================================================================== *)
-
-    Let ValueField = Tuple name: maybe.T(String) type: Type isVar: Bool end
 
     let tupleValueFields(fields: Array(TupleComponent)): Array(ValueField) =
         begin
@@ -1424,13 +1341,6 @@ export
     (* ======================================================================
      * 9. Traversals
      * ====================================================================== *)
-
-    (* A node's parts in the order of its fields (the bootstrap's type_fields):
-     * its child types and kinds *)
-    Def Part = Option
-        partType with t: Type end
-        partKind with k: Kind end
-    end
 
     let typeParts(t: Type): vector.T(Part) =
         begin

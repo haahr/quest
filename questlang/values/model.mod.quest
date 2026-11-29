@@ -24,89 +24,6 @@ import
     tm = questlang/types/model : questlang/types/Model
     questlang/types/subtyping : questlang/types/Subtyping
 export
-    Let Rec Value = Option
-        vOk
-        vBool with b: Bool end
-        vInt with n: Int end
-        vWord with w: word.T end
-        vReal with r: Real end
-        vChar with c: Char end
-        vString with s: String end
-        vRecord with r: RecordValue end
-        vTuple with t: TupleValue end
-        vArray with a: Array(Value) end
-        vVariant with v: Tagged end
-        vOption with v: Tagged end
-        vClosure with c: Closure end
-        vBuiltin with b: Builtin end
-        vRef with r: Ref end
-        vAuto with a: AutoValue end
-        vException with e: ExceptionValue end
-        vWriter with w: writer.T end
-        vReader with rd: reader.T end
-        vStringBuilder with sb: stringBuilder.T end
-        vProcess with p: process.T end
-        vRaised with e: RunError end
-        vTypeValue with t: TypeValue end
-    end
-    and RecordValue = Tuple fields: maps.StringMap(Value) end
-    and TupleValue = Tuple
-        elements: Array(Value)
-        labels: maybe.T(Array(maybe.T(String)))
-        nameToIndex: maps.StringMap(Int)
-    end
-    and Tagged = Tuple tag: String payload: maybe.T(Value) end
-    and Closure = Tuple
-        params: Array(String)
-        body: typedAst.Expr
-        env: Frame
-        name: maybe.T(String)
-        typeParamIds: Array(Int)
-        typeBindings: maps.IntMap(tm.Type)
-        typeOnly: Bool
-        traceName: String
-    end
-    and Builtin = Tuple name: String fn: All(args: Array(Value)) Value end
-    and Ref = Tuple form: RefForm end
-    and RefForm = Option
-        cell with c: Cell end
-        arrayElement with arr: Array(Value) index: Int end
-        tupleElement with tup: TupleValue index: Int end
-    end
-    and Cell = Tuple var value: Value end
-    and AutoValue = Tuple value: Value type: tm.Type end
-    and ExceptionValue = Tuple name: String end
-    and TypeValue = Tuple type: tm.Type bound: maybe.T(tm.Kind) name: maybe.T(String) end
-    and Frame = Tuple
-        parent: maybe.T(Frame)
-        var bindings: maps.StringMap(Value)
-        typeBindings: maps.IntMap(tm.Type)
-        var currentDir: maybe.T(String)
-        var sourceMap: maybe.T(location.SourceMap)
-        root: Root
-    end
-    and Root = Tuple
-        var includePaths: Array(String)
-        var programDir: maybe.T(String)
-        var units: graph.UnitGraph
-        moduleValues: maps.StringMap(Value)
-        callStack: vector.T(String)
-        var pendingCall: maybe.T(PendingCall)
-        tailCallables: hashMap.T(Builtin TailCallable)
-    end
-    and PendingCall = Tuple callee: Value args: Array(Value) offset: maybe.T(Int) end
-    and TailCallable = Tuple traceName: maybe.T(String) run: All(args: Array(Value)) Value end
-    and Cause = Option
-        raised with exc: ExceptionValue payload: maybe.T(Value) payloadType: maybe.T(tm.Type) end
-        internal with message: String end
-    end
-    and RunError = Tuple
-        cause: Cause
-        var offset: maybe.T(Int)
-        var sourceMap: maybe.T(location.SourceMap)
-        var frames: maybe.T(Array(String))
-    end
-
     (* ======================================================================
      * 1. Constructors
      * ====================================================================== *)
@@ -393,10 +310,6 @@ export
             end
             stringBuilder.toString(b)
         end
-
-    (* The values being printed, for cycles: the aggregates and references on
-     * the way down *)
-    Let Visited = vector.T(Value)
 
     let isVisited(visited: Visited v: Value): Bool =
         begin

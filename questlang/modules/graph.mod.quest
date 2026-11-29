@@ -16,23 +16,6 @@ import
 export
     let isInterface(k: units.UnitKind): Bool = case k when interfaceUnit then true else false end
 
-    Let Unit = Tuple
-        kind: units.UnitKind
-        canonicalName: String
-        var scope: maybe.T(symbols.Scope)
-        var typedModule: maybe.T(typedAst.Binding)
-        var exportScope: maybe.T(symbols.Scope)
-        var precompiled: Bool
-    end
-
-    Let Declaration = Tuple file: String offset: Int end
-    Let UnitGraph = Tuple
-        resolver: resolution.Resolver
-        units: maps.StringMap(Unit)
-        declarations: maps.StringMap(Declaration)
-        everDeclared: maps.StringSet
-    end
-
     let newGraphWith(res: resolution.Resolver): UnitGraph =
         tuple
             let resolver = res
@@ -100,8 +83,6 @@ export
 
     let everDeclared(g: UnitGraph canonicalName: String): Bool = hashSet.contains(g.everDeclared canonicalName)
 
-    Let NamedScope = Tuple name: String scope: symbols.Scope end
-
     let interfaceScopes(g: UnitGraph): Array(NamedScope) =
         begin
             let result = vector.new(:NamedScope)
@@ -152,8 +133,6 @@ export
             hashMap.clear(g.resolver.memo)
             hashMap.clear(g.declarations)
         end
-
-    Let Snapshot = Array(Unit)
 
     (* A unit with u's state *)
     let copyUnit(u: Unit): Unit =

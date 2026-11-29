@@ -25,25 +25,7 @@ export
     Let Op = nodes.Op
     let eq(a: String b: String): Bool = stringOp.equal(a b)
 
-    Let JoinPoint = Tuple label: String arity: Int end
-    Let Ids = maps.IntSet
     let newIds(): Ids = maps.newIntSet()
-    Let Scope = Tuple
-        vars: Ids
-        var joins: vector.T(JoinPoint)
-        var loops: vector.T(String)
-        var inFunction: Bool
-        (* Mutable variables of enclosing functions, which a nested function
-         * must not use *)
-        var outerMutables: Ids
-        (* Mutable variables of the current function (or top level), and whether
-         * this is a top level *)
-        var localMutables: Ids
-        var topLevel: Bool
-        (* The variables added in each body being checked, removed when it
-         * ends *)
-        logs: vector.T(vector.T(Variable))
-    end
     let newScope(vars: Ids): Scope =
         tuple
             let vars = vars
@@ -81,17 +63,6 @@ export
         begin
             hashSet.copy(ids)
         end
-    Let Verifier = Tuple
-        problems: vector.T(String)
-        bound: Ids
-        (* Ids of modules defined or imported by the unit, for checking module
-         * references *)
-        modules: Ids
-        (* After closure conversion, the unit's function ids, which closures
-         * must target *)
-        var functions: maybe.T(Ids)
-        var represented: Bool
-    end
     (* Adds a problem, text, to those found *)
     let problem(v: Verifier text: String): Ok = vector.append(v.problems text)
     let bind(v: Verifier x: Variable where: String): Ok =

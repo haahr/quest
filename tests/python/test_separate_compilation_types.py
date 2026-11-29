@@ -37,7 +37,6 @@ end;
     "geo/coord.mod.quest": """
 module coord : Coord
 export
-    Let Pair = Tuple x: Int y: Int end
     Let P = Pair
     let make(x: Int y: Int): P = tuple let x = x let y = y end
     let pair(p: P): Pair = p
