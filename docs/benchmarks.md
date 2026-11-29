@@ -4206,3 +4206,42 @@ MLton's times are 2026-11-23's (`69f83386`); the times are in `benchmarks/mlton/
   swapping the two by hand gives the cycles back. Coalescing was kept with it.
 - **C:** only track B's change (the exception state's globals) reaches C's code. Most of the 22 are 2–4% worse,
   which one run does not tell from the machine; smith-normal-form, 1.16, was not taken apart.
+
+## 50. Shared data laid out alike, and the code since 2026-11-26 (2026-11-28)
+
+The array-views change (`6520271e`: data shared at two types passes as it is where its words agree,
+c-representation.md §5.1) removes record views and tuple proxies where the two types are laid out alike. Few such
+conversions are on the MLton programs' paths.
+
+### 50.1. Times
+
+`run.py time --clean --scale 0.25`, arm64, one run each, back to back, before (the release `8835d62b`, main without
+the change but for its plan) and after (`6520271e`); the times are in `benchmarks/mlton/baselines/2026-11-28/`.
+After over before is 0.983 by geometric mean, 11 programs 2% better, 6 worse, zern 0.60. Against §49's arm64 times
+(`2026-11-26/quest-arm64-a14f3cdd.jsonl`), before is 1.050 (26 programs 2% worse, none better; zern 1.65,
+string-concat 1.44) and after 1.033. The counts below show that, but for string-concat, these are the machine's.
+
+### 50.2. Counts since §49
+
+Every program at a thirty-second of the counts (`tools/perf/counts.py`), built by `run.py check` with each compiler:
+`6d803784` (main's commit of §49's `a14f3cdd`, built from the `3ca8619a` release), the releases `3ca8619a`,
+`5c2feec0`, `c1e63e6d`, `609e84ea`, and `8835d62b`, and `6520271e`. Releases before `609e84ea` built the
+benchmarks' sources as of `c1e63e6d`, which repeat their interfaces' manifest definitions. The counts are in
+`counts-6d803784-6520271e.jsonl`.
+
+| Against `6d803784` | Instructions | Cycles |
+|---|--:|--:|
+| `3ca8619a` | 1.0002 | 0.9988 |
+| `6520271e` | 1.0003 | 1.0086 |
+
+No program's instructions move by 1% between any two of the seven, and the array-views change leaves every program's
+within 0.5%. The 174 commits since §49 (the self-hosted review's refactoring, the operator kinds, the miscompilation
+fixes, the manifest definitions) are neutral on these programs. Without string-concat, cycles are 1.000.
+
+- **string-concat:** 1.48 of the cycles (0.75 G to 1.11 G) with the same instructions, from `c1e63e6d` on (not at
+  `5c2feec0`). Its code is unchanged: the runtime grew by 0xb8 bytes (`quest_fun_signature_equivalent`, from the
+  miscompilation fixes), which moved the program's code by 0xc0, and `sumCodes`'s ten-instruction loop, inlined into
+  `main`, now crosses a 128-byte (and 4 KB) boundary at `0x100023000`. Its offset within 64 bytes is the same. Not
+  yet confirmed by moving the loop by hand. The loop also tests the string for null and loads its length and
+  data on every iteration, which hoisting would remove.
+- **zern:** the same instructions and cycles in every build; its 1.65 and 0.60 in §50.1 are the runs' noise.
