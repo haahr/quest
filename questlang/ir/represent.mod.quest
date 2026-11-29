@@ -345,6 +345,86 @@ export
             conv.int(word.toInt(hash.identityHash(l.subst))) <> if l.toGeneric then "t" else "f" end
         end
 
+    (* Whether a value of type source is laid out, word for word, as a value of
+     * type target is, so that data shared and written through at both (an
+     * array's elements) serves as it is (docs/c-representation.md section
+     * 5.1): a slot is one word, which a QVal holds a scalar or pointer in the
+     * bits of, and a record or variant is boxed in it either way, so a box or
+     * unbox changes no slot; tuples, records, variants, and options agree
+     * where each of their slots does; anything held at a bounded type
+     * parameter's own view or a module's bound, and a function whose
+     * closure's signature would differ, does not. A pair met again within
+     * itself (a recursive type's) agrees *)
+    let sameSlots(source0: Type target0: Type): Bool =
+        begin
+            let seen = maps.newStringSet()
+            let rec agree(source: Type target: Type): Bool =
+                begin
+                    let key = conv.int(source.id) <> " " <> conv.int(target.id)
+                    if hashSet.contains(seen key) then
+                        true
+                    elsif equal(source target) andif sameViews(source target) then
+                        true
+                    else
+                        hashSet.insert(seen key)
+                        let ss = shapes.shape(source)
+                        let ts = shapes.shape(target)
+                        let s = layout.resolvedShape(ss)
+                        let t = layout.resolvedShape(ts)
+                        let aggregate = fun(x: shapes.Shape): Bool
+                            shapes.kindIs(x shapes.shapeArray) orif shapes.kindIs(x shapes.shapeTuple)
+                                orif shapes.kindIs(x shapes.shapeRecord) orif shapes.kindIs(x shapes.shapeVariant)
+                                orif shapes.kindIs(x shapes.shapeOption)
+                        if layout.isQVal(ss) orif layout.isQVal(ts) then
+                            true
+                        elsif isFunctionKind(s) orif isFunctionKind(t) then
+                            false
+                        elsif not(aggregate(s)) andif not(aggregate(t)) then
+                            (* A scalar, string, or external type's slot:
+                             * alike if of one C type *)
+                            layout.slotsHeldAlike(ss ts)
+                        elsif boundedView(ss) orif boundedView(ts) orif ownViewed(ss) orif ownViewed(ts)
+                                orif layout.heldAtBound(ss) orif layout.heldAtBound(ts) then
+                            false
+                        else
+                            if not(shapes.kindIs(s t.kind)) then
+                                false
+                            elsif shapes.kindIs(s shapes.shapeArray) then
+                                agree(shapes.element(s).type shapes.element(t).type)
+                            elsif shapes.kindIs(s shapes.shapeTuple) then
+                                componentsAgree(s.components t.components)
+                            elsif shapes.kindIs(s shapes.shapeRecord) then
+                                componentsAgree(shapes.sortedComponents(s) shapes.sortedComponents(t))
+                            elsif shapes.kindIs(s shapes.shapeVariant) orif shapes.kindIs(s shapes.shapeOption) then
+                                componentsAgree(s.cases t.cases)
+                            else
+                                false
+                            end
+                        end
+                    end
+                end
+            (* Components in the same order, of the same names and var flags,
+             * each with a payload or each without, whose slots agree *)
+            and componentsAgree(a: Array(shapes.Component) b: Array(shapes.Component)): Bool =
+                if extent a isnot extent b then
+                    false
+                else
+                    let var all = true
+                    for i = 0 upto {extent a - 1} do
+                        let x = a[i]
+                        let y = b[i]
+                        if not(eq(maybe.unwrapOr(x.name "") maybe.unwrapOr(y.name ""))) orif {x.isVar isnot y.isVar}
+                                orif {maybe.isSome(x.shape) isnot maybe.isSome(y.shape)} then
+                            all := false
+                        elsif all andif maybe.isSome(x.shape) then
+                            if not(agree(maybe.unwrap(x.shape).type maybe.unwrap(y.shape).type)) then all := false end
+                        end
+                    end
+                    all
+                end
+            agree(source0 target0)
+        end
+
     (* Returns the plan converting a value of type source for use at type
      * target, or none if it serves as it is, decided from the two types'
      * shapes and their C representations.
@@ -380,8 +460,10 @@ export
      *    whose values are held at their own view, their type argument's: view,
      *    converted at run time between the two types' descriptors. The same
      *    parameter on both sides needs nothing.
-     * 7. Records: record_view, since a record seen at a supertype has another
-     *    table of field offsets (docs/c-representation.md section 5.2).
+     * 7. Records: nothing if they have the same fields, laid out alike
+     *    (sameSlots); otherwise record_view, since a record seen at a
+     *    supertype has another table of field offsets
+     *    (docs/c-representation.md section 5.2).
      * 8. Variants: nothing if both number the cases alike and no payload
      *    changes view; variant_tags to renumber a subtype's tags; otherwise
      *    view.
@@ -391,10 +473,11 @@ export
      *    original.
      * 10. Tuples: a module's abstract type held at its tuple bound, back at its
      *     representation, a wider tuple: unproxy or a cast. Otherwise nothing,
-     *     or a cast, if no component changes but by boxing, or a view (a
-     *     proxy). Else a tuple cannot gain components.
+     *     or a cast, if they are laid out alike (sameSlots) or no component
+     *     changes but by boxing, or a view (a proxy). Else a tuple cannot gain
+     *     components.
      * 11. The same representation (but for functions, options, and arrays),
-     *     or arrays whose elements need at most boxing either way: nothing.
+     *     or arrays whose elements are laid out alike either way: nothing.
      *
      * Anything else raises nodes.irError (unsupported), rather than leave the C
      * printer to print it wrong. A pair met again while it is being planned (a
@@ -629,7 +712,15 @@ export
             let sHeld = layout.resolvedShape(ss)
             let tHeld = layout.resolvedShape(ts)
             if shapes.kindIs(sHeld shapes.shapeRecord) andif shapes.kindIs(tHeld shapes.shapeRecord) then
-                if equal(sHeld.type tHeld.type) then none else newPlan(nodes.planRecordView source target) end
+                if equal(sHeld.type tHeld.type) then
+                    none
+                elsif sameSlots(source target) then
+                    (* The same fields, laid out alike: one QRecordVal, whose
+                     * table has the same offsets either way *)
+                    none
+                else
+                    newPlan(nodes.planRecordView source target)
+                end
             elsif shapes.kindIs(sHeld shapes.shapeVariant) andif shapes.kindIs(tHeld shapes.shapeVariant) then
                 let var sameIndices = true
                 for i = 0 upto {extent sHeld.cases - 1} do
@@ -682,6 +773,10 @@ export
                 let ts = tHeld
                 if extent ss.components < extent ts.components then
                     unsupported("converting a tuple of type " <> model.show(source) <> " to " <> model.show(target))
+                elsif sameSlots(source target) then
+                    (* Laid out alike, word for word, nested tuples and records
+                     * included: the original serves *)
+                    if alike then none else newPlan(nodes.planCast source target) end
                 else
                     let var changing = false
                     for i = 0 upto {extent ts.components - 1} do
@@ -709,18 +804,28 @@ export
                 let arrayServes =
                     if shapes.kindIs(ss shapes.shapeArray) andif shapes.kindIs(ts shapes.shapeArray)
                             andif alike then
-                        (* An array is shared and assigned through, so its elements
-                         * cannot change view: it serves as it is when they need no
-                         * conversion either way, or only a box or unbox *)
-                        let there = plan(shapes.element(ss).type shapes.element(ts).type noLayout)
-                        let back = plan(shapes.element(ts).type shapes.element(ss).type noLayout)
-                        let fine = fun(p: maybe.T(Plan)): Bool maybe.isNone(p) orif boxing(p)
-                        fine(there) andif fine(back)
+                        (* An array is shared and assigned through, so its
+                         * elements cannot change view: it serves as it is when
+                         * they are laid out alike, word for word, whatever
+                         * their types *)
+                        sameSlots(shapes.element(ss).type shapes.element(ts).type)
+                            andif sameSlots(shapes.element(ts).type shapes.element(ss).type)
                     else
                         false
                     end
                 if arrayServes then
                     none
+                elsif shapes.kindIs(ss shapes.shapeArray) andif shapes.kindIs(ts shapes.shapeArray) andif alike then
+                    (* The program's error, not the compiler's: its elements are
+                     * laid out otherwise (functions whose closures' signatures
+                     * differ, docs/c-representation.md section 5.1), and an
+                     * array cannot be converted, which would copy it *)
+                    raise rejectedConversion with
+                        "Compiled code cannot use an array of type '" <> model.show(source) <> "' as one of type '"
+                            <> model.show(target) <> "': an array is shared, so its elements can't change form, and "
+                            <> "these are laid out differently (functions whose signatures differ, or values held "
+                            <> "at another view)"
+                    end
                 else
                     unsupported("converting a value of type " <> model.show(source) <> " (" <> layout.cType(source)
                         <> ") to " <> model.show(target) <> " (" <> layout.cType(target) <> ")")
@@ -738,8 +843,10 @@ export
                 let other = caseNamed(t.cases maybe.unwrapOr(c.name ""))
                 if maybe.isSome(c.shape) andif maybe.isSome(other)
                         andif maybe.isSome(maybe.unwrap(other).shape) then
-                    let p = plan(maybe.unwrap(c.shape).type maybe.unwrap(maybe.unwrap(other).shape).type noLayout)
-                    if maybe.isSome(p) andif not(boxing(p)) then
+                    let from = maybe.unwrap(c.shape).type
+                    let to = maybe.unwrap(maybe.unwrap(other).shape).type
+                    let p = plan(from to noLayout)
+                    if maybe.isSome(p) andif not(boxing(p)) andif not(sameSlots(from to)) then
                         changes := true
                     end
                 end
@@ -762,8 +869,12 @@ export
                     if maybe.isNone(c.shape) isnot maybe.isNone(tc.shape) then
                         agree := false
                     elsif maybe.isSome(c.shape) andif agree then
-                        let p = plan(maybe.unwrap(c.shape).type maybe.unwrap(tc.shape).type noLayout)
-                        if maybe.isSome(p) andif not(isPlan(p nodes.planCast)) then agree := false end
+                        let from = maybe.unwrap(c.shape).type
+                        let to = maybe.unwrap(tc.shape).type
+                        let p = plan(from to noLayout)
+                        if maybe.isSome(p) andif not(isPlan(p nodes.planCast)) andif not(sameSlots(from to)) then
+                            agree := false
+                        end
                     end
                 end
             end

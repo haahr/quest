@@ -368,6 +368,19 @@ Tuples are ordered collections of 64-bit values. In Quest, tuple components can 
     (`generic_layout_copies_mutable_data`), as the program's error, located at the statement that needs the
     conversion, as it rejects such a value of an abstract type operator's application (below). An array's C type is
     the same whatever its elements, so its layout is judged from its type, not its C type.
+  - **Shared data laid out alike passes as it is.** Two types whose values are laid out word for word alike
+    (`sameSlots` in the self-hosted `represent`, `_same_slots` in `ir/represent.py`) need nothing between them, or a
+    cast for a tuple, however their types differ. A slot is one word, a `QVal` holds a scalar or pointer in its
+    bits, and a record or variant is boxed in a slot either way, so a box or unbox changes no slot. Tuples,
+    records, variants, and options agree where each of their slots does, and records with the same fields have the
+    same offsets. So an `Array(Tuple a: Int b: Int end)` inside a module is an `Array(Tuple a: m.T b: m.T end)`
+    outside it, shared and written through on both sides (`modules/abstract_*_arrays`), and a record or tuple whose
+    fields change only so needs no proxy or record view. Anything held at a bounded type parameter's own view or a
+    module's bound does not agree. Neither does a function, since a closure's C signature changes with its types
+    (a `QReal` or a record's register pair for a `QVal`). An array of such elements, used at another type, is the
+    program's error ("Compiled code cannot use an array of type ..."; `errors/run/function_arrays`). The WebAssembly
+    backend's closures could serve there (wasm.md §3.1); [dual-entry-closures-plan.md](dual-entry-closures-plan.md)
+    would give the native backends the same.
   - **Abstract Types (Generic Layout Outside the Module):** a value of an application of a module's abstract type
     operator (`handler.T(Real)`, for `Let T = Fun(K::TYPE) Tuple f: All(k: K) K end`) is opaque outside the module,
     which cannot convert it, so it has one layout there whoever made it: the module's generic code's, its

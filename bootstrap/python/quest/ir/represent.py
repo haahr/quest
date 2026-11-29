@@ -379,16 +379,19 @@ def _plan(source: QType, target: QType, layout: Optional[tuple[dict[int, QType],
        whose values are held at their own view, their type argument's: view,
        converted at run time between the two types' descriptors. The same
        parameter on both sides needs nothing.
-    6. Records: record_view, since a record seen at a supertype has another
-       table of field offsets (docs/c-representation.md §5.2).
+    6. Records: nothing if they have the same fields, laid out alike
+       (_same_slots); otherwise record_view, since a record seen at a supertype
+       has another table of field offsets (docs/c-representation.md §5.2).
     7. Variants: nothing if both number the cases alike and no payload changes
        view; variant_tags to renumber a subtype's tags; otherwise view.
     8. Options: nothing, or a cast between C types, if their cases agree;
        otherwise a view, a proxy of the original.
-    9. Tuples: nothing, or a cast, if no component changes but by boxing;
-       otherwise a view (a proxy). A tuple cannot gain components.
+    9. Tuples: nothing, or a cast, if they are laid out alike (_same_slots) or
+       no component changes but by boxing; otherwise a view (a proxy). A tuple
+       cannot gain components.
     10. The same representation (but for functions, options, and arrays), or
-        arrays whose elements need at most boxing either way: nothing.
+        arrays whose elements are laid out alike either way: nothing; arrays
+        whose elements are not raise RejectedConversion, the program's error.
 
     Anything else raises UnsupportedConversion, rather than leave the C
     printer to print it wrong."""
@@ -430,7 +433,11 @@ def _plan(source: QType, target: QType, layout: Optional[tuple[dict[int, QType],
         return ir.Plan("view", source, target)
     s_held, t_held = resolved_shape(ss), resolved_shape(ts)
     if s_held.kind == t_held.kind == "record":
-        return None if _equal(s_held.type, t_held.type) else ir.Plan("record_view", source, target)
+        if _equal(s_held.type, t_held.type) or _same_slots(source, target):
+            # Equal, or the same fields laid out alike: one QRecordVal, whose
+            # table has the same offsets either way
+            return None
+        return ir.Plan("record_view", source, target)
     if s_held.kind == t_held.kind == "variant":
         index = {case.name: i for i, case in enumerate(t_held.cases)}
         if all(index.get(case.name) == i for i, case in enumerate(s_held.cases)):
@@ -469,6 +476,10 @@ def _plan(source: QType, target: QType, layout: Optional[tuple[dict[int, QType],
         ss, ts = s_held, t_held
         if len(ss.components) < len(ts.components):
             raise UnsupportedConversion(f"converting a tuple of type {source} to {target}")
+        if _same_slots(source, target):
+            # Laid out alike, word for word, nested tuples and records
+            # included: the original serves
+            return None if cs == ct else ir.Plan("cast", source, target)
         pairs = list(zip(ss.components, ts.components))
         fields = tuple(plan(sc.shape.type, tc.shape.type) for sc, tc in pairs)
         # A box or unbox changes no slot: a slot holds a value's QVal form
@@ -485,9 +496,16 @@ def _plan(source: QType, target: QType, layout: Optional[tuple[dict[int, QType],
         # view: it serves as it is when they need no conversion either way (as
         # for a module's abstract type and its definition), or only a box or
         # unbox, which changes no element (an element holds a value's QVal form)
-        both_ways = (plan(ss.element.type, ts.element.type), plan(ts.element.type, ss.element.type))
-        if all(p is None or p.kind in ("box", "unbox") for p in both_ways):
+        if _same_slots(ss.element.type, ts.element.type) and _same_slots(ts.element.type, ss.element.type):
             return None
+        # The program's error, not the compiler's: its elements are laid out
+        # otherwise (functions whose closures' signatures differ), and an array
+        # cannot be converted, which would copy it
+        raise RejectedConversion(
+            f"Compiled code cannot use an array of type '{source}' as one of type '{target}': an array is shared, "
+            "so its elements can't change form, and these are laid out differently (functions whose signatures "
+            "differ, or values held at another view)"
+        )
     raise UnsupportedConversion(f"converting a value of type {source} ({cs}) to {target} ({ct})")
 
 
@@ -518,6 +536,63 @@ def _abstract_plan(source: QType, target: QType, ss: Shape, ts: Shape, cs: str, 
     return (ir.Plan("view", source, target, layout=(subst, to_generic)),)
 
 
+def _same_slots(source0: QType, target0: QType) -> bool:
+    """Whether a value of type source is laid out, word for word, as a value of
+    type target is, so that data shared and written through at both (an
+    array's elements) serves as it is (docs/c-representation.md §5.1): a slot is one
+    word, which a QVal holds a scalar or pointer in the bits of, and a record or
+    variant is boxed in it either way, so a box or unbox changes no slot;
+    tuples, records, variants, and options agree where each of their slots
+    does; anything held at a bounded type parameter's own view or a module's
+    bound, and a function whose closure's signature would differ, does not. A
+    pair met again within itself (a recursive type's) agrees."""
+    seen: set = set()
+    aggregates = ("array", "tuple", "record", "variant", "option")
+
+    def agree(source: QType, target: QType) -> bool:
+        key = (source, target)
+        if key in seen:
+            return True
+        if _equal(source, target) and _same_views(source, target):
+            return True
+        seen.add(key)
+        ss, ts = shape(source), shape(target)
+        if shape_representation(ss) == "QVal" or shape_representation(ts) == "QVal":
+            return True
+        s, t = resolved_shape(ss), resolved_shape(ts)
+        if s.kind in ("fun", "all") or t.kind in ("fun", "all"):
+            return False
+        if s.kind not in aggregates and t.kind not in aggregates:
+            # A scalar, string, or external type's slot: alike if of one C type
+            return shape_slot_representation(ss) == shape_slot_representation(ts)
+        if (_bounded_view(ss) or _bounded_view(ts) or _own_viewed(ss) or _own_viewed(ts)
+                or held_at_bound(ss) or held_at_bound(ts)):
+            return False
+        if s.kind != t.kind:
+            return False
+        if s.kind == "array":
+            return agree(s.element.type, t.element.type)
+        if s.kind == "tuple":
+            return components_agree(s.components, t.components)
+        if s.kind == "record":
+            return components_agree(s.sorted_components(), t.sorted_components())
+        return components_agree(s.cases, t.cases)
+
+    def components_agree(a, b) -> bool:
+        """Components in the same order, of the same names and var flags, each
+        with a payload or each without, whose slots agree."""
+        if len(a) != len(b):
+            return False
+        for x, y in zip(a, b):
+            if x.name != y.name or x.is_var != y.is_var or (x.shape is None) != (y.shape is None):
+                return False
+            if x.shape is not None and not agree(x.shape.type, y.shape.type):
+                return False
+        return True
+
+    return agree(source0, target0)
+
+
 def _variant_payloads_change(s: Shape, t: Shape) -> bool:
     """Whether a payload of a variant of shape s changes representation as one
     of t's (a supertype's with the same case indices): a payload is a QVal word,
@@ -528,7 +603,7 @@ def _variant_payloads_change(s: Shape, t: Shape) -> bool:
         if c.shape is None or other is None:
             continue
         p = plan(c.shape.type, other.type)
-        if p is not None and p.kind not in ("box", "unbox"):
+        if p is not None and p.kind not in ("box", "unbox") and not _same_slots(c.shape.type, other.type):
             return True
     return False
 
@@ -547,7 +622,7 @@ def _option_cases_agree(s: Shape, t: Shape) -> bool:
             return False
         if case.shape is not None:
             p = plan(case.shape.type, tc.shape.type)
-            if p is not None and p.kind != "cast":
+            if p is not None and p.kind != "cast" and not _same_slots(case.shape.type, tc.shape.type):
                 return False
     return True
 

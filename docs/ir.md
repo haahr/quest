@@ -474,7 +474,7 @@ component's values at their own type (inspect reads them by the stored descripto
 | `record_view` | a record viewed at a supertype, with its offset table (from the runtime map) |
 | `variant_tags` | a variant's tag remapped by the static table of a subtype pair, when the cases' order differs |
 | `view` | converted by the runtime between two views' descriptors: a tuple or option upcast to a supertype at which components change view, as a proxy of the original ([c-representation.md](c-representation.md) §5.8); a bounded type parameter's value (at its own view) used at another type; a variant or option from a module's abstract type's view at its bound to another type's |
-| `cast` | a pointer to an aggregate whose layouts agree in memory, viewed through the other struct |
+| `cast` | a pointer to an aggregate whose layouts agree in memory, viewed through the other struct: a tuple or option whose slots agree word for word, however their types differ (c-representation.md §5.1); records so alike, and arrays of such elements, need no plan at all |
 | `unproxy` | a cast to a tuple or option type that cannot be a proxy from one that may be: the original serves, as no component changes view |
 | `slot_box`, `slot_unbox` | a record or variant put in a new box to be stored into a slot, and read from its box (a boxed variable) |
 | `copy` | a new tuple, each component converted by its own plan and read as the plan's access says (an auto value's payload, stored in its witness-independent layout) |

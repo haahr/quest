@@ -217,23 +217,6 @@ and the error tests (`--errors`, both compilers) show any change of reported err
 
 ---
 
-## Arrays whose elements mention a module's abstract type
-
-**Problem.** An array of tuples, records or options whose components mention a module's abstract `T` can't cross
-the module boundary in any compiled backend (C, ssac, arm64, the JIT, WebAssembly), in either compiler: "converting a
-value of type Array(Tuple a: Int b: Int end) (QArray *) to Array(Tuple a: m.T b: m.T end) (QArray *)". The
-interpreters run them. Arrays of variants already work.
-
-**Where to start.** `viewPlan` in questlang/ir/represent.mod.quest and `ir/represent.py`: an array serves as it is
-only when its elements need no conversion, or a box or unbox. A tuple's components that change only by a box give a
-`cast`, which layouts that agree in memory allow, but the array test doesn't accept it. Records with the same fields
-get a record view (a proxy) instead, and options the tuple payload's plan; the variant branch's rule (a payload that
-changes only by a box needs nothing) is the model. Confirm that WebAssembly gives both sides the same array type.
-
-**Done when.** Four module tests (one interface, module and client per element form: the array crossing both ways and
-written through on both sides) pass in every mode. They were written on 2026-11-28 and are kept on the branch
-`keep/abstract-element-arrays`, with their bootstrap goldens.
-
 ## Go-to-definition of an interface's manifest name in its module
 
 **Problem.** In a module that uses its interface's `Def Foo` without repeating it (docs/modules.md), the language

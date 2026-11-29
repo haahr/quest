@@ -1,0 +1,42 @@
+import conv = "conv" : Conv
+import arr = "optionArrays" : OptionArrays
+import writer = "writer" : Writer
+main {
+  funs {
+    fun print(s: String): Ok {
+      let %1: writer.T = member writer.output @7:45
+      let %2: String = prim <>(s, "\n") @7:59
+      let %3: Ok = call writer.putString(%1, %2) @7:28
+      return %3
+    }
+  }
+  let a: Array(Option some with Tuple x: optionArrays.T end none end) = call arr.make(1) @8:9
+  let %4: Int = call arr.total(a) @9:16
+  let %5: String = call conv.int(%4) @9:7
+  do call print(%5) @9:1
+  let x: optionArrays.T = call arr.inject(50) @10:68
+  let %6: Tuple x: optionArrays.T end = tuple(x) @10:9
+  let %7: Option some with Tuple x: optionArrays.T end none end = option(some, %6) @10:9
+  store a[0] := %7 @10:1
+  let %8: Int = call arr.total(a) @11:16
+  let %9: String = call conv.int(%8) @11:7
+  do call print(%9) @11:1
+  do call arr.replace(a, 7) @12:1
+  join k1(r: Int) {
+    let %10: String = call conv.int(r) @13:7
+    do call print(%10) @13:1
+  } in {
+    let %11: Option some with Tuple x: optionArrays.T end none end = index(a, 0) @13:19
+    let %12: Bool = is_tag(%11, some) @13:19
+    if %12 { @13:16
+      let %13: Option some with Tuple x: optionArrays.T end none end = index(a, 0) @13:44
+      let %14: Tuple Int x: optionArrays.T end = payload(%13, some) #0 @13:44
+      let %15: optionArrays.T = tuple_field(%14, 1) @13:44
+      let %16: Int = call arr.value(%15) @13:34
+      jump k1(%16) @13:16
+    } else {
+      jump k1(0) @13:16
+    }
+  }
+}
+

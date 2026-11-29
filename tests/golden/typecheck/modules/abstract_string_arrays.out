@@ -1,0 +1,78 @@
+(TypedProgram
+  :phrases (
+    (TypedImport
+      :items (
+        (TypedImportItem ('arr') : 'StringArrays')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('writer') : 'Writer')
+      ))
+    (TypedLetValue 'print' :type Fun(s: String): Ok
+      :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+            :target (TypedVar 'writer' :type Module 'writer'))
+          :args (
+            (TypedSelect 'output' :type writer.T
+              :target (TypedVar 'writer' :type Module 'writer'))
+            (TypedInfix '<>' :type String
+              :left (TypedVar 's' :type String)
+              :right (TypedString '\n' :type String))
+          ))))
+    (TypedLetValue 'a' :type Array(Record x: stringArrays.T end)
+      :value (TypedApp :type Array(Record x: stringArrays.T end)
+        :func (TypedSelect 'make' :type Fun(s: String): Array(Record x: stringArrays.T end)
+          :target (TypedVar 'arr' :type Module 'arr'))
+        :args (
+          (TypedString 'one' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedApp :type String
+            :func (TypedSelect 'joined' :type Fun(a: Array(Record x: stringArrays.T end)): String
+              :target (TypedVar 'arr' :type Module 'arr'))
+            :args (
+              (TypedVar 'a' :type Array(Record x: stringArrays.T end))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedIndexAssign
+        :target (TypedVar 'a' :type Array(Record x: stringArrays.T end))
+        :index (TypedInt 1 :type Int)
+        :value (TypedRecord :type Record x: stringArrays.T end
+          :fields (
+            (TypedRecordField 'x'
+              :value (TypedApp :type stringArrays.T
+                :func (TypedSelect 'inject' :type Fun(s: String): stringArrays.T
+                  :target (TypedVar 'arr' :type Module 'arr'))
+                :args (
+                  (TypedString 'two' :type String)
+                )))
+          ))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedApp :type String
+              :func (TypedSelect 'joined' :type Fun(a: Array(Record x: stringArrays.T end)): String
+                :target (TypedVar 'arr' :type Module 'arr'))
+              :args (
+                (TypedVar 'a' :type Array(Record x: stringArrays.T end))
+              ))
+            :right (TypedInfix '<>' :type String
+              :left (TypedString ' ' :type String)
+              :right (TypedApp :type String
+                :func (TypedSelect 'value' :type Fun(x: stringArrays.T): String
+                  :target (TypedVar 'arr' :type Module 'arr'))
+                :args (
+                  (TypedSelect 'x' :type stringArrays.T
+                    :target (TypedIndex :type Record x: stringArrays.T end
+                      :target (TypedVar 'a' :type Array(Record x: stringArrays.T end))
+                      :index (TypedInt 0 :type Int)))
+                ))))
+        )))
+  ))
