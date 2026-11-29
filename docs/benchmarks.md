@@ -4241,7 +4241,20 @@ fixes, the manifest definitions) are neutral on these programs. Without string-c
 - **string-concat:** 1.48 of the cycles (0.75 G to 1.11 G) with the same instructions, from `c1e63e6d` on (not at
   `5c2feec0`). Its code is unchanged: the runtime grew by 0xb8 bytes (`quest_fun_signature_equivalent`, from the
   miscompilation fixes), which moved the program's code by 0xc0, and `sumCodes`'s ten-instruction loop, inlined into
-  `main`, now crosses a 128-byte (and 4 KB) boundary at `0x100023000`. Its offset within 64 bytes is the same. Not
-  yet confirmed by moving the loop by hand. The loop also tests the string for null and loads its length and
-  data on every iteration, which hoisting would remove.
+  `main`, now straddles the 4 KB page boundary at `0x100023000`. Confirmed by moving it: `6520271e`'s build linked
+  with 0 to 128 bytes of `nop`s before `main` (an extra object given to `quest compile`), 5.20 G instructions in
+  each, two counts each:
+
+  | Padding | The loop's 40 bytes | Cycles |
+  |--:|---|--:|
+  | 0 | `0x22fe4`–`0x2300b` | 1.13 G, 1.12 G |
+  | 16 | `0x22ff4`–`0x2301b` | 1.13 G, 1.11 G |
+  | 32 | `0x23004`–`0x2302b` | 0.76 G, 0.75 G |
+  | 48 | `0x23014`–`0x2303b` | 0.77 G, 0.75 G |
+  | 64 | `0x23024`–`0x2304b` | 0.75 G, 0.76 G |
+  | 128 | `0x23064`–`0x2308b` | 0.76 G, 0.76 G |
+
+  Only a loop that crosses the page is slow; one crossing a 128-byte or 64-byte boundary (128, 64) is not. The loop
+  also tests the string for null and loads its length and data on every iteration, which hoisting would remove,
+  and a small hot loop could be kept from straddling a page by aligning it.
 - **zern:** the same instructions and cycles in every build; its 1.65 and 0.60 in §50.1 are the runs' noise.
