@@ -1,0 +1,75 @@
+import conv = "conv" : Conv
+import writer = "writer" : Writer
+module shapes : Shapes {
+  funs {
+    fun make(n: Int): Shapes_Pair {
+      let a: Int = n @23:51
+      let b: Int = prim *(n, 2) @23:61
+      let %1: Tuple a: T b: T end = tuple(a, b) @23:37
+      return %1
+    }
+  }
+  funs {
+    fun sum(p: Pair): Int {
+      let %2: T = tuple_field(p, 0) @24:29
+      let %3: T = tuple_field(p, 1) @24:35
+      let %4: Int = prim +(%2, %3) @24:29
+      return %4
+    }
+  }
+  funs rec {
+    fun depth(c: Chain): Int {
+      join k1(r: Int) {
+        return r
+      } in {
+        switch tag(c) { @25:36
+          case stop: {
+            jump k1(0) @25:36
+          }
+          case more (m: Tuple link: Chain end): {
+            let %5: Chain = tuple_field(m, 0) @25:92
+            let %6: Int = call depth(%5) @25:86
+            let %7: Int = prim +(1, %6) @25:82
+            jump k1(%7) @25:36
+          }
+        }
+      }
+    }
+  }
+  funs {
+    fun size [S::<: Tuple size: Int end](s: S): Int {
+      let %8: Int = tuple_field(s, 0) @26:36
+      return %8
+    }
+  }
+  let shapes_record: Record make: Fun(n: Int): Shapes_Pair sum: Fun(p: Pair): Int depth: Fun(c: Chain): Int size: All(S <: Tuple size: Int end) Fun(s: S): Int end = record(make = make, sum = sum, depth = depth, size = size)
+  export make = make, sum = sum, depth = depth, size = size
+  record shapes_record
+}
+main {
+  funs {
+    fun print(s.1: String): Ok {
+      let %9: writer.T = member writer.output @8:45
+      let %10: String = prim <>(s.1, "\n") @8:59
+      let %11: Ok = call writer.putString(%9, %10) @8:28
+      return %11
+    }
+  }
+  let %12: Tuple a: shapes.T b: shapes.T end = call shapes.make(5) @29:27
+  let %13: Int = call shapes.sum(%12) @29:16
+  let %14: String = call conv.int(%13) @29:7
+  do call print(%14) @29:1
+  let link: Shapes_Chain = option(stop) @30:62
+  let %15: Tuple link: Shapes_Chain end = tuple(link) @30:29
+  let %16: Shapes_Chain = option(more, %15) @30:29
+  let %17: Int = call shapes.depth(%16) @30:16
+  let %18: String = call conv.int(%17) @30:7
+  do call print(%18) @30:1
+  let size.1: Int = 9 @31:45
+  let name: String = "nine" @31:58
+  let %19: Tuple size: Int name: String end = tuple(size.1, name) @31:28
+  let %20: Int = call shapes.size [Tuple size: Int name: String end](%19) @31:16
+  let %21: String = call conv.int(%20) @31:7
+  do call print(%21) @31:1
+}
+

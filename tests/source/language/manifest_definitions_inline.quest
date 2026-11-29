@@ -1,0 +1,31 @@
+(* An interface and the module that implements it in one file: the module
+ * uses the interface's manifest Def types and DEF kind by name and as
+ * Shapes_Pair, without repeating them, a Def that mentions the abstract T
+ * included (docs/modules.md) *)
+import conv : Conv
+import writer : Writer
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+
+interface Shapes export
+    T::TYPE
+    Def Pair = Tuple a: T b: T end
+    Def Rec Chain = Option stop more with link: Chain end end
+    DEF Sized = POWER(Tuple size: Int end)
+    make(n: Int): Pair
+    sum(p: Pair): Int
+    depth(c: Chain): Int
+    size(S::Sized s: S): Int
+end
+
+module shapes : Shapes export
+    Let T = Int
+    let make(n: Int): Shapes_Pair = tuple let a = n let b = n * 2 end
+    let sum(p: Pair): Int = p.a + p.b
+    let rec depth(c: Chain): Int = case c when stop then 0 when more with m then 1 + depth(m.link) end
+    let size(S::Sized s: S): Int = s.size
+end
+
+print(conv.int(shapes.sum(shapes.make(5))))
+print(conv.int(shapes.depth(option more of Shapes_Chain with option stop of Shapes_Chain end end)))
+print(conv.int(shapes.size(tuple let size = 9 let name = "nine" end)))

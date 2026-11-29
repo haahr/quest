@@ -83,6 +83,22 @@ def require_unsound_module(env: Environment, offset: int) -> None:
 # 1. Kind Elaboration
 # ============================================================================
 
+def own_view(env: Environment, name: str):
+    """The module's view of interface name's manifest types and kinds, while
+    the bindings of a module that implements it are elaborated: there I_Foo is
+    the module's Foo, with the module's own types for the interface's abstract
+    ones (modules/elaboration)."""
+    own = env.own_interface
+    if own is None or own[0] != name:
+        return None
+    scope = env.current_scope
+    while scope is not None:
+        if scope is own[2]:
+            return own[1]
+        scope = scope.parent
+    return None
+
+
 def elaborate_kind(ast_kind: ast.Kind, env: Environment) -> QKind:
     """Elaborates a syntactic AST Kind into a semantic QKind."""
     match ast_kind:
@@ -126,7 +142,8 @@ def elaborate_kind(ast_kind: ast.Kind, env: Environment) -> QKind:
                     f"'{iface_name}_{kname}'",
                     offset=offset,
                 )
-            sym = interface_scope.lookup_kind(kname)
+            view = own_view(env, iface_name)
+            sym = (view.lookup_kind_local(kname) if view is not None else None) or interface_scope.lookup_kind(kname)
             if sym is None:
                 raise KindError(
                     f"Undefined kind '{kname}' in interface '{iface_name}'",
@@ -581,7 +598,8 @@ def elaborate_type(ast_type: ast.Type, env: Environment) -> QType:
                     f"'{mname}_{tname}'",
                     offset=offset,
                 )
-            sym = mod_scope.lookup_type(tname)
+            view = own_view(env, mname)
+            sym = (view.lookup_type_local(tname) if view is not None else None) or mod_scope.lookup_type(tname)
             if sym is None:
                 raise KindError(
                     f"Undefined type '{tname}' in module/interface '{mname}'",

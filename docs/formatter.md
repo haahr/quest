@@ -159,6 +159,7 @@ module prettyPrint : PrettyPrint
   and after a type annotation's `:`.
 - **No space:**
   - around `.`, `::`, `?`, and `!`;
+  - around a `_` written against its neighbours, as in a manifest name (`I_Foo`, `I_K`);
   - after `@`;
   - before `(` or `[`, or inside brackets and braces;
   - before a `,`. After a `,` the source's spacing is kept (`fst,snd: A`).

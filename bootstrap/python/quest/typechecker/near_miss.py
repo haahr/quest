@@ -35,6 +35,15 @@ def _lowered(name: str) -> str:
 def type_help(env: Environment, name: str) -> Optional[str]:
     """Help for a type name that is not a type: a module's name, whose type is
     name.T, or an interface's, whose module has the type."""
+    if env.own_interface is not None:
+        # A manifest type of the module's interface that mentions an abstract
+        # type is in the module's view once the module defines that type
+        # (modules/elaboration)
+        interface = env.lookup_interface(env.own_interface[0])
+        own_type = interface.lookup_type_local(name) if interface is not None else None
+        if own_type is not None and own_type.definition is not None:
+            return (f"'{name}' is defined by interface '{env.own_interface[0]}' in terms of its abstract types; "
+                    "the module may use it once it defines them")
     scope = _registered_module(env, name)
     if scope is not None and scope.lookup_type_local("T") is not None:
         return f"'{name}' is a module; its type is {name}.T"

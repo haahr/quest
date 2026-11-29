@@ -57,6 +57,7 @@ export
             <> "imports: Array(String) "
             <> if marked then "inlined: Bool " else "" end
             <> "isUnsound: Bool "
+            <> "kinds: Array(Record kind: String name: String end) "
             <> "name: String "
             <> "producer: String "
             <> "source: String "
@@ -538,6 +539,21 @@ export
                 end
             end
 
+            (* The kinds the interface defines (DEF K = ...), each as the kind
+             * it stands for, for its clients to name as I_K *)
+            let kindValues = vector.new(:Value)
+            for i = 0 upto {vector.length(decl.signatures) - 1} do
+                case vector.get(decl.signatures i)
+                    when sigKindBinding with x then
+                        let k = symbols.lookupKindLocal(scope x.val.name)
+                        if maybe.isSome(k) then
+                            vector.append(kindValues recordOf(array of
+                                field("kind" str(formatKindForQi(maybe.unwrap(k).kind))) field("name" str(x.val.name))
+                            end))
+                        end
+                    else ok
+                end
+            end
             let depValues = vector.new(:Value)
             for i = 0 upto {extent deps - 1} do
                 vector.append(depValues recordOf(array of
@@ -553,6 +569,7 @@ export
                 field("name" str(decl.name))
                 field("imports" arrayOf(imports))
                 field("isUnsound" values.boolValue(decl.isUnsound))
+                field("kinds" arrayOf(kindValues))
                 field("types" arrayOf(types))
                 field("values" arrayOf(vals))
             end)
@@ -1067,6 +1084,13 @@ export
                         elsif r.isManifest andif {stringOp.length(r.manifest) > 0} then
                             symbols.defineType(r.sym elaborateTypeText(r.manifest e))
                         end
+                    end
+                    let kindItems = itemsOf(fieldOf(rec0 "kinds"))
+                    for i = 0 upto {extent kindItems - 1} do
+                        let item = kindItems[i]
+                        symbols.declareKind(ifaceScope symbols.newKindSymbol(stringOf(fieldOf(item "name"))
+                                env.freshSymbolId(e) elaborateKindText(stringOf(fieldOf(item "kind")) e)))
+                        ok
                     end
                     let valueItems = itemsOf(fieldOf(rec0 "values"))
                     for i = 0 upto {extent valueItems - 1} do

@@ -46,6 +46,7 @@ from quest.values.dynamic_writer import jsog_encode
 from quest.values.dynamic_reader import jsog_decode
 from quest.typechecker.elaborate_types import elaborate_kind, elaborate_rec_type_operators, elaborate_type
 from quest.types.env import Environment, Scope, TypeSymbol, ValueSymbol
+from quest.types.symbols import KindSymbol
 from quest.syntax.grammar import parse_quest_program
 from quest.modules.elaboration import elaborate_interface, load_interface, separately_compiled_module_scope
 from quest.modules.units import parse_unit, unit_declaration
@@ -111,6 +112,7 @@ QI_SCHEMA_TYPE_STR = (
     "deps: Array(Record dir: String path: String source: String end) "
     "imports: Array(String) "
     "isUnsound: Bool "
+    "kinds: Array(Record kind: String name: String end) "
     "name: String "
     "producer: String "
     "source: String "
@@ -504,6 +506,14 @@ def compile_interface_to_qi(
             "name": QString(decl.name),
             "imports": imports_arr,
             "isUnsound": TRUE_VALUE if decl.is_unsound else FALSE_VALUE,
+            # The kinds the interface defines (DEF K = ...), each as the kind
+            # it stands for, for its clients to name as I_K
+            "kinds": QArray([
+                QRecord({"kind": QString(format_kind_for_qi(iface_scope.lookup_kind_local(sig.name).kind)),
+                         "name": QString(sig.name)})
+                for sig in decl.signatures
+                if isinstance(sig, ast.DefKindBinding) and iface_scope.lookup_kind_local(sig.name) is not None
+            ]),
             "types": QArray(type_records),
             "values": QArray(value_records),
         }
@@ -948,6 +958,13 @@ def load_interface_from_qi_file(file_path: Path, env: Environment) -> Scope:
                 elif is_manifest and manifest_str:
                     concrete_def = _parse_and_elaborate_type_in_env(manifest_str, env)
                     type_sym.definition = concrete_def
+
+        for k_item in rec.fields["kinds"].elements:
+            iface_scope.declare_kind(KindSymbol(
+                name=str(k_item.fields["name"].value),
+                symbol_id=env.fresh_symbol_id(),
+                kind=_parse_and_elaborate_kind_in_env(str(k_item.fields["kind"].value), env),
+            ))
 
         # 3. Declare values
         if "values" in rec.fields and isinstance(rec.fields["values"], QArray):

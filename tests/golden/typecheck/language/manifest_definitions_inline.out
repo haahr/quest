@@ -1,0 +1,128 @@
+(TypedProgram
+  :phrases (
+    (TypedImport
+      :items (
+        (TypedImportItem ('conv') : 'Conv')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('writer') : 'Writer')
+      ))
+    (TypedLetValue 'print' :type Fun(s: String): Ok
+      :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+            :target (TypedVar 'writer' :type Module 'writer'))
+          :args (
+            (TypedSelect 'output' :type writer.T
+              :target (TypedVar 'writer' :type Module 'writer'))
+            (TypedInfix '<>' :type String
+              :left (TypedVar 's' :type String)
+              :right (TypedString '\n' :type String))
+          ))))
+    (TypedInterface 'Shapes'
+      :signatures ())
+    (TypedModule 'shapes' implements 'Shapes'
+      :bindings (
+        (TypedLetType 'T' :kind TYPE)
+        (TypedLetValue 'make' :type Fun(n: Int): Shapes_Pair
+          :value (TypedFun :params (('n' : Int)) :type Fun(n: Int): Shapes_Pair
+            :body (TypedTuple :type Tuple a: T b: T end
+              :elements (
+                (TypedVar 'n' :type Int)
+                (TypedInfix '*' :type Int
+                  :left (TypedVar 'n' :type Int)
+                  :right (TypedInt 2 :type Int))
+              ))))
+        (TypedLetValue 'sum' :type Fun(p: Pair): Int
+          :value (TypedFun :params (('p' : Pair)) :type Fun(p: Pair): Int
+            :body (TypedInfix '+' :type Int
+              :left (TypedSelect 'a' :type T
+                :target (TypedVar 'p' :type Pair))
+              :right (TypedSelect 'b' :type T
+                :target (TypedVar 'p' :type Pair)))))
+        (TypedLetValue 'depth' :rec :type Fun(c: Chain): Int
+          :value (TypedFun :params (('c' : Chain)) :type Fun(c: Chain): Int
+            :body (TypedCase :type Int
+              :target (TypedVar 'c' :type Chain)
+              :branches (
+                (TypedCaseBranch tags=(stop)
+                  :body (TypedInt 0 :type Int))
+                (TypedCaseBranch tags=(more) :binder 'm'
+                  :body (TypedInfix '+' :type Int
+                    :left (TypedInt 1 :type Int)
+                    :right (TypedApp :type Int
+                      :func (TypedVar 'depth' :type Fun(c: Chain): Int)
+                      :args (
+                        (TypedSelect 'link' :type Chain
+                          :target (TypedVar 'm' :type Tuple link: Chain end))
+                      ))))
+              ))))
+        (TypedLetValue 'size' :type All(S <: Tuple size: Int end) Fun(s: S): Int
+          :value (TypedFun :params (('s' : S)) :type All(S <: Tuple size: Int end) Fun(s: S): Int
+            :body (TypedSelect 'size' :type Int
+              :target (TypedVar 's' :type S))))
+      ))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedApp :type String
+            :func (TypedSelect 'int' :type Fun(n: Int): String
+              :target (TypedVar 'conv' :type Module 'conv'))
+            :args (
+              (TypedApp :type Int
+                :func (TypedSelect 'sum' :type Fun(p: Tuple a: shapes.T b: shapes.T end): Int
+                  :target (TypedVar 'shapes' :type Module 'shapes'))
+                :args (
+                  (TypedApp :type Tuple a: shapes.T b: shapes.T end
+                    :func (TypedSelect 'make' :type Fun(n: Int): Tuple a: shapes.T b: shapes.T end
+                      :target (TypedVar 'shapes' :type Module 'shapes'))
+                    :args (
+                      (TypedInt 5 :type Int)
+                    ))
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedApp :type String
+            :func (TypedSelect 'int' :type Fun(n: Int): String
+              :target (TypedVar 'conv' :type Module 'conv'))
+            :args (
+              (TypedApp :type Int
+                :func (TypedSelect 'depth' :type Fun(c: Chain): Int
+                  :target (TypedVar 'shapes' :type Module 'shapes'))
+                :args (
+                  (TypedOption 'more' :type Shapes_Chain
+                    :payload (TypedTuple :type Tuple link: Shapes_Chain end
+                      :elements (
+                        (TypedOption 'stop' :type Shapes_Chain)
+                      )))
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedApp :type String
+            :func (TypedSelect 'int' :type Fun(n: Int): String
+              :target (TypedVar 'conv' :type Module 'conv'))
+            :args (
+              (TypedApp :type Int
+                :func (TypedTypeApp [Tuple size: Int name: String end] :type Fun(s: Tuple size: Int name: String end): Int
+                  :func (TypedSelect 'size' :type All(S <: Tuple size: Int end) Fun(s: S): Int
+                    :target (TypedVar 'shapes' :type Module 'shapes')))
+                :args (
+                  (TypedTuple :type Tuple size: Int name: String end
+                    :elements (
+                      (TypedInt 9 :type Int)
+                      (TypedString 'nine' :type String)
+                    ))
+                ))
+            ))
+        )))
+  ))

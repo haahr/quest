@@ -21,6 +21,14 @@ Quest implements a first-order module system as described by Luca Cardelli in *T
     preventing clients from depending on its internal representation.
   - A manifest type declared in an interface (`Def T = Int` or `Let T = Int`) is transparent, and its definition is
     known to all clients.
+  - **Manifest definitions belong to the interface** (*Typeful Programming* §7.2). A module need not repeat its
+    interface's manifest types (`Def Foo = ...`) or kinds (`DEF K = ...`). Inside `module m : I` they are visible by
+    name and as `I_Foo`. A definition that mentions one of the interface's abstract types has the module's
+    definition of that type in its place, and is visible once the module defines it. For `T::TYPE` and `Def Pair =
+    Tuple a: T b: T end`, after the module's `Let T = Int`, `Pair` is `Tuple a: Int b: Int end` in the module and
+    `Tuple a: m.T b: m.T end` outside it. A module may still repeat a manifest definition, but it must be equal to
+    the interface's, with the module's types for the abstract ones. Outside the module, a client names the
+    interface's kinds as `I_K`; the module exports no kinds.
 - **Exported `var`s:** An interface may declare a value `var` (`var count: Int`). The module must then bind it with
   `let var`, at the interface's type itself rather than a subtype, since code outside both reads and writes it
   (`c.count := 5`, `bump(@c.count)`). It is one location, a `var` field of the module's record, which every importer's
@@ -445,11 +453,17 @@ Compiling an interface (`quest -c counter.int.quest`) generates two artifacts:
          typeSig: String
      end
 
+     Let InterfaceKindDecl = Record
+         kind: String
+         name: String
+     end
+
      Let InterfaceDesc = Record
          abi: Int
          deps: Array(InterfaceDep)
          imports: Array(String)
          isUnsound: Bool
+         kinds: Array(InterfaceKindDecl)
          name: String
          producer: String
          source: String
@@ -457,6 +471,8 @@ Compiling an interface (`quest -c counter.int.quest`) generates two artifacts:
          values: Array(InterfaceValueDecl)
      end
      ```
+   - `kinds` holds the kinds the interface itself defines (`DEF K = ...`), each as the kind it stands for, so that
+     a client or the implementing module can name `I_K` or `K` without the interface's source.
    - A manifest type's `manifestType` is its definition in Quest type syntax. The members of a mutually recursive
      group (`Def Rec A = ... and B = ...`) are consecutive declarations sharing a nonzero `group` number (0 for any
      other type), and each records only its body, naming the other members; the loader elaborates the bodies of a

@@ -168,6 +168,9 @@ export
             exportScope.moduleName := maybe.some(moduleName)
             let subst = model.newSubst()
             let types = pairs(interfaceScope.types)
+            (* The abstract types first, since a manifest type may mention
+             * one, before or after it *)
+            let abstractSyms = maps.newStringMap(:symbols.TypeSymbol)
             for i = 0 upto {extent types - 1} do
                 let entry = types[i]
                 let typeName = entry.key
@@ -185,15 +188,27 @@ export
                         else
                             maybe.none(:Type)
                         end
-                    symbols.declareType(exportScope symbols.newTypeSymbol(typeName exportId ifaceSym.kind extDef))
+                    hashMap.insert(abstractSyms typeName symbols.newTypeSymbol(typeName exportId ifaceSym.kind extDef))
                     let opaque = model.typeVariable(moduleName <> "." <> typeName exportId maybe.some(ifaceSym.kind))
                     hashMap.insert(subst ifaceSym.symbolId opaque)
                     if maybe.isNone(extDef) then
                         abstractTypes.registerExportedAbstractType(canon <> "." <> typeName opaque)
                     end
+                end
+            end
+            (* Then every type, in the interface's order: a manifest one with
+             * the opaque types in its definition, as the values' types have
+             * them *)
+            for i = 0 upto {extent types - 1} do
+                let entry = types[i]
+                let ifaceSym = entry.value
+                if maybe.isNone(ifaceSym.definition) then
+                    symbols.declareType(exportScope hashMap.find(abstractSyms entry.key))
+                    ok
                 else
-                    symbols.declareType(exportScope
-                            symbols.newTypeSymbol(typeName env.freshSymbolId(e) ifaceSym.kind ifaceSym.definition))
+                    let definition = model.substitute(maybe.unwrap(ifaceSym.definition) subst)
+                    symbols.declareType(exportScope symbols.newTypeSymbol(entry.key env.freshSymbolId(e)
+                            model.substituteInKind(ifaceSym.kind subst) maybe.some(definition)))
                     ok
                 end
             end
@@ -513,6 +528,119 @@ export
             model.typeVariable(sym.name sym.symbolId maybe.some(sym.kind))
         end
 
+    (* A module's view of its interface's manifest types and kinds, which it
+     * need not repeat (Typeful Programming section 7.2): a scope, the parent
+     * of the module's own, with a copy of each. A copy that mentions some of
+     * the interface's abstract types has the module's definitions of them
+     * in their place, and is declared once the module has defined them all
+     * (declareDefined), so that in the module, after Let T = Int, the
+     * interface's Def Pair = Tuple a: T b: T end is Tuple a: Int b: Int end;
+     * before it, Pair is undefined there *)
+    Let Waiting = Tuple name: String type: maybe.T(symbols.TypeSymbol) kind: maybe.T(symbols.KindSymbol) end
+    Let ModuleView = Tuple
+        view: Scope
+        abstract: maps.StringMap(Int)
+        waiting: vector.T(Waiting)
+    end
+
+    let mentionsAny(fv: Array(Int) ids: maps.StringMap(Int)): Bool =
+        begin
+            let entries = pairs(ids)
+            let var found = false
+            for i = 0 upto {extent entries - 1} do
+                for j = 0 upto {extent fv - 1} do if fv[j] is entries[i].value then found := true end end
+            end
+            found
+        end
+
+    let moduleView(name: String targetInterface: Scope e: env.T): ModuleView =
+        begin
+            let own = tuple
+                let view = symbols.newScope(maybe.some(e.baseScope) "module_view_" <> name)
+                let abstract = maps.newStringMap(:Int)
+                let waiting = vector.new(:Waiting)
+            end
+            let types = pairs(targetInterface.types)
+            for i = 0 upto {extent types - 1} do
+                if maybe.isNone(types[i].value.definition) then
+                    hashMap.insert(own.abstract types[i].key types[i].value.symbolId)
+                end
+            end
+            for i = 0 upto {extent types - 1} do
+                let sym = types[i].value
+                if maybe.isSome(sym.definition) then
+                    vector.append(own.waiting tuple
+                        let name = types[i].key
+                        let type = maybe.some(sym)
+                        let kind = maybe.none(:symbols.KindSymbol)
+                    end)
+                end
+            end
+            let kindEntries = pairs(targetInterface.kinds)
+            for i = 0 upto {extent kindEntries - 1} do
+                vector.append(own.waiting tuple
+                    let name = kindEntries[i].key
+                    let type = maybe.none(:symbols.TypeSymbol)
+                    let kind = maybe.some(kindEntries[i].value)
+                end)
+            end
+            own
+        end
+
+    (* Declares in the view each waiting copy whose interface's abstract types
+     * the module has defined: at once, for one that mentions none, and after
+     * each of the module's bindings for the rest *)
+    let declareDefined(own: ModuleView internalScope: Scope e: env.T): Ok =
+        if not(vector.empty(own.waiting)) then
+            let subst = model.newSubst()
+            let undefined = maps.newStringMap(:Int)
+            let abstract = pairs(own.abstract)
+            for i = 0 upto {extent abstract - 1} do
+                let found = lookupLocal(internalScope.types abstract[i].key)
+                if maybe.isSome(found) then
+                    (* As the module's own T refers to its definition: by name,
+                     * which is how its representation is matched with the
+                     * exported, opaque m.T *)
+                    let sym = maybe.unwrap(found)
+                    let ref =
+                        if maybe.isSome(sym.definition) then
+                            model.aliasReference(sym.name sym.symbolId maybe.unwrap(sym.definition))
+                        else
+                            typeOf(sym)
+                        end
+                    hashMap.insert(subst abstract[i].value ref)
+                else
+                    hashMap.insert(undefined abstract[i].key abstract[i].value)
+                end
+            end
+            let still = vector.new(:Waiting)
+            for i = 0 upto {vector.length(own.waiting) - 1} do
+                let w = vector.get(own.waiting i)
+                if maybe.isSome(w.type) then
+                    let sym = maybe.unwrap(w.type)
+                    let def = maybe.unwrap(sym.definition)
+                    if mentionsAny(def.fv undefined) orif mentionsAny(sym.kind.fv undefined) then
+                        vector.append(still w)
+                    else
+                        symbols.declareType(own.view symbols.newTypeSymbol(w.name env.freshSymbolId(e)
+                                model.substituteInKind(sym.kind subst) maybe.some(model.substitute(def subst))))
+                        ok
+                    end
+                else
+                    let k = maybe.unwrap(w.kind)
+                    if mentionsAny(k.kind.fv undefined) then
+                        vector.append(still w)
+                    else
+                        symbols.declareKind(own.view
+                                symbols.newKindSymbol(w.name env.freshSymbolId(e) model.substituteInKind(k.kind subst)))
+                        ok
+                    end
+                end
+            end
+            vector.clear(own.waiting)
+            for i = 0 upto {vector.length(still) - 1} do vector.append(own.waiting vector.get(still i)) end
+        end
+
     let importItem(
             imp: ast.ImportItem canonical: maybe.T(Array(String)) symbolIds: maybe.T(Array(maybe.T(Int)))
             modulePaths: maybe.T(Array(String))
@@ -548,45 +676,75 @@ export
     let checkConformance(decl: ast.ModuleDecl offset: Int targetInterface: Scope internalScope: Scope e: env.T): Ok =
         begin
             let lookup = env.symbolLookup
+            (* The interface's abstract types, as the module defines them: the
+             * module must define each. Its manifest types and kinds, which
+             * may mention them, are compared under this substitution *)
             let subst = model.newSubst()
             let types = pairs(targetInterface.types)
+            let satisfiesKind(typeName: String modSym: symbols.TypeSymbol kind: model.Kind): Ok =
+                begin
+                    (* A defined type has the interface's kind if it is a member
+                     * of it, whatever kind it was declared with; an undefined
+                     * one must have been declared with a subkind *)
+                    let satisfies =
+                        if maybe.isSome(modSym.definition) then
+                            try
+                                kinds.checkKind(maybe.unwrap(modSym.definition) kind maybe.some(e))
+                                true
+                            when diagnostics.compilerError with err then
+                                if err.isFatal orif err.silent then diagnostics.raiseError(:Ok err) end
+                                false
+                            end
+                        else
+                            subtyping.isSubkind(modSym.kind kind lookup)
+                        end
+                    if not(satisfies) then
+                        diagnostics.fail(:Ok "Type '" <> typeName <> "' in module '" <> decl.name
+                            <> "' does not satisfy kind bound from interface '" <> decl.interfaceName <> "'" offset)
+                    end
+                end
             for i = 0 upto {extent types - 1} do
                 let entry = types[i]
-                let typeName = entry.key
                 let ifaceSym = entry.value
-                let found = lookupLocal(internalScope.types typeName)
-                if maybe.isNone(found) then
-                    diagnostics.fail(:Ok "Module '" <> decl.name <> "' does not implement required type '" <> typeName
-                        <> "' from interface '" <> decl.interfaceName <> "'" offset)
+                if maybe.isNone(ifaceSym.definition) then
+                    let found = lookupLocal(internalScope.types entry.key)
+                    if maybe.isNone(found) then
+                        diagnostics.fail(:Ok "Module '" <> decl.name <> "' does not implement required type '"
+                            <> entry.key <> "' from interface '" <> decl.interfaceName <> "'" offset)
+                    end
+                    let modSym = maybe.unwrap(found)
+                    satisfiesKind(entry.key modSym ifaceSym.kind)
+                    hashMap.insert(subst ifaceSym.symbolId typeOf(modSym))
                 end
-                let modSym = maybe.unwrap(found)
-                if maybe.isSome(ifaceSym.definition) then
-                    if not(subtyping.isTypeEqual(typeOf(modSym) maybe.unwrap(ifaceSym.definition) lookup)) then
-                        diagnostics.fail(:Ok "Module '" <> decl.name <> "' defines manifest type '" <> typeName
+            end
+            (* A manifest type need not be repeated (Typeful Programming
+             * section 7.2), but one the module repeats must be the very type *)
+            for i = 0 upto {extent types - 1} do
+                let entry = types[i]
+                let ifaceSym = entry.value
+                let found = lookupLocal(internalScope.types entry.key)
+                if maybe.isSome(ifaceSym.definition) andif maybe.isSome(found) then
+                    let modSym = maybe.unwrap(found)
+                    let expected = model.substitute(maybe.unwrap(ifaceSym.definition) subst)
+                    if not(subtyping.isTypeEqual(typeOf(modSym) expected lookup)) then
+                        diagnostics.fail(:Ok "Module '" <> decl.name <> "' defines manifest type '" <> entry.key
                             <> "' incompatibly with interface '" <> decl.interfaceName <> "'" offset)
                     end
+                    satisfiesKind(entry.key modSym model.substituteInKind(ifaceSym.kind subst))
                 end
-                (* A defined type has the interface's kind if it is a member of
-                 * it, whatever kind it was declared with; an undefined one must
-                 * have been declared with a subkind *)
-                let satisfies =
-                    if maybe.isSome(modSym.definition) then
-                        try
-                            kinds.checkKind(maybe.unwrap(modSym.definition) ifaceSym.kind maybe.some(e))
-                            true
-                        when diagnostics.compilerError with err then
-                            if err.isFatal orif err.silent then diagnostics.raiseError(:Ok err) end
-                            false
-                        end
-                    else
-                        subtyping.isSubkind(modSym.kind ifaceSym.kind lookup)
+            end
+            let kindEntries = pairs(targetInterface.kinds)
+            for i = 0 upto {extent kindEntries - 1} do
+                let entry = kindEntries[i]
+                let found = symbols.lookupKindLocal(internalScope entry.key)
+                if maybe.isSome(found) then
+                    let mine = maybe.unwrap(found).kind
+                    let expected = model.substituteInKind(entry.value.kind subst)
+                    if not(subtyping.isSubkind(mine expected lookup)
+                            andif subtyping.isSubkind(expected mine lookup)) then
+                        diagnostics.fail(:Ok "Module '" <> decl.name <> "' defines manifest kind '" <> entry.key
+                            <> "' incompatibly with interface '" <> decl.interfaceName <> "'" offset)
                     end
-                if not(satisfies) then
-                    diagnostics.fail(:Ok "Type '" <> typeName <> "' in module '" <> decl.name
-                        <> "' does not satisfy kind bound from interface '" <> decl.interfaceName <> "'" offset)
-                end
-                if maybe.isNone(ifaceSym.definition) then
-                    hashMap.insert(subst ifaceSym.symbolId typeOf(modSym))
                 end
             end
             let values = pairs(targetInterface.values)
@@ -716,7 +874,9 @@ export
                 diagnostics.fail(:Ok "The unsound interface '" <> decl.interfaceName
                     <> "' may be implemented only by an unsound module" offset)
             end
-            let internalScope = symbols.newScope(maybe.some(e.baseScope) "module_internal_" <> decl.name)
+            let own = moduleView(decl.name targetInterface e)
+            let internalScope = symbols.newScope(maybe.some(own.view) "module_internal_" <> decl.name)
+            declareDefined(own internalScope e)
 
             (* 1. Imports, into the module's internal scope *)
             let importSymbols = vector.new(:vector.T(maybe.T(symbols.ValueSymbol)))
@@ -784,23 +944,36 @@ export
                     let items = vector.toArray(items)
                 end))
             end
-            inScope(e internalScope decl.isUnsound fun(): Ok
-                begin
-                    let state = tuple let var failed = false end
-                    for i = 0 upto {vector.length(decl.bindings) - 1} do
-                        let typed = hooks.elaborateBinding(vector.get(decl.bindings i) e 0)
-                        if maybe.isSome(typed) then
-                            vector.append(typedBindings maybe.unwrap(typed))
-                        else
-                            state.failed := true
+            let savedOwn = e.ownInterface
+            e.ownInterface := maybe.some(tuple
+                let name = decl.interfaceName
+                let view = own.view
+                let inner = internalScope
+            end)
+            try
+                inScope(e internalScope decl.isUnsound fun(): Ok
+                    begin
+                        let state = tuple let var failed = false end
+                        for i = 0 upto {vector.length(decl.bindings) - 1} do
+                            let typed = hooks.elaborateBinding(vector.get(decl.bindings i) e 0)
+                            if maybe.isSome(typed) then
+                                vector.append(typedBindings maybe.unwrap(typed))
+                            else
+                                state.failed := true
+                            end
+                            declareDefined(own internalScope e)
                         end
-                    end
-                    hooks.keepMembers(decl.name vector.toArray(typedBindings) internalScope)
-                    (* A member that failed was reported: the module fails
-                     * without another error *)
-                    if state.failed then diagnostics.raiseError(:Ok diagnostics.silentError) end
-                    checkConformance(decl offset targetInterface internalScope e)
-                end)
+                        hooks.keepMembers(decl.name vector.toArray(typedBindings) internalScope)
+                        (* A member that failed was reported: the module fails
+                         * without another error *)
+                        if state.failed then diagnostics.raiseError(:Ok diagnostics.silentError) end
+                        checkConformance(decl offset targetInterface internalScope e)
+                    end)
+            else with r then
+                e.ownInterface := savedOwn
+                raised.reraise(:Ok r)
+            end
+            e.ownInterface := savedOwn
 
             (* 4. The exported scope, opaque for the interface's abstract
              *    types *)

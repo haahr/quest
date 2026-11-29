@@ -108,9 +108,32 @@ item 5. Abstract types and values are checked as now.
 definitions as well as the values' types, which fixes item 4. It gets no
 kinds (§5).
 
-**Unchanged:** the `.qi` and `.int.h`, which come from the interface, and the
-`.qm`, unless a check finds that a module's artifacts list its own type
-bindings. If they don't change, no ABI bump is needed.
+**The `.qi` gains the interface's kinds (found in step 3, ABI 95).** A `.qi`
+recorded no `DEF` kinds, so a module or client that reads its interface
+through the `.qi` (the JIT, separate compilation) couldn't name `K` or `I_K`
+at all. Each `.qi` now has `kinds: Array(Record kind: String name: String
+end)`, holding the kinds the interface itself defines. The `.int.h` and the
+`.qm` are unchanged.
+
+**As built, the copies are deferred, not pending types.** The design above
+first had pending symbols, defined later by id. The backends have no kind or
+type environment, so they saw a pending type as abstract: `p.a + p.b` was
+boxed, and the JIT rejected the SSA. Instead, a copy that mentions abstract
+types is declared only once the module has defined all of them, with the
+module's own `T` substituted in as an alias reference. That alias reference
+matches how the module's own uses of `T` refer to it, and so how its
+representation is matched with the exported `m.T`. Using `Pair` before `Let
+T` is "Undefined type 'Pair'", with a help note.
+
+**Found and left out of this plan:**
+- An array whose elements mention an abstract type, such as `Array(Tuple a: T
+  b: T end)`, can't cross a module boundary in the JIT or `quest compile`
+  ("converting a value of type Array(...) to Array(... m.T ...)"). This holds
+  with no manifest types at all.
+- The language server's go-to-definition finds nothing for an interface's
+  manifest name used in a module that doesn't repeat it, since the view's
+  copies have no declaration site. Linking them to the interface's
+  declaration needs the module's interface unit in the navigation index.
 
 ## 4. Steps
 

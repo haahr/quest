@@ -135,6 +135,26 @@ export
             if maybe.isSome(m) then m else env.lookupInterface(e name) end
         end
 
+    (* Whether scope s is inner or within it *)
+    let rec within(s: symbols.Scope inner: symbols.Scope): Bool =
+        if s is inner then true elsif maybe.isSome(s.parent) then within(maybe.unwrap(s.parent) inner) else false end
+
+    (* The module's view of interface name's manifest types and kinds, while
+     * the bindings of a module that implements it are elaborated: there
+     * I_Foo is the module's Foo, with the module's own types for the
+     * interface's abstract ones (modules/elaboration) *)
+    let ownView(e: env.T name: String): maybe.T(symbols.Scope) =
+        if maybe.isSome(e.ownInterface) then
+            let own = maybe.unwrap(e.ownInterface)
+            if stringOp.equal(own.name name) andif within(e.currentScope own.inner) then
+                maybe.some(own.view)
+            else
+                maybe.none()
+            end
+        else
+            maybe.none()
+        end
+
     (* ======================================================================
      * 1. Kind Elaboration
      * ====================================================================== *)
@@ -185,7 +205,15 @@ export
                         diagnostics.fail(:Ok "Undefined interface '" <> x.interfaceName <> "' in manifest kind '"
                             <> x.interfaceName <> "_" <> x.kindName <> "'" k.span.startOffset)
                     end
-                    let sym = symbols.lookupKind(maybe.unwrap(scope) x.kindName)
+                    let view = ownView(e x.interfaceName)
+                    let viewed =
+                        if maybe.isSome(view) then
+                            symbols.lookupKindLocal(maybe.unwrap(view) x.kindName)
+                        else
+                            maybe.none(:symbols.KindSymbol)
+                        end
+                    let sym =
+                        if maybe.isSome(viewed) then viewed else symbols.lookupKind(maybe.unwrap(scope) x.kindName) end
                     if maybe.isNone(sym) then
                         diagnostics.fail(:Ok "Undefined kind '" <> x.kindName <> "' in interface '" <> x.interfaceName
                             <> "'" k.span.startOffset)
@@ -393,7 +421,19 @@ export
                                 <> "' in manifest type '"
                                 <> full <> "'" offset)
                         end
-                        let sym = symbols.lookupType(maybe.unwrap(scope) x.typeName)
+                        let view = ownView(e x.moduleName)
+                        let viewed =
+                            if maybe.isSome(view) then
+                                symbols.lookupTypeLocal(maybe.unwrap(view) x.typeName)
+                            else
+                                maybe.none(:symbols.TypeSymbol)
+                            end
+                        let sym =
+                            if maybe.isSome(viewed) then
+                                viewed
+                            else
+                                symbols.lookupType(maybe.unwrap(scope) x.typeName)
+                            end
                         if maybe.isNone(sym) then
                             diagnostics.fail(:Ok "Undefined type '" <> x.typeName <> "' in module/interface '"
                                 <> x.moduleName <> "'" offset)

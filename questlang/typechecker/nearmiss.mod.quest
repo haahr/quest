@@ -41,7 +41,26 @@ export
     let typeHelp(e: env.T name: String): maybe.T(String) =
         begin
             let m = lowered(name)
-            if hasType(e name) then
+            let own = e.ownInterface
+            let iface =
+                if maybe.isSome(own) then
+                    env.lookupInterface(e maybe.unwrap(own).name)
+                else
+                    maybe.none(:symbols.Scope)
+                end
+            let ownType =
+                if maybe.isSome(iface) then
+                    symbols.lookupTypeLocal(maybe.unwrap(iface) name)
+                else
+                    maybe.none(:symbols.TypeSymbol)
+                end
+            if maybe.isSome(ownType) andif maybe.isSome(maybe.unwrap(ownType).definition) then
+                (* A manifest type of the module's interface that mentions an
+                 * abstract type is in the module's view once the module
+                 * defines that type (modules/elaboration) *)
+                maybe.some("'" <> name <> "' is defined by interface '" <> maybe.unwrap(own).name
+                    <> "' in terms of its abstract types; the module may use it once it defines them")
+            elsif hasType(e name) then
                 maybe.some("'" <> name <> "' is a module; its type is " <> name <> ".T")
             elsif {not stringOp.equal(m name)} andif env.hasInterface(e name) andif hasType(e m) then
                 maybe.some("'" <> name <> "' is an interface; the module imported as '" <> m <> "' has the type "

@@ -139,6 +139,11 @@ class Environment:
         # Whether the bindings being elaborated are an unsound module's, the
         # only place 'external' may be used (docs/modules.md §4.4)
         self.in_unsound_module = False
+        # The interface of the module whose bindings are being elaborated, its
+        # view of the interface's manifest types and kinds, and the module's
+        # scope: while the current scope is within the module's, I_Foo names
+        # the view's Foo rather than the interface's (modules/elaboration)
+        self.own_interface: Optional[tuple[str, Any, Any]] = None
         # Whether a unit file is being compiled alone (-c), in which an
         # imported module's external types are named as their bindings name
         # them; elsewhere they are named module.T, as an interface's are

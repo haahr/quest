@@ -40,6 +40,8 @@ from quest.types.env import (
     TypeSymbol,
     ValueSymbol,
 )
+from quest.types.model import alias_reference
+from quest.types.symbols import KindSymbol
 from quest.modules.units import UnitKind
 from quest.modules.resolution import resolve_module
 from quest.modules.paths import (
@@ -347,6 +349,9 @@ def create_module_export_scope(
     module_export_scope.module_name = module_name
     export_type_subst: dict[int, QType] = {}
 
+    # The abstract types first, since a manifest type may mention one, before
+    # or after it
+    abstract_symbols: dict[str, TypeSymbol] = {}
     for type_name, interface_type_symbol in target_interface_scope.types.items():
         if interface_type_symbol.definition is None:
             export_sym_id = abstract_type_symbol_id(f"{canon}.{type_name}")
@@ -364,7 +369,7 @@ def create_module_export_scope(
                 kind=interface_type_symbol.kind,
                 definition=ext_def,
             )
-            module_export_scope.declare_type(opaque_type_symbol)
+            abstract_symbols[type_name] = opaque_type_symbol
             opaque_type = QTypeVar(
                 name=f"{module_name}.{type_name}",
                 symbol_id=export_sym_id,
@@ -373,12 +378,17 @@ def create_module_export_scope(
             export_type_subst[interface_type_symbol.symbol_id] = opaque_type
             if ext_def is None:
                 register_exported_abstract_type(f"{canon}.{type_name}", opaque_type)
+    # Then every type, in the interface's order: a manifest one with the opaque
+    # types in its definition, as the values' types have them
+    for type_name, interface_type_symbol in target_interface_scope.types.items():
+        if interface_type_symbol.definition is None:
+            module_export_scope.declare_type(abstract_symbols[type_name])
         else:
             manifest_type_symbol = TypeSymbol(
                 name=type_name,
                 symbol_id=env.fresh_symbol_id(),
-                kind=interface_type_symbol.kind,
-                definition=interface_type_symbol.definition,
+                kind=interface_type_symbol.kind.substitute(export_type_subst),
+                definition=interface_type_symbol.definition.substitute(export_type_subst),
             )
             module_export_scope.declare_type(manifest_type_symbol)
 
@@ -408,6 +418,69 @@ def _register_abstract_types(canon: str, export_scope: Scope, internal_scope: Sc
         type_var = QTypeVar(name=f"{export_scope.module_name}.{type_name}", symbol_id=export_sym.symbol_id,
                             bound=export_sym.kind)
         register_abstract_type_representation(f"{canon}.{type_name}", type_var, internal_sym.definition)
+
+
+class _ModuleView:
+    """A module's view of its interface's manifest types and kinds, which it
+    need not repeat (Typeful Programming section 7.2): a scope, the parent of
+    the module's own, with a copy of each. A copy that mentions some of the
+    interface's abstract types has the module's definitions of them in their
+    place, and is declared once the module has defined them all
+    (declare_defined), so that in the module, after Let T = Int, the
+    interface's Def Pair = Tuple a: T b: T end is Tuple a: Int b: Int end;
+    before it, Pair is undefined there."""
+
+    def __init__(self, name: str, target_interface_scope: Scope, env: Environment):
+        self.env = env
+        self.view = Scope(name=f"module_view_{name}", parent=env.base_scope)
+        self.abstract = {
+            type_name: sym.symbol_id
+            for type_name, sym in target_interface_scope.types.items()
+            if sym.definition is None
+        }
+        self.waiting: list[TypeSymbol | KindSymbol] = [
+            sym for sym in target_interface_scope.types.values() if sym.definition is not None
+        ]
+        self.waiting += list(target_interface_scope.kinds.values())
+
+    def declare_defined(self, internal_scope: Scope) -> None:
+        """Declares in the view each waiting copy whose interface's abstract
+        types the module has defined: at once, for one that mentions none, and
+        after each of the module's bindings for the rest."""
+        if not self.waiting:
+            return
+        subst: dict[int, QType] = {}
+        undefined: set[int] = set()
+        for type_name, symbol_id in self.abstract.items():
+            found = internal_scope.lookup_type_local(type_name)
+            if found is None:
+                undefined.add(symbol_id)
+            elif found.definition is not None:
+                # As the module's own T refers to its definition: by name,
+                # which is how its representation is matched with the
+                # exported, opaque m.T
+                subst[symbol_id] = alias_reference(found.name, found.symbol_id, found.definition)
+            else:
+                subst[symbol_id] = QTypeVar(name=found.name, symbol_id=found.symbol_id, bound=found.kind)
+        still: list[TypeSymbol | KindSymbol] = []
+        for sym in self.waiting:
+            if isinstance(sym, TypeSymbol):
+                if not undefined.isdisjoint(sym.definition._fv) or not undefined.isdisjoint(sym.kind._fv):
+                    still.append(sym)
+                else:
+                    self.view.declare_type(TypeSymbol(
+                        name=sym.name,
+                        symbol_id=self.env.fresh_symbol_id(),
+                        kind=sym.kind.substitute(subst),
+                        definition=sym.definition.substitute(subst),
+                    ))
+            elif not undefined.isdisjoint(sym.kind._fv):
+                still.append(sym)
+            else:
+                self.view.declare_kind(KindSymbol(
+                    name=sym.name, symbol_id=self.env.fresh_symbol_id(), kind=sym.kind.substitute(subst)
+                ))
+        self.waiting = still
 
 
 def _declare_module_once(decl: ast.ModuleDecl, canon: str, env: Environment) -> bool:
@@ -476,7 +549,9 @@ def elaborate_module(
             offset=decl.offset,
         )
 
-    module_internal_scope = Scope(name=f"module_internal_{decl.name}", parent=env.base_scope)
+    own = _ModuleView(decl.name, target_interface_scope, env)
+    module_internal_scope = Scope(name=f"module_internal_{decl.name}", parent=own.view)
+    own.declare_defined(module_internal_scope)
 
     # 1. Resolve imports into module_internal_scope
     import_symbols: list[list[Optional[ValueSymbol]]] = []
@@ -535,8 +610,10 @@ def elaborate_module(
 
     saved_scope = env.current_scope
     saved_unsound = env.in_unsound_module
+    saved_own = env.own_interface
     env.current_scope = module_internal_scope
     env.in_unsound_module = decl.is_unsound
+    env.own_interface = (decl.interface_name, own.view, module_internal_scope)
     typed_bindings: list[TypedBinding] = []
     if decl.imports:
         from quest.typechecker.typed_ast import TypedImportItem
@@ -558,10 +635,37 @@ def elaborate_module(
         for b in decl.bindings:
             typed_b = binding_elaborator(b, env, 0)
             typed_bindings.append(typed_b)
+            own.declare_defined(module_internal_scope)
 
-        # 3. Conformance checking against interface
+        # 3. Conformance checking against interface. The interface's abstract
+        # types, as the module defines them: the module must define each. Its
+        # manifest types and kinds, which may mention them, are compared under
+        # this substitution
+        def satisfies_kind(type_name: str, mod_type_symbol: TypeSymbol, kind) -> None:
+            if kind is None or mod_type_symbol.kind is None:
+                return
+            # A defined type has the interface's kind if it is a member of it
+            # (for POWER(B), a subtype of B), whatever kind it was declared
+            # with; an undefined one must have been declared with a subkind
+            if mod_type_symbol.definition is not None:
+                try:
+                    check_kind(mod_type_symbol.definition, kind, env)
+                    satisfies = True
+                except KindError:
+                    satisfies = False
+            else:
+                satisfies = is_subkind(mod_type_symbol.kind, kind, env)
+            if not satisfies:
+                raise QuestTypeError(
+                    f"Type '{type_name}' in module '{decl.name}' does not satisfy "
+                    f"kind bound from interface '{decl.interface_name}'",
+                    offset=decl.offset,
+                )
+
         type_subst: dict[int, QType] = {}
         for type_name, interface_type_symbol in target_interface_scope.types.items():
+            if interface_type_symbol.definition is not None:
+                continue
             mod_type_symbol = module_internal_scope.lookup_type_local(type_name)
             if mod_type_symbol is None:
                 raise QuestTypeError(
@@ -569,44 +673,46 @@ def elaborate_module(
                     f"from interface '{decl.interface_name}'",
                     offset=decl.offset,
                 )
-            if interface_type_symbol.definition is not None:
-                mod_def = (
-                    mod_type_symbol.definition
-                    if mod_type_symbol.definition is not None
-                    else mod_type_symbol.type_val
+            satisfies_kind(type_name, mod_type_symbol, interface_type_symbol.kind)
+            type_subst[interface_type_symbol.symbol_id] = (
+                mod_type_symbol.definition
+                if mod_type_symbol.definition is not None
+                else mod_type_symbol.type_val
+            )
+        # A manifest type need not be repeated (Typeful Programming section
+        # 7.2), but one the module repeats must be the very type
+        for type_name, interface_type_symbol in target_interface_scope.types.items():
+            mod_type_symbol = module_internal_scope.lookup_type_local(type_name)
+            if interface_type_symbol.definition is None or mod_type_symbol is None:
+                continue
+            mod_def = (
+                mod_type_symbol.definition
+                if mod_type_symbol.definition is not None
+                else mod_type_symbol.type_val
+            )
+            if not is_type_equal(mod_def, interface_type_symbol.definition.substitute(type_subst), env):
+                raise QuestTypeError(
+                    f"Module '{decl.name}' defines manifest type '{type_name}' "
+                    f"incompatibly with interface '{decl.interface_name}'",
+                    offset=decl.offset,
                 )
-                if not is_type_equal(mod_def, interface_type_symbol.definition, env):
-                    raise QuestTypeError(
-                        f"Module '{decl.name}' defines manifest type '{type_name}' "
-                        f"incompatibly with interface '{decl.interface_name}'",
-                        offset=decl.offset,
-                    )
-            if interface_type_symbol.kind is not None and mod_type_symbol.kind is not None:
-                # A defined type has the interface's kind if it is a member of
-                # it (for POWER(B), a subtype of B), whatever kind it was
-                # declared with; an undefined one must have been declared with a
-                # subkind
-                if mod_type_symbol.definition is not None:
-                    try:
-                        check_kind(mod_type_symbol.definition, interface_type_symbol.kind, env)
-                        satisfies = True
-                    except KindError:
-                        satisfies = False
-                else:
-                    satisfies = is_subkind(mod_type_symbol.kind, interface_type_symbol.kind, env)
-                if not satisfies:
-                    raise QuestTypeError(
-                        f"Type '{type_name}' in module '{decl.name}' does not satisfy "
-                        f"kind bound from interface '{decl.interface_name}'",
-                        offset=decl.offset,
-                    )
-            if interface_type_symbol.definition is None:
-                concrete_def = (
-                    mod_type_symbol.definition
-                    if mod_type_symbol.definition is not None
-                    else mod_type_symbol.type_val
+            satisfies_kind(
+                type_name,
+                mod_type_symbol,
+                interface_type_symbol.kind.substitute(type_subst) if interface_type_symbol.kind else None,
+            )
+        for kind_name, interface_kind_symbol in target_interface_scope.kinds.items():
+            mod_kind_symbol = module_internal_scope.lookup_kind_local(kind_name)
+            if mod_kind_symbol is None:
+                continue
+            expected_kind = interface_kind_symbol.kind.substitute(type_subst)
+            if not (is_subkind(mod_kind_symbol.kind, expected_kind, env)
+                    and is_subkind(expected_kind, mod_kind_symbol.kind, env)):
+                raise QuestTypeError(
+                    f"Module '{decl.name}' defines manifest kind '{kind_name}' "
+                    f"incompatibly with interface '{decl.interface_name}'",
+                    offset=decl.offset,
                 )
-                type_subst[interface_type_symbol.symbol_id] = concrete_def
 
         for val_name, interface_val_symbol in target_interface_scope.values.items():
             mod_val_symbol = module_internal_scope.lookup_value_local(val_name)
@@ -640,6 +746,7 @@ def elaborate_module(
     finally:
         env.current_scope = saved_scope
         env.in_unsound_module = saved_unsound
+        env.own_interface = saved_own
 
     # 4. Create exported module scope (strictly opaque for abstract interface
     #    types)
