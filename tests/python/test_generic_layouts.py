@@ -69,9 +69,11 @@ class TestGenericLayoutAgrees(unittest.TestCase):
                 with self.subTest(generic=generic, arg=arg):
                     self.assertTrue(self.agrees(generic, arg))
 
-    def test_in_registers_only_integers_and_pointers_agree(self) -> None:
+    def test_in_registers_all_but_records_and_variants_agree(self) -> None:
+        # The code a closure points to passes a Bool or a Char as a word, and a
+        # Real as its bits in one (docs/ssa.md section 2.2); a record is a pair
         for arg, agrees, in_cell in (("Int", True, True), ("String", True, True), ("Box(Bool)", True, True),
-                                     ("Real", False, True), ("Bool", False, False), ("Char", False, False),
+                                     ("Real", True, True), ("Bool", True, False), ("Char", True, False),
                                      ("P", False, True)):
             with self.subTest(arg=arg):
                 self.assertEqual(self.agrees("Tuple f: All(x: A) A end", arg), agrees)
@@ -106,9 +108,9 @@ class TestGenericLayoutsCopyingMutableData(TestGenericLayoutAgrees):
             with self.subTest(generic=generic):
                 self.assertFalse(self.copies(generic, "P"))
                 self.assertFalse(self.copies(generic, "Bool"))
-        # A closure returning a value a register holds differently from a QVal,
-        # in mutable data
-        self.assertTrue(self.copies("Array(All(x: Int) A)", "Bool"))
+        # A closure returning a value a register holds differently from a QVal
+        # (a record, a pair), in mutable data
+        self.assertTrue(self.copies("Array(All(x: Int) A)", "P"))
 
     def test_immutable_data_is_copied(self) -> None:
         for generic in ("Box(C)", "List(C)", "Tree(C)"):
@@ -177,11 +179,12 @@ class TestPolymorphicCallsInC(unittest.TestCase):
             "let f: All(C <: P a: Array(Box(C))) C = first;"
             "f(:Q array of mkBox(:Q record a = 5 b = 6 end) end).b"
         )
-        # Closures returning a value a register holds differently from a QVal,
-        # in mutable data, would be copied
+        # Closures returning a value a register holds differently from a QVal
+        # (a record, a pair), in mutable data, would be copied
         res = self.generate(
             "let first(A::TYPE fs: Array(All(x: Int) A)): A = fs[0](1);"
-            "let f: All(A::TYPE fs: Array(All(x: Int) A)) A = first; f(:Bool array of fun(x: Int): Bool true end)"
+            "let f: All(A::TYPE fs: Array(All(x: Int) A)) A = first;"
+            "f(:Record x: Int end array of fun(x: Int): Record x: Int end record x = x end end).x"
         )
         self.assertFalse(res.success)
         self.assertIn("would copy mutable data", " ".join(d.message for d in res.diagnostics))

@@ -826,7 +826,7 @@ static Q_UNUSED QTuple_Int_String * qf_argmax_spec(void *_raw_env, QArray * l_a_
             quest_check_array_bounds_at(l_a_2, l_i_4, "examples/argmax/argmax.quest:20:25");
             l_t_16 = ((QString *)((l_a_2->data[l_i_4]).p));
             l_k_2 = ((QInt (*)(void *, QString *))(l_key_2->fn))((void *)l_key_2, l_t_16);
-            l_t_17 = ((QBool (*)(void *, QInt, QInt))(l_isGreater_2->fn))((void *)l_isGreater_2, l_k_2, l_bestKey_2);
+            l_t_17 = ((QBoolSlot (*)(void *, QInt, QInt))(l_isGreater_2->fn))((void *)l_isGreater_2, l_k_2, l_bestKey_2);
             if (l_t_17) {
                 l_best_2 = l_i_4;
                 l_bestKey_2 = l_k_2;
@@ -1041,11 +1041,10 @@ b13():
   @20:21
   %74: int = callIndirect %46, %21, %72
   @21:16
-  %78: int = callIndirect %75, %22, %74, %225 result narrow
-  %79: int = zext8 %78
+  %78: int = callIndirect %75, %22, %74, %225
   @21:13
-  %237: int = select %79, %228, %222
-  %238: int = select %79, %74, %225
+  %237: int = select %78, %228, %222
+  %238: int = select %78, %74, %225
   @19:9
   %84: int = eq %228, %51
   branch %84, b14(), b15()
@@ -1087,11 +1086,11 @@ extra first argument (`callIndirect`), from which the code reads its captures. T
 closure never changes once made, which lets the optimizer treat repeated loads of it as the same value, as it does
 here: the loop's call of `key` reuses `%46`, the code `b5` loaded for the call before the loop. For the same reason the
 loops pass moved the load of `isGreater`'s code, `%75`, out of the loop into `b43`, the block before it, so it is made
-once. `result narrow` and `zext8` say that `isGreater` returns a `Bool` in the low byte of a register, which is widened
-to a full word.
+once. `isGreater` returns its `Bool` as a whole word, as all the code a closure points to does ([ssa.md](ssa.md) §2.2),
+so the result is used as it comes back.
 
 The IR's `if isGreater(...) then best := i; bestKey := k end` has become two `select`s, which choose a value by a
-condition without branching (`select %79, %228, %222` is `%79 ? i : best`). That is *if-conversion*, done by one of
+condition without branching (`select %78, %228, %222` is `%78 ? i : best`). That is *if-conversion*, done by one of
 the SSA's passes (`ssa_selects`): a branch whose outcome is hard to predict, as a comparison of data usually is, costs
 more on a modern processor than computing both choices. The candidate use's loop keeps its branch: its `bestKey` is a
 `Real`, and the pass makes no selects of reals. Each pass can be stopped after, so `--stop-after ssa_built` shows the
@@ -1125,11 +1124,10 @@ Lf1_b14:
 	mov x2, x28
 	.loc 1 21 16
 	blr x27
-	and x12, x0, #0xff
 	.loc 1 21 13
-	cmp x12, #0
+	cmp x0, #0
 	csel x24, x19, x24, ne
-	cmp x12, #0
+	cmp x0, #0
 	csel x28, x20, x28, ne
 	.loc 1 19 9
 	cmp x19, x26

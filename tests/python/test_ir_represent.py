@@ -120,11 +120,12 @@ class TestRepresent(unittest.TestCase):
         self.assertNotIn("runtime", plans(unit))
 
     def test_layouts_that_disagree_convert_at_run_time(self) -> None:
-        # A closure returning a Bool, which a register holds differently from a
-        # QVal
+        # A closure returning a record, which a register pair holds differently
+        # from a QVal
         unit = represent(
             "let get(A::TYPE t: Tuple f: All(x: Int) A end): A = t.f(1); "
-            "let g: All(A::TYPE t: Tuple f: All(x: Int) A end) A = get; g(:Bool tuple let f = fun(x: Int): Bool true end)"
+            "let g: All(A::TYPE t: Tuple f: All(x: Int) A end) A = get; "
+            "g(:Record x: Int end tuple let f = fun(x: Int): Record x: Int end record x = x end end).x"
         )
         self.assertIn("runtime", plans(unit))
 
@@ -145,11 +146,12 @@ class TestRepresent(unittest.TestCase):
     def test_copying_mutable_data_is_rejected(self) -> None:
         # The program's error, located at the call that needs the conversion
         source = ("let first(A::TYPE fs: Array(All(x: Int) A)): A = fs[0](1); "
-                  "let f: All(A::TYPE fs: Array(All(x: Int) A)) A = first; f(:Bool array of fun(x: Int): Bool true end)")
+                  "let f: All(A::TYPE fs: Array(All(x: Int) A)) A = first; "
+                  "f(:Record x: Int end array of fun(x: Int): Record x: Int end record x = x end end).x")
         with self.assertRaises(QuestCompilerError) as raised:
             represent(source)
         self.assertIn("would copy mutable data", raised.exception.message)
-        self.assertEqual(raised.exception.offset, source.index("f(:Bool"))
+        self.assertEqual(raised.exception.offset, source.index("f(:Record"))
 
     def test_records_read_from_slots_keep_their_boxes(self) -> None:
         # The record read from one tuple is stored into another in the box it

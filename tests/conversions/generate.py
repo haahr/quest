@@ -349,11 +349,11 @@ KNOWN_FAILURES: dict[tuple[str, str, str], str] = {}
 # (context, shape, argument) -> the compile-time error of C generation:
 # unspecialized calls that would have to copy mutable data laid out differently
 # (an array of closures returning a value that a register holds differently from
-# a QVal; every slot holds one word, records and variants boxed, so slots agree)
+# a QVal; every slot holds one word, records and variants boxed, so slots agree).
+# None now: the code a closure points to passes a Bool or a Char as a word and a
+# Real as its bits in one (docs/ssa.md section 2.2), as it passes a QVal
 MUTABLE_DATA_ERROR = "would copy mutable data"
-REJECTED: dict[tuple[str, str, str], str] = {
-    ("stores", "Thunk", arg): MUTABLE_DATA_ERROR for arg in ("Bool", "Real", "Char")
-}
+REJECTED: dict[tuple[str, str, str], str] = {}
 
 
 def _program(context: Context, cells: list[tuple[Shape, Arg]], known: bool) -> str:

@@ -21,7 +21,6 @@ from quest.pipeline import compile_pipeline  # noqa: E402
 
 class TestConversionRejections(unittest.TestCase):
     def test_rejected_cells(self) -> None:
-        self.assertTrue(generate.REJECTED)
         for (context, shape, arg), message in sorted(generate.REJECTED.items()):
             with self.subTest(context=context, shape=shape, arg=arg):
                 res = compile_pipeline().execute(generate.program_for(context, shape, arg), "<conversion>")
