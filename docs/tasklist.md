@@ -174,7 +174,7 @@ optimization-experiments.md.
 **Problem.** A small loop that crosses a 4 KB page runs at about 1.8 times the cycles: string-concat's loop, 32
 bytes after hoisting, takes 1.11 G cycles instead of 0.62 G when `nop`s before `main` move it across `0x24000`
 (benchmarks.md §50.2, §51). Hoisting moved this build's loop clear of the boundary, but any change to preceding code
-can put a loop back across one. A loop of S bytes that starts on a multiple of a power of two at least S never
+can put a loop back across one, as the `Ok` word did (§52.2: 1.11 G cycles again). A loop of S bytes that starts on a multiple of a power of two at least S never
 crosses that power of two, nor a page.
 
 **Where to start.**
@@ -195,6 +195,56 @@ crosses that power of two, nor a page.
 - All 46 programs are counted (instructions, cycles, code size), fib and tak watched for §20's layout swings.
 - The arm64 goldens are updated and the JIT tests pass.
 - It is kept if it removes the penalty with no losses elsewhere, or recorded in optimization-experiments.md if not.
+
+## A cheaper closure entry for code taking or returning a `Real` (arm64, the JIT)
+
+**Problem.** A call through a closure passes a `Real` as its bits in a general register; code that takes or returns
+one natively is reached through an entry, `<code>_entry`, which calls it and converts around the call
+([c-representation.md](c-representation.md) §6.2, [ssa.md](ssa.md) §2.2). The extra call and return cost zern 3.5%
+of its cycles (16.8 M calls of `unop`'s `f`), and simple 4.5%, which is too much for its 1 M such calls
+([benchmarks.md](benchmarks.md) §52.1).
+
+**Where to start.** In arm64 and the JIT, a closure entry placed before the code: a move from each general register
+to its float register (and of each later word to its own), falling into the code with no branch; and a function
+returning a `Real` sets `x0` as well as `d0` at each return, since a closure entry's caller reads `x0`, and a tail
+call may return straight to it. The entry's symbol stays `<code>_entry`, so closures and static closures don't
+change; `adapters.realEntry` builds the entry today. Before it, find simple's cause: its profile shows different
+functions hot, so the cost may be placement or what is inlined, which the fall-through entry wouldn't touch. The C
+printers keep their wrappers, which clang may inline.
+
+**Done when.** zern's and simple's cycles are within 1% of `158a4267`'s, counted as §52.1 counted them, with no
+other program worse; the arm64 goldens are updated, and the fixed point and the JIT tests pass.
+
+## A store's barrier in tail position of a function returning an `Ok`
+
+**Problem.** Code a closure points to returns `Q_OK_VAL`'s word for an `Ok` (ssa.md §2.2), so an `Ok` function
+ending with a call of a C function that returns nothing calls it and then returns `Q_OK_VAL`, where it used to tail
+call it. The commonest such call is a store's barrier: `quest_barrier` is 17% of peek's samples, and peek runs 2.3%
+more instructions (benchmarks.md §52.2).
+
+**Where to start.** A barrier that returns `Q_OK_VAL`'s word: `quest_barrier` and `quest_barrier_slot` (and their
+SSA table entries, `ssa/runtimeFunctions`) marked as returning an `Ok`'s word, so that the tail-call pass takes them
+as it takes Quest code's (`okTailPops`); the C printers' `callsOkCode` would take them too. Measure it on the 46
+programs; peek is the one to watch.
+
+**Done when.** peek's instructions are back within 1% of `b1a03273`'s, no program is worse, and both compilers'
+suites pass.
+
+## Functions over records and variants in shared data
+
+**Problem.** A closure made where a parameter or result is a record or a variant (a register pair) can't serve where
+it is a `QVal` word, so compiled code refuses an array of such functions (or a `var` component, or a cell) used at
+both types: "functions whose signatures differ by a record or a variant" (`errors/run/record_function_arrays`,
+`errors/run/rejected_layout`; [c-representation.md](c-representation.md) §5.1). Every other scalar is passed as a
+word where a closure is called. Nothing in the tests, the library, the compiler or the MLton programs needs more
+(2026-11-30), so this waits for a program that does.
+
+**Where to start.** A class check where such a function is read from shared data: the class in the closure's
+layout, a check of it at the read, and a trampoline converting the arguments where it differs. The design and its
+costs are in optimization-experiments.md ("Functions in shared data").
+
+**Done when.** record_function_arrays runs as a run test in every mode and across mixed backends, with the check's
+cost measured on the 46 programs.
 
 ## Function-type adapters as IR functions
 

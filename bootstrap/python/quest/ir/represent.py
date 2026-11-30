@@ -504,7 +504,8 @@ def _plan(source: QType, target: QType, layout: Optional[tuple[dict[int, QType],
         raise RejectedConversion(
             f"Compiled code cannot use an array of type '{source}' as one of type '{target}': an array is shared, "
             "so its elements can't change form, and these are laid out differently (functions whose signatures "
-            "differ, or values held at another view)"
+            "differ by a record or a variant, a register pair at one type and a QVal word at the other, or values "
+            "held at another view)"
         )
     raise UnsupportedConversion(f"converting a value of type {source} ({cs}) to {target} ({ct})")
 
