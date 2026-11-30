@@ -15,6 +15,7 @@ from quest.repr.written import echo_children, fun_signature, quantified, tuple_t
 from quest.repr.syntax import c_int, c_int_literal, c_string, call, comma
 from quest.codegen.c.types import (
     closure_fn_ptr_type,
+    code_c_type,
     descriptor_form,
     DescriptorForm,
     echo_descriptor_form,
@@ -1000,7 +1001,8 @@ class CDeclarationEmitter:
             # A polymorphic function type takes its type parameters' descriptors
             # first; they are passed through
             quants, params, ret_t = fun_shape_signature(fun_t)
-            ret_c = "void" if ret_t is OK_TYPE else self.c_type(ret_t)
+            # The thunk is a closure's code, of its convention (code_c_type)
+            ret_c = "void" if ret_t is OK_TYPE else code_c_type(self.c_type(ret_t))
             fn_ptr = closure_fn_ptr_type(fun_t, self.record_ctx)
             nq = len(quants)
             param_decls = ["void *_raw_env"]
@@ -1071,7 +1073,7 @@ class CDeclarationEmitter:
                     param_decls.append(f"QVal {name}")
                     uniform.append(f"{slot} = {name};")
                 else:
-                    param_decls.append(f"{self.c_type(p.type_val)} {name}")
+                    param_decls.append(f"{code_c_type(self.c_type(p.type_val))} {name}")
                     to_from = f"to->params[{c_int(i)}].type, from->params[{c_int(i)}].type"
                     uniform.append(f"{slot} = quest_convert({qval_wrap(name, p.type_val)}, {to_from});")
                     if may_be_stored_as_subtype(shape(p.type_val)):

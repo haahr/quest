@@ -345,20 +345,17 @@ export
             conv.int(word.toInt(hash.identityHash(l.subst))) <> if l.toGeneric then "t" else "f" end
         end
 
-    (* How a parameter of shape s, or the result if isResult, is passed, by
-     * the classes of the runtime's quest_passing_class: 0 in a general
-     * register (an integer, a pointer, a QVal, an Ok parameter), 1 a Real,
-     * 2 a Bool, 3 a Char, 4 a record, 5 a variant, 6 not at all (an Ok
-     * result) *)
+    (* How a parameter of shape s, or the result if isResult, is passed in the
+     * code a closure points to, by the classes of the runtime's
+     * quest_passing_class: 0 in a general register (an integer, a pointer, a
+     * QVal, an Ok parameter, and a Bool or a Char, a whole word in that code,
+     * docs/ssa.md section 2.2), 1 a Real, 4 a record, 5 a variant, 6 not at
+     * all (an Ok result) *)
     let passingClass(s: Shape isResult: Bool): Int =
         begin
             let r = layout.shapeRepresentation(s)
             if r?repReal then
                 1
-            elsif r?repBool then
-                2
-            elsif r?repChar then
-                3
             elsif r?repRecord then
                 4
             elsif r?repVariant then

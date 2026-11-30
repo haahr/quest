@@ -356,6 +356,14 @@ export
             ssa.call(fn.f fn.cur symbol args signatureOf(typesOfValues(fn args) pairs narrow results)
                     parts.typesOf(results))
         end
+    let codeSignatureOf(params: Array(ssa.Type) pairs: Array(Int) results: Array(parts.Part)): ssa.Signature =
+        ssa.signature(params parts.typesOf(results) pairs noValues)
+    let callCode(fn: Fn symbol: String args: Array(Int) pairs: Array(Int) results: Array(parts.Part)): Array(Int) =
+        begin
+            mayCollect(fn)
+            ssa.call(fn.f fn.cur symbol args codeSignatureOf(typesOfValues(fn args) pairs results)
+                    parts.typesOf(results))
+        end
     let terminate(fn: Fn t: ssa.Terminator): Ok = ssa.terminate(fn.f fn.cur t)
     let terminated(fn: Fn): Bool = ssa.isTerminated(fn.f fn.cur)
     let jump(fn: Fn b: Int args: Array(Int)): Ok = terminate(fn ssa.jump(b args))

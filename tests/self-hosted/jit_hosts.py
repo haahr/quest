@@ -124,23 +124,23 @@ def check_own_modules(driver: str, scratch: Path) -> list[str]:
 # A module whose abstract type operator compiled code cannot lay out both
 # ways (tests/errors/run/rejectedlayout.mod.quest), and inputs that import it
 REJECTED_MODULES = {
-    "layouts.int.quest": "interface Layouts export T::ALL(A::TYPE) TYPE bools: T(Bool) first(A::TYPE t: T(A)): A "
-                         "end\n",
+    "layouts.int.quest": "interface Layouts export T::ALL(A::TYPE) TYPE records: T(Record x: Int end) "
+                         "first(A::TYPE t: T(A)): A end\n",
     "layouts.mod.quest": """module layouts : Layouts
 export
     Let T = Fun(A::TYPE) Array(All(u: Int) A)
-    let bools: T(Bool) = array of fun(u: Int): Bool true end
+    let records: T(Record x: Int end) = array of fun(u: Int): Record x: Int end record x = 7 end end
     let first(A::TYPE t: T(A)): A = t[0](0)
 end
 """,
 }
 REJECTED_INPUTS = """import layouts: Layouts
-layouts.first(:Bool layouts.bools)
+layouts.first(:Record x: Int end layouts.records).x
 1 + 2
 """
 REJECTED_TWICE_INPUTS = """import layouts: Layouts
 import layouts: Layouts
-layouts.first(:Bool layouts.bools)
+layouts.first(:Record x: Int end layouts.records).x
 """
 
 
@@ -159,7 +159,7 @@ def check_rejected_conversion(driver: str, scratch: Path) -> list[str]:
     again = subprocess.run([driver, "-i"], input=REJECTED_TWICE_INPUTS, capture_output=True, text=True, cwd=rejected,
                            env=environment, timeout=120)
     shown = again.stdout + again.stderr
-    if (shown.count("would copy mutable data") != 2 or "true : Bool" in shown
+    if (shown.count("would copy mutable data") != 2 or "7 : Int" in shown
             or "Undefined variable 'layouts'" not in shown):
         return [f"a conversion the represent pass rejects, imported twice through the JIT:\n{shown}"]
     return []

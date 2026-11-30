@@ -729,8 +729,10 @@ static bool quest_stored_equivalent(const QStoredDescriptor *st, const QTypeDesc
         case QTYPE_KIND_RECORD:  /* boxed in slots and cells */
         case QTYPE_KIND_VARIANT:
             return place != QPLACE_REGISTER;
-        case QTYPE_KIND_BOOL:
+        case QTYPE_KIND_BOOL:  /* a byte in a cell, a word in a slot and in the
+                                * code a closure points to (docs/ssa.md 2.2) */
         case QTYPE_KIND_CHAR:
+            return place != QPLACE_CELL;
         case QTYPE_KIND_OK:
             return place == QPLACE_SLOT;
         case QTYPE_KIND_INT:
@@ -867,9 +869,11 @@ bool quest_layout_equivalent(const QTypeDescriptor *a, const QTypeDescriptor *b)
     return quest_place_equivalent(a, b, QPLACE_SLOT);
 }
 
-/* How a parameter or result of type d is passed: integers and pointers alike,
- * other scalars, records, and variants each their own way (Ok parameters are
- * passed as QVals, and Ok results not at all) */
+/* How a parameter or result of type d is passed in the code a closure points
+ * to: integers, pointers, Bools, and Chars alike, in a general register (a
+ * Bool or a Char a whole word, zero extended, docs/ssa.md section 2.2), and a
+ * Real, a record, and a variant each its own way (Ok parameters are passed as
+ * QVals, and Ok results not at all) */
 typedef enum QPassingClass { QPASS_WORD, QPASS_REAL, QPASS_BOOL, QPASS_CHAR, QPASS_RECORD, QPASS_VARIANT, QPASS_VOID } QPassingClass;
 
 static QPassingClass quest_passing_class(const QTypeDescriptor *d, bool is_result) {
@@ -880,8 +884,6 @@ static QPassingClass quest_passing_class(const QTypeDescriptor *d, bool is_resul
     }
     switch (d->kind) {
         case QTYPE_KIND_REAL: return QPASS_REAL;
-        case QTYPE_KIND_BOOL: return QPASS_BOOL;
-        case QTYPE_KIND_CHAR: return QPASS_CHAR;
         case QTYPE_KIND_RECORD: return QPASS_RECORD;
         case QTYPE_KIND_VARIANT: return QPASS_VARIANT;
         case QTYPE_KIND_OK: return is_result ? QPASS_VOID : QPASS_WORD;
@@ -894,8 +896,10 @@ static QPassingClass quest_passing_class(const QTypeDescriptor *d, bool is_resul
  * generic code holds every cell (a QVal). A record's or variant's cell is one
  * word either way, its box's pointer, and a Real's is the same bits */
 static QPassingClass quest_cell_class(const QTypeDescriptor *d) {
-    QPassingClass c = quest_passing_class(d, false);
-    return c == QPASS_BOOL || c == QPASS_CHAR ? c : QPASS_WORD;
+    while (d != NULL && d->kind == QTYPE_KIND_STORED) d = ((const QStoredDescriptor *)d->extra)->storage;
+    if (d != NULL && d->kind == QTYPE_KIND_BOOL) return QPASS_BOOL;
+    if (d != NULL && d->kind == QTYPE_KIND_CHAR) return QPASS_CHAR;
+    return QPASS_WORD;
 }
 
 bool quest_fun_signature_equivalent(const QTypeDescriptor *from, const QTypeDescriptor *to) {

@@ -1,7 +1,10 @@
-function qf_even(%0: ptr, %1: int): int result narrow {
+function qf_even(%0: ptr, %1: int): int {
 b0(%0: ptr, %1: int):
+  @12:33
+  %2: int = const 0
+  %3: int = eq %1, %2
   @12:30
-  jump b6(%1)
+  branch %3, b1(), b2()
 b1():
   @12:30
   %4: int = const 1
@@ -9,37 +12,22 @@ b1():
 b2():
   @12:59
   %5: int = const 1
-  %6: int = sub %21, %5
+  %6: int = sub %1, %5
   @12:55
-  jump b3()
-b3():
-  @13:28
-  %12: int = const 0
-  %13: int = eq %6, %12
-  @13:25
-  branch %13, b4(), b5()
-b4():
-  @13:25
-  %14: int = const 0
-  return %14
-b5():
-  @13:56
-  %15: int = const 1
-  %16: int = sub %6, %15
-  @13:51
-  jump b6(%16)
-b6(%21: int):
-  @12:33
-  %2: int = const 0
-  %3: int = eq %21, %2
+  %7: ptr = null
+  %8: int = call qf_odd(%7, %6)
+  %9: int = zext8 %8
   @12:30
-  branch %3, b1(), b2()
+  return %9
 }
 
-function qf_odd(%0: ptr, %1: int): int result narrow {
+function qf_odd(%0: ptr, %1: int): int {
 b0(%0: ptr, %1: int):
+  @13:28
+  %2: int = const 0
+  %3: int = eq %1, %2
   @13:25
-  jump b6(%1)
+  branch %3, b1(), b2()
 b1():
   @13:25
   %4: int = const 0
@@ -47,31 +35,13 @@ b1():
 b2():
   @13:56
   %5: int = const 1
-  %6: int = sub %21, %5
+  %6: int = sub %1, %5
   @13:51
-  jump b3()
-b3():
-  @12:33
-  %12: int = const 0
-  %13: int = eq %6, %12
-  @12:30
-  branch %13, b4(), b5()
-b4():
-  @12:30
-  %14: int = const 1
-  return %14
-b5():
-  @12:59
-  %15: int = const 1
-  %16: int = sub %6, %15
-  @12:55
-  jump b6(%16)
-b6(%21: int):
-  @13:28
-  %2: int = const 0
-  %3: int = eq %21, %2
+  %7: ptr = null
+  %8: int = call qf_even(%7, %6)
+  %9: int = zext8 %8
   @13:25
-  branch %3, b1(), b2()
+  return %9
 }
 
 function qf_outside(%0: ptr, %1: ptr, %2: int, %3: int): int {
@@ -383,13 +353,13 @@ b22(%80: int, %81: int):
   jump b10()
 }
 
-function qf_f(%0: ptr, %1: int): int result narrow {
+function qf_f(%0: ptr, %1: int): int {
 b0(%0: ptr, %1: int):
   %2: int = const 1
   return %2
 }
 
-function qf_f_2(%0: ptr, %1: int): int result narrow {
+function qf_f_2(%0: ptr, %1: int): int {
 b0(%0: ptr, %1: int):
   @37:39
   %2: int = const 0
@@ -431,7 +401,10 @@ b5():
   %22: int = sub %1, %21
   @37:61
   %23: ptr = load8 %20 + 0 invariant
-  tail %24: int = callIndirect %23, %20, %22 result narrow
+  %24: int = callIndirect %23, %20, %22
+  %25: int = zext8 %24
+  @37:36
+  return %25
 b6():
   @37:61
   %13: ptr = symbol qs_4
@@ -439,7 +412,7 @@ b6():
   unreachable
 }
 
-function qf_f_3(%0: ptr, %1: int): int result narrow {
+function qf_f_3(%0: ptr, %1: int): int {
 b0(%0: ptr, %1: int):
   @38:39
   %2: int = const 0
@@ -481,7 +454,10 @@ b5():
   %22: int = sub %1, %21
   @38:62
   %23: ptr = load8 %20 + 0 invariant
-  tail %24: int = callIndirect %23, %20, %22 result narrow
+  %24: int = callIndirect %23, %20, %22
+  %25: int = zext8 %24
+  @38:36
+  return %25
 b6():
   @38:62
   %13: ptr = symbol qs_5
@@ -517,13 +493,13 @@ b0(%0: int, %1: ptr):
   @14:33
   %6: ptr = null
   %7: int = const 500
-  %8: int = call qf_even(%6, %7) result narrow
+  %8: int = call qf_even(%6, %7)
   %9: int = zext8 %8
   @14:23
   %10: ptr = call qv_conv_bool(%9) narrow [0]
   @14:74
   %12: int = const 333
-  %13: int = call qf_odd(%6, %12) result narrow
+  %13: int = call qf_odd(%6, %12)
   %14: int = zext8 %13
   @14:64
   %15: ptr = call qv_conv_bool(%14) narrow [0]
@@ -840,7 +816,7 @@ b31():
   %221: ptr = fromVal %220
   %222: ptr = load8 %221 + 0 invariant
   %223: int = const 7
-  %224: int = callIndirect %222, %221, %223 result narrow
+  %224: int = callIndirect %222, %221, %223
   %225: int = zext8 %224
   @41:23
   %226: ptr = call qv_conv_bool(%225) narrow [0]

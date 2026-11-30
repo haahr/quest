@@ -49,11 +49,13 @@ export
         end
     (* Whether native values of a representation are passed and returned as a
      * QVal is, in a 64-bit integer register: not a Real, in a floating-point
-     * register, nor a Bool or Char, a byte *)
+     * register, nor a record or variant, a pair *)
     let registerWord(r: layout.Representation): Bool =
         case r
-            when repInt, repQVal then true
-            when repVoid, repWord, repBool, repChar, repReal, repRecord, repVariant, repPointer then false
+            (* A Bool or a Char is a whole word in the code a closure points to
+             * (docs/ssa.md section 2.2) *)
+            when repInt, repQVal, repBool, repChar then true
+            when repVoid, repWord, repReal, repRecord, repVariant, repPointer then false
         end
     (* Whether a QVal cell holds native values of a representation in the same
      * eight bytes, or, for a record or variant, boxed, as a QVal does *)

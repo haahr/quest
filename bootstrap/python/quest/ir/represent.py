@@ -536,16 +536,17 @@ def _abstract_plan(source: QType, target: QType, ss: Shape, ts: Shape, cs: str, 
     return (ir.Plan("view", source, target, layout=(subst, to_generic)),)
 
 
-# How a parameter or result of each C representation is passed, by the classes
-# of the runtime's quest_passing_class; any other (an integer, a pointer, a
-# QVal) goes in a general register, class 0
-_PASSING_CLASSES = {"QReal": 1, "QBool": 2, "QChar": 3, "QRecordVal": 4, "QVariantVal": 5}
+# How a parameter or result of each C representation is passed in the code a
+# closure points to, by the classes of the runtime's quest_passing_class; any
+# other (an integer, a pointer, a QVal, and a Bool or a Char, a whole word in
+# that code, docs/ssa.md section 2.2) goes in a general register, class 0
+_PASSING_CLASSES = {"QReal": 1, "QRecordVal": 4, "QVariantVal": 5}
 
 
 def _passing_class(s: Shape, is_result: bool) -> int:
     """How a parameter of shape s, or the result if is_result, is passed: 0 in a
-    general register (an integer, a pointer, a QVal, an Ok parameter), 1 a Real,
-    2 a Bool, 3 a Char, 4 a record, 5 a variant, 6 not at all (an Ok result)."""
+    general register (an integer, a pointer, a QVal, an Ok parameter, a Bool, a
+    Char), 1 a Real, 4 a record, 5 a variant, 6 not at all (an Ok result)."""
     r = shape_representation(s)
     if r == "void":
         return 6 if is_result else 0

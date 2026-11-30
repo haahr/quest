@@ -480,6 +480,29 @@ represent pass:
   return if a closure entry is one. Step 3 is well under the one percent bar
   on the programs that would pay for it.
 
+- **The adapters made today, counted before step 2.** The represent pass,
+  instrumented to log each adapt plan it makes and what each converted part
+  is, compiled the compiler's driver and the 46 MLton programs (their units
+  in one build directory, so the library's are counted once), with arm64,
+  which already drops an adapter whose parts are only references boxed or
+  unboxed (`referencesAlike`):
+
+  | Converted parts | Compiler | MLton |
+  |---|--:|--:|
+  | `Int`s only | 58 | 59 |
+  | references and `Int`s | 20 | 77 |
+  | a `Bool` or a `Char`, with words | 1 | 2 |
+  | a `Real`, with words | 0 | 15 |
+  | others: proxies, casts, views | 131 | 30 |
+  | all | 210 | 183 |
+
+  So step 2 retires 3 adapters and step 3 15, but 78 of the compiler's and
+  136 of the MLton programs' (74%) convert nothing but `Int`s and references
+  between their native forms and a `QVal`, which change no bits. On arm64 an
+  adapter whose parts are only words boxed or unboxed needs no thunk at all,
+  as for references today; WebAssembly, whose `Int` is an `i64` and not an
+  `eqref`, keeps them.
+
 Not checked: a function-typed parameter whose own signature differs between
 views, which adapters convert today by a nested thunk. Step 1 has a test for
 the agreeing case and step 7 for the other.

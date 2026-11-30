@@ -33,11 +33,15 @@ from quest.repr.layout import own_view, is_word_type, representation, shape_loca
 
 # The C types of scalar values, which a slot holds in a word of its own: stored
 # as a bounded type parameter's value (of the same scalar bound), they agree
-# with the native value in memory, and in registers only for integers
+# with the native value in memory, and in registers only for those passed as
+# words (_REGISTER_WORDS)
 _WORD_SCALARS = frozenset({"QInt", "QReal", "QBool", "QChar", "QVal", "void"})
 
 
-_REGISTER_WORDS = frozenset({"QInt", "QVal"})
+# The C types of native values passed as a QVal is, in a general register, in
+# the code a closure points to (a Bool or a Char a whole word there,
+# docs/ssa.md section 2.2)
+_REGISTER_WORDS = frozenset({"QInt", "QVal", "QBool", "QChar"})
 
 # The C types of native values that a QVal cell holds in the same eight bytes (a
 # var or out parameter points to one)

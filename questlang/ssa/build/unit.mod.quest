@@ -49,7 +49,6 @@ export
             let own = extent f.typeParams - nCaptured
             let paramTypes = vector.new(:ssa.Type)
             let paramPairs = vector.new(:Int)
-            let paramNarrow = vector.new(:Int)
             vector.append(paramTypes vals.tPtr)
             for i = 0 upto {own - 1} do vector.append(paramTypes vals.tPtr) end
             for i = 0 upto {extent f.params - 1} do
@@ -61,9 +60,6 @@ export
                     (* An Ok parameter is a QVal word in C *)
                     if extent ps is 0 then vector.append(paramTypes vals.tVal) end
                     if extent ps is 2 then vector.append(paramPairs vector.length(paramTypes)) end
-                    if {extent ps is 1} andif {ps[0].width is 1} then
-                        vector.append(paramNarrow vector.length(paramTypes))
-                    end
                     for k = 0 upto {extent ps - 1} do vector.append(paramTypes ps[k].type) end
                 end
             end
@@ -71,8 +67,7 @@ export
             let resultParts =
                 if f.unboxedResult then parts.unboxedParts(f.resultType) else parts.ofType(f.resultType) end
             let sf = ssa.newFunction(vals.codeName(u f) false params parts.typesOf(resultParts))
-            sf.signature := vals.signatureOf(params vector.toArray(paramPairs) vector.toArray(paramNarrow)
-                    resultParts)
+            sf.signature := vals.codeSignatureOf(params vector.toArray(paramPairs) resultParts)
             let fn = vals.newFn(u sf hashMap.get(u.closuresOf f.id))
             let params = ssa.block(sf 0).params
             let var at = 0
@@ -108,10 +103,10 @@ export
                         let ignored = next()
                         vals.bindToValues(fn entry.v vals.noValues)
                     else
+                        (* A Bool or a Char arrives a whole word, zero
+                         * extended (vals.codeSignatureOf) *)
                         let vs = array of(extent ps 0)
-                        (* Zero- or sign-extend narrow parameters (Bool or
-                         * Char), whose upper bits are unspecified by AAPCS64 *)
-                        for k = 0 upto {extent ps - 1} do vs[k] := vals.narrowed(fn next() ps[k]) end
+                        for k = 0 upto {extent ps - 1} do vs[k] := next() end
                         if entry.v.isMutable then vals.write(fn entry.v vs)
                         else vals.bindToValues(fn entry.v vs)
                         end

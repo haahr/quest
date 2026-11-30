@@ -315,7 +315,9 @@ void quest_builtins_init(int argc, char **argv) {
 /* ============================================================================
  * Built-in operators as values (see qv_sym_plus_closure in the header): for
  * each, a trampoline, a C function of the closure calling convention whose
- * first parameter, the closure, is unused, and the static closure of it
+ * first parameter, the closure, is unused, and the static closure of it. A
+ * Bool is a whole word in that convention (QBoolSlot), as in all code a
+ * closure points to (docs/ssa.md section 2.2)
  * ============================================================================
  */
 
@@ -339,16 +341,16 @@ static QInt qv_mod_trampoline(void *env, QInt a, QInt b) { (void)env; return que
 QClosure qv_mod_closure = { (void *)qv_mod_trampoline };
 
 /* Integer relational */
-static QBool qv_sym_lt_trampoline(void *env, QInt a, QInt b) { (void)env; return a < b; }
+static QBoolSlot qv_sym_lt_trampoline(void *env, QInt a, QInt b) { (void)env; return a < b; }
 QClosure qv_sym_lt_closure = { (void *)qv_sym_lt_trampoline };
 
-static QBool qv_sym_lt_equals_trampoline(void *env, QInt a, QInt b) { (void)env; return a <= b; }
+static QBoolSlot qv_sym_lt_equals_trampoline(void *env, QInt a, QInt b) { (void)env; return a <= b; }
 QClosure qv_sym_lt_equals_closure = { (void *)qv_sym_lt_equals_trampoline };
 
-static QBool qv_sym_gt_trampoline(void *env, QInt a, QInt b) { (void)env; return a > b; }
+static QBoolSlot qv_sym_gt_trampoline(void *env, QInt a, QInt b) { (void)env; return a > b; }
 QClosure qv_sym_gt_closure = { (void *)qv_sym_gt_trampoline };
 
-static QBool qv_sym_gt_equals_trampoline(void *env, QInt a, QInt b) { (void)env; return a >= b; }
+static QBoolSlot qv_sym_gt_equals_trampoline(void *env, QInt a, QInt b) { (void)env; return a >= b; }
 QClosure qv_sym_gt_equals_closure = { (void *)qv_sym_gt_equals_trampoline };
 
 /* Real arithmetic, raising real.error as the operators do (quest_real_result_at) */
@@ -368,16 +370,16 @@ static QReal qv_sym_caret_caret_trampoline(void *env, QReal a, QReal b) { (void)
 QClosure qv_sym_caret_caret_closure = { (void *)qv_sym_caret_caret_trampoline };
 
 /* Real relational */
-static QBool qv_sym_lt_lt_trampoline(void *env, QReal a, QReal b) { (void)env; return a < b; }
+static QBoolSlot qv_sym_lt_lt_trampoline(void *env, QReal a, QReal b) { (void)env; return a < b; }
 QClosure qv_sym_lt_lt_closure = { (void *)qv_sym_lt_lt_trampoline };
 
-static QBool qv_sym_lt_lt_equals_trampoline(void *env, QReal a, QReal b) { (void)env; return a <= b; }
+static QBoolSlot qv_sym_lt_lt_equals_trampoline(void *env, QReal a, QReal b) { (void)env; return a <= b; }
 QClosure qv_sym_lt_lt_equals_closure = { (void *)qv_sym_lt_lt_equals_trampoline };
 
-static QBool qv_sym_gt_gt_trampoline(void *env, QReal a, QReal b) { (void)env; return a > b; }
+static QBoolSlot qv_sym_gt_gt_trampoline(void *env, QReal a, QReal b) { (void)env; return a > b; }
 QClosure qv_sym_gt_gt_closure = { (void *)qv_sym_gt_gt_trampoline };
 
-static QBool qv_sym_gt_gt_equals_trampoline(void *env, QReal a, QReal b) { (void)env; return a >= b; }
+static QBoolSlot qv_sym_gt_gt_equals_trampoline(void *env, QReal a, QReal b) { (void)env; return a >= b; }
 QClosure qv_sym_gt_gt_equals_closure = { (void *)qv_sym_gt_gt_equals_trampoline };
 
 /* String concatenation */
@@ -388,8 +390,8 @@ static QString *qv_sym_lt_gt_trampoline(void *env, const QString *a, const QStri
 QClosure qv_sym_lt_gt_closure = { (void *)qv_sym_lt_gt_trampoline };
 
 /* Boolean eager operations */
-static QBool qv_sym_slash_backslash_trampoline(void *env, QBool a, QBool b) { (void)env; return a && b; }
+static QBoolSlot qv_sym_slash_backslash_trampoline(void *env, QBoolSlot a, QBoolSlot b) { (void)env; return a && b; }
 QClosure qv_sym_slash_backslash_closure = { (void *)qv_sym_slash_backslash_trampoline };
 
-static QBool qv_sym_backslash_slash_trampoline(void *env, QBool a, QBool b) { (void)env; return a || b; }
+static QBoolSlot qv_sym_backslash_slash_trampoline(void *env, QBoolSlot a, QBoolSlot b) { (void)env; return a || b; }
 QClosure qv_sym_backslash_slash_closure = { (void *)qv_sym_backslash_slash_trampoline };

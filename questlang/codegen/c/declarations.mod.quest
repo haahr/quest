@@ -964,7 +964,9 @@ export
                      * descriptors first; they are passed through *)
                     let sig = staticdata.funShapeSignature(funType)
                     let ret = sig.result
-                    let retC = if isOk(ret) then "void" else cType(ret) end
+                    (* The thunk is a closure's code, of its convention
+                     * (types.codeCType) *)
+                    let retC = if isOk(ret) then "void" else types.codeCType(cType(ret)) end
                     let fnPtr = types.closureFnPtrType(funType)
                     let nq = vector.length(sig.bounds)
                     let np = vector.length(sig.params)
@@ -1053,7 +1055,7 @@ export
                             add(paramDecls "QVal " <> name)
                             add(uniform slot <> " = " <> name <> ";")
                         else
-                            add(paramDecls cType(p.type) <> " " <> name)
+                            add(paramDecls types.codeCType(cType(p.type)) <> " " <> name)
                             let toFrom = "to->params[" <> cInt(j) <> "].type, from->params[" <> cInt(j) <> "].type"
                             add(uniform slot <> " = quest_convert(" <> types.qvalWrap(name p.type) <> ", " <> toFrom
                                 <> ");")

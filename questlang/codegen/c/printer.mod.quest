@@ -2776,6 +2776,11 @@ export
             found
         end
 
+    let codeCType(c: String): String = types.codeCType(c)
+    (* Whether a parameter of C type c arrives as a word of another C type
+     * (codeCType), which the function's prologue narrows to a local of c *)
+    let arrivesAsWord(c: String): Bool = eq(c "QBool") orif eq(c "QChar")
+
     let functionSignature(p: P f: nodes.Function): String =
         begin
             let count = shapes.quantified(shapeOf(f.v.type)).count
@@ -2793,12 +2798,14 @@ export
                     add(params locationCType(entry.v.type) <> " *" <> name(p entry.v))
                 else
                     let c = if isOk(entry.v.type) then "QVal" else cType(entry.v.type) end
-                    add(params c <> " " <> name(p entry.v))
+                    if arrivesAsWord(c) then add(params codeCType(c) <> " " <> name(p entry.v) <> "_word")
+                    else add(params c <> " " <> name(p entry.v))
+                    end
                 end
             end
             let ret = if isOk(f.resultType) then "void"
                 elsif f.unboxedResult then unboxedCType(f.resultType)
-                else cType(f.resultType) end
+                else codeCType(cType(f.resultType)) end
             "static Q_UNUSED " <> ret <> " " <> syntax.call(codeName(p f) params)
         end
 
@@ -2848,6 +2855,15 @@ export
                 end
             else
                 add(prologue "(void)_raw_env;")
+            end
+            for i = 0 upto {extent f.params - 1} do
+                let entry = f.params[i]
+                if entry.mode?modeValue andif not(isOk(entry.v.type)) then
+                    let c = cType(entry.v.type)
+                    if arrivesAsWord(c) then
+                        add(prologue c <> " " <> name(p entry.v) <> " = (" <> c <> ")" <> name(p entry.v) <> "_word;")
+                    end
+                end
             end
             for i = 0 upto {extent f.viewMaps - 1} do
                 (* The view maps of type parameters whose values the body reads

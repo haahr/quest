@@ -129,8 +129,9 @@ after it has goldens, since machine code changes with almost any backend change.
 - **Narrow arguments.** Darwin places arguments past the registers at their natural size and alignment, not in 8-byte
   slots as standard AAPCS64 does, so a C `bool` or `QChar` on the stack takes a byte. The SSA marks such parameters and
   results (`narrow`, [ssa.md](ssa.md) §2.2), `placeArguments` places each stack argument at its size and alignment (a
-  16-byte composite as two words), and a function extends its own narrow parameters on entry, since a C caller leaves
-  their upper bits unspecified. No other C type narrower than a word occurs: Quest's own types are words, `bool`,
+  16-byte composite as two words), and a function C calls (an exported wrapper) extends its own narrow parameters on
+  entry, since a C caller leaves their upper bits unspecified. The code a closure points to takes a `Bool` or a
+  `Char` as a word, zero extended, and is never narrow. No other C type narrower than a word occurs: Quest's own types are words, `bool`,
   `QChar`, or 16-byte composites, and `tests/python/test_runtime_signatures.py` fails if any function the runtime
   declares takes or returns another (`quest_system_init`'s and `quest_builtins_init`'s `int argc` alone, the first
   argument, in a register). `modules/wide_calls` calls across units with arguments past the registers of each kind,

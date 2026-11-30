@@ -71,6 +71,7 @@ from quest.repr.syntax import (
 )
 from quest.codegen.c.types import (
     closure_fn_ptr_type,
+    code_c_type,
     descriptor_form,
     echo_descriptor_form,
     MissingDescriptorError,
@@ -130,6 +131,12 @@ def _type_parameter_count(t: QType) -> int:
 # through a closure's code pointer, which every indirect call is,
 # ((T)(clos->fn))(...), whose parenthesis follows another
 _CALL_RE = re.compile(r"\b(?!sizeof\b)[A-Za-z_]\w*\(|->fn\)\)\(")
+
+
+def _arrives_as_word(c: str) -> bool:
+    """Whether a parameter of C type c arrives as a word of another C type
+    (code_c_type), which the function's prologue narrows to a local of c."""
+    return c in ("QBool", "QChar")
 
 
 @dataclasses.dataclass
@@ -895,7 +902,8 @@ class CPrinter:
         """A thunk's parameter declarations (after its environment), and the
         names of its descriptor parameters (its descriptor variables,
         ir.DescriptorParam, or as many as there are if they are counted) and
-        value parameters."""
+        value parameters. A thunk is a closure's code, of its convention
+        (code_c_type)."""
         decls, descs, names = [], [], []
         count = descriptor_params if isinstance(descriptor_params, int) else len(descriptor_params)
         for k in range(count):
@@ -908,7 +916,7 @@ class CPrinter:
             if p.is_var or p.is_out:
                 decls.append(f"{self.location_c_type(p.type_val)} *qa_{c_int(i)}")
             else:
-                c_t = "QVal" if self.is_ok(p.type_val) else self.c_type(p.type_val)
+                c_t = "QVal" if self.is_ok(p.type_val) else code_c_type(self.c_type(p.type_val))
                 decls.append(f"{c_t} qa_{c_int(i)}")
         return decls, descs, names
 
@@ -918,7 +926,7 @@ class CPrinter:
         body = [f"    {line}" for line in prologue]
         body.extend(f"    {c_t} {n};" for c_t, n in self.fs.locals)
         body.extend(self.lines)
-        sig = f"static Q_UNUSED {ret} {call(name, ['void *_raw_env'] + decls)}"
+        sig = f"static Q_UNUSED {code_c_type(ret)} {call(name, ['void *_raw_env'] + decls)}"
         self.thunk_decls.append(sig + ";")
         self.thunk_defs.extend([sig + " {", *body, "}", ""])
 
@@ -2065,9 +2073,13 @@ class CPrinter:
         for v, mode in f.params:
             if mode != "value":
                 params.append(f"{self.location_c_type(v.type)} *{self.name(v)}")
+            elif self.is_ok(v.type):
+                params.append(f"QVal {self.name(v)}")
+            elif _arrives_as_word(self.c_type(v.type)):
+                params.append(f"{code_c_type(self.c_type(v.type))} {self.name(v)}_word")
             else:
-                params.append(f"{'QVal' if self.is_ok(v.type) else self.c_type(v.type)} {self.name(v)}")
-        ret = "void" if self.is_ok(f.result_type) else self.c_type(f.result_type)
+                params.append(f"{self.c_type(v.type)} {self.name(v)}")
+        ret = "void" if self.is_ok(f.result_type) else code_c_type(self.c_type(f.result_type))
         return f"static Q_UNUSED {ret} {call(self.code_name(f), params)}"
 
     def function(self, f: ir.Function) -> list[str]:
@@ -2088,6 +2100,11 @@ class CPrinter:
                 prologue.append(f"(void){d};")
         else:
             prologue.append("(void)_raw_env;")
+        for v, mode in f.params:
+            # A Bool or a Char arrives as a word (code_c_type), narrowed to a
+            # local of its own C type
+            if mode == "value" and not self.is_ok(v.type) and _arrives_as_word(c := self.c_type(v.type)):
+                prologue.append(f"{c} {self.name(v)} = ({c}){self.name(v)}_word;")
         for m in f.view_maps:
             # The view maps of type parameters whose values the body reads
             # through their bounds

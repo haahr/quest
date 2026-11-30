@@ -83,10 +83,13 @@ b17():
   jump b16(%0, %3)
 }
 
-function qf_exists(%0: ptr, %1: ptr, %2: ptr, %3: ptr): int result narrow {
+function qf_exists(%0: ptr, %1: ptr, %2: ptr, %3: ptr): int {
 b0(%0: ptr, %1: ptr, %2: ptr, %3: ptr):
   @22:5
-  jump b17(%3)
+  %4: int = ptrToInt %3
+  %5: int = const 1
+  %6: int = and %4, %5
+  branch %6, b2(), b3()
 b1():
   @22:5
   %12: int = const 1
@@ -94,11 +97,11 @@ b1():
   branch %13, b6(), b7()
 b2():
   @22:5
-  %8: int = call quest_proxy_tag(%45)
+  %8: int = call quest_proxy_tag(%3)
   jump b4(%8)
 b3():
   @22:5
-  %9: int = load8 %45 + 0 invariant
+  %9: int = load8 %3 + 0 invariant
   jump b4(%9)
 b4(%7: int):
   @22:5
@@ -109,12 +112,12 @@ b5():
   return %10
 b6():
   @22:5
-  %15: ptr = call quest_proxy_option_payload(%45)
+  %15: ptr = call quest_proxy_option_payload(%3)
   jump b8(%15)
 b7():
   @22:5
   %16: int = const 8
-  %17: ptr = ptrAdd %45, %16
+  %17: ptr = ptrAdd %3, %16
   jump b8(%17)
 b8(%14: ptr):
   @22:36
@@ -134,7 +137,7 @@ b10():
 b11(%21: val):
   @22:34
   %25: ptr = load8 %2 + 0 invariant
-  %26: int = callIndirect %25, %2, %21 result narrow
+  %26: int = callIndirect %25, %2, %21
   %27: int = zext8 %26
   branch %27, b12(), b13()
 b12():
@@ -160,13 +163,11 @@ b15():
   jump b16(%38)
 b16(%32: ptr):
   @22:47
-  jump b17(%32)
-b17(%45: ptr):
-  @22:5
-  %4: int = ptrToInt %45
-  %5: int = const 1
-  %6: int = and %4, %5
-  branch %6, b2(), b3()
+  %39: ptr = null
+  %40: int = call qf_exists(%39, %1, %2, %32)
+  %41: int = zext8 %40
+  @22:34
+  return %41
 }
 
 function qf_foldl(%0: ptr, %1: ptr, %2: ptr, %3: ptr, %4: val, %5: ptr): val {

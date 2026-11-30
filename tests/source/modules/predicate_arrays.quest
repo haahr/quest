@@ -1,0 +1,18 @@
+(* Arrays of functions returning a Bool or a Char, which the module's generic
+ * code lays out with a word's result (predicatearrays), shared and written
+ * through from both sides. Compiled code once refused them; a Bool and a Char
+ * are passed as words in the code a closure points to *)
+import pa = predicateArrays : PredicateArrays
+import writer : Writer
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+let showB(b: Bool): String = if b then "T" else "F" end
+let showC(c: Char): String = if c is 'y' then "y" elsif c is 'n' then "n" else "?" end
+
+print(showB(pa.first(:Bool pa.bools 1)) <> showB(pa.first(:Bool pa.bools ~1)))
+pa.replace(:Bool pa.bools fun(u: Int): Bool u < 0)
+print(showB(pa.first(:Bool pa.bools 1)) <> showB(pa.first(:Bool pa.bools ~1)))
+
+print(showC(pa.first(:Char pa.chars 1)) <> showC(pa.first(:Char pa.chars ~1)))
+pa.replace(:Char pa.chars fun(u: Int): Char if u < 0 then 'y' else 'n' end)
+print(showC(pa.first(:Char pa.chars 1)) <> showC(pa.first(:Char pa.chars ~1)))

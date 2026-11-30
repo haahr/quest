@@ -102,7 +102,13 @@ the ABI by and `ssac` writes C's types from (`nodes.Passed`):
 - a **pair**, the two words of a 16-byte composite (a `QRecordVal`, a `QVariantVal`), which AAPCS64 passes in two
   consecutive registers or wholly on the stack, never split; two results are a pair;
 - a **byte** (`narrow`: a `bool` or a `char`, from a `Bool` or a `Char`), which Darwin's AAPCS64 packs on the stack,
-  a byte each, where it passes others in 8 aligned bytes, and leaves the upper bits of in a register;
+  a byte each, where it passes others in 8 aligned bytes, and leaves the upper bits of in a register. Only C's
+  functions take or return bytes: the runtime's, externals, and a module's exported wrappers (`qv_<mod>_<fn>`). The
+  code a closure points to (a lifted function, a thunk, the runtime's operator trampolines) and every call of it,
+  directly or through a closure, pass a `Bool` or a `Char` as a word, zero extended (`vals.codeSignatureOf`,
+  `callCode`), so that a closure made where a parameter is a `Bool` is called alike where it is a `QVal`
+  ([dual-entry-closures-plan.md](dual-entry-closures-plan.md) §4.2). An exported wrapper extends its own bytes before
+  it calls in;
 - a **C `int`** (`int32`: `main`'s `argc` and result), which a function extends on entry;
 - a composite of more than 16 bytes, passed through **memory** (a `QExceptionState`, to `quest_reraise`): a stack slot
   whose address the builder passes, as AAPCS64 passes the address of a copy, and whose contents `ssac` passes.

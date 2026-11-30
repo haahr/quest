@@ -364,10 +364,19 @@ def shape_qval_to_slot(qval_expr: str, s: Shape) -> str:
     return shape_qval_unwrap(qval_expr, s)
 
 
+def code_c_type(c: str) -> str:
+    """The C type code a closure points to takes or returns a value of C type c
+    as: a Bool or a Char as a whole word (QBoolSlot, QCharSlot), zero extended,
+    Quest's own convention for such code (docs/ssa.md section 2.2), and anything
+    else as c."""
+    return {"QBool": "QBoolSlot", "QChar": "QCharSlot"}.get(c, c)
+
+
 def closure_fn_ptr_type(fun_type: QType, ctx: Optional[RecordNamingContext] = None) -> str:
     """Constructs the C function pointer cast type for invoking a closure: its
     environment, its type parameters' descriptors, and its parameters (a
-    recursive function type is called as its unfolding is)."""
+    recursive function type is called as its unfolding is), of the code
+    convention (code_c_type)."""
     s = shape(fun_type)
     param_types = ["void *"]
     while s.kind == "all":
@@ -375,15 +384,15 @@ def closure_fn_ptr_type(fun_type: QType, ctx: Optional[RecordNamingContext] = No
         param_types.extend("const QTypeDescriptor *" for _ in s.type_params)
         s = s.body
     if s.kind != "fun":
-        return f"{shape_representation(s)} (*)({comma(param_types)})"
+        return f"{code_c_type(shape_representation(s))} (*)({comma(param_types)})"
     for p in s.params:
         if p.mode != "value":
             param_types.append(f"{shape_location_representation(p.shape)} *")
         elif p.shape.kind == "ok":
             param_types.append("QVal")
         else:
-            param_types.append(shape_representation(p.shape))
-    return f"{shape_representation(s.result)} (*)({comma(param_types)})"
+            param_types.append(code_c_type(shape_representation(p.shape)))
+    return f"{code_c_type(shape_representation(s.result))} (*)({comma(param_types)})"
 
 
 def _echo_key(t: QType, recursive: tuple[int, ...] = ()) -> Optional[str]:
