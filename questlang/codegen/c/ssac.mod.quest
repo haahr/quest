@@ -112,7 +112,7 @@ export
             case results[0]
                 when passByte then "uint8_t"
                 when passInt32 then "int"
-                when passWord, passReal, passPair, passPairRest, passMemory then cType(typeOf(f vs[0]))
+                when passWord, passOk, passReal, passPair, passPairRest, passMemory then cType(typeOf(f vs[0]))
             end
         end
 
@@ -148,7 +148,7 @@ export
                     when passInt32 then
                         t := "int"
                         e := "(int)" <> v(a)
-                    when passWord, passReal, passPairRest then ok
+                    when passWord, passOk, passReal, passPairRest then ok
                 end
                 vector.append(types t)
                 vector.append(exprs e)
@@ -289,7 +289,7 @@ export
                 case p.f.signature.results[0]
                     when passByte then "(uint8_t)"
                     when passInt32 then "(int)"
-                    when passWord, passReal, passPair, passPairRest, passMemory then ""
+                    when passWord, passOk, passReal, passPair, passPairRest, passMemory then ""
                 end
             "return " <> cast <> v(vs[0]) <> ";"
         else "return (QSsaPair){ " <> asWord(p.f vs[0]) <> ", " <> asWord(p.f vs[1]) <> " };"
@@ -326,7 +326,10 @@ export
                     else
                         ""
                     end
-                line(p if extent x.call.results is 0 then e <> "; return;" else "return " <> cast <> e <> ";" end)
+                (* A function returning nothing may tail call code returning
+                 * an Ok's word, left unread (questlang/ssa/passes/tailCalls) *)
+                line(p if {extent x.call.results is 0} orif {extent rs is 0} then e <> "; return;"
+                    else "return " <> cast <> e <> ";" end)
             (* The try's handler record lives in its stack slot. On entry,
              * _setjmp saves the registers there and returns 0 so the body runs.
              * A raise jumps back via longjmp, making _setjmp return nonzero so
@@ -347,7 +350,7 @@ export
                 case f.signature.results[0]
                     when passByte then "uint8_t"
                     when passInt32 then "int"
-                    when passWord, passReal, passPair, passPairRest, passMemory then cType(rs[0])
+                    when passWord, passOk, passReal, passPair, passPairRest, passMemory then cType(rs[0])
                 end
             elsif extent rs is 0 then
                 "void"
@@ -395,7 +398,7 @@ export
                         let entry = array of "char *" <> v(n) <> " = (char *)&" <> pk <> ";" end
                         let words = 1
                     end
-                when passWord, passReal, passPairRest then
+                when passWord, passOk, passReal, passPairRest then
                     if eq(f.symbol "main") andif {k is 1} then
                         tuple
                             let decl = declared("char **" pk)
@@ -583,7 +586,7 @@ export
                     for k = 0 upto {extent i.signature.params - 1} do
                         case i.signature.params[k]
                             when passMemory with x then mark(memorySizes x.bytes)
-                            when passWord, passReal, passPair, passPairRest, passByte, passInt32 then ok
+                            when passWord, passOk, passReal, passPair, passPairRest, passByte, passInt32 then ok
                         end
                     end
                 end

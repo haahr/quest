@@ -161,10 +161,18 @@ export
      * thunk), and a call of such code, directly or through a closure (with
      * symbol "", of the code pointer args[0]): Quest's own convention, in
      * which a Bool or a Char parameter or result is a whole word, zero
-     * extended, so that it is passed as a word is (docs/ssa.md section 2.2).
-     * No C caller calls such code: an exported wrapper extends its own *)
+     * extended, so that it is passed as a word is, and an Ok result (no
+     * parts) is a word, Q_OK_VAL, passOk, so that it agrees with a QVal's
+     * (docs/ssa.md section 2.2). No C caller calls such code: an exported
+     * wrapper extends its own. callCode's results are results' values, none
+     * for an Ok: its word is dropped *)
+    codeResultTypes(results: Array(parts.Part)): Array(ssa.Type)
     codeSignatureOf(params: Array(ssa.Type) pairs: Array(Int) results: Array(parts.Part)): ssa.Signature
     callCode(fn: Fn symbol: String args: Array(Int) pairs: Array(Int) results: Array(parts.Part)): Array(Int)
+    (* Q_OK_VAL's word, and the values code returns for vs: an Ok's word for
+     * none, where fn's code returns one *)
+    okWord(fn: Fn): Int
+    returned(fn: Fn vs: Array(Int)): Array(Int)
     (* A call through a closure, of the code pointer args[0]: a closure's code
      * is entered as Quest's own convention has it, with a Real argument or
      * result as its bits in a general register, a word (an entry,

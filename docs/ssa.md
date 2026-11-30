@@ -112,6 +112,9 @@ the ABI by and `ssac` writes C's types from (`nodes.Passed`):
   from its bits (`vals.callClosureCode`, `opRealBits` and `opBitsReal`): a function or thunk that takes or returns a
   `Real` has an entry, `<code>_entry` (`adapters.realEntry`), which its closures point to and which converts around a
   call of the code, so that direct calls still pass `Real`s in floating-point registers (§4.3 of the plan);
+- an **`Ok`'s word** (`result ok`), a word that is always `Q_OK_VAL`: the code a closure points to returns one for an
+  `Ok` (`vals.codeResultTypes`, `vals.returned`), so that it agrees with code returning a `QVal`, and a call of such
+  code drops it (`callCode`). C's functions return nothing for an `Ok`, and an exported wrapper drops the word;
 - a **C `int`** (`int32`: `main`'s `argc` and result), which a function extends on entry;
 - a composite of more than 16 bytes, passed through **memory** (a `QExceptionState`, to `quest_reraise`): a stack slot
   whose address the builder passes, as AAPCS64 passes the address of a copy, and whose contents `ssac` passes.
@@ -125,6 +128,10 @@ returns a byte itself, and returns such an extension of a call's result, can mak
 own caller extends it again (one that returns a word extends it itself).
 So can one that returns a call's `ptr` result as a `val`, or the reverse (`toVal`, `fromVal`), as a direct call of a
 closure's code at its own types does (ir.md §8.3, `adapt`): the register is the same, and `ssac` casts it.
+A function returning an `Ok`'s word can make a call of code returning one in tail position, whatever it returns
+after it, since every one of its returns is `Q_OK_VAL`, as the callee's is; and a function returning nothing (an
+exported wrapper) can, leaving the word unread. A call of a C function that returns nothing, where the function
+returns an `Ok`'s word, is no tail call: the function returns `Q_OK_VAL` after it.
 A call of a function that does not return (a raise) ends its block with `unreachable`.
 
 ## 3. Blocks and Control
@@ -406,7 +413,9 @@ dumps show the passes under the policy of the backend chosen (`--backend ssac` d
   loop's exit leaves) does not keep the call from being a tail call: zern's `lp1` and `lp2`, which call each other
   through their closures, would otherwise be nested calls, 16,384 deep for each array they fill. The blocks a tail call
   leaves unreached are dropped (`cfg.dropUnreached`, as the builder drops its own), since they may return a value that
-  value numbering put in place of their parameter, and that the call no longer defines.
+  value numbering put in place of their parameter, and that the call no longer defines. A call of code returning an
+  `Ok`'s word is in tail position in a function returning one when its block then returns, after only constants
+  (`Q_OK_VAL`'s word), or jumps through blocks that compute only constants to a return (§2.2).
 - **`ssa/passes/tailJumps`** makes loops of mutual tail calls ([benchmarks.md](benchmarks.md) §14). The unit's functions
   and the direct tail calls between them form a graph, whose strongly connected components (Tarjan's) are the groups
   of mutually tail-recursive functions. Into each function of a group of more than one are copied the other members it
@@ -624,7 +633,7 @@ one for every run test that has an `ir_core` dump (arm64.md §3.2). Values print
 function's stack slots as `bytes:alignment`, a load or store with its width (`load1s` sign-extends a byte; an invariant
 load, §2.1, ends `invariant`), and a call
 or a function with its signature where it is not words and reals (`pairs [0]`, `narrow [2]`, `memory [0:32]`,
-`int32 [0]`, `result narrow`, `result int32`); the unit's data follows its functions, a
+`int32 [0]`, `result narrow`, `result int32`, `result ok`); the unit's data follows its functions, a
 datum per line (`data qs_1 text "add1"`, `data g_res writable zero 8`, `data qf_f_closure words [qf_f, 0]`). A
 position goes on a line of its own before the instructions at it, where it differs from the one before in its block
 (`@line:col` in the unit's first file, `@file:line:col` in another, `@-` for none; a block starts at none):

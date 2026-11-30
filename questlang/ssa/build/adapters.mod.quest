@@ -28,8 +28,9 @@ export
      * adapters
      * ====================================================================== *)
 
+    (* A return of vs, or of an Ok's word where fn's code returns one *)
     let returnValues(fn: vals.Fn vs: Array(Int)): Ok =
-        vals.terminate(fn option termReturn of ssa.Terminator with let values = vs end)
+        vals.terminate(fn option termReturn of ssa.Terminator with let values = vals.returned(fn vs) end)
     let param(f: Function i: Int): Int = vector.get(ssa.block(f 0).params i)
 
     let paramsOf(lead: Int sig: staticdata.ShapeSignature): Params =
@@ -82,7 +83,7 @@ export
     let newCodeFunction(u: vals.UnitBuilder symbol: String s: Params results: Array(parts.Part)): vals.Fn =
         begin
             let params = vector.toArray(s.types)
-            let sf = ssa.newFunction(symbol false params parts.typesOf(results))
+            let sf = ssa.newFunction(symbol false params vals.codeResultTypes(results))
             sf.signature := vals.codeSignatureOf(params vector.toArray(s.pairs) results)
             vals.newFn(u sf maybe.none())
         end
@@ -99,7 +100,8 @@ export
         begin
             let isReal = fun(t: ssa.Type): Bool case t when typeReal then true else false end
             let ps = vector.toArray(f.paramTypes)
-            let rs = vector.toArray(f.resultTypes)
+            let returnsOk = {extent f.signature.results is 1} andif f.signature.results[0]?passOk
+            let rs = if returnsOk then array of :ssa.Type end else vector.toArray(f.resultTypes) end
             let one = extent rs is 1
             let wps = array of(extent ps vals.tInt)
             for i = 0 upto {extent ps - 1} do if not(isReal(ps[i])) then wps[i] := ps[i] end end
@@ -115,7 +117,7 @@ export
                     for i = 0 upto {extent ts - 1} do r[i] := parts.part(ts[i] 8 false) end
                     r
                 end
-            let sf = ssa.newFunction(f.symbol <> "_entry" false wps wrs)
+            let sf = ssa.newFunction(f.symbol <> "_entry" false wps vals.codeResultTypes(partsOf(wrs)))
             sf.signature := vals.codeSignatureOf(wps vector.toArray(pairs) partsOf(wrs))
             let fn = vals.newFn(u sf maybe.none())
             let args = array of(extent ps 0)

@@ -125,6 +125,69 @@ export
 
     let returnsThrough(f: Function t: ssa.Target values: Array(Int)): Bool = returnsWithin(f t values 0)
 
+    (* Whether a signature's one result is an Ok's word, Q_OK_VAL *)
+    let returnsOkWord(s: ssa.Signature): Bool = {extent s.results is 1} andif s.results[0]?passOk
+    (* Whether i makes nothing but a constant: what a block may compute before
+     * it returns an Ok's word *)
+    let constantOnly(i: ssa.Inst): Bool = ssa.isOp(i ssa.opConst) orif ssa.isOp(i ssa.opToVal)
+    (* Whether a jump to t returns, computing nothing but constants, or passes
+     * on to another such block, through at most 8 hops: in a function that
+     * returns an Ok's word, every return returns Q_OK_VAL, what a call of
+     * code returning one returns too *)
+    let rec returnsOkWithin(f: Function t: ssa.Target depth: Int): Bool =
+        begin
+            let blk = ssa.block(f t.block)
+            let var pure = true
+            for k = 0 upto {vector.length(blk.insts) - 1} do
+                if not(constantOnly(vector.get(blk.insts k))) then pure := false end
+            end
+            if {depth > 8} orif not(pure) then
+                false
+            else
+                case blk.term
+                    when termReturn then true
+                    when termJump with x then returnsOkWithin(f x.target {depth + 1})
+                    when termNone, termBranch, termSwitch, termTailCall, termTry, termUnreachable then false
+                end
+            end
+        end
+
+    (* How many trailing instructions of blk a tail call of code returning an
+     * Ok's word (passOk) would replace, or 0: in a function returning one,
+     * the call and the constants after it, Q_OK_VAL's word, when blk then
+     * returns (directly or through blocks computing only constants); in a
+     * function returning nothing, the call, when blk then returns nothing,
+     * the word left unread *)
+    let okTailPops(f: Function blk: ssa.Block): Int =
+        begin
+            let n = vector.length(blk.insts)
+            let var at = n - 1
+            if returnsOkWord(f.signature) then
+                while {at >= 0} andif constantOnly(vector.get(blk.insts at)) do at := at - 1 end
+            end
+            let calls = {at >= 0} andif ssa.isCall(vector.get(blk.insts at))
+                andif returnsOkWord(vector.get(blk.insts at).signature)
+            let tail =
+                if not(calls) then
+                    false
+                elsif returnsOkWord(f.signature) then
+                    case blk.term
+                        when termReturn then true
+                        when termJump with x then returnsOkWithin(f x.target 0)
+                        when termNone, termBranch, termSwitch, termTailCall, termTry, termUnreachable then false
+                    end
+                elsif {extent f.signature.results is 0} andif {at is n - 1} then
+                    case blk.term
+                        when termReturn with x then extent x.values is 0
+                        when termJump with x then returnsThrough(f x.target array of :Int end)
+                        when termNone, termBranch, termSwitch, termTailCall, termTry, termUnreachable then false
+                    end
+                else
+                    false
+                end
+            if tail then n - at else 0 end
+        end
+
     (* How many trailing instructions of blk a tail call would replace: 1 for
      * a call whose results blk returns (directly or through forwarding
      * blocks), 2 for a call followed by a byte sign/zero extension (which the
@@ -165,7 +228,7 @@ export
                     when termNone, termBranch, termSwitch, termTailCall, termTry, termUnreachable then false
                 end
                 end
-            if tail then pops else 0 end
+            if tail then pops else okTailPops(f blk) end
         end
 
     let hasTailCalls(f: Function): Bool =

@@ -1,0 +1,15 @@
+(* T(A) is an array of functions returning A. The module's generic code lays
+ * a function's result out as a word, and a T(Ok) outside it returns an Ok:
+ * shared as it is, since an Ok result is returned as a word, Q_OK_VAL, in the
+ * code a closure points to (docs/c-representation.md section 5.1) *)
+module okFunctionArrays : OkFunctionArrays
+import
+    conv : Conv
+    writer : Writer
+export
+    Let T = Fun(A::TYPE) Array(All(u: Int) A)
+    let actions: T(Ok) = array of fun(u: Int): Ok writer.putString(writer.output "first " <> conv.int(u) <> "\n") end
+    let first(A::TYPE t: T(A) u: Int): A = t[0](u)
+    let replace(A::TYPE t: T(A) f: All(u: Int) A): Ok = t[0] := f
+    let run(t: T(Ok) u: Int): Ok = t[0](u)
+end

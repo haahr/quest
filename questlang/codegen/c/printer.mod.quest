@@ -123,6 +123,14 @@ export
         var fused: maps.IntMap(nodes.Stmt)
         (* The objects being initialized, outermost first (beginInit) *)
         inits: vector.T(Init)
+        (* Whether the function returns an Ok, Q_OK_VAL's word, and keeps the
+         * word each call of code returning an Ok returns in okWordName, to
+         * return it: so that clang, duplicating a return into the blocks
+         * before it, makes such a call in tail position a tail call. Not in a
+         * function with a try, whose setjmp would leave the word
+         * indeterminate *)
+        var returnsOk: Bool
+        var keepsOkWord: Bool
     end
     let newFnState(f: maybe.T(nodes.Function)): FnState =
         tuple
@@ -135,6 +143,8 @@ export
             let var volatile = maps.newIntSet()
             let var fused = maps.newIntMap()
             let inits = vector.new()
+            let var returnsOk = false
+            let var keepsOkWord = false
         end
 
     (* A field of an aggregate being made: its C expression, a record or
@@ -1759,6 +1769,34 @@ export
             if shapes.kindIs(r shapes.shapeOk) then "void" else layout.shapeCType(r) end
         end
 
+    let okWordName = "qv_ok_word"
+
+    (* Whether op calls code a closure points to (a lifted function, directly
+     * or through its closure) that returns an Ok, so returns Q_OK_VAL's word:
+     * not an imported module's wrapper or an external, which return
+     * nothing *)
+    let callsOkCode(p: P op: nodes.Op): Bool =
+        case op
+            when opCall with o then
+                let callee =
+                    if maybe.isSome(o.callee) then
+                        o.callee
+                    else
+                        let r = maybe.unwrap(o.moduleRef)
+                        if maybe.isSome(moduleOf(r)) then
+                            maybe.some(memberOf(maybe.unwrap(moduleOf(r)) maybe.unwrap(o.member)))
+                        else
+                            maybe.none(:Variable)
+                        end
+                    end
+                maybe.isSome(callee) andif eq(closureResultCType(maybe.unwrap(callee).type) "void")
+            else false
+        end
+    (* A call of code returning an Ok, its word kept where the function
+     * returns it (FnState's keepsOkWord) *)
+    let callOk(p: P call: String): Ok =
+        if p.fs.keepsOkWord then emit(p okWordName <> " = " <> call <> ";") else emit(p call <> ";") end
+
     let callClosure(p: P callee: Variable descs: vector.T(String) args: Array(Atom)): String =
         begin
             let cArgs = joinedWith(descs atoms(p args))
@@ -2320,10 +2358,14 @@ export
                 case x.value when opMakeClosure with c then
                     put(p.closures x.v.id c) else ok
                 end
-                assign(p x.v operation(p x.value maybe.some(x.v)))
+                if isOk(x.v.type) andif callsOkCode(p x.value) then
+                    callOk(p operation(p x.value maybe.some(x.v)))
+                else
+                    assign(p x.v operation(p x.value maybe.some(x.v)))
+                end
             when sDo with x then
                 let c = operation(p x.value maybe.none())
-                emit(p c <> ";")
+                if callsOkCode(p x.value) then callOk(p c) else emit(p c <> ";") end
             when sVarDecl with x then
                 if maybe.isSome(x.init) then assign(p x.v atom(p maybe.unwrap(x.init)))
                 (* Without a value, a pointer or QVal is null until assigned
@@ -2466,9 +2508,8 @@ export
                 emit(p "}")
             when sReturn with x then
                 leaveTo(p 0)
-                if maybe.isSome(p.fs.function)
-                        andif isOk(maybe.unwrap(p.fs.function).resultType) then
-                    emit(p "return;")
+                if p.fs.returnsOk then
+                    emit(p "return " <> if p.fs.keepsOkWord then okWordName else "Q_OK_VAL" end <> ";")
                 else
                     emit(p "return " <> atom(p x.value) <> ";")
                 end
@@ -2775,6 +2816,15 @@ export
      * has inlined the callee, may keep the variable in a register across the
      * try's setjmp all the same. The address may be taken before the try and
      * passed into it, so the variables are those of the whole function *)
+    let entersTry(b: nodes.Body): Bool =
+        begin
+            let statements = walk.walkStatements(b false)
+            let var tries = false
+            for i = 0 upto {vector.length(statements) - 1} do
+                case vector.get(statements i) when sTry then tries := true else ok end
+            end
+            tries
+        end
     let volatileVars(b: nodes.Body): maps.IntSet =
         begin
             let found = maps.newIntSet()
@@ -2839,7 +2889,7 @@ export
                     end
                 end
             end
-            let ret = if isOk(f.resultType) then "void"
+            let ret = if isOk(f.resultType) then "QVal"
                 elsif f.unboxedResult then unboxedCType(f.resultType)
                 else codeCType(cType(f.resultType)) end
             "static Q_UNUSED " <> ret <> " " <> syntax.call(codeName(p f) params)
@@ -2871,7 +2921,7 @@ export
                     add(args if eq(c "QReal") then a <> ".r" else a end)
                 end
             end
-            let ret = if isOk(f.resultType) then "void" else codeCType(cType(f.resultType)) end
+            let ret = if isOk(f.resultType) then "QVal" else codeCType(cType(f.resultType)) end
             tuple
                 let signature = "static Q_UNUSED " <> types.closureCType(ret) <> " " <> syntax.call(codeName(p f)
                     <> "_entry" params)
@@ -2884,8 +2934,7 @@ export
             let e = entrySignatureAndCall(p f)
             let res = vector.new(:String)
             add(res e.signature <> " {")
-            add(res if eq(e.result "void") then "    " <> e.call <> ";"
-                elsif eq(e.result "QReal") then "    return (QVal){ .r = " <> e.call <> " };"
+            add(res if eq(e.result "QReal") then "    return (QVal){ .r = " <> e.call <> " };"
                 else "    return " <> e.call <> ";" end)
             add(res "}")
             add(res "")
@@ -2910,6 +2959,8 @@ export
             p.fs := newFnState(maybe.some(f))
             p.fs.volatile := volatileVars(f.body)
             p.fs.fused := fusedTuples(p f.body)
+            p.fs.returnsOk := isOk(f.resultType)
+            p.fs.keepsOkWord := p.fs.returnsOk andif not(entersTry(f.body))
             let nCaptured = nodes.capturedDescriptors(f)
             let signature = functionSignature(p f)
             let prologue = vector.new(:String)
@@ -2948,6 +2999,7 @@ export
                     end
                 end
             end
+            if p.fs.keepsOkWord then add(prologue "QVal " <> okWordName <> " = Q_OK_VAL;") end
             for i = 0 upto {extent f.viewMaps - 1} do
                 (* The view maps of type parameters whose values the body reads
                  * through their bounds *)

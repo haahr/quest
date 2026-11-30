@@ -402,8 +402,12 @@ def closure_fn_ptr_type(fun_type: QType, ctx: Optional[RecordNamingContext] = No
         # Quantifier descriptors appear immediately after env
         param_types.extend("const QTypeDescriptor *" for _ in s.type_params)
         s = s.body
+    def result_c_type(r: Shape) -> str:
+        # An Ok result is Q_OK_VAL's word
+        return "QVal" if r.kind == "ok" else closure_c_type(shape_representation(r))
+
     if s.kind != "fun":
-        return f"{closure_c_type(shape_representation(s))} (*)({comma(param_types)})"
+        return f"{result_c_type(s)} (*)({comma(param_types)})"
     for p in s.params:
         if p.mode != "value":
             param_types.append(f"{shape_location_representation(p.shape)} *")
@@ -411,7 +415,7 @@ def closure_fn_ptr_type(fun_type: QType, ctx: Optional[RecordNamingContext] = No
             param_types.append("QVal")
         else:
             param_types.append(closure_c_type(shape_representation(p.shape)))
-    return f"{closure_c_type(shape_representation(s.result))} (*)({comma(param_types)})"
+    return f"{result_c_type(s.result)} (*)({comma(param_types)})"
 
 
 def _echo_key(t: QType, recursive: tuple[int, ...] = ()) -> Optional[str]:

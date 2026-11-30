@@ -1,4 +1,4 @@
-function qf_setLet(%0: ptr, %1: ptr, %2: int) {
+function qf_setLet(%0: ptr, %1: ptr, %2: int): val result ok {
 b0(%0: ptr, %1: ptr, %2: int):
   @17:34
   %3: int = ptrToInt %1
@@ -27,7 +27,9 @@ b5():
   jump b6()
 b6():
   @17:46
-  return
+  %14: int = const 0
+  %15: val = toVal %14
+  return %15
 b7():
   @17:46
   jump b6()
@@ -75,7 +77,7 @@ b5():
   return %23
 }
 
-function qf_setVar(%0: ptr, %1: ptr, %2: int) {
+function qf_setVar(%0: ptr, %1: ptr, %2: int): val result ok {
 b0(%0: ptr, %1: ptr, %2: int):
   @19:34
   %3: int = ptrToInt %1
@@ -120,7 +122,9 @@ b8():
   jump b9()
 b9():
   @19:51
-  return
+  %22: int = const 0
+  %23: val = toVal %22
+  return %23
 b10():
   @19:51
   jump b9()
@@ -461,16 +465,16 @@ b19():
   unreachable
 }
 
-function qf_refill(%0: ptr, %1: ptr) {
+function qf_refill(%0: ptr, %1: ptr): val result ok {
 b0(%0: ptr, %1: ptr):
   @31:34
   %2: int = const 8
-  %18: int = const 0
+  %20: int = const 0
   %5: int = const 42
   %6: int = const 16
   %7: ptr = symbol quest_layout_QOption_made_QTuple_Int_end_none_0
   %8: ptr = call quest_alloc(%6, %7)
-  store8 %8 + 0, %18
+  store8 %8 + 0, %20
   %11: ptr = ptrAdd %8, %2
   store8 %11 + 0, %5
   @31:24
@@ -482,11 +486,18 @@ b1():
   @31:24
   %16: int = const 0
   %17: val = toVal %8
-  tail call quest_proxy_store(%1, %16, %17)
+  call quest_proxy_store(%1, %16, %17)
+  jump b3()
 b2():
   @31:24
   store8 %1 + 0, %8
-  tail call quest_barrier(%1)
+  call quest_barrier(%1)
+  jump b3()
+b3():
+  @31:24
+  %18: int = const 0
+  %19: val = toVal %18
+  return %19
 }
 
 function qf_called(%0: ptr, %1: ptr, %2: ptr): int {
@@ -529,56 +540,56 @@ b6(%14: int):
 b7():
   @32:67
   %19: ptr = load8 %2 + 0 invariant
-  callIndirect %19, %2, %1
+  %20: val = callIndirect %19, %2, %1 result ok
   @32:72
-  %21: int = const 1
-  %22: int = and %3, %21
-  branch %22, b9(), b10()
+  %22: int = const 1
+  %23: int = and %3, %22
+  branch %23, b9(), b10()
 b8():
   @32:41
-  %50: int = const ~1
-  return %50
+  %51: int = const ~1
+  return %51
 b9():
   @32:72
-  %24: int = const 0
-  %25: val = call quest_proxy_element(%1, %24)
-  %26: ptr = fromVal %25
-  jump b11(%26)
+  %25: int = const 0
+  %26: val = call quest_proxy_element(%1, %25)
+  %27: ptr = fromVal %26
+  jump b11(%27)
 b10():
   @32:72
-  %27: ptr = load8 %1 + 0
-  jump b11(%27)
-b11(%23: ptr):
+  %28: ptr = load8 %1 + 0
+  jump b11(%28)
+b11(%24: ptr):
   @32:72
-  %28: int = ptrToInt %23
-  %29: int = const 1
-  %30: int = and %28, %29
-  branch %30, b12(), b13()
+  %29: int = ptrToInt %24
+  %30: int = const 1
+  %31: int = and %29, %30
+  branch %31, b12(), b13()
 b12():
   @32:72
-  %32: int = call quest_proxy_tag(%23)
-  jump b14(%32)
+  %33: int = call quest_proxy_tag(%24)
+  jump b14(%33)
 b13():
   @32:72
-  %33: int = load8 %23 + 0 invariant
-  jump b14(%33)
-b14(%31: int):
+  %34: int = load8 %24 + 0 invariant
+  jump b14(%34)
+b14(%32: int):
   @32:72
-  %34: int = const 0
-  %35: int = eq %31, %34
-  branch %35, b15(), b16()
+  %35: int = const 0
+  %36: int = eq %32, %35
+  branch %36, b15(), b16()
 b15():
   @32:72
-  %41: ptr = unproxy %23
-  %42: int = const 8
-  %43: ptr = ptrAdd %41, %42
-  %44: int = load8 %43 + 0
+  %42: ptr = unproxy %24
+  %43: int = const 8
+  %44: ptr = ptrAdd %42, %43
+  %45: int = load8 %44 + 0
   @32:41
-  return %44
+  return %45
 b16():
   @32:72
-  %36: ptr = symbol qs_2
-  call quest_raise_variant_error_at(%36)
+  %37: ptr = symbol qs_2
+  call quest_raise_variant_error_at(%37)
   unreachable
 }
 
@@ -613,12 +624,12 @@ b0(%0: int, %1: ptr):
   %12: ptr = symbol qf_called_closure
   @45:9
   %33: int = const 8
-  %265: int = const 0
+  %268: int = const 0
   %36: int = const 1
   %37: int = const 16
   %38: ptr = symbol quest_layout_QOption_made_QTuple_Int_end_none_0
   %39: ptr = call quest_alloc(%37, %38)
-  store8 %39 + 0, %265
+  store8 %39 + 0, %268
   %42: ptr = ptrAdd %39, %33
   store8 %42 + 0, %36
   @46:12
@@ -627,206 +638,206 @@ b0(%0: int, %1: ptr):
   @47:1
   %49: ptr = load8 %2 + 0 invariant
   %50: int = const 5
-  callIndirect %49, %2, %39, %50
+  %51: val = callIndirect %49, %2, %39, %50 result ok
   @48:1
-  %54: int = const 6
-  callIndirect %49, %2, %46, %54
+  %55: int = const 6
+  %56: val = callIndirect %49, %2, %46, %55 result ok
   @49:27
-  %57: ptr = load8 %3 + 0 invariant
-  %58: int = callIndirect %57, %3, %39
+  %59: ptr = load8 %3 + 0 invariant
+  %60: int = callIndirect %59, %3, %39
   @49:18
-  %59: ptr = call qv_conv_int(%58)
+  %61: ptr = call qv_conv_int(%60)
   @49:53
-  %63: int = callIndirect %57, %3, %46
+  %65: int = callIndirect %59, %3, %46
   @49:44
-  %64: ptr = call qv_conv_int(%63)
+  %66: ptr = call qv_conv_int(%65)
   @49:37
-  %65: ptr = symbol qso_15 + 8
+  %67: ptr = symbol qso_15 + 8
   @49:7
-  %68: ptr = symbol qso_16 + 8
+  %70: ptr = symbol qso_16 + 8
   @11:45
-  %70: ptr = symbol qm_writer
-  %71: ptr = load8 %70 + 0
-  %72: ptr = load8 %70 + 8
-  %73: int = load8 %72 + 40
-  %74: ptr = ptrAdd %71, %73
-  %75: ptr = load8 %74 + 0
+  %72: ptr = symbol qm_writer
+  %73: ptr = load8 %72 + 0
+  %74: ptr = load8 %72 + 8
+  %75: int = load8 %74 + 40
+  %76: ptr = ptrAdd %73, %75
+  %77: ptr = load8 %76 + 0
   @11:59
-  %76: ptr = symbol qso_17 + 8
-  %267: ptr = null
-  %77: ptr = call quest_string_concat_n(%50, %68, %59, %65, %64, %76, %267, %267)
+  %78: ptr = symbol qso_17 + 8
+  %270: ptr = null
+  %79: ptr = call quest_string_concat_n(%50, %70, %61, %67, %66, %78, %270, %270)
   @11:28
-  call quest_writer_put_string(%75, %77)
+  call quest_writer_put_string(%77, %79)
   @50:9
-  %79: ptr = symbol quest_layout_QTuple_QOption_made_QTuple_Int_end_none_end
-  %80: ptr = call quest_alloc(%33, %79)
-  store8 %80 + 0, %39
+  %81: ptr = symbol quest_layout_QTuple_QOption_made_QTuple_Int_end_none_end
+  %82: ptr = call quest_alloc(%33, %81)
+  store8 %82 + 0, %39
   @51:1
-  %83: ptr = load8 %4 + 0 invariant
-  %84: int = const 7
-  callIndirect %83, %4, %80, %84
+  %85: ptr = load8 %4 + 0 invariant
+  %86: int = const 7
+  %87: val = callIndirect %85, %4, %82, %86 result ok
   @52:27
-  %87: ptr = load8 %5 + 0 invariant
-  %88: int = callIndirect %87, %5, %80
+  %90: ptr = load8 %5 + 0 invariant
+  %91: int = callIndirect %90, %5, %82
   @52:18
-  %89: ptr = call qv_conv_int(%88)
+  %92: ptr = call qv_conv_int(%91)
   @52:53
-  %93: int = callIndirect %57, %3, %39
+  %96: int = callIndirect %59, %3, %39
   @52:44
-  %94: ptr = call qv_conv_int(%93)
+  %97: ptr = call qv_conv_int(%96)
   @52:7
-  %98: ptr = symbol qso_18 + 8
+  %101: ptr = symbol qso_18 + 8
   @11:45
-  %101: ptr = load8 %70 + 0
-  %102: ptr = load8 %70 + 8
-  %103: int = load8 %102 + 40
-  %104: ptr = ptrAdd %101, %103
-  %105: ptr = load8 %104 + 0
+  %104: ptr = load8 %72 + 0
+  %105: ptr = load8 %72 + 8
+  %106: int = load8 %105 + 40
+  %107: ptr = ptrAdd %104, %106
+  %108: ptr = load8 %107 + 0
   @11:59
-  %107: ptr = call quest_string_concat_n(%50, %98, %89, %65, %94, %76, %267, %267)
+  %110: ptr = call quest_string_concat_n(%50, %101, %92, %67, %97, %78, %270, %270)
   @11:28
-  call quest_writer_put_string(%105, %107)
+  call quest_writer_put_string(%108, %110)
   @53:28
-  %110: ptr = load8 %6 + 0 invariant
-  %111: int = callIndirect %110, %6, %39
+  %113: ptr = load8 %6 + 0 invariant
+  %114: int = callIndirect %113, %6, %39
   @53:19
-  %112: ptr = call qv_conv_int(%111)
+  %115: ptr = call qv_conv_int(%114)
   @53:54
-  %116: int = callIndirect %110, %6, %46
+  %119: int = callIndirect %113, %6, %46
   @53:45
-  %117: ptr = call qv_conv_int(%116)
+  %120: ptr = call qv_conv_int(%119)
   @53:7
-  %121: ptr = symbol qso_19 + 8
+  %124: ptr = symbol qso_19 + 8
   @11:45
-  %124: ptr = load8 %70 + 0
-  %125: ptr = load8 %70 + 8
-  %126: int = load8 %125 + 40
-  %127: ptr = ptrAdd %124, %126
-  %128: ptr = load8 %127 + 0
+  %127: ptr = load8 %72 + 0
+  %128: ptr = load8 %72 + 8
+  %129: int = load8 %128 + 40
+  %130: ptr = ptrAdd %127, %129
+  %131: ptr = load8 %130 + 0
   @11:59
-  %130: ptr = call quest_string_concat_n(%50, %121, %112, %65, %117, %76, %267, %267)
+  %133: ptr = call quest_string_concat_n(%50, %124, %115, %67, %120, %78, %270, %270)
   @11:28
-  call quest_writer_put_string(%128, %130)
+  call quest_writer_put_string(%131, %133)
   @54:30
-  %133: ptr = load8 %7 + 0 invariant
-  %134: int = callIndirect %133, %7, %39, %39
+  %136: ptr = load8 %7 + 0 invariant
+  %137: int = callIndirect %136, %7, %39, %39
   @54:21
-  %135: ptr = call qv_conv_int(%134)
+  %138: ptr = call qv_conv_int(%137)
   @54:58
-  %139: int = callIndirect %133, %7, %39, %46
+  %142: int = callIndirect %136, %7, %39, %46
   @54:49
-  %140: ptr = call qv_conv_int(%139)
+  %143: ptr = call qv_conv_int(%142)
   @54:89
-  %144: int = callIndirect %133, %7, %46, %39
+  %147: int = callIndirect %136, %7, %46, %39
   @54:80
-  %145: ptr = call qv_conv_int(%144)
+  %148: ptr = call qv_conv_int(%147)
   @54:7
-  %152: ptr = symbol qso_20 + 8
+  %155: ptr = symbol qso_20 + 8
   @11:45
-  %155: ptr = load8 %70 + 0
-  %156: ptr = load8 %70 + 8
-  %157: int = load8 %156 + 40
-  %158: ptr = ptrAdd %155, %157
-  %159: ptr = load8 %158 + 0
+  %158: ptr = load8 %72 + 0
+  %159: ptr = load8 %72 + 8
+  %160: int = load8 %159 + 40
+  %161: ptr = ptrAdd %158, %160
+  %162: ptr = load8 %161 + 0
   @11:59
-  %161: ptr = call quest_string_concat_n(%84, %152, %135, %65, %140, %65, %145, %76)
+  %164: ptr = call quest_string_concat_n(%86, %155, %138, %67, %143, %67, %148, %78)
   @11:28
-  call quest_writer_put_string(%159, %161)
+  call quest_writer_put_string(%162, %164)
   @55:34
-  %164: ptr = load8 %8 + 0 invariant
-  %165: int = callIndirect %164, %8, %39
+  %167: ptr = load8 %8 + 0 invariant
+  %168: int = callIndirect %167, %8, %39
   @55:24
-  %166: ptr = call qv_conv_bool(%165) narrow [0]
+  %169: ptr = call qv_conv_bool(%168) narrow [0]
   @55:61
-  %170: int = callIndirect %164, %8, %46
+  %173: int = callIndirect %167, %8, %46
   @55:51
-  %171: ptr = call qv_conv_bool(%170) narrow [0]
+  %174: ptr = call qv_conv_bool(%173) narrow [0]
   @55:7
-  %175: ptr = symbol qso_21 + 8
+  %178: ptr = symbol qso_21 + 8
   @11:45
-  %178: ptr = load8 %70 + 0
-  %179: ptr = load8 %70 + 8
-  %180: int = load8 %179 + 40
-  %181: ptr = ptrAdd %178, %180
-  %182: ptr = load8 %181 + 0
+  %181: ptr = load8 %72 + 0
+  %182: ptr = load8 %72 + 8
+  %183: int = load8 %182 + 40
+  %184: ptr = ptrAdd %181, %183
+  %185: ptr = load8 %184 + 0
   @11:59
-  %184: ptr = call quest_string_concat_n(%50, %175, %166, %65, %171, %76, %267, %267)
+  %187: ptr = call quest_string_concat_n(%50, %178, %169, %67, %174, %78, %270, %270)
   @11:28
-  call quest_writer_put_string(%182, %184)
+  call quest_writer_put_string(%185, %187)
   @56:34
-  %186: int = const 4
-  %187: val = toVal %186
+  %189: int = const 4
+  %190: val = toVal %189
   @56:31
-  %190: ptr = load8 %9 + 0 invariant
-  %191: int = callIndirect %190, %9, %265, %187 pairs [2]
+  %193: ptr = load8 %9 + 0 invariant
+  %194: int = callIndirect %193, %9, %268, %190 pairs [2]
   @56:22
-  %192: ptr = call qv_conv_int(%191)
+  %195: ptr = call qv_conv_int(%194)
   @57:20
-  %194: real = realConst 4609434218613702656
-  %195: int = realBits %194
-  %196: val = toVal %195
+  %197: real = realConst 4609434218613702656
+  %198: int = realBits %197
+  %199: val = toVal %198
   @57:17
-  %200: int = callIndirect %190, %9, %36, %196 pairs [2]
+  %203: int = callIndirect %193, %9, %36, %199 pairs [2]
   @57:8
-  %201: ptr = call qv_conv_int(%200)
+  %204: ptr = call qv_conv_int(%203)
   @56:7
-  %205: ptr = symbol qso_22 + 8
+  %208: ptr = symbol qso_22 + 8
   @11:45
-  %208: ptr = load8 %70 + 0
-  %209: ptr = load8 %70 + 8
-  %210: int = load8 %209 + 40
-  %211: ptr = ptrAdd %208, %210
-  %212: ptr = load8 %211 + 0
+  %211: ptr = load8 %72 + 0
+  %212: ptr = load8 %72 + 8
+  %213: int = load8 %212 + 40
+  %214: ptr = ptrAdd %211, %213
+  %215: ptr = load8 %214 + 0
   @11:59
-  %214: ptr = call quest_string_concat_n(%50, %205, %192, %65, %201, %76, %267, %267)
+  %217: ptr = call quest_string_concat_n(%50, %208, %195, %67, %204, %78, %270, %270)
   @11:28
-  call quest_writer_put_string(%212, %214)
+  call quest_writer_put_string(%215, %217)
   @58:31
-  %217: ptr = load8 %10 + 0 invariant
-  %218: int = callIndirect %217, %10, %80
+  %220: ptr = load8 %10 + 0 invariant
+  %221: int = callIndirect %220, %10, %82
   @58:22
-  %219: ptr = call qv_conv_int(%218)
+  %222: ptr = call qv_conv_int(%221)
   @58:57
-  %223: int = callIndirect %57, %3, %39
+  %226: int = callIndirect %59, %3, %39
   @58:48
-  %224: ptr = call qv_conv_int(%223)
+  %227: ptr = call qv_conv_int(%226)
   @58:7
-  %228: ptr = symbol qso_23 + 8
+  %231: ptr = symbol qso_23 + 8
   @11:45
-  %231: ptr = load8 %70 + 0
-  %232: ptr = load8 %70 + 8
-  %233: int = load8 %232 + 40
-  %234: ptr = ptrAdd %231, %233
-  %235: ptr = load8 %234 + 0
+  %234: ptr = load8 %72 + 0
+  %235: ptr = load8 %72 + 8
+  %236: int = load8 %235 + 40
+  %237: ptr = ptrAdd %234, %236
+  %238: ptr = load8 %237 + 0
   @11:59
-  %237: ptr = call quest_string_concat_n(%50, %228, %219, %65, %224, %76, %267, %267)
+  %240: ptr = call quest_string_concat_n(%50, %231, %222, %67, %227, %78, %270, %270)
   @11:28
-  call quest_writer_put_string(%235, %237)
+  call quest_writer_put_string(%238, %240)
   @59:9
-  %240: ptr = call quest_alloc(%33, %79)
-  store8 %240 + 0, %39
+  %243: ptr = call quest_alloc(%33, %81)
+  store8 %243 + 0, %39
   @60:30
-  %243: ptr = load8 %12 + 0 invariant
-  %244: int = callIndirect %243, %12, %240, %11
+  %246: ptr = load8 %12 + 0 invariant
+  %247: int = callIndirect %246, %12, %243, %11
   @60:21
-  %245: ptr = call qv_conv_int(%244)
+  %248: ptr = call qv_conv_int(%247)
   @60:63
-  %249: int = callIndirect %57, %3, %39
+  %252: int = callIndirect %59, %3, %39
   @60:54
-  %250: ptr = call qv_conv_int(%249)
+  %253: ptr = call qv_conv_int(%252)
   @60:7
-  %254: ptr = symbol qso_24 + 8
+  %257: ptr = symbol qso_24 + 8
   @11:45
-  %257: ptr = load8 %70 + 0
-  %258: ptr = load8 %70 + 8
-  %259: int = load8 %258 + 40
-  %260: ptr = ptrAdd %257, %259
-  %261: ptr = load8 %260 + 0
+  %260: ptr = load8 %72 + 0
+  %261: ptr = load8 %72 + 8
+  %262: int = load8 %261 + 40
+  %263: ptr = ptrAdd %260, %262
+  %264: ptr = load8 %263 + 0
   @11:59
-  %263: ptr = call quest_string_concat_n(%50, %254, %245, %65, %250, %76, %267, %267)
+  %266: ptr = call quest_string_concat_n(%50, %257, %248, %67, %253, %78, %270, %270)
   @11:28
-  call quest_writer_put_string(%261, %263)
-  return %265
+  call quest_writer_put_string(%264, %266)
+  return %268
 }
 
 data qs_1 text "tests/source/language/decided_tags.quest:27:82"

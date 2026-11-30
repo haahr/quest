@@ -1011,7 +1011,7 @@ class CDeclarationEmitter:
             # first; they are passed through
             quants, params, ret_t = fun_shape_signature(fun_t)
             # The thunk is a closure's code, of its convention (code_c_type)
-            ret_c = "void" if ret_t is OK_TYPE else code_c_type(self.c_type(ret_t))
+            ret_c = "QVal" if ret_t is OK_TYPE else code_c_type(self.c_type(ret_t))
             fn_ptr = closure_fn_ptr_type(fun_t, self.record_ctx)
             nq = len(quants)
             param_decls = ["void *_raw_env"]
@@ -1099,11 +1099,16 @@ class CDeclarationEmitter:
                 call_expr = closure_result(call_expr, self.c_type(ret_t))
             invoke_expr = "from->invoke(e->orig, qv_args)"
             if ret_t is OK_TYPE:
-                direct.append(f"{call_expr};")
-                direct.extend(writebacks)
-                direct.append("return;")
+                # An Ok result is Q_OK_VAL's word, the closure's
+                if writebacks:
+                    direct.append(f"QVal qv_result = {call_expr};")
+                    direct.extend(writebacks)
+                    direct.append("return qv_result;")
+                else:
+                    direct.append(f"return {call_expr};")
                 uniform.append(f"(void){invoke_expr};")
                 uniform.extend(uniform_backs)
+                uniform.append("return Q_OK_VAL;")
             else:
                 if may_be_stored_as_subtype(shape(ret_t)):
                     direct.append(f"{ret_c} qv_result = {call_expr};")
@@ -1151,8 +1156,7 @@ class CDeclarationEmitter:
             if reals:
                 called = call(thunk, entry_args)
                 lines.append(f"static {closure_c_type(ret_c)} {call(thunk_entry, entry_params)} {{")
-                lines.append(f"    {called};" if ret_c == "void" else f"    return (QVal){{ .r = {called} }};"
-                             if ret_c == "QReal" else f"    return {called};")
+                lines.append(f"    return (QVal){{ .r = {called} }};" if ret_c == "QReal" else f"    return {called};")
                 lines.append("}")
             lines.append(
                 f"static QClosure *quest_adapt_{tag}(const QClosure *orig, const QTypeDescriptor *from, "

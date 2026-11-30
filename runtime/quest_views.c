@@ -875,19 +875,20 @@ bool quest_layout_equivalent(const QTypeDescriptor *a, const QTypeDescriptor *b)
  * to: integers, pointers, Bools, Chars, and Reals alike, in a general register
  * (a Bool or a Char a whole word, zero extended, and a Real its bits,
  * docs/ssa.md section 2.2), and a record and a variant each its own way, a
- * pair (Ok parameters are passed as QVals, and Ok results not at all) */
-typedef enum QPassingClass { QPASS_WORD, QPASS_REAL, QPASS_BOOL, QPASS_CHAR, QPASS_RECORD, QPASS_VARIANT, QPASS_VOID } QPassingClass;
+ * pair. An Ok is a QVal, and an Ok result Q_OK_VAL's word */
+typedef enum QPassingClass {
+    QPASS_WORD, QPASS_REAL, QPASS_BOOL, QPASS_CHAR, QPASS_RECORD, QPASS_VARIANT
+} QPassingClass;
 
-static QPassingClass quest_passing_class(const QTypeDescriptor *d, bool is_result) {
-    if (d == NULL) return is_result ? QPASS_VOID : QPASS_WORD;
+static QPassingClass quest_passing_class(const QTypeDescriptor *d) {
+    if (d == NULL) return QPASS_WORD;
     if (d->kind == QTYPE_KIND_STORED) {
         const QStoredDescriptor *st = (const QStoredDescriptor *)d->extra;
-        return st->storage != NULL ? quest_passing_class(st->storage, is_result) : QPASS_WORD;
+        return st->storage != NULL ? quest_passing_class(st->storage) : QPASS_WORD;
     }
     switch (d->kind) {
         case QTYPE_KIND_RECORD: return QPASS_RECORD;
         case QTYPE_KIND_VARIANT: return QPASS_VARIANT;
-        case QTYPE_KIND_OK: return is_result ? QPASS_VOID : QPASS_WORD;
         default: return QPASS_WORD;
     }
 }
@@ -921,9 +922,9 @@ bool quest_fun_signature_equivalent(const QTypeDescriptor *from, const QTypeDesc
             if (quest_cell_class(f->params[i].type) != quest_cell_class(t->params[i].type)) return false;
             continue;
         }
-        if (quest_passing_class(f->params[i].type, false) != quest_passing_class(t->params[i].type, false)) return false;
+        if (quest_passing_class(f->params[i].type) != quest_passing_class(t->params[i].type)) return false;
     }
-    return quest_passing_class(f->result_type, true) == quest_passing_class(t->result_type, true);
+    return quest_passing_class(f->result_type) == quest_passing_class(t->result_type);
 }
 
 /* ------------------------------------------------------------------------- */

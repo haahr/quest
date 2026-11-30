@@ -353,24 +353,16 @@ export
             conv.int(word.toInt(hash.identityHash(l.subst))) <> if l.toGeneric then "t" else "f" end
         end
 
-    (* How a parameter of shape s, or the result if isResult, is passed in the
-     * code a closure points to, by the classes of the runtime's
-     * quest_passing_class: 0 in a general register (an integer, a pointer, a
-     * QVal, an Ok parameter, a Bool or a Char, a whole word in that code, and
-     * a Real, its bits in a word there, docs/ssa.md section 2.2), 4 a record,
-     * 5 a variant, 6 not at all (an Ok result) *)
-    let passingClass(s: Shape isResult: Bool): Int =
+    (* How a parameter or result of shape s is passed in the code a closure
+     * points to, by the classes of the runtime's quest_passing_class: 0 in a
+     * general register (an integer, a pointer, a QVal, an Ok, Q_OK_VAL's word
+     * as a result, a Bool or a Char, a whole word in that code, and a Real,
+     * its bits in a word there, docs/ssa.md section 2.2), 4 a record, 5 a
+     * variant *)
+    let passingClass(s: Shape): Int =
         begin
             let r = layout.shapeRepresentation(s)
-            if r?repRecord then
-                4
-            elsif r?repVariant then
-                5
-            elsif r?repVoid andif isResult then
-                6
-            else
-                0
-            end
+            if r?repRecord then 4 elsif r?repVariant then 5 else 0 end
         end
 
     (* How the cell a var or out parameter of shape s points to holds its
@@ -476,7 +468,7 @@ export
                             let q = ft.params[i]
                             if all then
                                 if p.mode?modeValue andif q.mode?modeValue then
-                                    all := {passingClass(p.shape false) is passingClass(q.shape false)}
+                                    all := {passingClass(p.shape) is passingClass(q.shape)}
                                         andif agree(q.shape.type p.shape.type)
                                 elsif {p.mode?modeVar andif q.mode?modeVar}
                                         orif {p.mode?modeOut andif q.mode?modeOut} then
@@ -490,7 +482,7 @@ export
                         end
                         let rs = shapes.result(fs)
                         let rt = shapes.result(ft)
-                        all andif {passingClass(rs true) is passingClass(rt true)} andif agree(rs.type rt.type)
+                        all andif {passingClass(rs) is passingClass(rt)} andif agree(rs.type rt.type)
                     end
                 end
             (* Prefix components of a bounded abstract tuple and its wider

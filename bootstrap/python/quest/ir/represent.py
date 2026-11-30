@@ -544,14 +544,11 @@ def _abstract_plan(source: QType, target: QType, ss: Shape, ts: Shape, cs: str, 
 _PASSING_CLASSES = {"QRecordVal": 4, "QVariantVal": 5}
 
 
-def _passing_class(s: Shape, is_result: bool) -> int:
-    """How a parameter of shape s, or the result if is_result, is passed: 0 in a
-    general register (an integer, a pointer, a QVal, an Ok parameter, a Bool, a
-    Char, a Real), 4 a record, 5 a variant, 6 not at all (an Ok result)."""
-    r = shape_representation(s)
-    if r == "void":
-        return 6 if is_result else 0
-    return _PASSING_CLASSES.get(r, 0)
+def _passing_class(s: Shape) -> int:
+    """How a parameter or result of shape s is passed: 0 in a general register
+    (an integer, a pointer, a QVal, an Ok, Q_OK_VAL's word as a result, a Bool, a
+    Char, a Real), 4 a record, 5 a variant."""
+    return _PASSING_CLASSES.get(shape_representation(s), 0)
 
 
 def _cell_class(s: Shape) -> int:
@@ -636,12 +633,12 @@ def _same_slots(source0: QType, target0: QType) -> bool:
             if p.mode != q.mode:
                 return False
             if p.mode == "value":
-                if _passing_class(p.shape, False) != _passing_class(q.shape, False) or not agree(q.shape.type, p.shape.type):
+                if _passing_class(p.shape) != _passing_class(q.shape) or not agree(q.shape.type, p.shape.type):
                     return False
             elif (_cell_class(p.shape) != _cell_class(q.shape) or not agree(p.shape.type, q.shape.type)
                     or not agree(q.shape.type, p.shape.type)):
                 return False
-        return _passing_class(s.result, True) == _passing_class(t.result, True) and agree(s.result.type, t.result.type)
+        return _passing_class(s.result) == _passing_class(t.result) and agree(s.result.type, t.result.type)
 
     def bounded_tuple_agree(a, b, a_is_bound: bool) -> bool:
         """Prefix components of a bounded abstract tuple and its wider concrete

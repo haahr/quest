@@ -102,8 +102,11 @@ export
                 for i = 0 upto {extent s.typeParams - 1} do vector.append(params "const QTypeDescriptor *") end
                 s := shapes.body(s)
             end
+            (* An Ok result is Q_OK_VAL's word *)
+            let resultCType(r: Shape): String =
+                if shapes.kindIs(r shapes.shapeOk) then "QVal" else closureCType(layout.shapeCType(r)) end
             if not(shapes.kindIs(s shapes.shapeFun)) then
-                closureCType(layout.shapeCType(s)) <> " (*)(" <> syntax.comma(params) <> ")"
+                resultCType(s) <> " (*)(" <> syntax.comma(params) <> ")"
             else
                 for i = 0 upto {extent s.params - 1} do
                     let p = s.params[i]
@@ -115,7 +118,7 @@ export
                         vector.append(params closureCType(layout.shapeCType(p.shape)))
                     end
                 end
-                closureCType(layout.shapeCType(shapes.result(s))) <> " (*)(" <> syntax.comma(params) <> ")"
+                resultCType(shapes.result(s)) <> " (*)(" <> syntax.comma(params) <> ")"
             end
         end
 end

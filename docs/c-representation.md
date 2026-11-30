@@ -381,13 +381,15 @@ Tuples are ordered collections of 64-bit values. In Quest, tuple components can 
     on the heap object, and `Array` is invariant while `T` is abstract). Anything else held at a bounded type
     parameter's own view or a module's bound does not agree. Two function types agree where their closures are
     called alike: as many type parameters and parameters, of the same modes, each value parameter and the result of
-    the same passing class (`quest_passing_class`: an integer, pointer, `QVal`, `Bool`, `Char`, or `Real` in a
-    general register, since the code a closure points to takes and returns a `Bool` or a `Char` as a word and a
-    `Real` as its bits in one, §6.2; and a record or variant, a register pair, each its own way), each `var` or `out`
+    the same passing class (`quest_passing_class`: an integer, pointer, `QVal`, `Ok`, `Bool`, `Char`, or `Real` in a
+    general register, since the code a closure points to takes and returns a `Bool` or a `Char` as a word, a `Real`
+    as its bits in one, and an `Ok` as `Q_OK_VAL`'s, §6.2; and a record or variant, a register pair, each its own
+    way), each `var` or `out`
     parameter's cell of the same class (a byte for a `Bool` or `Char`, else a word), and their types agreeing in
     turn. So an array of functions over a module's abstract type represented by an `Int` or a `Real` is shared
     (`modules/function_arrays`, `modules/real_function_arrays`, `modules/real_steps`), and one of a generic layout's
-    functions returning a `Bool` or a `Char` (`modules/predicate_arrays`), but not one over a record, whose
+    functions returning a `Bool`, a `Char` (`modules/predicate_arrays`) or an `Ok` (`modules/ok_function_arrays`),
+    but not one over a record, whose
     closure's C signature changes with its types (a `QRecordVal` pair for a `QVal`). An array of such elements, used
     at another type, is the program's error ("Compiled code cannot use an array of type ...";
     `errors/run/record_function_arrays`). The WebAssembly backend's closures could serve there (wasm.md §3.1);
@@ -833,7 +835,11 @@ A function value is a `QClosure *`, whatever its closure holds after `fn`; `is` 
    }
    static Q_UNUSED QClosure qf_half_closure = { (void *)qf_half_entry };
    ```
-   The runtime's operator trampolines over `Real`s (`{++}`, `{<<}`) take and return `QVal`s so.
+   The runtime's operator trampolines over `Real`s (`{++}`, `{<<}`) take and return `QVal`s so. Code a closure
+   points to returns `Q_OK_VAL` for an `Ok`, as a `QVal`, so that a closure returning an `Ok` is called alike where
+   its result is a `QVal`. A function keeps the word the last call of such code returned (`qv_ok_word`) and returns
+   it, so that clang, duplicating the return into the blocks before it, makes a call in tail position a tail call;
+   one with a `try`, whose `setjmp` would leave the word indeterminate, returns `Q_OK_VAL` itself.
 2. **Non-Capturing Functions:** For functions that capture no variables (`captures` is empty), the C printer emits a
    static singleton closure alongside the function:
    ```c

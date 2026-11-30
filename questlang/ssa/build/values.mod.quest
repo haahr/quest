@@ -356,13 +356,19 @@ export
             ssa.call(fn.f fn.cur symbol args signatureOf(typesOfValues(fn args) pairs narrow results)
                     parts.typesOf(results))
         end
+    let codeResultTypes(results: Array(parts.Part)): Array(ssa.Type) =
+        if extent results is 0 then array of tVal end else parts.typesOf(results) end
     let codeSignatureOf(params: Array(ssa.Type) pairs: Array(Int) results: Array(parts.Part)): ssa.Signature =
-        ssa.signature(params parts.typesOf(results) pairs noValues)
+        begin
+            let s = ssa.signature(params codeResultTypes(results) pairs noValues)
+            if extent results is 0 then ssa.withResult(s ssa.passOk) else s end
+        end
     let callCode(fn: Fn symbol: String args: Array(Int) pairs: Array(Int) results: Array(parts.Part)): Array(Int) =
         begin
             mayCollect(fn)
-            ssa.call(fn.f fn.cur symbol args codeSignatureOf(typesOfValues(fn args) pairs results)
-                    parts.typesOf(results))
+            let vs = ssa.call(fn.f fn.cur symbol args codeSignatureOf(typesOfValues(fn args) pairs results)
+                    codeResultTypes(results))
+            if extent results is 0 then noValues else vs end
         end
     let terminate(fn: Fn t: ssa.Terminator): Ok = ssa.terminate(fn.f fn.cur t)
     let terminated(fn: Fn): Bool = ssa.isTerminated(fn.f fn.cur)
@@ -372,6 +378,9 @@ export
     let toInt(fn: Fn v: Int): Int = emit(fn ssa.opPtrToInt array of v end tInt)
     let toVal(fn: Fn v: Int): Int = emit(fn ssa.opToVal array of v end tVal)
     let fromVal(fn: Fn v: Int t: ssa.Type): Int = emit(fn ssa.opFromVal array of v end t)
+    let okWord(fn: Fn): Int = toVal(fn constant(fn 0))
+    let returned(fn: Fn vs: Array(Int)): Array(Int) =
+        if {extent vs is 0} andif {vector.length(fn.f.resultTypes) is 1} then array of okWord(fn) end else vs end
 
     let isVal(t: ssa.Type): Bool = case t when typeVal then true else false end
     let isReal(t: ssa.Type): Bool = case t when typeReal then true else false end

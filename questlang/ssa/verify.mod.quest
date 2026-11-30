@@ -115,23 +115,23 @@ export
                         let isReal = sameType(types[k] nodes.typeReal)
                         let rest = {k > 0} andif case ps[k - 1]
                             when passPair then true
-                            when passWord, passReal, passPairRest, passByte, passInt32, passMemory then false
+                            when passWord, passOk, passReal, passPairRest, passByte, passInt32, passMemory then false
                         end
                         let fits =
                             case ps[k]
                                 when passReal then isReal
                                 when passPairRest then rest
-                                when passWord, passPair, passByte, passInt32, passMemory then not(isReal)
+                                when passWord, passOk, passPair, passByte, passInt32, passMemory then not(isReal)
                             end
                         let missing = rest andif case ps[k]
                             when passPairRest then false
-                            when passWord, passReal, passPair, passByte, passInt32, passMemory then true
+                            when passWord, passOk, passReal, passPair, passByte, passInt32, passMemory then true
                         end
                         (* A pair's first word last, its second
                          * missing *)
                         let unfinished = {k is {extent ps - 1}} andif case ps[k]
                             when passPair then true
-                            when passWord, passReal, passPairRest, passByte, passInt32, passMemory then false
+                            when passWord, passOk, passReal, passPairRest, passByte, passInt32, passMemory then false
                         end
                         if not(fits) orif missing orif unfinished then
                             problem(c what <> "'s signature does not fit its " <> name <> " " <> conv.int(k))
@@ -354,8 +354,13 @@ export
                         callIsValid(c x.call "a tail " <> what)
                         (* A pointer may be returned as a QVal word, and
                          * back (the tail calls pass looks through the
-                         * retyping, which changes no register) *)
-                        if extent x.call.results isnot vector.length(c.f.resultTypes) then
+                         * retyping, which changes no register); a function
+                         * returning nothing may tail call code returning an
+                         * Ok's word, left unread *)
+                        let okWord = {extent x.call.signature.results is 1} andif x.call.signature.results[0]?passOk
+                        if okWord andif vector.empty(c.f.resultTypes) then
+                            ok
+                        elsif extent x.call.results isnot vector.length(c.f.resultTypes) then
                             resultsAre(c x.call vector.toArray(c.f.resultTypes) "a tail " <> what)
                         else
                             for k = 0 upto {extent x.call.results - 1} do

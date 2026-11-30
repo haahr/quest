@@ -176,6 +176,16 @@ class _FunctionState:
         # first, each with the calls printed before it was allocated
         # (begin_init)
         self.inits: list[tuple[str, int]] = []
+        # Whether the function returns an Ok, Q_OK_VAL's word, and keeps the
+        # word each call of code returning an Ok returns in _OK_WORD, to return
+        # it: so that clang, duplicating a return into the blocks before it,
+        # makes such a call in tail position a tail call. Not in a function
+        # with a try, whose setjmp would leave the word indeterminate
+        self.returns_ok = False
+        self.keeps_ok_word = False
+
+
+_OK_WORD = "qv_ok_word"
 
 
 class CPrinter:
@@ -952,9 +962,8 @@ class CPrinter:
             entry = f"static Q_UNUSED {closure_c_type(code_c_type(ret))} {call(name + '_entry', entry_params)}"
             called = call(name, entry_args)
             self.thunk_decls.append(entry + ";")
-            self.thunk_defs.extend([entry + " {", "    " + (f"{called};" if ret == "void" else
-                                    f"return (QVal){{ .r = {called} }};" if ret == "QReal" else
-                                    f"return {called};"), "}", ""])
+            self.thunk_defs.extend([entry + " {", "    " + (f"return (QVal){{ .r = {called} }};" if ret == "QReal"
+                                                         else f"return {called};"), "}", ""])
 
     def entry_of(self, thunk: str) -> str:
         """The symbol a closure of a thunk points to: its entry's, if it has
@@ -981,7 +990,7 @@ class CPrinter:
             fn = f"(({closure_fn_ptr_type(plan.source, self.ctx)})(orig->fn))"
             self.finish_thunk_call(self.closure_call(fn, ['(void *)orig'] + descs, args, s_params, s_result),
                                    s_result, t_result, plan.fields[-1], after)
-            ret = "void" if self.is_ok(t_result) else self.c_type(t_result)
+            ret = "QVal" if self.is_ok(t_result) else self.c_type(t_result)
             orig = "((const QAdaptClosure *)_raw_env)->orig" if known is None else f"(const QClosure *){known}"
             self.thunk(name, ret, decls, [f"const QClosure *orig = {orig};"]
                        + ([] if known is None else ["(void)_raw_env;"]) + [f"(void){d};" for d in descs])
@@ -1093,18 +1102,18 @@ class CPrinter:
             for lines in after:
                 self.lines.extend(lines)
 
-        if self.is_ok(target_result):
-            self.emit(f"{called};")
-            write_back()
-            self.emit("return;")
-            return
-        if self.is_ok(source_result):
-            # A closure returning Ok returns nothing in C; adapted to a generic
-            # result (Ok at a type parameter), it returns Ok's value
-            assert self.c_type(target_result) == "QVal", f"adapting an Ok result to {target_result}"
-            self.emit(f"{called};")
-            write_back()
-            self.emit("return Q_OK_VAL;")
+        if self.is_ok(target_result) or self.is_ok(source_result):
+            # A closure returning Ok returns Q_OK_VAL's word, as its thunk
+            # does, adapted to Ok or to a generic result (Ok at a type
+            # parameter)
+            assert self.is_ok(target_result) or self.c_type(target_result) == "QVal", \
+                f"adapting an Ok result to {target_result}"
+            if self.is_ok(source_result) and not after:
+                self.emit(f"return {called};")
+            else:
+                self.emit(f"(void)({called});")
+                write_back()
+                self.emit("return Q_OK_VAL;")
             return
         if result_plan is None and not after:
             self.emit(f"return {called};")
@@ -1188,7 +1197,7 @@ class CPrinter:
             fn = f"(({closure_fn_ptr_type(orig_t, self.ctx)})(_env->orig->fn))"
             self.finish_thunk_call(self.closure_call(fn, call_args[:1 + n] + descs, args, o_params, o_result),
                                    o_result, t_result, plans[-1], after)
-            ret = "void" if self.is_ok(t_result) else self.c_type(t_result)
+            ret = "QVal" if self.is_ok(t_result) else self.c_type(t_result)
             self.thunk(name, ret, decls, [f"{env_struct} *_env = ({env_struct} *)_raw_env;"]
                        + [f"(void){d};" for d in descs])
         return name, env_struct
@@ -1544,8 +1553,10 @@ class CPrinter:
         with self.auxiliary():
             decls, descs, names = self.thunk_params(len(quants), params)
             called = self.external_call(o, [], names)
-            ret = "void" if self.is_ok(result_t) else self.c_type(result_t)
-            self.emit(f"{called};" if ret == "void" else f"return {called};")
+            # An Ok result is Q_OK_VAL's word, which the external doesn't
+            # return
+            ret = "QVal" if self.is_ok(result_t) else self.c_type(result_t)
+            self.emit(f"{called}; return Q_OK_VAL;" if self.is_ok(result_t) else f"return {called};")
             self.thunk(name, ret, decls, ["(void)_raw_env;"] + [f"(void){d};" for d in descs])
         self.thunk_decls.append(f"static Q_UNUSED QClosure {name}_closure = {{ (void *){self.entry_of(name)} }};")
         return f"(&{name}_closure)"
@@ -1657,15 +1668,45 @@ class CPrinter:
         if len(self.fs.handlers) > depth:
             self.emit(f"quest_current_exception_handler = {self.fs.handlers[depth]}.prev;")
 
+    def calls_ok_code(self, value) -> bool:
+        """Whether value calls code a closure points to (a lifted function,
+        directly or through its closure) that returns an Ok, so returns
+        Q_OK_VAL's word: not an imported module's wrapper or an external,
+        which return nothing."""
+        if not isinstance(value, ir.Call):
+            return False
+        callee = value.callee
+        if callee is None:
+            if not isinstance(value.module, ir.Module):
+                return False
+            callee = value.module.members[value.member]
+        if id(callee) in self.externals:
+            return False
+        s = shape(callee.type)
+        while s.kind == "all":
+            s = s.body
+        return (s.result if s.kind == "fun" else s).kind == "ok"
+
+    def call_ok(self, called: str) -> None:
+        """A call of code returning an Ok, its word kept where the function
+        returns it (_FunctionState.keeps_ok_word)."""
+        self.emit(f"{_OK_WORD} = {called};" if self.fs.keeps_ok_word else f"{called};")
+
     def statement(self, s) -> None:
         match s:
             case ir.Let(var=var, value=value):
                 if isinstance(value, ir.MakeClosure):
                     self.closures[id(var)] = value
-                self.assign(var, self.operation(value, var))
+                if self.is_ok(var.type) and self.calls_ok_code(value):
+                    self.call_ok(self.operation(value, var))
+                else:
+                    self.assign(var, self.operation(value, var))
             case ir.Do(value=value):
                 c = self.operation(value, None)
-                self.emit(f"{c};")
+                if self.calls_ok_code(value):
+                    self.call_ok(c)
+                else:
+                    self.emit(f"{c};")
             case ir.VarDecl(var=var, init=init):
                 if init is not None:
                     self.assign(var, self.atom(init))
@@ -1806,8 +1847,8 @@ class CPrinter:
                 self.emit("}")
             case ir.Return(value=value):
                 self.leave_to(0)
-                if self.fs.function is not None and self.is_ok(self.fs.function.result_type):
-                    self.emit("return;")
+                if self.fs.returns_ok:
+                    self.emit(f"return {_OK_WORD if self.fs.keeps_ok_word else 'Q_OK_VAL'};")
                 else:
                     self.emit(f"return {self.atom(value)};")
             case ir.Raise(exception=e, payload=p, offset=offset):
@@ -2143,14 +2184,13 @@ class CPrinter:
                 c = "QVal" if self.is_ok(v.type) else code_c_type(self.c_type(v.type))
                 params.append(f"{closure_c_type(c)} {a}")
                 args.append(f"{a}.r" if c == "QReal" else a)
-        ret = "void" if self.is_ok(f.result_type) else code_c_type(self.c_type(f.result_type))
+        ret = "QVal" if self.is_ok(f.result_type) else code_c_type(self.c_type(f.result_type))
         return (f"static Q_UNUSED {closure_c_type(ret)} {call(self.code_name(f) + '_entry', params)}",
                 call(self.code_name(f), args), ret)
 
     def entry_function(self, f: ir.Function) -> list[str]:
         signature, called, ret = self.entry_signature_and_call(f)
-        body = (f"    {called};" if ret == "void" else f"    return (QVal){{ .r = {called} }};" if ret == "QReal"
-                else f"    return {called};")
+        body = f"    return (QVal){{ .r = {called} }};" if ret == "QReal" else f"    return {called};"
         return [signature + " {", body, "}", ""]
 
     def function_signature(self, f: ir.Function) -> str:
@@ -2168,12 +2208,15 @@ class CPrinter:
                 params.append(f"{code_c_type(self.c_type(v.type))} {self.name(v)}_word")
             else:
                 params.append(f"{self.c_type(v.type)} {self.name(v)}")
-        ret = "void" if self.is_ok(f.result_type) else code_c_type(self.c_type(f.result_type))
+        ret = "QVal" if self.is_ok(f.result_type) else code_c_type(self.c_type(f.result_type))
         return f"static Q_UNUSED {ret} {call(self.code_name(f), params)}"
 
     def function(self, f: ir.Function) -> list[str]:
         self.fs = _FunctionState(f)
         self.fs.volatile = self.volatile_vars(f.body)
+        self.fs.returns_ok = self.is_ok(f.result_type)
+        self.fs.keeps_ok_word = self.fs.returns_ok and not any(
+            isinstance(s, ir.Try) for s in walk_statements(f.body, into_functions=False))
         n_captured = len(f.type_params) - _type_parameter_count(f.var.type)
         signature = self.function_signature(f)
         prologue: list[str] = []
@@ -2194,6 +2237,8 @@ class CPrinter:
             # local of its own C type
             if mode == "value" and not self.is_ok(v.type) and _arrives_as_word(c := self.c_type(v.type)):
                 prologue.append(f"{c} {self.name(v)} = ({c}){self.name(v)}_word;")
+        if self.fs.keeps_ok_word:
+            prologue.append(f"QVal {_OK_WORD} = Q_OK_VAL;")
         for m in f.view_maps:
             # The view maps of type parameters whose values the body reads
             # through their bounds

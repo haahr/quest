@@ -1,17 +1,25 @@
 # Functions in shared data: the plan
 
-**Status (2026-11-29).** Steps 1 to 3 are built, step 3's cost waits on a
-decision, and stage B isn't wanted for now:
+**Status (2026-11-30).** Steps 1 to 3 are built and pushed, with the `Ok`
+result as a word since (not pushed); step 3 stays as it is for now, to be
+made cheaper later (§9), and stage B isn't wanted for now:
 
-- **Step 1** (1769c086, pushed): functions whose classes agree share data.
-- **Step 2** (03eefb60, with 99e47f57; not pushed): a closure's code takes and
-  returns a `Bool` or a `Char` as a word. Not done: the `Ok` result as
-  `Q_OK_VAL` (the census, §8, found no adapter that converts only an `Ok`),
-  and `Bool` and `Char` cells as words (`var` and `out` parameters keep
-  bytes, and their cell class).
-- **Added from the census** (158a4267; not pushed): arm64 drops an adapter
-  whose parts are only words boxed or unboxed.
-- **Step 3** (c664391f; not pushed): a closure's code takes and returns a
+- **Step 1** (1769c086): functions whose classes agree share data.
+- **Step 2** (03eefb60, with 99e47f57): a closure's code takes and returns a
+  `Bool` or a `Char` as a word. Not done: `Bool` and `Char` cells as words
+  (`var` and `out` parameters keep bytes, and their cell class).
+- **The `Ok` result as `Q_OK_VAL`** (ABI 98; not pushed): built after step 3,
+  though the census (§8) found no adapter that converts only an `Ok`, with
+  modules/ok_function_arrays as the case that needs it. Code a closure points
+  to returns `Q_OK_VAL`'s word for an `Ok` (the SSA's `passOk`, `result ok`),
+  and an `Ok`'s passing class is the word's. Tail calls are kept: the
+  tail-call pass takes a call of such code before a return of `Q_OK_VAL` as
+  one, and the C printers return the last such call's word (`qv_ok_word`),
+  which clang makes a tail call. A call of a C function returning nothing,
+  in tail position of a function returning an `Ok`, is no longer one.
+- **Added from the census** (158a4267): arm64 drops an adapter whose parts
+  are only words boxed or unboxed.
+- **Step 3** (c664391f): a closure's code takes and returns a
   `Real` as its bits in a word, built as entries (`<code>_entry`) around
   native code, not §4.3's fall-through entry. Counted against 158a4267 on
   all 46 MLton programs: instructions 1.0009, cycles 1.0046 by geometric
@@ -21,8 +29,8 @@ decision, and stage B isn't wanted for now:
   the entry's call and return on each of its 16.8 M calls of `unop`'s `f`;
   simple's is too large for its 1 M `Real` calls, and its profile shows
   different functions hot, so it may be placement or what is inlined.
-  Whether step 3 stays, or is made cheaper first (§4.3's fall-through entry),
-  is the user's decision.
+  The user's decision (2026-11-30): step 3 stays, and is made cheaper later
+  (§9).
 - **Step 4:** nothing in the tests, the library, the compiler or the MLton
   programs is refused now but the two error tests that show it, both over
   records (errors/run/record_function_arrays, rejected_layout). Stage B
@@ -537,6 +545,18 @@ views, which adapters convert today by a nested thunk. Step 1 has a test for
 the agreeing case and step 7 for the other.
 
 ## 9. Still open
+
+- **Making step 3 cheaper (later).** Replace the entries (`<code>_entry`, a
+  call and a return around the code) with §4.3's fall-through entry in arm64
+  and the JIT: the closure entry moves each `Real` from its general register
+  and falls into the code, with no call, and a function returning a `Real`
+  sets `x0` as well as `d0`. That should retire most of zern's 3.5% of cycles
+  (16.8 M calls of `unop`'s `f`). simple's 4.5% is too large for its 1 M
+  `Real` calls through closures; find its cause first (its profile shows
+  different functions hot: placement or what is inlined), since the
+  fall-through entry may not touch it. Measure against 158a4267 with
+  tools/perf/counts.py as step 3 was. The C printers keep their wrappers,
+  which clang may inline.
 
 - **Where the class lives (stage B).** The layout costs two dependent loads
   at a check. A word in each closure costs one, and eight bytes for every

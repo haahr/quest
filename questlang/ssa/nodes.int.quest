@@ -36,9 +36,12 @@ export
      * AAPCS64 packs on the stack and leaves with unspecified upper bits in a
      * register; a 32-bit C int (such as main's argc), whose upper bits are
      * unspecified; or a composite larger than 16 bytes, passed as the address
-     * of a copy *)
+     * of a copy. A result may also be an Ok's word (passOk): a word, always
+     * Q_OK_VAL, which a closure's code returns for an Ok so that it agrees
+     * with code returning a QVal (docs/ssa.md section 2.2), and which the
+     * tail-call pass knows every such function returns *)
     Def Passed = Option
-        passWord passReal passPair passPairRest passByte passInt32
+        passWord passOk passReal passPair passPairRest passByte passInt32
         passMemory with bytes: Int end
     end
     (* A function's or a call's: how C passes each parameter (each argument of
@@ -169,6 +172,7 @@ export
     signature(params: Array(Type) results: Array(Type) pairs: Array(Int) narrow: Array(Int)): Signature
     emptySignature: Signature
     passWord: Passed
+    passOk: Passed
     passReal: Passed
     passPair: Passed
     passPairRest: Passed
