@@ -93,7 +93,7 @@ class TestModuleCompiler(unittest.TestCase):
         # The module's own functions are static and take its representation of
         # T, a record
         self.assertIn("static Q_UNUSED QInt qf_read(void *_raw_env, QRecordVal ", c_source)
-        self.assertIn("static Q_UNUSED void qf_inc(void *_raw_env, QRecordVal ", c_source)
+        self.assertIn("static Q_UNUSED QVal qf_inc(void *_raw_env, QRecordVal ", c_source)
 
     def test_chained_module_initialization(self) -> None:
         """Tests that a module importing another module chains initialization
