@@ -299,13 +299,27 @@ export
             end
         end
 
+    (* Whether the backend holds a pointer and a QVal word alike (such as
+     * WebAssembly's eqref, docs/wasm.md section 3.2), so that boxing or
+     * unboxing a pointer changes no function's signature; and whether every
+     * word-sized scalar too (arm64, in one general register, codegen/choice):
+     * representUnit's arguments, for the unit it represents *)
+    let alikeness = tuple let var referencesAlike = false let var wordsAlike = false end
+
     (* Whether each of an adapter's fields converts nothing, or only boxes or
-     * unboxes between a QVal and a pointer (no record, variant, or scalar),
-     * which change nothing where the two are held alike *)
+     * unboxes between a QVal and a pointer, or where the backend holds words
+     * alike (alikeness.wordsAlike) a word-sized scalar (no record, variant,
+     * or Real), which change nothing where the two are held alike *)
     let referencesOnly(fields: Array(maybe.T(Plan))): Bool =
         begin
             let held = fun(t: Type): Bool
-                case layout.representation(t) when repPointer, repQVal then true else false end
+                case layout.representation(t)
+                    when repPointer, repQVal then true
+                    (* A word-sized scalar, which the code a closure points to
+                     * passes as a word (docs/ssa.md section 2.2) *)
+                    when repInt, repWord, repBool, repChar then alikeness.wordsAlike
+                    else false
+                end
             let var only = true
             for i = 0 upto extent fields - 1 do
                 if maybe.isSome(fields[i]) then
@@ -324,12 +338,6 @@ export
      * and be compiled without the conversion it needs. *)
     let planning = maps.newStringSet()
     let adapting = maps.newStringSet()
-
-    (* Whether the backend holds a pointer and a QVal word alike (such as
-     * WebAssembly's eqref, docs/wasm.md section 3.2), so that boxing or
-     * unboxing a pointer changes no function's signature: representUnit's
-     * argument, for the unit it represents *)
-    let alikeness = tuple let var referencesAlike = false end
 
     (* Returns lay's contribution to a planning key: "-" for none, or its
      * substitution's object identity and direction. Identity suffices because
@@ -681,10 +689,10 @@ export
                 elsif alikeness.referencesAlike andif referencesOnly(fields) andif referencesOnly(writebacks)
                         andif {extent written.quantified(source).quantifiers
                                 is extent written.quantified(target).quantifiers} then
-                    (* Where a reference and a QVal are held alike, a closure
-                     * whose parts are only boxed or unboxed between the two
-                     * has target's signature already: its callers call it as
-                     * it is, at no adapter's cost *)
+                    (* Where a reference (or on arm64 any word) and a QVal
+                     * are held alike, a closure whose parts are only boxed or
+                     * unboxed between the two has target's signature already:
+                     * its callers call it as it is, at no adapter's cost *)
                     none
                 else
                     (* The thunk takes target's type parameters, which the
@@ -1761,11 +1769,12 @@ export
             b.statements := statements
         end
 
-    let representUnit(unit: nodes.Unit referencesAlike: Bool): nodes.Unit =
+    let representUnit(unit: nodes.Unit referencesAlike: Bool wordsAlike: Bool): nodes.Unit =
         begin
             hashSet.clear(planning)
             hashSet.clear(adapting)
             alikeness.referencesAlike := referencesAlike
+            alikeness.wordsAlike := wordsAlike
             let r = tuple
                 let unit = unit
                 let joins = maps.newStringMap(:Array(Variable))

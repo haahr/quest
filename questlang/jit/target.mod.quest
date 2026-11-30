@@ -309,9 +309,10 @@ export
         begin
             let encoded =
                 try
-                    (* The passes hold a pointer and a QVal word alike, as
-                     * arm64 does (choice.referencesAlike) *)
-                    let optimized = passes.runPasses(unit true)
+                    (* The passes hold a pointer, and every word-sized
+                     * scalar, and a QVal word alike, as arm64 does
+                     * (choice.referencesAlike, choice.wordsAlike) *)
+                    let optimized = passes.runPasses(unit true true)
                     let encoded = fun(): encode.Encoded arm64.encodeUnit(ssaBackend.loweredSSA(optimized "arm64"))
                     ssaPipeline.attempt(encoded fun(x: String): encode.Encoded fail(x))
                 (* Convert IR, SSA, arm64, and encoding failures into

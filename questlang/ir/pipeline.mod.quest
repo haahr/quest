@@ -25,7 +25,7 @@ export
     let simplified(unit: nodes.Unit): nodes.Unit =
         opened.dropUnreachable(simplify.simplifyUnit(unit) fun(m: nodes.Module): Bool opened.isOpened(m))
 
-    let runThrough(unit: nodes.Unit last: stages.Stage referencesAlike: Bool
+    let runThrough(unit: nodes.Unit last: stages.Stage referencesAlike: Bool wordsAlike: Bool
             after: All(u: nodes.Unit s: stages.Stage) Ok): nodes.Unit =
         begin
             (* The pass that makes each stage after core, in stages.all's order *)
@@ -33,7 +33,7 @@ export
                 fun(u: nodes.Unit): nodes.Unit simplified(u)
                 fun(u: nodes.Unit): nodes.Unit specialize.specializeUnit(u)
                 fun(u: nodes.Unit): nodes.Unit closure.closureConvertUnit(u)
-                fun(u: nodes.Unit): nodes.Unit represent.representUnit(unbox.unboxUnit(u) referencesAlike)
+                fun(u: nodes.Unit): nodes.Unit represent.representUnit(unbox.unboxUnit(u) referencesAlike wordsAlike)
                 fun(u: nodes.Unit): nodes.Unit thunks.thunkUnit(describe.describeUnit(u))
             end
             let var u = unit
@@ -47,8 +47,8 @@ export
             u
         end
 
-    let runPasses(unit: nodes.Unit referencesAlike: Bool): nodes.Unit =
-        runThrough(unit stages.described referencesAlike fun(u: nodes.Unit s: stages.Stage): Ok
+    let runPasses(unit: nodes.Unit referencesAlike: Bool wordsAlike: Bool): nodes.Unit =
+        runThrough(unit stages.described referencesAlike wordsAlike fun(u: nodes.Unit s: stages.Stage): Ok
             if verify.irChecksEnabled() then verify.checkUnit(u) end)
 
     (* The unit's imports that none of the program's import phrases name *)
