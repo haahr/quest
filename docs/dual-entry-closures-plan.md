@@ -203,9 +203,8 @@ so. An `Ok` result is returned as `Q_OK_VAL`. These become the word class:
 **Cells.** A `var` or `out` parameter of `Bool` or `Char` points to a word, as
 generic code's cells do, so that the cell classes are one as well. A local
 whose address is taken is then held as a word, and a slot's address is passed
-as it is, as now. If an external function's `bool *` parameter stands in the
-way, the byte cell stays for externals alone, behind the shadow cell they use
-today (c-representation.md §6.5). To be settled in step 2.
+as it is, as now. No external stands in the way: none of the library's 190
+externals takes a `var` or `out` parameter (checked 2026-11-29).
 
 This costs nothing at run time. It admits rejected_layout, whose functions
 return a `Bool`, and it retires the adapters that only convert a `Bool`,
@@ -234,10 +233,12 @@ involved:
   parameter or result gets a wrapper with the word signature, which its
   closure points to. clang inlines the function into it or calls it.
 - **The runtime.** The operator closures over reals take words. Invokers and
-  adapters, which the compilers generate, follow the same rule. So must every
-  place the runtime's C code calls a closure by casting its code pointer,
-  which steps 2 and 3 list first: one left behind passes a `bool` byte or a
-  `double` in the wrong register, with no error.
+  adapters, which the compilers generate, follow the same rule. The runtime's
+  C code itself calls no closure (checked 2026-11-29): it defines the 22
+  operator closures and converts closures through descriptors' `adapt`
+  functions, which the compilers generate. A call added to it later must
+  follow the rule, or pass a `bool` byte or a `double` in the wrong register
+  with no error.
 - **Tail calls.** Two calls in tail position of a function returning a
   `Real` are no longer jumps, since what they return leaves `x0` unset or
   `d0` stale: a call through a closure, whose result must be moved to `d0`
@@ -372,8 +373,7 @@ reseeded, and the stage caches emptied.
 2. **`Bool`, `Char` and `Ok` as words (§4.2),** with the cells. Before it,
    count the adapters made today and how many convert only these (§7). Both
    compilers' lifted functions, the C printers' declarations, the SSA's
-   `narrow` marks, the runtime's classes and operator closures, and every
-   call of a closure in the runtime's C code, listed before the step starts.
+   `narrow` marks, the runtime's classes and operator closures.
    rejected_layout moves to the run tests. New tests: a predicate array across
    views in mixed-backend builds (`--unit-backend`), `var` and `out` `Bool`
    parameters through a closure, `modules/wide_calls` with `Bool`s past the
@@ -383,8 +383,8 @@ reseeded, and the stage caches emptied.
    self-hosted arm64 backend and the runtime only, on the MLton programs at
    the usual scale and the compiler's build. It stays if it costs under the
    one percent bar, as §8's simulation says it should on the programs that
-   pay for it. Then the C printers, the JIT and the bootstrap, and the
-   runtime's own closure calls over reals.
+   pay for it. Then the C printers, the JIT, the bootstrap, and the
+   runtime's operator closures over reals.
    real_function_arrays and §1's example become run tests, with a tail call
    through a closure returning a `Real` and `Real`s past the registers. If
    it doesn't stay, record it in optimization-experiments.md and go on.
@@ -498,7 +498,6 @@ the agreeing case and step 7 for the other.
 - **The bootstrap compiler in stage B.** It needs the static headers, since
   the runtime is shared. Whether it also makes the checks, or keeps the
   refusal as the release compiler's seed only, is the user's to say.
-- **Byte cells for externals** (§4.2), settled in step 2.
 
 ## 10. Abandoned ideas
 
