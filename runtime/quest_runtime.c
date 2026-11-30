@@ -354,32 +354,47 @@ static QBoolSlot qv_sym_gt_equals_trampoline(void *env, QInt a, QInt b) { (void)
 QClosure qv_sym_gt_equals_closure = { (void *)qv_sym_gt_equals_trampoline };
 
 /* Real arithmetic, raising real.error as the operators do (quest_real_result_at) */
-static QReal qv_sym_plus_plus_trampoline(void *env, QReal a, QReal b) { (void)env; return quest_real_add(a, b); }
+static QVal qv_sym_plus_plus_trampoline(void *env, QVal a, QVal b) {
+    (void)env;
+    return (QVal){ .r = quest_real_add(a.r, b.r) };
+}
 QClosure qv_sym_plus_plus_closure = { (void *)qv_sym_plus_plus_trampoline };
 
-static QReal qv_sym_minus_minus_trampoline(void *env, QReal a, QReal b) { (void)env; return quest_real_sub(a, b); }
+static QVal qv_sym_minus_minus_trampoline(void *env, QVal a, QVal b) {
+    (void)env;
+    return (QVal){ .r = quest_real_sub(a.r, b.r) };
+}
 QClosure qv_sym_minus_minus_closure = { (void *)qv_sym_minus_minus_trampoline };
 
-static QReal qv_sym_star_star_trampoline(void *env, QReal a, QReal b) { (void)env; return quest_real_mul(a, b); }
+static QVal qv_sym_star_star_trampoline(void *env, QVal a, QVal b) {
+    (void)env;
+    return (QVal){ .r = quest_real_mul(a.r, b.r) };
+}
 QClosure qv_sym_star_star_closure = { (void *)qv_sym_star_star_trampoline };
 
-static QReal qv_sym_slash_slash_trampoline(void *env, QReal a, QReal b) { (void)env; return quest_real_divide(a, b); }
+static QVal qv_sym_slash_slash_trampoline(void *env, QVal a, QVal b) {
+    (void)env;
+    return (QVal){ .r = quest_real_divide(a.r, b.r) };
+}
 QClosure qv_sym_slash_slash_closure = { (void *)qv_sym_slash_slash_trampoline };
 
-static QReal qv_sym_caret_caret_trampoline(void *env, QReal a, QReal b) { (void)env; return quest_real_pow(a, b); }
+static QVal qv_sym_caret_caret_trampoline(void *env, QVal a, QVal b) {
+    (void)env;
+    return (QVal){ .r = quest_real_pow(a.r, b.r) };
+}
 QClosure qv_sym_caret_caret_closure = { (void *)qv_sym_caret_caret_trampoline };
 
 /* Real relational */
-static QBoolSlot qv_sym_lt_lt_trampoline(void *env, QReal a, QReal b) { (void)env; return a < b; }
+static QBoolSlot qv_sym_lt_lt_trampoline(void *env, QVal a, QVal b) { (void)env; return a.r < b.r; }
 QClosure qv_sym_lt_lt_closure = { (void *)qv_sym_lt_lt_trampoline };
 
-static QBoolSlot qv_sym_lt_lt_equals_trampoline(void *env, QReal a, QReal b) { (void)env; return a <= b; }
+static QBoolSlot qv_sym_lt_lt_equals_trampoline(void *env, QVal a, QVal b) { (void)env; return a.r <= b.r; }
 QClosure qv_sym_lt_lt_equals_closure = { (void *)qv_sym_lt_lt_equals_trampoline };
 
-static QBoolSlot qv_sym_gt_gt_trampoline(void *env, QReal a, QReal b) { (void)env; return a > b; }
+static QBoolSlot qv_sym_gt_gt_trampoline(void *env, QVal a, QVal b) { (void)env; return a.r > b.r; }
 QClosure qv_sym_gt_gt_closure = { (void *)qv_sym_gt_gt_trampoline };
 
-static QBoolSlot qv_sym_gt_gt_equals_trampoline(void *env, QReal a, QReal b) { (void)env; return a >= b; }
+static QBoolSlot qv_sym_gt_gt_equals_trampoline(void *env, QVal a, QVal b) { (void)env; return a.r >= b.r; }
 QClosure qv_sym_gt_gt_equals_closure = { (void *)qv_sym_gt_gt_equals_trampoline };
 
 /* String concatenation */

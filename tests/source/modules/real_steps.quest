@@ -1,0 +1,13 @@
+(* The example of the plan that lifted compiled code's refusal of shared
+ * functions over Reals (docs/c-representation.md section 6.2): a module's
+ * pipeline of steps over its abstract type (realsteps), one of which the
+ * client replaces *)
+import conv : Conv
+import steps = realSteps : RealSteps
+import writer : Writer
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+print(conv.real(steps.value(steps.run(steps.inject(3.0)))))
+steps.steps[1] := fun(x: steps.T): steps.T steps.inject(steps.value(x) ++ 0.5)
+print(conv.real(steps.value(steps.run(steps.inject(3.0)))))
+print(conv.real(steps.value(steps.steps[0](steps.inject(4.0)))))

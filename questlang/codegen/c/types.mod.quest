@@ -87,6 +87,11 @@ export
     let codeCType(c: String): String =
         if stringOp.equal(c "QBool") then "QBoolSlot" elsif stringOp.equal(c "QChar") then "QCharSlot" else c end
 
+    let closureCType(c: String): String = if stringOp.equal(c "QReal") then "QVal" else codeCType(c) end
+    let closureArg(e: String c: String): String =
+        if stringOp.equal(c "QReal") then "((QVal){ .r = (" <> e <> ") })" else e end
+    let closureResult(e: String c: String): String = if stringOp.equal(c "QReal") then "(" <> e <> ").r" else e end
+
     let closureFnPtrType(t: Type): String =
         begin
             let var s = shapes.shape(t)
@@ -98,7 +103,7 @@ export
                 s := shapes.body(s)
             end
             if not(shapes.kindIs(s shapes.shapeFun)) then
-                codeCType(layout.shapeCType(s)) <> " (*)(" <> syntax.comma(params) <> ")"
+                closureCType(layout.shapeCType(s)) <> " (*)(" <> syntax.comma(params) <> ")"
             else
                 for i = 0 upto {extent s.params - 1} do
                     let p = s.params[i]
@@ -107,10 +112,10 @@ export
                     elsif shapes.kindIs(p.shape shapes.shapeOk) then
                         vector.append(params "QVal")
                     else
-                        vector.append(params codeCType(layout.shapeCType(p.shape)))
+                        vector.append(params closureCType(layout.shapeCType(p.shape)))
                     end
                 end
-                codeCType(layout.shapeCType(shapes.result(s))) <> " (*)(" <> syntax.comma(params) <> ")"
+                closureCType(layout.shapeCType(shapes.result(s))) <> " (*)(" <> syntax.comma(params) <> ")"
             end
         end
 end

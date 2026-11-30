@@ -1,0 +1,18 @@
+(* The module calls the client's step, made at T, as a Real function, and
+ * the client the module's Real steps at T: one array, shared, since a
+ * closure's code takes a Real as its bits in a word, as it takes a QVal *)
+module realSteps : RealSteps
+export
+    Let T = Real
+    let inject(r: Real): T = r
+    let value(x: T): Real = x
+    let square(x: T): T = x ** x
+    let addOne(x: T): T = x ++ 1.0
+    let steps: Array(All(x: T) T) = array of square addOne end
+    let run(x: T): T =
+        begin
+            let var y = x
+            for i = 0 upto {extent steps - 1} do y := steps[i](y) end
+            y
+        end
+end

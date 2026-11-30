@@ -1,0 +1,19 @@
+(* The module's functions take and return Reals, which a client calls at T,
+ * and it calls the functions a client stores at T as Real functions: the data
+ * is shared, since a closure's code takes a Real as its bits in a word, as it
+ * takes a QVal (docs/c-representation.md sections 5.1 and 6.2) *)
+module realFunctionArrays : RealFunctionArrays
+export
+    Let T = Real
+    let inject(r: Real): T = r
+    let value(x: T): Real = x
+    let fs: Array(All(x: T) T) = array of fun(x: T): T x ** 2.0 end
+    let run(x: T): T =
+        begin
+            let var y = x
+            for i = 0 upto {extent fs - 1} do y := fs[i](y) end
+            y
+        end
+    let holder: Holder = tuple let var f = fun(x: T): T x -- 0.5 end
+    let runHolder(x: T): T = holder.f(x)
+end

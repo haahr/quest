@@ -14,7 +14,10 @@ from quest.repr.shapes import Shape, shape
 from quest.repr.written import echo_children, fun_signature, quantified, tuple_type_components
 from quest.repr.syntax import c_int, c_int_literal, c_string, call, comma
 from quest.codegen.c.types import (
+    closure_arg,
+    closure_c_type,
     closure_fn_ptr_type,
+    closure_result,
     code_c_type,
     descriptor_form,
     DescriptorForm,
@@ -1082,8 +1085,12 @@ class CDeclarationEmitter:
                         )
                         direct.append(f"{name} = {converted};")
                 call_args.append(name)
-                direct_args.append(name)
+                # The closure is called by the closure convention, a Real as its
+                # bits in a QVal word (closure_c_type)
+                direct_args.append(closure_arg(name, self.c_type(p.type_val)))
             call_expr = call(f"(({fn_ptr})(e->orig->fn))", direct_args)
+            if ret_t is not OK_TYPE:
+                call_expr = closure_result(call_expr, self.c_type(ret_t))
             invoke_expr = "from->invoke(e->orig, qv_args)"
             if ret_t is OK_TYPE:
                 direct.append(f"{call_expr};")
@@ -1118,6 +1125,15 @@ class CDeclarationEmitter:
                 uniform.append(f"return {result};")
             thunk = f"quest_thunk_{tag}"
             lines.append(f"static {ret_c} {call(thunk, param_decls)} {{")
+            # A thunk that takes or returns a Real has an entry of the closure
+            # convention, which its closures point to
+            entry_params, entry_args = [], []
+            for decl in param_decls:
+                c_t, _, n = decl.rpartition(" ")
+                entry_params.append(f"{closure_c_type(c_t)} {n}")
+                entry_args.append(f"{n}.r" if c_t == "QReal" else n.lstrip("*"))
+            reals = ret_c == "QReal" or any(decl.rpartition(" ")[0] == "QReal" for decl in param_decls)
+            thunk_entry = f"{thunk}_entry" if reals else thunk
             lines.append("    const QFunAdapterClosure *e = (const QFunAdapterClosure *)_raw_env;")
             lines.append("    const QFunTypeDescriptor *from = (const QFunTypeDescriptor *)e->from->extra;")
             lines.append("    const QFunTypeDescriptor *to = (const QFunTypeDescriptor *)e->to->extra;")
@@ -1126,13 +1142,19 @@ class CDeclarationEmitter:
             lines.append("    }")
             lines.extend(f"    {line}" for line in uniform)
             lines.append("}")
+            if reals:
+                called = call(thunk, entry_args)
+                lines.append(f"static {closure_c_type(ret_c)} {call(thunk_entry, entry_params)} {{")
+                lines.append(f"    {called};" if ret_c == "void" else f"    return (QVal){{ .r = {called} }};"
+                             if ret_c == "QReal" else f"    return {called};")
+                lines.append("}")
             lines.append(
                 f"static QClosure *quest_adapt_{tag}(const QClosure *orig, const QTypeDescriptor *from, "
                 f"const QTypeDescriptor *to) {{"
             )
             lines.append("    QFunAdapterClosure *e = (QFunAdapterClosure *)quest_alloc(sizeof(QFunAdapterClosure), "
                          "&quest_layout_adapter_closure);")
-            lines.append(f"    e->fn = (void *){thunk};")
+            lines.append(f"    e->fn = (void *){thunk_entry};")
             lines.append("    e->orig = orig;")
             lines.append("    e->from = from;")
             lines.append("    e->to = to;")
@@ -1149,8 +1171,10 @@ class CDeclarationEmitter:
                 elif p.type_val is OK_TYPE:
                     inv_args.append(arg)
                 else:
-                    inv_args.append(qval_unwrap(arg, p.type_val, self.record_ctx))
+                    inv_args.append(closure_arg(qval_unwrap(arg, p.type_val, self.record_ctx), self.c_type(p.type_val)))
             inv_call = call(f"(({fn_ptr})(c->fn))", inv_args)
+            if ret_t is not OK_TYPE:
+                inv_call = closure_result(inv_call, self.c_type(ret_t))
             lines.append(f"static QVal quest_invoke_{tag}(const QClosure *c, const QVal *args) {{")
             lines.append("    (void)args;")
             if ret_t is OK_TYPE:

@@ -1,0 +1,12 @@
+(* fs is an array of functions taking and returning T. Inside the module a
+ * function's parameter and result are records, a register pair, outside it
+ * QVal words, so a closure made at one is called wrongly at the other; and
+ * an array is shared, so its elements can't change form: compiled code
+ * rejects the conversion (docs/c-representation.md section 5.1). Functions
+ * over an Int, a Bool, or a Real are shared (modules/function_arrays,
+ * modules/predicate_arrays, modules/real_function_arrays) *)
+module recordFunctionArrays : RecordFunctionArrays
+export
+    Let T = Record x: Int end
+    let fs: Array(All(x: T) T) = array of fun(x: T): T x end  (* ERROR: an array is shared *)
+end

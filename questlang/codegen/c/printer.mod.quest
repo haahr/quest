@@ -34,6 +34,7 @@ import
     questlang/repr/staticdata : questlang/repr/StaticData
     questlang/repr/symbols : questlang/repr/Symbols
     questlang/repr/syntax : questlang/repr/Syntax
+    questlang/repr/written : questlang/repr/Written
     questlang/types/model : questlang/types/Model
 export
     Let Type = model.Type
@@ -275,6 +276,23 @@ export
             end
             hashMap.find(p.codeNames f.id)
         end
+
+    (* Whether f takes or returns a Real natively, so that its closures point
+     * to its entry (entryFunction), and the symbol they point to *)
+    let takesReals(f: nodes.Function): Bool =
+        begin
+            let var found =
+                not(isOk(f.resultType)) andif not(f.unboxedResult) andif eq(types.qtypeToCType(f.resultType) "QReal")
+            for i = 0 upto {extent f.params - 1} do
+                let entry = f.params[i]
+                if entry.mode?modeValue andif not(isOk(entry.v.type))
+                        andif eq(types.qtypeToCType(entry.v.type) "QReal") then
+                    found := true
+                end
+            end
+            found
+        end
+    let closureCode(p: P f: nodes.Function): String = codeName(p f) <> if takesReals(f) then "_entry" else "" end
 
     let temp(p: P cType: String): String =
         begin
@@ -1012,7 +1030,7 @@ export
                     emit(p clos
                         <> " = (QAdaptClosure *)quest_alloc(sizeof(QAdaptClosure), &quest_layout_adapt_closure);")
                     let mark = beginInit(p clos)
-                    emit(p clos <> "->fn = (void *)" <> codeName(p maybe.unwrap(plan.thunk)) <> ";")
+                    emit(p clos <> "->fn = (void *)" <> closureCode(p maybe.unwrap(plan.thunk)) <> ";")
                     emit(p clos <> "->orig = (const QClosure *)(" <> c <> ");")
                     initBarrier(p mark clos)
                     "((QClosure *)" <> clos <> ")"
@@ -1733,6 +1751,14 @@ export
      * without type arguments (p.closures), its environment NULL if it
      * captures nothing; else through the closure's function pointer, cast to
      * the C signature of callee's type, its environment first *)
+    (* The C type of the result of a closure of type t, natively *)
+    let closureResultCType(t: Type): String =
+        begin
+            let s = shapes.quantified(shapeOf(t)).body
+            let r = if shapes.kindIs(s shapes.shapeFun) then shapes.result(s) else s end
+            if shapes.kindIs(r shapes.shapeOk) then "void" else layout.shapeCType(r) end
+        end
+
     let callClosure(p: P callee: Variable descs: vector.T(String) args: Array(Atom)): String =
         begin
             let cArgs = joinedWith(descs atoms(p args))
@@ -1743,9 +1769,17 @@ export
                 let env = if extent k.captures is 0 then "NULL" else "(void *)" <> name(p callee) end
                 syntax.call(codeName(p k.code) joinedWith(one(env) cArgs))
             else
+                (* A Real goes as its bits in a QVal word, the closure
+                 * convention's (types.closureCType) *)
+                let wordArgs = vector.new(:String)
+                for i = 0 upto {extent args - 1} do
+                    add(wordArgs types.closureArg(atom(p args[i]) cType(atomType(args[i]))))
+                end
                 let fnPtr = types.closureFnPtrType(callee.type)
                 let clos = varAtom(p callee)
-                syntax.call("((" <> fnPtr <> ")(" <> clos <> "->fn))" joinedWith(one("(void *)" <> clos) cArgs))
+                types.closureResult(syntax.call("((" <> fnPtr <> ")(" <> clos <> "->fn))"
+                        joinedWith(one("(void *)" <> clos) joinedWith(descs wordArgs)))
+                        closureResultCType(callee.type))
             end
         end
 
@@ -1872,7 +1906,7 @@ export
                 emit(p env <> " = (struct QClosure_" <> code <> " *)quest_alloc(sizeof(struct QClosure_" <> code
                     <> "), " <> layoutRef(p closureLayoutOf(code o)) <> ");")
                 let mark = beginInit(p env)
-                emit(p env <> "->fn = (void *)" <> code <> ";")
+                emit(p env <> "->fn = (void *)" <> closureCode(p o.code) <> ";")
                 for i = 0 upto {extent o.descriptors - 1} do
                     emit(p env <> "->d" <> cInt(i) <> " = " <> descriptor(p o.descriptors[i]) <> ";")
                 end
@@ -1939,7 +1973,9 @@ export
                                 descs)
                     else
                         let fnPtr = types.closureFnPtrType(origType)
-                        syntax.call("((" <> fnPtr <> ")(" <> clos <> "->fn))" joinedWith(one("(void *)" <> clos) descs))
+                        types.closureResult(syntax.call("((" <> fnPtr <> ")(" <> clos <> "->fn))"
+                                joinedWith(one("(void *)" <> clos) descs))
+                                closureResultCType(origType))
                     end
                 let pl = o.plans[0]
                 if maybe.isNone(pl) then called else convert(p called maybe.unwrap(pl)) end
@@ -2809,6 +2845,53 @@ export
             "static Q_UNUSED " <> ret <> " " <> syntax.call(codeName(p f) params)
         end
 
+    (* The entry a closure of f points to when f takes or returns a Real: of
+     * the closure convention (types.closureCType), which passes a Real as
+     * its bits in a QVal word, around a call of f *)
+    let entrySignatureAndCall(p: P f: nodes.Function): Tuple signature: String call: String result: String end =
+        begin
+            let count = shapes.quantified(shapeOf(f.v.type)).count
+            let params = vector.new(:String)
+            let args = vector.new(:String)
+            add(params "void *_raw_env")
+            add(args "_raw_env")
+            for i = 0 upto {count - 1} do
+                add(params "const QTypeDescriptor *qe_d" <> cInt(i))
+                add(args "qe_d" <> cInt(i))
+            end
+            for i = 0 upto {extent f.params - 1} do
+                let entry = f.params[i]
+                let a = "qe_a" <> cInt(i)
+                if not(entry.mode?modeValue) then
+                    add(params locationCType(entry.v.type) <> " *" <> a)
+                    add(args a)
+                else
+                    let c = if isOk(entry.v.type) then "QVal" else codeCType(cType(entry.v.type)) end
+                    add(params types.closureCType(c) <> " " <> a)
+                    add(args if eq(c "QReal") then a <> ".r" else a end)
+                end
+            end
+            let ret = if isOk(f.resultType) then "void" else codeCType(cType(f.resultType)) end
+            tuple
+                let signature = "static Q_UNUSED " <> types.closureCType(ret) <> " " <> syntax.call(codeName(p f)
+                    <> "_entry" params)
+                let call = syntax.call(codeName(p f) args)
+                let result = ret
+            end
+        end
+    let entryFunction(p: P f: nodes.Function): Lines =
+        begin
+            let e = entrySignatureAndCall(p f)
+            let res = vector.new(:String)
+            add(res e.signature <> " {")
+            add(res if eq(e.result "void") then "    " <> e.call <> ";"
+                elsif eq(e.result "QReal") then "    return (QVal){ .r = " <> e.call <> " };"
+                else "    return " <> e.call <> ";" end)
+            add(res "}")
+            add(res "")
+            res
+        end
+
     (* Emits the C definition of the lifted function f: its signature
      * (functionSignature: the raw environment, then its own type parameters'
      * descriptors, then its parameters), a prologue, local variable and
@@ -3156,10 +3239,27 @@ export
                             syntax.call(codeName(p maybe.unwrap(known).code)
                                     joinedWith(one("NULL") args))
                         else
+                            (* A Real goes as its bits in a QVal word, the
+                             * closure convention's (types.closureCType) *)
+                            let q = written.quantified(exportVar.type)
+                            let wsig = written.funSignature(exportVar.type)
+                            let wordArgs = vector.new(:String)
+                            for k = 0 upto {vector.length(args) - 1} do
+                                let j = k - extent q.quantifiers
+                                let a = vector.get(args k)
+                                add(wordArgs
+                                        if {j >= 0} andif not(wsig.params[j].isVar orif wsig.params[j].isOut)
+                                                andif not(isOk(wsig.params[j].type)) then
+                                            types.closureArg(a cType(wsig.params[j].type))
+                                        else
+                                            a
+                                        end)
+                            end
                             let fnPtr = types.closureFnPtrType(exportVar.type)
                             let clos = name(p exportVar)
-                            syntax.call("((" <> fnPtr <> ")(" <> clos
-                                <> "->fn))" joinedWith(one("(void *)" <> clos) args))
+                            types.closureResult(syntax.call("((" <> fnPtr <> ")(" <> clos
+                                <> "->fn))" joinedWith(one("(void *)" <> clos) wordArgs))
+                                    closureResultCType(exportVar.type))
                         end
                     let params = if vector.empty(fsig.params) then one("void") else fsig.params end
                     add(res fsig.result <> " " <> syntax.call(fsig.name params) <> " {")
@@ -3268,7 +3368,9 @@ export
 
             let functions = vector.new(:String)
             for i = 0 upto {vector.length(unit.functions) - 1} do
-                addAll(functions function(p vector.get(unit.functions i)))
+                let f = vector.get(unit.functions i)
+                addAll(functions function(p f))
+                if takesReals(f) then addAll(functions entryFunction(p f)) end
             end
             let moduleInits = vector.new(:String)
             for i = 0 upto {vector.length(unit.modules) - 1} do
@@ -3297,8 +3399,9 @@ export
             for i = 0 upto {vector.length(unit.functions) - 1} do
                 let f = vector.get(unit.functions i)
                 add(res functionSignature(p f) <> ";")
+                if takesReals(f) then add(res entrySignatureAndCall(p f).signature <> ";") end
                 let code = codeName(p f)
-                add(res "static Q_UNUSED QClosure " <> code <> "_closure = { (void *)" <> code <> " };")
+                add(res "static Q_UNUSED QClosure " <> code <> "_closure = { (void *)" <> closureCode(p f) <> " };")
             end
             add(res "")
             let globalDecls = globalDeclarations(p)

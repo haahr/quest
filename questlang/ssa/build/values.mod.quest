@@ -382,9 +382,19 @@ export
             let r = array of(extent vs 0)
             for i = 0 upto {extent vs - 1} do
                 let from = ssa.typeOf(fn.f vs[i])
-                r[i] := if isVal(ts[i]) andif not(isVal(from)) andif not(isReal(from)) then toVal(fn vs[i])
-                    elsif isVal(from) andif not(isVal(ts[i])) andif not(isReal(ts[i])) then fromVal(fn vs[i] ts[i])
-                    else vs[i] end
+                (* A Real as a QVal word is its bits *)
+                r[i] :=
+                    if isVal(ts[i]) andif isReal(from) then
+                        toVal(fn emit(fn ssa.opRealBits array of vs[i] end tInt))
+                    elsif isVal(from) andif isReal(ts[i]) then
+                        emit(fn ssa.opBitsReal array of fromVal(fn vs[i] tInt) end tReal)
+                    elsif isVal(ts[i]) andif not(isVal(from)) then
+                        toVal(fn vs[i])
+                    elsif isVal(from) andif not(isVal(ts[i])) then
+                        fromVal(fn vs[i] ts[i])
+                    else
+                        vs[i]
+                    end
             end
             r
         end
@@ -409,6 +419,39 @@ export
 
     let codeResultParts(f: ir.Function): Array(parts.Part) =
         if f.unboxedResult then parts.unboxedParts(f.resultType) else parts.ofType(f.resultType) end
+
+    let takesReals(f: ir.Function): Bool =
+        begin
+            let ts = codeParamTypes(f)
+            let rs = codeResultParts(f)
+            let var found = {extent rs is 1} andif isReal(rs[0].type)
+            for i = 0 upto {extent ts - 1} do if isReal(ts[i]) then found := true end end
+            found
+        end
+    let closureCodeName(u: UnitBuilder f: ir.Function): String =
+        codeName(u f) <> if takesReals(f) then "_entry" else "" end
+
+    let realBits(fn: Fn v: Int): Int = emit(fn ssa.opRealBits array of v end tInt)
+    let bitsReal(fn: Fn v: Int): Int = emit(fn ssa.opBitsReal array of v end tReal)
+    let callClosureCode(fn: Fn args: Array(Int) pairs: Array(Int) results: Array(parts.Part)): Array(Int) =
+        begin
+            let ts = typesOfValues(fn args)
+            let words = array of(extent args 0)
+            for i = 0 upto {extent args - 1} do
+                words[i] := if isReal(ts[i]) then realBits(fn args[i]) else args[i] end
+            end
+            let wordResults = array of(extent results parts.part(tInt 8 false))
+            let one = extent results is 1
+            for i = 0 upto {extent results - 1} do
+                if not(one andif isReal(results[i].type)) then wordResults[i] := results[i] end
+            end
+            let vs = callCode(fn "" words pairs wordResults)
+            let back = array of(extent vs 0)
+            for i = 0 upto {extent vs - 1} do
+                back[i] := if one andif isReal(results[i].type) then bitsReal(fn vs[i]) else vs[i] end
+            end
+            back
+        end
 
     (* A pointer n bytes past p *)
     let offsetPtr(fn: Fn p: Int n: Int): Int = if n is 0 then p else ssa.ptrAdd(fn.f fn.cur p constant(fn n)) end

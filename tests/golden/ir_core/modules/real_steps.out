@@ -1,0 +1,41 @@
+import conv = "conv" : Conv
+import steps = "realSteps" : RealSteps
+import writer = "writer" : Writer
+main {
+  funs {
+    fun print(s: String): Ok {
+      let %1: writer.T = member writer.output @9:45
+      let %2: String = prim <>(s, "\n") @9:59
+      let %3: Ok = call writer.putString(%1, %2) @9:28
+      return %3
+    }
+  }
+  let %4: realSteps.T = call steps.inject(3.0) @10:39
+  let %5: realSteps.T = call steps.run(%4) @10:29
+  let %6: Real = call steps.value(%5) @10:17
+  let %7: String = call conv.real(%6) @10:7
+  do call print(%7) @10:1
+  let %8: Array(Fun(x: realSteps.T): realSteps.T) = member steps.steps @11:1
+  funs {
+    fun f(x: realSteps.T): realSteps.T {
+      let %9: Real = call steps.value(x) @11:57
+      let %10: Real = prim ++(%9, 0.5) @11:57
+      let %11: realSteps.T = call steps.inject(%10) @11:44
+      return %11
+    }
+  }
+  store %8[1] := f @11:1
+  let %12: realSteps.T = call steps.inject(3.0) @12:39
+  let %13: realSteps.T = call steps.run(%12) @12:29
+  let %14: Real = call steps.value(%13) @12:17
+  let %15: String = call conv.real(%14) @12:7
+  do call print(%15) @12:1
+  let %16: Array(Fun(x: realSteps.T): realSteps.T) = member steps.steps @13:29
+  let %17: Fun(x: realSteps.T): realSteps.T = index(%16, 0) @13:29
+  let %18: realSteps.T = call steps.inject(4.0) @13:44
+  let %19: realSteps.T = call %17(%18) @13:29
+  let %20: Real = call steps.value(%19) @13:17
+  let %21: String = call conv.real(%20) @13:7
+  do call print(%21) @13:1
+}
+

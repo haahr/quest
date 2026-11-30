@@ -372,11 +372,30 @@ def code_c_type(c: str) -> str:
     return {"QBool": "QBoolSlot", "QChar": "QCharSlot"}.get(c, c)
 
 
+def closure_c_type(c: str) -> str:
+    """The C type a closure's code takes or returns a value of C type c as: its
+    code convention's (code_c_type), but a Real as its bits in a QVal word,
+    passed in a general register. A lifted function or thunk that takes or
+    returns a Real natively has an entry of this convention, which its closures
+    point to (docs/c-representation.md section 6.2)."""
+    return "QVal" if c == "QReal" else code_c_type(c)
+
+
+def closure_arg(e: str, c: str) -> str:
+    """An argument e of C type c, passed through a closure (closure_c_type)."""
+    return f"((QVal){{ .r = ({e}) }})" if c == "QReal" else e
+
+
+def closure_result(e: str, c: str) -> str:
+    """A result e of C type c, read back from a call through a closure."""
+    return f"({e}).r" if c == "QReal" else e
+
+
 def closure_fn_ptr_type(fun_type: QType, ctx: Optional[RecordNamingContext] = None) -> str:
     """Constructs the C function pointer cast type for invoking a closure: its
     environment, its type parameters' descriptors, and its parameters (a
-    recursive function type is called as its unfolding is), of the code
-    convention (code_c_type)."""
+    recursive function type is called as its unfolding is), of the closure
+    convention (closure_c_type)."""
     s = shape(fun_type)
     param_types = ["void *"]
     while s.kind == "all":
@@ -384,15 +403,15 @@ def closure_fn_ptr_type(fun_type: QType, ctx: Optional[RecordNamingContext] = No
         param_types.extend("const QTypeDescriptor *" for _ in s.type_params)
         s = s.body
     if s.kind != "fun":
-        return f"{code_c_type(shape_representation(s))} (*)({comma(param_types)})"
+        return f"{closure_c_type(shape_representation(s))} (*)({comma(param_types)})"
     for p in s.params:
         if p.mode != "value":
             param_types.append(f"{shape_location_representation(p.shape)} *")
         elif p.shape.kind == "ok":
             param_types.append("QVal")
         else:
-            param_types.append(code_c_type(shape_representation(p.shape)))
-    return f"{code_c_type(shape_representation(s.result))} (*)({comma(param_types)})"
+            param_types.append(closure_c_type(shape_representation(p.shape)))
+    return f"{closure_c_type(shape_representation(s.result))} (*)({comma(param_types)})"
 
 
 def _echo_key(t: QType, recursive: tuple[int, ...] = ()) -> Optional[str]:

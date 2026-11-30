@@ -381,14 +381,16 @@ Tuples are ordered collections of 64-bit values. In Quest, tuple components can 
     on the heap object, and `Array` is invariant while `T` is abstract). Anything else held at a bounded type
     parameter's own view or a module's bound does not agree. Two function types agree where their closures are
     called alike: as many type parameters and parameters, of the same modes, each value parameter and the result of
-    the same passing class (`quest_passing_class`: an integer, pointer, `QVal`, `Bool`, or `Char` in a general
-    register, since the code a closure points to takes and returns a `Bool` or a `Char` as a word, §6.2; and a
-    `Real`, record, or variant each its own way), each `var` or `out` parameter's cell of the same class (a byte for
-    a `Bool` or `Char`, else a word), and their types agreeing in turn. So an array of functions over a module's
-    abstract type represented by an `Int` is shared (`modules/function_arrays`), and one of a generic layout's
-    functions returning a `Bool` or a `Char` (`modules/predicate_arrays`), but not one over a `Real`, whose closure's
-    C signature changes with its types (a `QReal` for a `QVal`). An array of such elements, used at another type, is
-    the program's error ("Compiled code cannot use an array of type ..."; `errors/run/real_function_arrays`). The WebAssembly backend's closures could serve there (wasm.md §3.1);
+    the same passing class (`quest_passing_class`: an integer, pointer, `QVal`, `Bool`, `Char`, or `Real` in a
+    general register, since the code a closure points to takes and returns a `Bool` or a `Char` as a word and a
+    `Real` as its bits in one, §6.2; and a record or variant, a register pair, each its own way), each `var` or `out`
+    parameter's cell of the same class (a byte for a `Bool` or `Char`, else a word), and their types agreeing in
+    turn. So an array of functions over a module's abstract type represented by an `Int` or a `Real` is shared
+    (`modules/function_arrays`, `modules/real_function_arrays`, `modules/real_steps`), and one of a generic layout's
+    functions returning a `Bool` or a `Char` (`modules/predicate_arrays`), but not one over a record, whose
+    closure's C signature changes with its types (a `QRecordVal` pair for a `QVal`). An array of such elements, used
+    at another type, is the program's error ("Compiled code cannot use an array of type ...";
+    `errors/run/record_function_arrays`). The WebAssembly backend's closures could serve there (wasm.md §3.1);
     [dual-entry-closures-plan.md](dual-entry-closures-plan.md) lifts the restriction in the native backends.
   - **Abstract Types (Generic Layout Outside the Module):** a value of an application of a module's abstract type
     operator (`handler.T(Real)`, for `Let T = Fun(K::TYPE) Tuple f: All(k: K) K end`) is opaque outside the module,
@@ -820,7 +822,18 @@ A function value is a `QClosure *`, whatever its closure holds after `fn`; `is` 
    returns a `Bool` or a `Char` as a word (`QBoolSlot`, `QCharSlot`), zero extended, which its prologue narrows to a
    local of its own type (`QBool qv_b = (QBool)qv_b_word;`), and every call of it, directly or through a closure
    (`closureFnPtrType`), passes one so. So a closure made where a parameter is a `Bool` is called alike where it is
-   a `QVal` (§5.1). Exported wrappers (3, below) keep C's `bool` and `QChar`.
+   a `QVal` (§5.1). Exported wrappers (3, below) keep C's `bool` and `QChar`. A call through a closure passes a
+   `Real` as its bits in a `QVal` word, in a general register, and reads a `Real` result back from one
+   (`types.closureCType`, `closureArg`, `closureResult`): a function or thunk that takes or returns a `Real` keeps
+   its native signature, for direct calls, and has an entry of the closure convention, `<code>_entry`, which its
+   closures point to:
+   ```c
+   static Q_UNUSED QVal qf_half_entry(void *_raw_env, QVal qe_a0) {
+       return (QVal){ .r = qf_half(_raw_env, qe_a0.r) };
+   }
+   static Q_UNUSED QClosure qf_half_closure = { (void *)qf_half_entry };
+   ```
+   The runtime's operator trampolines over `Real`s (`{++}`, `{<<}`) take and return `QVal`s so.
 2. **Non-Capturing Functions:** For functions that capture no variables (`captures` is empty), the C printer emits a
    static singleton closure alongside the function:
    ```c

@@ -39,9 +39,9 @@ _WORD_SCALARS = frozenset({"QInt", "QReal", "QBool", "QChar", "QVal", "void"})
 
 
 # The C types of native values passed as a QVal is, in a general register, in
-# the code a closure points to (a Bool or a Char a whole word there,
-# docs/ssa.md section 2.2)
-_REGISTER_WORDS = frozenset({"QInt", "QVal", "QBool", "QChar"})
+# the code a closure points to (a Bool or a Char a whole word there, a Real its
+# bits in a word, docs/ssa.md section 2.2)
+_REGISTER_WORDS = frozenset({"QInt", "QVal", "QBool", "QChar", "QReal"})
 
 # The C types of native values that a QVal cell holds in the same eight bytes (a
 # var or out parameter points to one)

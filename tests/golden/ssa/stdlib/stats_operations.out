@@ -14,12 +14,25 @@ b2():
   return %5
 }
 
+function qf_same_entry(%0: ptr, %1: int, %2: int): int {
+b0(%0: ptr, %1: int, %2: int):
+  %3: real = bitsReal %1
+  %4: real = bitsReal %2
+  tail %5: int = call qf_same(%0, %3, %4)
+}
+
 function qf_realHash(%0: ptr, %1: real): int {
 b0(%0: ptr, %1: real):
   @32:45
   %2: ptr = call qv_conv_real(%1)
   @32:33
   tail %3: int = call qv_util__hash_string(%2)
+}
+
+function qf_realHash_entry(%0: ptr, %1: int): int {
+b0(%0: ptr, %1: int):
+  %2: real = bitsReal %1
+  tail %3: int = call qf_realHash(%0, %2)
 }
 
 function qf_f(%0: ptr, %1: int): real {
@@ -31,12 +44,25 @@ b0(%0: ptr, %1: int):
   return %3
 }
 
+function qf_f_entry(%0: ptr, %1: int): int {
+b0(%0: ptr, %1: int):
+  %2: real = call qf_f(%0, %1)
+  %3: int = realBits %2
+  return %3
+}
+
 function qf_f_2(%0: ptr, %1: real): int {
 b0(%0: ptr, %1: real):
   @125:87
   %2: real = realConst 4616752568008179712
   %3: int = fgt %1, %2
   return %3
+}
+
+function qf_f_2_entry(%0: ptr, %1: int): int {
+b0(%0: ptr, %1: int):
+  %2: real = bitsReal %1
+  tail %3: int = call qf_f_2(%0, %2)
 }
 
 function qf_qa_adapt(%0: ptr, %1: val, %2: val): int {
@@ -3453,10 +3479,10 @@ b237():
   jump b6(%2872, %593)
 }
 
-data qf_same_closure words [qf_same]
-data qf_realHash_closure words [qf_realHash]
-data qf_f_closure words [qf_f]
-data qf_f_2_closure words [qf_f_2]
+data qf_same_closure words [qf_same_entry]
+data qf_realHash_closure words [qf_realHash_entry]
+data qf_f_closure words [qf_f_entry]
+data qf_f_2_closure words [qf_f_2_entry]
 data qf_qa_adapt_closure words [qf_qa_adapt]
 data qf_qa_adapt_2_closure words [qf_qa_adapt_2]
 data qf_qa_adapt_3_closure words [qf_qa_adapt_3]

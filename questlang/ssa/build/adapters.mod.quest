@@ -89,6 +89,57 @@ export
 
     let finished(fn: vals.Fn): Function = begin vals.finish(fn) fn.f end
 
+    (* The entry a closure of the code f points to when the code takes or
+     * returns a Real (vals.takesReals): of Quest's own convention, which
+     * passes a Real as its bits in a general register, a word, as every call
+     * through a closure does (vals.callClosureCode), around a call of the
+     * code, which takes and returns Reals in floating-point registers, as
+     * direct calls pass them *)
+    let realEntry(u: vals.UnitBuilder f: Function): Function =
+        begin
+            let isReal = fun(t: ssa.Type): Bool case t when typeReal then true else false end
+            let ps = vector.toArray(f.paramTypes)
+            let rs = vector.toArray(f.resultTypes)
+            let one = extent rs is 1
+            let wps = array of(extent ps vals.tInt)
+            for i = 0 upto {extent ps - 1} do if not(isReal(ps[i])) then wps[i] := ps[i] end end
+            let wrs = array of(extent rs vals.tInt)
+            for i = 0 upto {extent rs - 1} do if not(one andif isReal(rs[i])) then wrs[i] := rs[i] end end
+            let pairs = vector.new(:Int)
+            for i = 0 upto {extent f.signature.params - 1} do
+                if f.signature.params[i]?passPair then vector.append(pairs i) end
+            end
+            let partsOf = fun(ts: Array(ssa.Type)): Array(parts.Part)
+                begin
+                    let r = array of(extent ts parts.part(vals.tInt 8 false))
+                    for i = 0 upto {extent ts - 1} do r[i] := parts.part(ts[i] 8 false) end
+                    r
+                end
+            let sf = ssa.newFunction(f.symbol <> "_entry" false wps wrs)
+            sf.signature := vals.codeSignatureOf(wps vector.toArray(pairs) partsOf(wrs))
+            let fn = vals.newFn(u sf maybe.none())
+            let args = array of(extent ps 0)
+            for i = 0 upto {extent ps - 1} do
+                args[i] := if isReal(ps[i]) then vals.bitsReal(fn param(sf i)) else param(sf i) end
+            end
+            let vs = vals.callCode(fn f.symbol args vector.toArray(pairs) partsOf(rs))
+            let back = array of(extent vs 0)
+            for i = 0 upto {extent vs - 1} do
+                back[i] := if one andif isReal(rs[i]) then vals.realBits(fn vs[i]) else vs[i] end
+            end
+            returnValues(fn back)
+            finished(fn)
+        end
+    let hasReals(f: Function): Bool =
+        begin
+            let isReal = fun(t: ssa.Type): Bool case t when typeReal then true else false end
+            let var found = {vector.length(f.resultTypes) is 1} andif isReal(vector.get(f.resultTypes 0))
+            for i = 0 upto {vector.length(f.paramTypes) - 1} do
+                if isReal(vector.get(f.paramTypes i)) then found := true end
+            end
+            found
+        end
+
     (* Builds a module file's exported C entry point (qv_<module>_<member>) for
      * an interface member that is a function or polymorphic value, using the
      * interface's C signature (codegen/c/declarations'
@@ -132,7 +183,7 @@ export
                     else
                         let clos = vals.read(fn v)[0]
                         let fnPtr = vals.invariantWord(fn clos runtimeLayout.offset("QClosure" "fn") vals.tPtr)
-                        vals.callCode(fn "" vals.concat(array of fnPtr clos end args) shifted(s.pairs 2) ps)
+                        vals.callClosureCode(fn vals.concat(array of fnPtr clos end args) shifted(s.pairs 2) ps)
                     end
                 (* A Bool or a Char comes back a word (vals.callCode) *)
                 returnValues(fn results)
@@ -304,7 +355,7 @@ export
                     end)
                 end
             end
-            let directResults = vals.callCode(thunk ""
+            let directResults = vals.callClosureCode(thunk
                     vals.concat(array of closureFn(thunk orig) end directArgs) shifted(s.pairs 1) retParts)
             writeBack(backs fun(b: Back w: Int): Ok vals.store(thunk b.location 0 8 w))
             returnValues(thunk if not(isOk(ret)) andif slots.mayBeStoredAsSubtype(shapes.shape(ret)) then
@@ -375,7 +426,8 @@ export
             let af = adapt.f
             let adapted = objects.alloc(adapt bytes("QFunAdapterClosure") objectLayout.adapterClosureSymbol)
             let mark = vals.beginInit(adapt adapted)
-            vals.store(adapt adapted runtimeLayout.offset("QFunAdapterClosure" "fn") 8 vals.symbolAt(adapt thunkName))
+            let thunkEntry = if hasReals(tf) then thunkName <> "_entry" else thunkName end
+            vals.store(adapt adapted runtimeLayout.offset("QFunAdapterClosure" "fn") 8 vals.symbolAt(adapt thunkEntry))
             vals.store(adapt adapted runtimeLayout.offset("QFunAdapterClosure" "orig") 8 param(af 0))
             vals.store(adapt adapted runtimeLayout.offset("QFunAdapterClosure" "from") 8 param(af 1))
             vals.store(adapt adapted runtimeLayout.offset("QFunAdapterClosure" "to") 8 param(af 2))
@@ -404,13 +456,19 @@ export
                 invokeArgs := vals.concat(invokeArgs if byLocation(p) orif isOk(p.type) then array of w end
                     else vals.fromWord(invoke w p.type) end)
             end
-            let invokeResults = vals.callCode(invoke ""
+            let invokeResults = vals.callClosureCode(invoke
                     vals.concat(array of closureFn(invoke c) end invokeArgs) shifted(s.pairs 1) retParts)
             returnValues(invoke array of
                 if isOk(ret) then vals.toVal(invoke vals.constant(invoke 0))
                 else vals.toWord(invoke invokeResults ret)
                 end
             end)
-            array of finished(thunk) finished(adapt) finished(invoke) end
+            let thunkF = finished(thunk)
+            let built = vector.new(:Function)
+            vector.append(built thunkF)
+            vector.append(built finished(adapt))
+            vector.append(built finished(invoke))
+            if hasReals(thunkF) then vector.append(built realEntry(u thunkF)) end
+            vector.toArray(built)
         end
 end

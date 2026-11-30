@@ -165,6 +165,16 @@ export
      * No C caller calls such code: an exported wrapper extends its own *)
     codeSignatureOf(params: Array(ssa.Type) pairs: Array(Int) results: Array(parts.Part)): ssa.Signature
     callCode(fn: Fn symbol: String args: Array(Int) pairs: Array(Int) results: Array(parts.Part)): Array(Int)
+    (* A call through a closure, of the code pointer args[0]: a closure's code
+     * is entered as Quest's own convention has it, with a Real argument or
+     * result as its bits in a general register, a word (an entry,
+     * adapters.realEntry, converts for native code that takes or returns
+     * one), so each Real argument here is passed as its bits and a Real
+     * result read back from its bits *)
+    callClosureCode(fn: Fn args: Array(Int) pairs: Array(Int) results: Array(parts.Part)): Array(Int)
+    (* A Real's bits as an int, and back *)
+    realBits(fn: Fn v: Int): Int
+    bitsReal(fn: Fn v: Int): Int
     terminate(fn: Fn t: ssa.Terminator): Ok
     terminated(fn: Fn): Bool
     jump(fn: Fn b: Int args: Array(Int)): Ok
@@ -174,7 +184,8 @@ export
     toVal(fn: Fn v: Int): Int
     fromVal(fn: Fn v: Int t: ssa.Type): Int
     (* Converts each value in vs to match the corresponding SSA type in ts
-     * where one is a QVal word and the other is an int or pointer, leaving
+     * where one is a QVal word and the other is an int, a pointer, or a Real
+     * (as its bits), leaving
      * other elements unchanged (or returning vs untouched if the lengths
      * differ). Used by direct calls when a closure's type and its code's type
      * treat pointers and QVal words alike (shapes.referencesAlike) and no
@@ -185,6 +196,11 @@ export
      * its parameters' parts; and of its results *)
     codeParamTypes(f: ir.Function): Array(ssa.Type)
     codeResultParts(f: ir.Function): Array(parts.Part)
+    (* Whether f's code takes a Real or returns one, so that a closure of it
+     * points to its entry (adapters.realEntry); and the symbol a closure of
+     * f points to: its code's, or its entry's (codeName <> "_entry") *)
+    takesReals(f: ir.Function): Bool
+    closureCodeName(u: UnitBuilder f: ir.Function): String
     (* A pointer n bytes past p *)
     offsetPtr(fn: Fn p: Int n: Int): Int
     (* A pointer plus a byte count held in a value *)

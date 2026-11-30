@@ -1,0 +1,18 @@
+(* Shared data of functions over a module's abstract type represented by a
+ * Real (realfunctionarrays), used and written from both sides: an array of
+ * functions and a var component. Compiled code once refused them; a closure's
+ * code takes a Real as its bits in a word, as it takes a QVal *)
+import conv : Conv
+import fa = realFunctionArrays : RealFunctionArrays
+import writer : Writer
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+let show(x: fa.T): String = conv.real(fa.value(x))
+
+print(show(fa.fs[0](fa.inject(3.0))) <> " " <> show(fa.run(fa.inject(3.0))))
+fa.fs[0] := fun(x: fa.T): fa.T fa.inject(fa.value(x) ++ 0.25)
+print(show(fa.run(fa.inject(3.0))) <> " " <> show(fa.fs[0](fa.inject(1.0))))
+
+print(show(fa.holder.f(fa.inject(2.0))) <> " " <> show(fa.runHolder(fa.inject(2.0))))
+fa.holder.f := fun(x: fa.T): fa.T fa.inject(fa.value(x) ** 10.0)
+print(show(fa.runHolder(fa.inject(2.0))))

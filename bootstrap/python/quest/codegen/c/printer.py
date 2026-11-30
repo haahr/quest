@@ -70,7 +70,10 @@ from quest.repr.syntax import (
     lines_text,
 )
 from quest.codegen.c.types import (
+    closure_arg,
+    closure_c_type,
     closure_fn_ptr_type,
+    closure_result,
     code_c_type,
     descriptor_form,
     echo_descriptor_form,
@@ -208,6 +211,8 @@ class CPrinter:
         # convert
         self.thunks: dict[tuple, Any] = {}
         self.thunk_decls: list[str] = []
+        # The thunks that take or return a Real, which have entries (thunk)
+        self.thunk_entries: set[str] = set()
         self.thunk_defs: list[str] = []
         # The layouts of the objects the unit allocates (docs/collector.md
         # §3.2), each defined once
@@ -841,7 +846,7 @@ class CPrinter:
                 clos = self.temp("QAdaptClosure *")
                 self.emit(f"{clos} = (QAdaptClosure *)quest_alloc(sizeof(QAdaptClosure), &quest_layout_adapt_closure);")
                 mark = self.begin_init(clos)
-                self.emit(f"{clos}->fn = (void *){thunk};")
+                self.emit(f"{clos}->fn = (void *){self.entry_of(thunk)};")
                 self.emit(f"{clos}->orig = (const QClosure *)({c});")
                 self.init_barrier(clos, mark)
                 return f"((QClosure *){clos})"
@@ -929,6 +934,26 @@ class CPrinter:
         sig = f"static Q_UNUSED {code_c_type(ret)} {call(name, ['void *_raw_env'] + decls)}"
         self.thunk_decls.append(sig + ";")
         self.thunk_defs.extend([sig + " {", *body, "}", ""])
+        # A thunk is a closure's code: one that takes or returns a Real has an
+        # entry of the closure convention (closure_c_type), its closures'
+        entry_params, entry_args = ["void *_raw_env"], ["_raw_env"]
+        for decl in decls:
+            c_t, _, n = decl.rpartition(" ")
+            entry_params.append(f"{closure_c_type(c_t)} {n}")
+            entry_args.append(f"{n}.r" if c_t == "QReal" else n.lstrip("*"))
+        if ret == "QReal" or any(decl.rpartition(" ")[0] == "QReal" for decl in decls):
+            self.thunk_entries.add(name)
+            entry = f"static Q_UNUSED {closure_c_type(code_c_type(ret))} {call(name + '_entry', entry_params)}"
+            called = call(name, entry_args)
+            self.thunk_decls.append(entry + ";")
+            self.thunk_defs.extend([entry + " {", "    " + (f"{called};" if ret == "void" else
+                                    f"return (QVal){{ .r = {called} }};" if ret == "QReal" else
+                                    f"return {called};"), "}", ""])
+
+    def entry_of(self, thunk: str) -> str:
+        """The symbol a closure of a thunk points to: its entry's, if it has
+        one (thunk)."""
+        return thunk + "_entry" if thunk in self.thunk_entries else thunk
 
     def adapter(self, plan: ir.Plan, known: Optional[str] = None) -> str:
         """The thunk adapting a closure of plan.source's type to plan.target's
@@ -948,8 +973,8 @@ class CPrinter:
             decls, descs, names = self.thunk_params(plan.thunk_params, t_params)
             args, after = self.thunk_arguments(names, t_params, s_params, plan.fields, plan.writebacks)
             fn = f"(({closure_fn_ptr_type(plan.source, self.ctx)})(orig->fn))"
-            self.finish_thunk_call(call(fn, ['(void *)orig'] + descs + args), s_result, t_result, plan.fields[-1],
-                                   after)
+            self.finish_thunk_call(self.closure_call(fn, ['(void *)orig'] + descs, args, s_params, s_result),
+                                   s_result, t_result, plan.fields[-1], after)
             ret = "void" if self.is_ok(t_result) else self.c_type(t_result)
             orig = "((const QAdaptClosure *)_raw_env)->orig" if known is None else f"(const QClosure *){known}"
             self.thunk(name, ret, decls, [f"const QClosure *orig = {orig};"]
@@ -1000,7 +1025,7 @@ class CPrinter:
             self.thunks[full] = name
             orig_c = "NULL" if orig is None else f"(const QClosure *){orig}"
             self.thunk_decls.append(f"static Q_UNUSED QAdaptClosure {name}_closure = "
-                                    f"{{ (void *){thunk}, {orig_c} }};")
+                                    f"{{ (void *){self.entry_of(thunk)}, {orig_c} }};")
         return f"((QClosure *)&{self.thunks[full]}_closure)"
 
     def thunk_arguments(self, names: list[str], params, callee_params, plans, writebacks) -> tuple[list[str], list]:
@@ -1108,7 +1133,9 @@ class CPrinter:
                 called = call(mangle_module_ident(mangle_module_name(o.module.canonical_path), o.member), descs)
             else:
                 fn_ptr = closure_fn_ptr_type(orig_t, self.ctx)
-                called = call(f"(({fn_ptr})({clos}->fn))", [f"(void *){clos}"] + descs)
+                _, _, orig_result = fun_shape_signature(orig_t)
+                called = self.closure_call(f"(({fn_ptr})({clos}->fn))", [f"(void *){clos}"] + descs, [], (),
+                                           orig_result)
             p = o.plans[0]
             return called if p is None else self.convert(called, p)
         thunk, env_struct = self.type_app_thunk(orig_t, result.type, o)
@@ -1119,7 +1146,7 @@ class CPrinter:
                                                  8 * (2 + max(len(descs), 1)), f"sizeof({env_struct})")
         self.emit(f"{env} = ({env_struct} *)quest_alloc(sizeof({env_struct}), {self.layout_ref(env_layout)});")
         mark = self.begin_init(env)
-        self.emit(f"{env}->fn = (void *){thunk};")
+        self.emit(f"{env}->fn = (void *){self.entry_of(thunk)};")
         self.emit(f"{env}->orig = {clos};")
         for i, d in enumerate(descs):
             self.emit(f"{env}->desc[{c_int(i)}] = {d};")
@@ -1153,7 +1180,8 @@ class CPrinter:
             env_descs = [f"_env->desc[{c_int(i)}]" for i in range(n)]
             call_args = ["(void *)_env->orig"] + env_descs + descs + args
             fn = f"(({closure_fn_ptr_type(orig_t, self.ctx)})(_env->orig->fn))"
-            self.finish_thunk_call(call(fn, call_args), o_result, t_result, plans[-1], after)
+            self.finish_thunk_call(self.closure_call(fn, call_args[:1 + n] + descs, args, o_params, o_result),
+                                   o_result, t_result, plans[-1], after)
             ret = "void" if self.is_ok(t_result) else self.c_type(t_result)
             self.thunk(name, ret, decls, [f"{env_struct} *_env = ({env_struct} *)_raw_env;"]
                        + [f"(void){d};" for d in descs])
@@ -1513,7 +1541,7 @@ class CPrinter:
             ret = "void" if self.is_ok(result_t) else self.c_type(result_t)
             self.emit(f"{called};" if ret == "void" else f"return {called};")
             self.thunk(name, ret, decls, ["(void)_raw_env;"] + [f"(void){d};" for d in descs])
-        self.thunk_decls.append(f"static Q_UNUSED QClosure {name}_closure = {{ (void *){name} }};")
+        self.thunk_decls.append(f"static Q_UNUSED QClosure {name}_closure = {{ (void *){self.entry_of(name)} }};")
         return f"(&{name}_closure)"
 
     def call_closure(self, callee: ir.Var, descs: list[str], args: tuple[ir.Atom, ...]) -> str:
@@ -1527,7 +1555,22 @@ class CPrinter:
             return call(self.code_name(known.code), [env] + c_args)
         fn_ptr = closure_fn_ptr_type(callee.type, self.ctx)
         clos = self.atom(callee)
-        return call(f"(({fn_ptr})({clos}->fn))", [f"(void *){clos}"] + c_args)
+        _, params, result_t = fun_shape_signature(callee.type)
+        return self.closure_call(f"(({fn_ptr})({clos}->fn))", [f"(void *){clos}"] + descs, self.args((), args),
+                                 params, result_t)
+
+    def closure_call(self, fn: str, lead: list[str], args: list[str], params, result_t: QType) -> str:
+        """A call of a closure's code fn, by the closure convention (closure_c_type):
+        its lead arguments (the closure, descriptors) as they are, and args, of
+        params, each Real as its bits in a QVal word, and a Real result read
+        back."""
+        passed = []
+        for a, p in zip(args, params):
+            by_value = not (p.is_var or p.is_out) and not self.is_ok(p.type_val)
+            passed.append(closure_arg(a, self.c_type(p.type_val)) if by_value else a)
+        passed.extend(args[len(passed):])
+        called = call(fn, lead + passed)
+        return called if self.is_ok(result_t) else closure_result(called, self.c_type(result_t))
 
     def module_member(self, module: ir.ModuleRef, member: Optional[str]) -> str:
         if isinstance(module, ir.Module):
@@ -1557,7 +1600,7 @@ class CPrinter:
         self.emit(f"{env} = (struct QClosure_{code} *)quest_alloc(sizeof(struct QClosure_{code}), "
                   f"{self.layout_ref(self.closure_layout_of(code, o))});")
         mark = self.begin_init(env)
-        self.emit(f"{env}->fn = (void *){code};")
+        self.emit(f"{env}->fn = (void *){self.closure_code(o.code)};")
         for i, d in enumerate(o.descriptors):
             self.emit(f"{env}->d{c_int(i)} = {self.descriptor(d)};")
         for i, a in enumerate(o.captures):
@@ -2064,6 +2107,46 @@ class CPrinter:
                         found.add(id(t.address))
         return found
 
+    def takes_reals(self, f: ir.Function) -> bool:
+        """Whether f takes or returns a Real natively, so that its closures
+        point to its entry (entry_function)."""
+        return ((not self.is_ok(f.result_type) and self.c_type(f.result_type) == "QReal")
+                or any(mode == "value" and not self.is_ok(v.type) and self.c_type(v.type) == "QReal"
+                       for v, mode in f.params))
+
+    def closure_code(self, f: ir.Function) -> str:
+        """The symbol a closure of f points to: its code's, or its entry's."""
+        return self.code_name(f) + ("_entry" if self.takes_reals(f) else "")
+
+    def entry_signature_and_call(self, f: ir.Function) -> tuple[str, str, str]:
+        """The entry a closure of f points to when f takes or returns a Real:
+        its signature, of the closure convention (closure_c_type), which passes a
+        Real as its bits in a QVal word; its call of f; and f's result's C
+        type."""
+        count = _type_parameter_count(f.var.type)
+        params, args = ["void *_raw_env"], ["_raw_env"]
+        for i in range(count):
+            params.append(f"const QTypeDescriptor *qe_d{c_int(i)}")
+            args.append(f"qe_d{c_int(i)}")
+        for i, (v, mode) in enumerate(f.params):
+            a = f"qe_a{c_int(i)}"
+            if mode != "value":
+                params.append(f"{self.location_c_type(v.type)} *{a}")
+                args.append(a)
+            else:
+                c = "QVal" if self.is_ok(v.type) else code_c_type(self.c_type(v.type))
+                params.append(f"{closure_c_type(c)} {a}")
+                args.append(f"{a}.r" if c == "QReal" else a)
+        ret = "void" if self.is_ok(f.result_type) else code_c_type(self.c_type(f.result_type))
+        return (f"static Q_UNUSED {closure_c_type(ret)} {call(self.code_name(f) + '_entry', params)}",
+                call(self.code_name(f), args), ret)
+
+    def entry_function(self, f: ir.Function) -> list[str]:
+        signature, called, ret = self.entry_signature_and_call(f)
+        body = (f"    {called};" if ret == "void" else f"    return (QVal){{ .r = {called} }};" if ret == "QReal"
+                else f"    return {called};")
+        return [signature + " {", body, "}", ""]
+
     def function_signature(self, f: ir.Function) -> str:
         count = _type_parameter_count(f.var.type)
         own = f.descriptor_params[len(f.descriptor_params) - count:] if count else ()
@@ -2169,6 +2252,8 @@ class CPrinter:
         functions = []
         for f in self.unit.functions:
             functions.extend(self.function(f))
+            if self.takes_reals(f):
+                functions.extend(self.entry_function(f))
         module_inits = []
         for m in self.unit.modules:
             module_inits.extend(self.module_init(m))
@@ -2188,8 +2273,10 @@ class CPrinter:
         out.append("")
         for f in self.unit.functions:
             out.append(self.function_signature(f) + ";")
+            if self.takes_reals(f):
+                out.append(self.entry_signature_and_call(f)[0] + ";")
             code = self.code_name(f)
-            out.append(f"static Q_UNUSED QClosure {code}_closure = {{ (void *){code} }};")
+            out.append(f"static Q_UNUSED QClosure {code}_closure = {{ (void *){self.closure_code(f)} }};")
         out.append("")
         globals_ = self.global_declarations()
         for v_id, name, c_t in globals_:
@@ -2359,7 +2446,9 @@ class CPrinter:
             else:
                 fn_ptr = closure_fn_ptr_type(export.type, self.ctx)
                 clos = self.name(export)
-                called = call(f"(({fn_ptr})({clos}->fn))", [f"(void *){clos}"] + args)
+                quants, params, result_t = fun_shape_signature(export.type)
+                called = self.closure_call(f"(({fn_ptr})({clos}->fn))", [f"(void *){clos}"] + args[:len(quants)],
+                                           args[len(quants):], params, result_t)
             out.append(f"{ret_c} {call(ident, param_decls or ['void'])} {{")
             out.append(f"    {called};" if ret_c == "void" else f"    return {called};")
             out.append("}")

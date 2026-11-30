@@ -108,7 +108,10 @@ the ABI by and `ssac` writes C's types from (`nodes.Passed`):
   directly or through a closure, pass a `Bool` or a `Char` as a word, zero extended (`vals.codeSignatureOf`,
   `callCode`), so that a closure made where a parameter is a `Bool` is called alike where it is a `QVal`
   ([dual-entry-closures-plan.md](dual-entry-closures-plan.md) §4.2). An exported wrapper extends its own bytes before
-  it calls in;
+  it calls in. A call through a closure also passes a `Real` as its bits in a word, and reads a `Real` result back
+  from its bits (`vals.callClosureCode`, `opRealBits` and `opBitsReal`): a function or thunk that takes or returns a
+  `Real` has an entry, `<code>_entry` (`adapters.realEntry`), which its closures point to and which converts around a
+  call of the code, so that direct calls still pass `Real`s in floating-point registers (§4.3 of the plan);
 - a **C `int`** (`int32`: `main`'s `argc` and result), which a function extends on entry;
 - a composite of more than 16 bytes, passed through **memory** (a `QExceptionState`, to `quest_reraise`): a stack slot
   whose address the builder passes, as AAPCS64 passes the address of a copy, and whose contents `ssac` passes.

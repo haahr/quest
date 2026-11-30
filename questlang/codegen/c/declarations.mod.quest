@@ -1065,9 +1065,15 @@ export
                                 add(direct name <> " = " <> converted <> ";")
                             end
                         end
-                        if not(p.isVar orif p.isOut) then add(callArgs name) end
+                        if not(p.isVar orif p.isOut) then
+                            add(callArgs if isOk(p.type) then name else types.closureArg(name cType(p.type)) end)
+                        end
                     end
-                    let callExpr = syntax.call("((" <> fnPtr <> ")(e->orig->fn))" callArgs)
+                    (* The closure is called by the closure convention, a Real
+                     * as its bits in a QVal word (types.closureCType) *)
+                    let callExpr = if isOk(ret) then syntax.call("((" <> fnPtr <> ")(e->orig->fn))" callArgs)
+                        else types.closureResult(syntax.call("((" <> fnPtr <> ")(e->orig->fn))" callArgs) cType(ret))
+                        end
                     let invokeExpr = "from->invoke(e->orig, qv_args)"
                     if isOk(ret) then
                         add(direct callExpr <> ";")
@@ -1112,13 +1118,50 @@ export
                     for k = 0 upto {vector.length(uniform) - 1} do add(lines "    "
                         <> vector.get(uniform k)) end
                     add(lines "}")
+                    (* A thunk that takes or returns a Real has an entry of the
+                     * closure convention, which its closures point to *)
+                    let entryParams = vector.new(:String)
+                    let entryArgs = vector.new(:String)
+                    let var realParts = not(isOk(ret)) andif stringOp.equal(cType(ret) "QReal")
+                    add(entryParams "void *_raw_env")
+                    add(entryArgs "_raw_env")
+                    for k = 0 upto {nq - 1} do
+                        add(entryParams "const QTypeDescriptor *qv_desc_" <> cInt(k))
+                        add(entryArgs "qv_desc_" <> cInt(k))
+                    end
+                    for j = 0 upto {np - 1} do
+                        let p = vector.get(sig.params j)
+                        let name = "qv_arg_" <> cInt(j)
+                        if p.isVar orif p.isOut then
+                            add(entryParams layout.locationCType(p.type) <> " *" <> name)
+                            add(entryArgs name)
+                        elsif isOk(p.type) then
+                            add(entryParams "QVal " <> name)
+                            add(entryArgs name)
+                        else
+                            let c = cType(p.type)
+                            if stringOp.equal(c "QReal") then realParts := true end
+                            add(entryParams types.closureCType(c) <> " " <> name)
+                            add(entryArgs if stringOp.equal(c "QReal") then name <> ".r" else name end)
+                        end
+                    end
+                    let thunkEntry = if realParts then thunk <> "_entry" else thunk end
+                    if realParts then
+                        let call = syntax.call(thunk entryArgs)
+                        add(lines "static " <> types.closureCType(retC) <> " " <> syntax.call(thunkEntry entryParams)
+                            <> " {")
+                        add(lines if isOk(ret) then "    " <> call <> ";"
+                            elsif stringOp.equal(cType(ret) "QReal") then "    return (QVal){ .r = " <> call <> " };"
+                            else "    return " <> call <> ";" end)
+                        add(lines "}")
+                    end
                     add(lines "static QClosure *quest_adapt_" <> tag
                         <> "(const QClosure *orig, const QTypeDescriptor *from, "
                         <> "const QTypeDescriptor *to) {")
                     add(lines
                             "    QFunAdapterClosure *e = (QFunAdapterClosure *)quest_alloc(sizeof(QFunAdapterClosure), "
                         <> "&quest_layout_adapter_closure);")
-                    add(lines "    e->fn = (void *)" <> thunk <> ";")
+                    add(lines "    e->fn = (void *)" <> thunkEntry <> ";")
                     add(lines "    e->orig = orig;")
                     add(lines "    e->from = from;")
                     add(lines "    e->to = to;")
@@ -1136,10 +1179,12 @@ export
                         if p.isVar orif p.isOut then add(invArgs "(" <> layout.locationCType(p.type) <> " *)"
                             <> arg <> ".p")
                         elsif isOk(p.type) then add(invArgs arg)
-                        else add(invArgs types.qvalUnwrap(arg p.type))
+                        else add(invArgs types.closureArg(types.qvalUnwrap(arg p.type) cType(p.type)))
                         end
                     end
-                    let invCall = syntax.call("((" <> fnPtr <> ")(c->fn))" invArgs)
+                    let invCall = if isOk(ret) then syntax.call("((" <> fnPtr <> ")(c->fn))" invArgs)
+                        else types.closureResult(syntax.call("((" <> fnPtr <> ")(c->fn))" invArgs) cType(ret))
+                        end
                     add(lines "static QVal quest_invoke_" <> tag <> "(const QClosure *c, const QVal *args) {")
                     add(lines "    (void)args;")
                     if isOk(ret) then

@@ -116,6 +116,12 @@ b0(%0: ptr, %1: real):
   tail %2: ptr = call qv_conv_real(%1)
 }
 
+function qf_f_2_entry(%0: ptr, %1: int): ptr {
+b0(%0: ptr, %1: int):
+  %2: real = bitsReal %1
+  tail %3: ptr = call qf_f_2(%0, %2)
+}
+
 function qf_show20(%0: ptr, %1: ptr, %2: ptr, %3: val): ptr slots [8:8 8:8 8:8] {
 b0(%0: ptr, %1: ptr, %2: ptr, %3: val):
   @45:5
@@ -193,6 +199,12 @@ b2():
   %4: ptr = symbol qs_2
   call quest_raise_real_error_at(%4)
   unreachable
+}
+
+function qf_f_3_entry(%0: ptr, %1: int): ptr {
+b0(%0: ptr, %1: int):
+  %2: real = bitsReal %1
+  tail %3: ptr = call qf_f_3(%0, %2)
 }
 
 function qf_make(%0: ptr, %1: int): val {
@@ -454,23 +466,24 @@ b0(%0: ptr, %1: real):
   branch %7, b1(), b2()
 b1():
   %8: ptr = load8 %2 + 0 invariant
-  %9: ptr = callIndirect %8, %2, %1
-  return %9
+  %9: int = realBits %1
+  %10: ptr = callIndirect %8, %2, %9
+  return %10
 b2():
-  %10: int = realBits %1
-  %11: val = toVal %10
-  %12: ptr = load8 %6 + 48
-  %13: ptr = load8 %4 + 48
-  %14: val = call quest_convert(%11, %12, %13)
-  %15: ptr = slot 0
-  store8 %15 + 0, %14
-  %16: ptr = load8 %4 + 24
-  %17: val = callIndirect %16, %2, %15
-  %18: ptr = load8 %4 + 8
-  %19: ptr = load8 %6 + 8
-  %20: val = call quest_convert(%17, %18, %19)
-  %21: ptr = fromVal %20
-  return %21
+  %11: int = realBits %1
+  %12: val = toVal %11
+  %13: ptr = load8 %6 + 48
+  %14: ptr = load8 %4 + 48
+  %15: val = call quest_convert(%12, %13, %14)
+  %16: ptr = slot 0
+  store8 %16 + 0, %15
+  %17: ptr = load8 %4 + 24
+  %18: val = callIndirect %17, %2, %16
+  %19: ptr = load8 %4 + 8
+  %20: ptr = load8 %6 + 8
+  %21: val = call quest_convert(%18, %19, %20)
+  %22: ptr = fromVal %21
+  return %22
 }
 
 function quest_adapt_fun_f69159fef853333c(%0: ptr, %1: ptr, %2: ptr): ptr {
@@ -478,7 +491,7 @@ b0(%0: ptr, %1: ptr, %2: ptr):
   %3: int = const 40
   %4: ptr = symbol quest_layout_adapter_closure
   %5: ptr = call quest_alloc(%3, %4)
-  %6: ptr = symbol quest_thunk_fun_f69159fef853333c
+  %6: ptr = symbol quest_thunk_fun_f69159fef853333c_entry
   store8 %5 + 0, %6
   store8 %5 + 8, %0
   store8 %5 + 16, %1
@@ -495,7 +508,14 @@ b0(%0: ptr, %1: ptr):
   %3: int = fromVal %2
   %4: real = bitsReal %3
   %5: ptr = load8 %0 + 0 invariant
-  tail %6: ptr = callIndirect %5, %0, %4
+  %6: int = realBits %4
+  tail %7: ptr = callIndirect %5, %0, %6
+}
+
+function quest_thunk_fun_f69159fef853333c_entry(%0: ptr, %1: int): ptr {
+b0(%0: ptr, %1: int):
+  %2: real = bitsReal %1
+  tail %3: ptr = call quest_thunk_fun_f69159fef853333c(%0, %2)
 }
 
 function quest_thunk_fun_173daca62bdfc50d(%0: ptr, %1: val): ptr slots [8:8] {
@@ -682,23 +702,24 @@ b0(%0: ptr, %1: int):
   branch %7, b1(), b2()
 b1():
   %8: ptr = load8 %2 + 0 invariant
-  %9: real = callIndirect %8, %2, %1
-  return %9
+  %9: int = callIndirect %8, %2, %1
+  %10: real = bitsReal %9
+  return %10
 b2():
-  %10: val = toVal %1
-  %11: ptr = load8 %6 + 48
-  %12: ptr = load8 %4 + 48
-  %13: val = call quest_convert(%10, %11, %12)
-  %14: ptr = slot 0
-  store8 %14 + 0, %13
-  %15: ptr = load8 %4 + 24
-  %16: val = callIndirect %15, %2, %14
-  %17: ptr = load8 %4 + 8
-  %18: ptr = load8 %6 + 8
-  %19: val = call quest_convert(%16, %17, %18)
-  %20: int = fromVal %19
-  %21: real = bitsReal %20
-  return %21
+  %11: val = toVal %1
+  %12: ptr = load8 %6 + 48
+  %13: ptr = load8 %4 + 48
+  %14: val = call quest_convert(%11, %12, %13)
+  %15: ptr = slot 0
+  store8 %15 + 0, %14
+  %16: ptr = load8 %4 + 24
+  %17: val = callIndirect %16, %2, %15
+  %18: ptr = load8 %4 + 8
+  %19: ptr = load8 %6 + 8
+  %20: val = call quest_convert(%17, %18, %19)
+  %21: int = fromVal %20
+  %22: real = bitsReal %21
+  return %22
 }
 
 function quest_adapt_fun_dda3d3ab9630ff2e(%0: ptr, %1: ptr, %2: ptr): ptr {
@@ -706,7 +727,7 @@ b0(%0: ptr, %1: ptr, %2: ptr):
   %3: int = const 40
   %4: ptr = symbol quest_layout_adapter_closure
   %5: ptr = call quest_alloc(%3, %4)
-  %6: ptr = symbol quest_thunk_fun_dda3d3ab9630ff2e
+  %6: ptr = symbol quest_thunk_fun_dda3d3ab9630ff2e_entry
   store8 %5 + 0, %6
   store8 %5 + 8, %0
   store8 %5 + 16, %1
@@ -722,10 +743,18 @@ b0(%0: ptr, %1: ptr):
   %2: val = load8 %1 + 0
   %3: int = fromVal %2
   %4: ptr = load8 %0 + 0 invariant
-  %5: real = callIndirect %4, %0, %3
-  %6: int = realBits %5
-  %7: val = toVal %6
-  return %7
+  %5: int = callIndirect %4, %0, %3
+  %6: real = bitsReal %5
+  %7: int = realBits %6
+  %8: val = toVal %7
+  return %8
+}
+
+function quest_thunk_fun_dda3d3ab9630ff2e_entry(%0: ptr, %1: int): int {
+b0(%0: ptr, %1: int):
+  %2: real = call quest_thunk_fun_dda3d3ab9630ff2e(%0, %1)
+  %3: int = realBits %2
+  return %3
 }
 
 function quest_thunk_fun_fe0d8c149b4064c9(%0: ptr, %1: ptr, %2: ptr) pairs [1]: ptr slots [8:8] {
@@ -863,8 +892,8 @@ b0():
 
 function main exported(%0: int, %1: ptr) int32 [0]: int result int32 slots [8:8 8:8 8:8 8:8 8:8 8:8 8:8 8:8 8:8 8:8 8:8 8:8 8:8 8:8 8:8 8:8 8:8 8:8] {
 b0(%0: int, %1: ptr):
-  %1405: int = const 0
-  %1404: val = toVal %1405
+  %1407: int = const 0
+  %1406: val = toVal %1407
   call quest_gc_init()
   call quest_builtins_init(%0, %1) int32 [0]
   call qr_register_dicts()
@@ -902,12 +931,12 @@ b0(%0: int, %1: ptr):
 b1():
   @19:40
   %27: int = load8 %20 + 0 invariant
-  %28: int = ult %1405, %27
+  %28: int = ult %1407, %27
   branch %28, b2(), b3()
 b2():
   @19:40
   %30: int = const 8
-  %31: int = mul %1405, %30
+  %31: int = mul %1407, %30
   %33: ptr = ptrAdd %20, %30
   %34: ptr = ptrAdd %33, %31
   %35: val = load8 %34 + 0
@@ -959,12 +988,12 @@ b4(%38: ptr):
   branch %97, b15(), b16()
 b5():
   @11:27
-  %1368: int = const 0
-  return %1368
+  %1370: int = const 0
+  return %1370
 b6():
   @20:3
   %52: ptr = slot 2
-  store8 %52 + 0, %1404
+  store8 %52 + 0, %1406
   %53: val = load8 %46 + 0
   %54: ptr = symbol quest_type_QTuple_QRecord_age_Int_fuel_String_end_Int_897a2d10605d0e33
   %55: val = call quest_convert(%53, %45, %54)
@@ -1039,7 +1068,7 @@ b14():
 b15():
   @21:3
   %100: ptr = slot 3
-  store8 %100 + 0, %1404
+  store8 %100 + 0, %1406
   %101: val = load8 %94 + 0
   %102: ptr = symbol quest_type_QTuple_QRecord_age_Int_end_Int_5db04618778f027a
   %103: val = call quest_convert(%101, %93, %102)
@@ -1115,7 +1144,7 @@ b23():
 b24():
   @22:3
   %151: ptr = slot 4
-  store8 %151 + 0, %1404
+  store8 %151 + 0, %1406
   %152: val = load8 %145 + 0
   %153: ptr = symbol quest_type_QTuple_Real_Int_53210c51bcb47016
   %154: val = call quest_convert(%152, %144, %153)
@@ -1169,7 +1198,7 @@ b29():
 b30():
   @23:3
   %189: ptr = slot 5
-  store8 %189 + 0, %1404
+  store8 %189 + 0, %1406
   %190: val = load8 %183 + 0
   %191: ptr = symbol quest_type_QTuple_Bool_Int_db47630557131cc2
   %192: val = call quest_convert(%190, %182, %191)
@@ -1271,7 +1300,7 @@ b39():
 b40():
   @25:3
   %260: ptr = slot 6
-  store8 %260 + 0, %1404
+  store8 %260 + 0, %1406
   %261: val = load8 %254 + 0
   %262: ptr = symbol quest_type_QTuple_QRecord_age_Int_fuel_String_end_Int_897a2d10605d0e33
   %263: val = call quest_convert(%261, %253, %262)
@@ -1549,7 +1578,7 @@ b54():
 b55():
   @41:3
   %487: ptr = slot 7
-  store8 %487 + 0, %1404
+  store8 %487 + 0, %1406
   %488: val = load8 %481 + 0
   %489: ptr = symbol quest_type_QTuple_QRecord_age_Int_fuel_String_end_QClosure_23c260c63cf2bbba
   %490: val = call quest_convert(%488, %480, %489)
@@ -1608,27 +1637,27 @@ b64(%512: ptr):
   jump b53(%520)
 b65(%538: ptr):
   @11:44
-  %565: ptr = symbol qm_writer
-  %566: ptr = load8 %565 + 0
-  %567: ptr = load8 %565 + 8
-  %568: int = load8 %567 + 40
-  %569: ptr = ptrAdd %566, %568
-  %570: ptr = load8 %569 + 0
+  %566: ptr = symbol qm_writer
+  %567: ptr = load8 %566 + 0
+  %568: ptr = load8 %566 + 8
+  %569: int = load8 %568 + 40
+  %570: ptr = ptrAdd %567, %569
+  %571: ptr = load8 %570 + 0
   @11:58
-  %571: ptr = symbol qso_74 + 8
-  %572: ptr = call quest_string_concat(%538, %571)
+  %572: ptr = symbol qso_74 + 8
+  %573: ptr = call quest_string_concat(%538, %572)
   @11:27
-  call quest_writer_put_string(%570, %572)
-  %573: ptr = symbol qf_show20_closure
+  call quest_writer_put_string(%571, %573)
+  %574: ptr = symbol qf_show20_closure
   @46:51
-  %574: int = const 16
-  %575: ptr = symbol quest_layout_array_pointer
-  %576: ptr = call quest_alloc(%574, %575)
-  %577: int = const 1
-  store8 %576 + 0, %577
-  %578: val = toVal %573
-  store8 %576 + 8, %578
-  %579: int = const 0
+  %575: int = const 16
+  %576: ptr = symbol quest_layout_array_pointer
+  %577: ptr = call quest_alloc(%575, %576)
+  %578: int = const 1
+  store8 %577 + 0, %578
+  %579: val = toVal %574
+  store8 %577 + 8, %579
+  %580: int = const 0
   jump b71()
 b66():
   @11:27
@@ -1636,7 +1665,7 @@ b66():
 b67():
   @43:3
   %546: ptr = slot 8
-  store8 %546 + 0, %1404
+  store8 %546 + 0, %1406
   %547: val = load8 %540 + 0
   %548: ptr = symbol quest_type_QTuple_Real_QClosure_c59907cbd9266dfb
   %549: val = call quest_convert(%547, %539, %548)
@@ -1645,8 +1674,8 @@ b67():
   jump b69()
 b68():
   @43:3
-  %564: ptr = symbol qso_1 + 8
-  jump b65(%564)
+  %565: ptr = symbol qso_1 + 8
+  jump b65(%565)
 b69():
   @43:67
   %557: ptr = load8 %546 + 0
@@ -1660,1212 +1689,1214 @@ b70():
   %561: real = load8 %557 + 0
   @43:67
   %562: ptr = load8 %560 + 0 invariant
-  %563: ptr = callIndirect %562, %560, %561
+  %563: int = realBits %561
+  %564: ptr = callIndirect %562, %560, %563
   @43:3
-  jump b65(%563)
+  jump b65(%564)
 b71():
   @46:51
-  %583: int = load8 %576 + 0 invariant
-  %584: int = ult %579, %583
-  branch %584, b72(), b73()
+  %584: int = load8 %577 + 0 invariant
+  %585: int = ult %580, %584
+  branch %585, b72(), b73()
 b72():
   @46:51
-  %586: int = const 8
-  %587: int = mul %579, %586
-  %589: ptr = ptrAdd %576, %586
-  %590: ptr = ptrAdd %589, %587
-  %591: val = load8 %590 + 0
-  %592: ptr = fromVal %591
+  %587: int = const 8
+  %588: int = mul %580, %587
+  %590: ptr = ptrAdd %577, %587
+  %591: ptr = ptrAdd %590, %588
+  %592: val = load8 %591 + 0
+  %593: ptr = fromVal %592
   @47:18
-  %593: int = const 40
-  %594: ptr = symbol quest_layout_record_QRecord_age_Int_fuel_String_ce1fde6229a5ce30
-  %595: ptr = call quest_alloc(%593, %594)
-  %596: int = const 16
-  %597: ptr = ptrAdd %595, %596
-  %598: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
-  store8 %597 + 0, %598
-  %599: int = const 1
-  %601: ptr = ptrAdd %597, %586
-  store8 %601 + 0, %599
-  %602: ptr = symbol qso_80 + 8
-  %604: ptr = ptrAdd %597, %596
-  store8 %604 + 0, %602
-  %605: ptr = symbol offsetdict_record_e041b0e95a6dc00f_record_e041b0e95a6dc00f
-  store8 %595 + 0, %597
-  store8 %595 + 8, %605
-  %608: val = toVal %595
+  %594: int = const 40
+  %595: ptr = symbol quest_layout_record_QRecord_age_Int_fuel_String_ce1fde6229a5ce30
+  %596: ptr = call quest_alloc(%594, %595)
+  %597: int = const 16
+  %598: ptr = ptrAdd %596, %597
+  %599: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
+  store8 %598 + 0, %599
+  %600: int = const 1
+  %602: ptr = ptrAdd %598, %587
+  store8 %602 + 0, %600
+  %603: ptr = symbol qso_80 + 8
+  %605: ptr = ptrAdd %598, %597
+  store8 %605 + 0, %603
+  %606: ptr = symbol offsetdict_record_e041b0e95a6dc00f_record_e041b0e95a6dc00f
+  store8 %596 + 0, %598
+  store8 %596 + 8, %606
+  %609: val = toVal %596
   @47:3
-  %610: ptr = load8 %592 + 0 invariant
-  %611: ptr = callIndirect %610, %592, %598, %478, %608
+  %611: ptr = load8 %593 + 0 invariant
+  %612: ptr = callIndirect %611, %593, %599, %478, %609
   @11:44
-  %612: ptr = symbol qm_writer
-  %613: ptr = load8 %612 + 0
-  %614: ptr = load8 %612 + 8
-  %615: int = load8 %614 + 40
-  %616: ptr = ptrAdd %613, %615
-  %617: ptr = load8 %616 + 0
+  %613: ptr = symbol qm_writer
+  %614: ptr = load8 %613 + 0
+  %615: ptr = load8 %613 + 8
+  %616: int = load8 %615 + 40
+  %617: ptr = ptrAdd %614, %616
+  %618: ptr = load8 %617 + 0
   @11:58
-  %618: ptr = symbol qso_74 + 8
-  %619: ptr = call quest_string_concat(%611, %618)
+  %619: ptr = symbol qso_74 + 8
+  %620: ptr = call quest_string_concat(%612, %619)
   @11:27
-  call quest_writer_put_string(%617, %619)
-  %620: ptr = symbol qf_f_3_closure
+  call quest_writer_put_string(%618, %620)
+  %621: ptr = symbol qf_f_3_closure
   @48:68
-  %622: ptr = symbol quest_layout_QTuple_Real_QClosure
-  %623: ptr = call quest_alloc(%596, %622)
-  %624: real = realConst 4607182418800017408
-  store8 %623 + 0, %624
-  %626: ptr = ptrAdd %623, %586
-  store8 %626 + 0, %620
-  %627: val = toVal %623
+  %623: ptr = symbol quest_layout_QTuple_Real_QClosure
+  %624: ptr = call quest_alloc(%597, %623)
+  %625: real = realConst 4607182418800017408
+  store8 %624 + 0, %625
+  %627: ptr = ptrAdd %624, %587
+  store8 %627 + 0, %621
+  %628: val = toVal %624
   @48:20
-  %628: ptr = symbol quest_type_QTuple_Real_QClosure_c59907cbd9266dfb
-  %629: ptr = call qv_dynamic_new(%628, %627)
-  %630: real = realConst 4620693217682128896
-  %631: int = realBits %630
-  %632: val = toVal %631
+  %629: ptr = symbol quest_type_QTuple_Real_QClosure_c59907cbd9266dfb
+  %630: ptr = call qv_dynamic_new(%629, %628)
+  %631: real = realConst 4620693217682128896
+  %632: int = realBits %631
+  %633: val = toVal %632
   @49:3
-  %633: ptr = symbol quest_type_Real
-  %635: ptr = callIndirect %610, %592, %633, %629, %632
+  %634: ptr = symbol quest_type_Real
+  %636: ptr = callIndirect %611, %593, %634, %630, %633
   @11:44
-  %637: ptr = load8 %612 + 0
-  %638: ptr = load8 %612 + 8
-  %639: int = load8 %638 + 40
-  %640: ptr = ptrAdd %637, %639
-  %641: ptr = load8 %640 + 0
+  %638: ptr = load8 %613 + 0
+  %639: ptr = load8 %613 + 8
+  %640: int = load8 %639 + 40
+  %641: ptr = ptrAdd %638, %640
+  %642: ptr = load8 %641 + 0
   @11:58
-  %643: ptr = call quest_string_concat(%635, %618)
+  %644: ptr = call quest_string_concat(%636, %619)
   @11:27
-  call quest_writer_put_string(%641, %643)
-  %644: ptr = symbol qf_maker0_closure
+  call quest_writer_put_string(%642, %644)
+  %645: ptr = symbol qf_maker0_closure
   @51:41
-  %646: ptr = symbol quest_layout_array_pointer
-  %647: ptr = call quest_alloc(%596, %646)
-  store8 %647 + 0, %599
-  %649: val = toVal %644
-  store8 %647 + 8, %649
-  %650: int = const 0
+  %647: ptr = symbol quest_layout_array_pointer
+  %648: ptr = call quest_alloc(%597, %647)
+  store8 %648 + 0, %600
+  %650: val = toVal %645
+  store8 %648 + 8, %650
+  %651: int = const 0
   jump b74()
 b73():
   @46:51
-  %585: ptr = symbol qs_79
-  call quest_raise_array_error_at(%585)
+  %586: ptr = symbol qs_79
+  call quest_raise_array_error_at(%586)
   unreachable
 b74():
   @51:41
-  %654: int = load8 %647 + 0 invariant
-  %655: int = ult %650, %654
-  branch %655, b75(), b76()
+  %655: int = load8 %648 + 0 invariant
+  %656: int = ult %651, %655
+  branch %656, b75(), b76()
 b75():
   @51:41
-  %657: int = const 8
-  %658: int = mul %650, %657
-  %660: ptr = ptrAdd %647, %657
-  %661: ptr = ptrAdd %660, %658
-  %662: val = load8 %661 + 0
-  %663: ptr = fromVal %662
-  %665: real = realConst 4619004367821864960
-  %666: int = realBits %665
-  %667: val = toVal %666
+  %658: int = const 8
+  %659: int = mul %651, %658
+  %661: ptr = ptrAdd %648, %658
+  %662: ptr = ptrAdd %661, %659
+  %663: val = load8 %662 + 0
+  %664: ptr = fromVal %663
+  %666: real = realConst 4619004367821864960
+  %667: int = realBits %666
+  %668: val = toVal %667
   @52:11
-  %668: ptr = symbol quest_type_Real
-  %669: ptr = load8 %663 + 0 invariant
-  %670: ptr = callIndirect %669, %663, %668, %667
+  %669: ptr = symbol quest_type_Real
+  %670: ptr = load8 %664 + 0 invariant
+  %671: ptr = callIndirect %670, %664, %669, %668
   @52:3
-  %671: ptr = load8 %670 + 0
-  %672: ptr = load8 %670 + 8
-  %673: ptr = symbol quest_type_QTuple_QClosure_bb892c9086ba887d
-  %674: int = call quest_is_subtype(%671, %673) result narrow
-  %675: int = zext8 %674
-  branch %675, b79(), b80()
+  %672: ptr = load8 %671 + 0
+  %673: ptr = load8 %671 + 8
+  %674: ptr = symbol quest_type_QTuple_QClosure_bb892c9086ba887d
+  %675: int = call quest_is_subtype(%672, %674) result narrow
+  %676: int = zext8 %675
+  branch %676, b79(), b80()
 b76():
   @51:41
-  %656: ptr = symbol qs_81
-  call quest_raise_array_error_at(%656)
+  %657: ptr = symbol qs_81
+  call quest_raise_array_error_at(%657)
   unreachable
-b77(%664: ptr):
+b77(%665: ptr):
   @11:44
-  %696: ptr = symbol qm_writer
-  %697: ptr = load8 %696 + 0
-  %698: ptr = load8 %696 + 8
-  %699: int = load8 %698 + 40
-  %700: ptr = ptrAdd %697, %699
-  %701: ptr = load8 %700 + 0
+  %698: ptr = symbol qm_writer
+  %699: ptr = load8 %698 + 0
+  %700: ptr = load8 %698 + 8
+  %701: int = load8 %700 + 40
+  %702: ptr = ptrAdd %699, %701
+  %703: ptr = load8 %702 + 0
   @11:58
-  %702: ptr = symbol qso_74 + 8
-  %703: ptr = call quest_string_concat(%664, %702)
+  %704: ptr = symbol qso_74 + 8
+  %705: ptr = call quest_string_concat(%665, %704)
   @11:27
-  call quest_writer_put_string(%701, %703)
+  call quest_writer_put_string(%703, %705)
   @53:11
-  %706: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
-  %708: ptr = callIndirect %669, %663, %706, %39
+  %708: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
+  %710: ptr = callIndirect %670, %664, %708, %39
   @53:3
-  %709: ptr = load8 %708 + 0
-  %710: ptr = load8 %708 + 8
-  %711: ptr = symbol quest_type_QTuple_QClosure_aa4ddc1724184cc1
-  %712: int = call quest_is_subtype(%709, %711) result narrow
-  %713: int = zext8 %712
-  branch %713, b85(), b86()
+  %711: ptr = load8 %710 + 0
+  %712: ptr = load8 %710 + 8
+  %713: ptr = symbol quest_type_QTuple_QClosure_aa4ddc1724184cc1
+  %714: int = call quest_is_subtype(%711, %713) result narrow
+  %715: int = zext8 %714
+  branch %715, b85(), b86()
 b78():
   @11:27
   jump b66()
 b79():
   @52:3
-  %678: ptr = slot 9
-  store8 %678 + 0, %1404
-  %679: val = load8 %672 + 0
-  %680: ptr = symbol quest_type_QTuple_QClosure_bb892c9086ba887d
-  %681: val = call quest_convert(%679, %671, %680)
-  store8 %678 + 0, %681
+  %679: ptr = slot 9
+  store8 %679 + 0, %1406
+  %680: val = load8 %673 + 0
+  %681: ptr = symbol quest_type_QTuple_QClosure_bb892c9086ba887d
+  %682: val = call quest_convert(%680, %672, %681)
+  store8 %679 + 0, %682
   @52:82
   jump b81()
 b80():
   @52:3
-  %695: ptr = symbol qso_1 + 8
-  jump b77(%695)
+  %697: ptr = symbol qso_1 + 8
+  jump b77(%697)
 b81():
   @52:82
-  %689: ptr = load8 %678 + 0
+  %690: ptr = load8 %679 + 0
   jump b82()
 b82():
   @52:82
-  %690: ptr = load8 %689 + 0
-  %691: ptr = load8 %690 + 0 invariant
-  %692: int = const 1
-  %693: real = callIndirect %691, %690, %692
+  %691: ptr = load8 %690 + 0
+  %692: ptr = load8 %691 + 0 invariant
+  %693: int = const 1
+  %694: int = callIndirect %692, %691, %693
+  %695: real = bitsReal %694
   @52:72
-  %694: ptr = call qv_conv_real(%693)
+  %696: ptr = call qv_conv_real(%695)
   @52:3
-  jump b77(%694)
-b83(%704: ptr):
+  jump b77(%696)
+b83(%706: ptr):
   @11:44
-  %744: ptr = symbol qm_writer
-  %745: ptr = load8 %744 + 0
-  %746: ptr = load8 %744 + 8
-  %747: int = load8 %746 + 40
-  %748: ptr = ptrAdd %745, %747
-  %749: ptr = load8 %748 + 0
+  %746: ptr = symbol qm_writer
+  %747: ptr = load8 %746 + 0
+  %748: ptr = load8 %746 + 8
+  %749: int = load8 %748 + 40
+  %750: ptr = ptrAdd %747, %749
+  %751: ptr = load8 %750 + 0
   @11:58
-  %750: ptr = symbol qso_74 + 8
-  %751: ptr = call quest_string_concat(%704, %750)
+  %752: ptr = symbol qso_74 + 8
+  %753: ptr = call quest_string_concat(%706, %752)
   @11:27
-  call quest_writer_put_string(%749, %751)
-  %752: ptr = symbol qf_showPair0_closure
+  call quest_writer_put_string(%751, %753)
+  %754: ptr = symbol qf_showPair0_closure
   @59:59
-  %753: int = const 16
-  %754: ptr = symbol quest_layout_array_pointer
-  %755: ptr = call quest_alloc(%753, %754)
-  %756: int = const 1
-  store8 %755 + 0, %756
-  %757: val = toVal %752
-  store8 %755 + 8, %757
-  %758: int = const 0
+  %755: int = const 16
+  %756: ptr = symbol quest_layout_array_pointer
+  %757: ptr = call quest_alloc(%755, %756)
+  %758: int = const 1
+  store8 %757 + 0, %758
+  %759: val = toVal %754
+  store8 %757 + 8, %759
+  %760: int = const 0
   jump b92()
 b84():
   @11:27
   jump b78()
 b85():
   @53:3
-  %716: ptr = slot 10
-  store8 %716 + 0, %1404
-  %717: val = load8 %710 + 0
-  %718: ptr = symbol quest_type_QTuple_QClosure_aa4ddc1724184cc1
-  %719: val = call quest_convert(%717, %709, %718)
-  store8 %716 + 0, %719
+  %718: ptr = slot 10
+  store8 %718 + 0, %1406
+  %719: val = load8 %712 + 0
+  %720: ptr = symbol quest_type_QTuple_QClosure_aa4ddc1724184cc1
+  %721: val = call quest_convert(%719, %711, %720)
+  store8 %718 + 0, %721
   @53:72
   jump b87()
 b86():
   @53:3
-  %743: ptr = symbol qso_1 + 8
-  jump b83(%743)
+  %745: ptr = symbol qso_1 + 8
+  jump b83(%745)
 b87():
   @53:72
-  %727: ptr = load8 %716 + 0
+  %729: ptr = load8 %718 + 0
   jump b88()
 b88():
   @53:72
-  %728: int = ptrToInt %727
-  %729: int = const 1
-  %730: int = and %728, %729
-  branch %730, b89(), b90()
+  %730: int = ptrToInt %729
+  %731: int = const 1
+  %732: int = and %730, %731
+  branch %732, b89(), b90()
 b89():
   @53:72
-  %732: int = const 0
-  %733: val = call quest_proxy_element(%727, %732)
-  %734: ptr = fromVal %733
-  jump b91(%734)
+  %734: int = const 0
+  %735: val = call quest_proxy_element(%729, %734)
+  %736: ptr = fromVal %735
+  jump b91(%736)
 b90():
   @53:72
-  %735: ptr = load8 %727 + 0
-  jump b91(%735)
-b91(%731: ptr):
+  %737: ptr = load8 %729 + 0
+  jump b91(%737)
+b91(%733: ptr):
   @53:72
-  %736: ptr = load8 %731 + 0 invariant
-  %737: int = const 1
-  %738: ptr, %739: ptr = callIndirect %736, %731, %737
-  %740: int = load8 %739 + 8 invariant
-  %741: ptr = ptrAdd %738, %740
-  %742: ptr = load8 %741 + 0
+  %738: ptr = load8 %733 + 0 invariant
+  %739: int = const 1
+  %740: ptr, %741: ptr = callIndirect %738, %733, %739
+  %742: int = load8 %741 + 8 invariant
+  %743: ptr = ptrAdd %740, %742
+  %744: ptr = load8 %743 + 0
   @53:3
-  jump b83(%742)
+  jump b83(%744)
 b92():
   @59:59
-  %762: int = load8 %755 + 0 invariant
-  %763: int = ult %758, %762
-  branch %763, b93(), b94()
+  %764: int = load8 %757 + 0 invariant
+  %765: int = ult %760, %764
+  branch %765, b93(), b94()
 b93():
   @59:59
-  %765: int = const 8
-  %766: int = mul %758, %765
-  %768: ptr = ptrAdd %755, %765
-  %769: ptr = ptrAdd %768, %766
-  %770: val = load8 %769 + 0
-  %771: ptr = fromVal %770
-  %774: ptr = symbol qf_qa_adapt_4_closure
+  %767: int = const 8
+  %768: int = mul %760, %767
+  %770: ptr = ptrAdd %757, %767
+  %771: ptr = ptrAdd %770, %768
+  %772: val = load8 %771 + 0
+  %773: ptr = fromVal %772
+  %776: ptr = symbol qf_qa_adapt_4_closure
   @60:10
-  %775: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
-  %776: ptr = load8 %771 + 0 invariant
-  %777: ptr = callIndirect %776, %771, %775, %39, %774
+  %777: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
+  %778: ptr = load8 %773 + 0 invariant
+  %779: ptr = callIndirect %778, %773, %777, %39, %776
   @61:3
-  %779: ptr = load8 %777 + 0
-  %780: ptr = load8 %777 + 8
-  %781: ptr = symbol quest_type_QTuple_QRecord_age_Int_fuel_String_end_c8284fc072a7aaae
-  %782: int = call quest_is_subtype(%779, %781) result narrow
-  %783: int = zext8 %782
-  %784: int = call quest_is_subtype(%781, %779) result narrow
+  %781: ptr = load8 %779 + 0
+  %782: ptr = load8 %779 + 8
+  %783: ptr = symbol quest_type_QTuple_QRecord_age_Int_fuel_String_end_c8284fc072a7aaae
+  %784: int = call quest_is_subtype(%781, %783) result narrow
   %785: int = zext8 %784
-  %786: int = and %783, %785
-  branch %786, b97(), b98()
+  %786: int = call quest_is_subtype(%783, %781) result narrow
+  %787: int = zext8 %786
+  %788: int = and %785, %787
+  branch %788, b97(), b98()
 b94():
   @59:59
-  %764: ptr = symbol qs_82
-  call quest_raise_array_error_at(%764)
+  %766: ptr = symbol qs_82
+  call quest_raise_array_error_at(%766)
   unreachable
-b95(%778: ptr):
+b95(%780: ptr):
   @11:44
-  %824: ptr = symbol qm_writer
-  %825: ptr = load8 %824 + 0
-  %826: ptr = load8 %824 + 8
-  %827: int = load8 %826 + 40
-  %828: ptr = ptrAdd %825, %827
-  %829: ptr = load8 %828 + 0
+  %826: ptr = symbol qm_writer
+  %827: ptr = load8 %826 + 0
+  %828: ptr = load8 %826 + 8
+  %829: int = load8 %828 + 40
+  %830: ptr = ptrAdd %827, %829
+  %831: ptr = load8 %830 + 0
   @11:58
-  %830: ptr = symbol qso_74 + 8
-  %831: ptr = call quest_string_concat(%778, %830)
+  %832: ptr = symbol qso_74 + 8
+  %833: ptr = call quest_string_concat(%780, %832)
   @11:27
-  call quest_writer_put_string(%829, %831)
+  call quest_writer_put_string(%831, %833)
   @62:3
-  %833: ptr = load8 %777 + 0
-  %834: ptr = load8 %777 + 8
-  %835: ptr = symbol quest_type_QTuple_QRecord_age_Int_fuel_String_end_c8284fc072a7aaae
-  %836: int = call quest_is_subtype(%833, %835) result narrow
-  %837: int = zext8 %836
-  %838: int = call quest_is_subtype(%835, %833) result narrow
+  %835: ptr = load8 %779 + 0
+  %836: ptr = load8 %779 + 8
+  %837: ptr = symbol quest_type_QTuple_QRecord_age_Int_fuel_String_end_c8284fc072a7aaae
+  %838: int = call quest_is_subtype(%835, %837) result narrow
   %839: int = zext8 %838
-  %840: int = and %837, %839
-  branch %840, b110(), b111()
+  %840: int = call quest_is_subtype(%837, %835) result narrow
+  %841: int = zext8 %840
+  %842: int = and %839, %841
+  branch %842, b110(), b111()
 b96():
   @11:27
   jump b84()
 b97():
   @61:3
-  %787: int = call quest_layout_equivalent(%779, %781) result narrow
-  %788: int = zext8 %787
-  branch %788, b99(), b100()
+  %789: int = call quest_layout_equivalent(%781, %783) result narrow
+  %790: int = zext8 %789
+  branch %790, b99(), b100()
 b98():
   @61:3
-  %823: ptr = symbol qso_1 + 8
-  jump b95(%823)
+  %825: ptr = symbol qso_1 + 8
+  jump b95(%825)
 b99():
   @61:3
-  jump b101(%780)
+  jump b101(%782)
 b100():
   @61:3
-  %790: int = const 16
-  %791: ptr = symbol quest_layout_QTuple_QTuple_QRecord_age_Int_fuel_String_end_end_QClosure
-  %792: ptr = call quest_alloc(%790, %791)
-  %793: val = load8 %780 + 0
-  %794: ptr = symbol quest_type_QTuple_QRecord_age_Int_fuel_String_end_c8284fc072a7aaae
-  %795: val = call quest_convert(%793, %779, %794)
-  store8 %792 + 0, %795
-  %796: val = load8 %780 + 8
-  %797: ptr = slot 0
-  store8 %797 + 0, %779
-  %798: ptr = symbol quest_type_fun_173daca62bdfc50d
-  %799: int = const 1
-  call quest_barrier(%792)
-  %800: ptr = call quest_instantiate_descriptor(%798, %799, %797)
-  %801: ptr = symbol quest_type_fun_bc4ef181fb813b12
-  call quest_barrier(%792)
-  %802: val = call quest_convert(%796, %800, %801)
-  store8 %792 + 8, %802
-  call quest_barrier(%792)
-  jump b101(%792)
-b101(%789: ptr):
+  %792: int = const 16
+  %793: ptr = symbol quest_layout_QTuple_QTuple_QRecord_age_Int_fuel_String_end_end_QClosure
+  %794: ptr = call quest_alloc(%792, %793)
+  %795: val = load8 %782 + 0
+  %796: ptr = symbol quest_type_QTuple_QRecord_age_Int_fuel_String_end_c8284fc072a7aaae
+  %797: val = call quest_convert(%795, %781, %796)
+  store8 %794 + 0, %797
+  %798: val = load8 %782 + 8
+  %799: ptr = slot 0
+  store8 %799 + 0, %781
+  %800: ptr = symbol quest_type_fun_173daca62bdfc50d
+  %801: int = const 1
+  call quest_barrier(%794)
+  %802: ptr = call quest_instantiate_descriptor(%800, %801, %799)
+  %803: ptr = symbol quest_type_fun_bc4ef181fb813b12
+  call quest_barrier(%794)
+  %804: val = call quest_convert(%798, %802, %803)
+  store8 %794 + 8, %804
+  call quest_barrier(%794)
+  jump b101(%794)
+b101(%791: ptr):
   @61:52
-  %803: int = ptrToInt %789
-  %804: int = const 1
-  %805: int = and %803, %804
-  branch %805, b102(), b103()
+  %805: int = ptrToInt %791
+  %806: int = const 1
+  %807: int = and %805, %806
+  branch %807, b102(), b103()
 b102():
   @61:52
-  %807: int = const 1
-  %808: val = call quest_proxy_element(%789, %807)
-  %809: ptr = fromVal %808
-  jump b104(%809)
+  %809: int = const 1
+  %810: val = call quest_proxy_element(%791, %809)
+  %811: ptr = fromVal %810
+  jump b104(%811)
 b103():
   @61:52
-  %810: int = const 8
-  %811: ptr = ptrAdd %789, %810
-  %812: ptr = load8 %811 + 0
-  jump b104(%812)
-b104(%806: ptr):
+  %812: int = const 8
+  %813: ptr = ptrAdd %791, %812
+  %814: ptr = load8 %813 + 0
+  jump b104(%814)
+b104(%808: ptr):
   @61:59
-  %814: int = const 1
-  %815: int = and %803, %814
-  branch %815, b105(), b106()
+  %816: int = const 1
+  %817: int = and %805, %816
+  branch %817, b105(), b106()
 b105():
   @61:59
-  %817: int = const 0
-  %818: val = call quest_proxy_element(%789, %817)
-  %819: ptr = fromVal %818
-  jump b107(%819)
+  %819: int = const 0
+  %820: val = call quest_proxy_element(%791, %819)
+  %821: ptr = fromVal %820
+  jump b107(%821)
 b106():
   @61:59
-  %820: ptr = load8 %789 + 0
-  jump b107(%820)
-b107(%816: ptr):
+  %822: ptr = load8 %791 + 0
+  jump b107(%822)
+b107(%818: ptr):
   @61:52
-  %821: ptr = load8 %806 + 0 invariant
-  %822: ptr = callIndirect %821, %806, %816
+  %823: ptr = load8 %808 + 0 invariant
+  %824: ptr = callIndirect %823, %808, %818
   @61:3
-  jump b95(%822)
-b108(%832: ptr):
+  jump b95(%824)
+b108(%834: ptr):
   @11:44
-  %888: ptr = symbol qm_writer
-  %889: ptr = load8 %888 + 0
-  %890: ptr = load8 %888 + 8
-  %891: int = load8 %890 + 40
-  %892: ptr = ptrAdd %889, %891
-  %893: ptr = load8 %892 + 0
+  %890: ptr = symbol qm_writer
+  %891: ptr = load8 %890 + 0
+  %892: ptr = load8 %890 + 8
+  %893: int = load8 %892 + 40
+  %894: ptr = ptrAdd %891, %893
+  %895: ptr = load8 %894 + 0
   @11:58
-  %894: ptr = symbol qso_74 + 8
-  %895: ptr = call quest_string_concat(%832, %894)
+  %896: ptr = symbol qso_74 + 8
+  %897: ptr = call quest_string_concat(%834, %896)
   @11:27
-  call quest_writer_put_string(%893, %895)
-  %896: ptr = symbol qf_recd0_closure
+  call quest_writer_put_string(%895, %897)
+  %898: ptr = symbol qf_recd0_closure
   @66:40
-  %897: int = const 16
-  %898: ptr = symbol quest_layout_array_pointer
-  %899: ptr = call quest_alloc(%897, %898)
-  %900: int = const 1
-  store8 %899 + 0, %900
-  %901: val = toVal %896
-  store8 %899 + 8, %901
-  %902: int = const 0
+  %899: int = const 16
+  %900: ptr = symbol quest_layout_array_pointer
+  %901: ptr = call quest_alloc(%899, %900)
+  %902: int = const 1
+  store8 %901 + 0, %902
+  %903: val = toVal %898
+  store8 %901 + 8, %903
+  %904: int = const 0
   jump b118()
 b109():
   @11:27
   jump b96()
 b110():
   @62:3
-  %841: int = call quest_layout_equivalent(%833, %835) result narrow
-  %842: int = zext8 %841
-  branch %842, b112(), b113()
+  %843: int = call quest_layout_equivalent(%835, %837) result narrow
+  %844: int = zext8 %843
+  branch %844, b112(), b113()
 b111():
   @62:3
-  %887: ptr = symbol qso_1 + 8
-  jump b108(%887)
+  %889: ptr = symbol qso_1 + 8
+  jump b108(%889)
 b112():
   @62:3
-  jump b114(%834)
+  jump b114(%836)
 b113():
   @62:3
-  %844: int = const 16
-  %845: ptr = symbol quest_layout_QTuple_QTuple_QRecord_age_Int_fuel_String_end_end_QClosure
-  %846: ptr = call quest_alloc(%844, %845)
-  %847: val = load8 %834 + 0
-  %848: ptr = symbol quest_type_QTuple_QRecord_age_Int_fuel_String_end_c8284fc072a7aaae
-  %849: val = call quest_convert(%847, %833, %848)
-  store8 %846 + 0, %849
-  %850: val = load8 %834 + 8
-  %851: ptr = slot 1
-  store8 %851 + 0, %833
-  %852: ptr = symbol quest_type_fun_173daca62bdfc50d
-  %853: int = const 1
-  call quest_barrier(%846)
-  %854: ptr = call quest_instantiate_descriptor(%852, %853, %851)
-  %855: ptr = symbol quest_type_fun_bc4ef181fb813b12
-  call quest_barrier(%846)
-  %856: val = call quest_convert(%850, %854, %855)
-  store8 %846 + 8, %856
-  call quest_barrier(%846)
-  jump b114(%846)
-b114(%843: ptr):
+  %846: int = const 16
+  %847: ptr = symbol quest_layout_QTuple_QTuple_QRecord_age_Int_fuel_String_end_end_QClosure
+  %848: ptr = call quest_alloc(%846, %847)
+  %849: val = load8 %836 + 0
+  %850: ptr = symbol quest_type_QTuple_QRecord_age_Int_fuel_String_end_c8284fc072a7aaae
+  %851: val = call quest_convert(%849, %835, %850)
+  store8 %848 + 0, %851
+  %852: val = load8 %836 + 8
+  %853: ptr = slot 1
+  store8 %853 + 0, %835
+  %854: ptr = symbol quest_type_fun_173daca62bdfc50d
+  %855: int = const 1
+  call quest_barrier(%848)
+  %856: ptr = call quest_instantiate_descriptor(%854, %855, %853)
+  %857: ptr = symbol quest_type_fun_bc4ef181fb813b12
+  call quest_barrier(%848)
+  %858: val = call quest_convert(%852, %856, %857)
+  store8 %848 + 8, %858
+  call quest_barrier(%848)
+  jump b114(%848)
+b114(%845: ptr):
   @62:52
-  %857: int = ptrToInt %843
-  %858: int = const 1
-  %859: int = and %857, %858
-  branch %859, b115(), b116()
+  %859: int = ptrToInt %845
+  %860: int = const 1
+  %861: int = and %859, %860
+  branch %861, b115(), b116()
 b115():
   @62:52
-  %861: int = const 1
-  %862: val = call quest_proxy_element(%843, %861)
-  %863: ptr = fromVal %862
-  jump b117(%863)
+  %863: int = const 1
+  %864: val = call quest_proxy_element(%845, %863)
+  %865: ptr = fromVal %864
+  jump b117(%865)
 b116():
   @62:52
-  %864: int = const 8
-  %865: ptr = ptrAdd %843, %864
-  %866: ptr = load8 %865 + 0
-  jump b117(%866)
-b117(%860: ptr):
+  %866: int = const 8
+  %867: ptr = ptrAdd %845, %866
+  %868: ptr = load8 %867 + 0
+  jump b117(%868)
+b117(%862: ptr):
   @62:65
-  %867: int = const 40
-  %868: ptr = symbol quest_layout_record_QRecord_age_Int_fuel_String_ce1fde6229a5ce30
-  %869: ptr = call quest_alloc(%867, %868)
-  %870: int = const 16
-  %871: ptr = ptrAdd %869, %870
-  %872: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
-  store8 %871 + 0, %872
-  %873: int = const 9
-  %874: int = const 8
-  %875: ptr = ptrAdd %871, %874
-  store8 %875 + 0, %873
-  %876: ptr = symbol qso_83 + 8
-  %878: ptr = ptrAdd %871, %870
-  store8 %878 + 0, %876
-  %879: ptr = symbol offsetdict_record_e041b0e95a6dc00f_record_e041b0e95a6dc00f
-  store8 %869 + 0, %871
-  store8 %869 + 8, %879
+  %869: int = const 40
+  %870: ptr = symbol quest_layout_record_QRecord_age_Int_fuel_String_ce1fde6229a5ce30
+  %871: ptr = call quest_alloc(%869, %870)
+  %872: int = const 16
+  %873: ptr = ptrAdd %871, %872
+  %874: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
+  store8 %873 + 0, %874
+  %875: int = const 9
+  %876: int = const 8
+  %877: ptr = ptrAdd %873, %876
+  store8 %877 + 0, %875
+  %878: ptr = symbol qso_83 + 8
+  %880: ptr = ptrAdd %873, %872
+  store8 %880 + 0, %878
+  %881: ptr = symbol offsetdict_record_e041b0e95a6dc00f_record_e041b0e95a6dc00f
+  store8 %871 + 0, %873
+  store8 %871 + 8, %881
   @62:59
-  %883: ptr = symbol quest_layout_QTuple_QRecord_age_Int_fuel_String_end
-  %884: ptr = call quest_alloc(%874, %883)
-  store8 %884 + 0, %869
+  %885: ptr = symbol quest_layout_QTuple_QRecord_age_Int_fuel_String_end
+  %886: ptr = call quest_alloc(%876, %885)
+  store8 %886 + 0, %871
   @62:52
-  %885: ptr = load8 %860 + 0 invariant
-  %886: ptr = callIndirect %885, %860, %884
+  %887: ptr = load8 %862 + 0 invariant
+  %888: ptr = callIndirect %887, %862, %886
   @62:3
-  jump b108(%886)
+  jump b108(%888)
 b118():
   @66:40
-  %906: int = load8 %899 + 0 invariant
-  %907: int = ult %902, %906
-  branch %907, b119(), b120()
+  %908: int = load8 %901 + 0 invariant
+  %909: int = ult %904, %908
+  branch %909, b119(), b120()
 b119():
   @66:40
-  %909: int = const 8
-  %910: int = mul %902, %909
-  %912: ptr = ptrAdd %899, %909
-  %913: ptr = ptrAdd %912, %910
-  %914: val = load8 %913 + 0
-  %915: ptr = fromVal %914
+  %911: int = const 8
+  %912: int = mul %904, %911
+  %914: ptr = ptrAdd %901, %911
+  %915: ptr = ptrAdd %914, %912
+  %916: val = load8 %915 + 0
+  %917: ptr = fromVal %916
   @67:11
-  %918: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
-  %919: ptr = load8 %915 + 0 invariant
-  %920: ptr = callIndirect %919, %915, %918, %39
+  %920: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
+  %921: ptr = load8 %917 + 0 invariant
+  %922: ptr = callIndirect %921, %917, %920, %39
   @67:3
-  %921: ptr = load8 %920 + 0
-  %922: ptr = load8 %920 + 8
-  %923: ptr = symbol quest_type_QT_record_1e5e75c0148fe891
-  %924: int = call quest_is_subtype(%921, %923) result narrow
-  %925: int = zext8 %924
-  branch %925, b123(), b124()
+  %923: ptr = load8 %922 + 0
+  %924: ptr = load8 %922 + 8
+  %925: ptr = symbol quest_type_QT_record_1e5e75c0148fe891
+  %926: int = call quest_is_subtype(%923, %925) result narrow
+  %927: int = zext8 %926
+  branch %927, b123(), b124()
 b120():
   @66:40
-  %908: ptr = symbol qs_84
-  call quest_raise_array_error_at(%908)
+  %910: ptr = symbol qs_84
+  call quest_raise_array_error_at(%910)
   unreachable
-b121(%916: ptr):
+b121(%918: ptr):
   @11:44
-  %970: ptr = symbol qm_writer
-  %971: ptr = load8 %970 + 0
-  %972: ptr = load8 %970 + 8
-  %973: int = load8 %972 + 40
-  %974: ptr = ptrAdd %971, %973
-  %975: ptr = load8 %974 + 0
+  %972: ptr = symbol qm_writer
+  %973: ptr = load8 %972 + 0
+  %974: ptr = load8 %972 + 8
+  %975: int = load8 %974 + 40
+  %976: ptr = ptrAdd %973, %975
+  %977: ptr = load8 %976 + 0
   @11:58
-  %976: ptr = symbol qso_74 + 8
-  %977: ptr = call quest_string_concat(%916, %976)
+  %978: ptr = symbol qso_74 + 8
+  %979: ptr = call quest_string_concat(%918, %978)
   @11:27
-  call quest_writer_put_string(%975, %977)
-  %979: real = realConst 4621537642612260864
-  %980: int = realBits %979
-  %981: val = toVal %980
+  call quest_writer_put_string(%977, %979)
+  %981: real = realConst 4621537642612260864
+  %982: int = realBits %981
+  %983: val = toVal %982
   @68:11
-  %982: ptr = symbol quest_type_Real
-  %984: ptr = callIndirect %919, %915, %982, %981
+  %984: ptr = symbol quest_type_Real
+  %986: ptr = callIndirect %921, %917, %984, %983
   @68:3
-  %985: ptr = load8 %984 + 0
-  %986: ptr = load8 %984 + 8
-  %987: ptr = symbol quest_type_QT_record_ee3e659f242923d4
-  %988: int = call quest_is_subtype(%985, %987) result narrow
-  %989: int = zext8 %988
-  branch %989, b135(), b136()
+  %987: ptr = load8 %986 + 0
+  %988: ptr = load8 %986 + 8
+  %989: ptr = symbol quest_type_QT_record_ee3e659f242923d4
+  %990: int = call quest_is_subtype(%987, %989) result narrow
+  %991: int = zext8 %990
+  branch %991, b135(), b136()
 b122():
   @11:27
   jump b109()
 b123():
   @67:3
-  %928: ptr = slot 11
-  store8 %928 + 0, %1404
-  %929: val = load8 %922 + 0
-  %930: ptr = symbol quest_type_QT_record_1e5e75c0148fe891
-  %931: val = call quest_convert(%929, %921, %930)
-  store8 %928 + 0, %931
+  %930: ptr = slot 11
+  store8 %930 + 0, %1406
+  %931: val = load8 %924 + 0
+  %932: ptr = symbol quest_type_QT_record_1e5e75c0148fe891
+  %933: val = call quest_convert(%931, %923, %932)
+  store8 %930 + 0, %933
   @67:66
   jump b125()
 b124():
   @67:3
-  %969: ptr = symbol qso_1 + 8
-  jump b121(%969)
+  %971: ptr = symbol qso_1 + 8
+  jump b121(%971)
 b125():
   @67:66
-  %939: ptr = load8 %928 + 0
+  %941: ptr = load8 %930 + 0
   jump b126()
 b126():
   @67:66
-  %940: ptr = load8 %939 + 0
-  %941: ptr = load8 %939 + 8
-  %942: int = load8 %941 + 0 invariant
-  %943: ptr = ptrAdd %940, %942
-  %944: ptr = load8 %941 + 8
-  %945: ptr = null
-  %946: int = pne %944, %945
-  branch %946, b127(), b128()
+  %942: ptr = load8 %941 + 0
+  %943: ptr = load8 %941 + 8
+  %944: int = load8 %943 + 0 invariant
+  %945: ptr = ptrAdd %942, %944
+  %946: ptr = load8 %943 + 8
+  %947: ptr = null
+  %948: int = pne %946, %947
+  branch %948, b127(), b128()
 b127():
   @67:66
-  %949: ptr = load8 %944 + 0
-  %950: ptr = null
-  %951: int = pne %949, %950
-  branch %951, b130(), b131()
+  %951: ptr = load8 %946 + 0
+  %952: ptr = null
+  %953: int = pne %951, %952
+  branch %953, b130(), b131()
 b128():
   @67:66
-  %963: ptr = load8 %943 + 0
-  %964: ptr = load8 %963 + 0
-  %965: ptr = load8 %963 + 8
-  jump b129(%964, %965)
-b129(%947: ptr, %948: ptr):
+  %965: ptr = load8 %945 + 0
+  %966: ptr = load8 %965 + 0
+  %967: ptr = load8 %965 + 8
+  jump b129(%966, %967)
+b129(%949: ptr, %950: ptr):
   @67:66
-  %966: int = load8 %948 + 8 invariant
-  %967: ptr = ptrAdd %947, %966
-  %968: ptr = load8 %967 + 0
+  %968: int = load8 %950 + 8 invariant
+  %969: ptr = ptrAdd %949, %968
+  %970: ptr = load8 %969 + 0
   @67:3
-  jump b121(%968)
+  jump b121(%970)
 b130():
   @67:66
-  %954: val = load8 %943 + 0
-  %955: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
-  %956: val = call quest_convert(%954, %949, %955)
-  %957: ptr = fromVal %956
-  %958: ptr = load8 %957 + 0
-  %959: ptr = load8 %957 + 8
-  jump b132(%958, %959)
+  %956: val = load8 %945 + 0
+  %957: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
+  %958: val = call quest_convert(%956, %951, %957)
+  %959: ptr = fromVal %958
+  %960: ptr = load8 %959 + 0
+  %961: ptr = load8 %959 + 8
+  jump b132(%960, %961)
 b131():
   @67:66
-  %960: ptr = load8 %943 + 0
-  %961: ptr = load8 %960 + 0
-  %962: ptr = load8 %960 + 8
-  jump b132(%961, %962)
-b132(%952: ptr, %953: ptr):
+  %962: ptr = load8 %945 + 0
+  %963: ptr = load8 %962 + 0
+  %964: ptr = load8 %962 + 8
+  jump b132(%963, %964)
+b132(%954: ptr, %955: ptr):
   @67:66
-  jump b129(%952, %953)
-b133(%978: ptr):
+  jump b129(%954, %955)
+b133(%980: ptr):
   @11:44
-  %1011: ptr = symbol qm_writer
-  %1012: ptr = load8 %1011 + 0
-  %1013: ptr = load8 %1011 + 8
-  %1014: int = load8 %1013 + 40
-  %1015: ptr = ptrAdd %1012, %1014
-  %1016: ptr = load8 %1015 + 0
+  %1013: ptr = symbol qm_writer
+  %1014: ptr = load8 %1013 + 0
+  %1015: ptr = load8 %1013 + 8
+  %1016: int = load8 %1015 + 40
+  %1017: ptr = ptrAdd %1014, %1016
+  %1018: ptr = load8 %1017 + 0
   @11:58
-  %1017: ptr = symbol qso_74 + 8
-  %1018: ptr = call quest_string_concat(%978, %1017)
+  %1019: ptr = symbol qso_74 + 8
+  %1020: ptr = call quest_string_concat(%980, %1019)
   @11:27
-  call quest_writer_put_string(%1016, %1018)
-  %1019: ptr = symbol qf_vv0_closure
+  call quest_writer_put_string(%1018, %1020)
+  %1021: ptr = symbol qf_vv0_closure
   @71:38
-  %1020: int = const 16
-  %1021: ptr = symbol quest_layout_array_pointer
-  %1022: ptr = call quest_alloc(%1020, %1021)
-  %1023: int = const 1
-  store8 %1022 + 0, %1023
-  %1024: val = toVal %1019
-  store8 %1022 + 8, %1024
-  %1025: int = const 0
+  %1022: int = const 16
+  %1023: ptr = symbol quest_layout_array_pointer
+  %1024: ptr = call quest_alloc(%1022, %1023)
+  %1025: int = const 1
+  store8 %1024 + 0, %1025
+  %1026: val = toVal %1021
+  store8 %1024 + 8, %1026
+  %1027: int = const 0
   jump b139()
 b134():
   @11:27
   jump b122()
 b135():
   @68:3
-  %992: ptr = slot 12
-  store8 %992 + 0, %1404
-  %993: val = load8 %986 + 0
-  %994: ptr = symbol quest_type_QT_record_ee3e659f242923d4
-  %995: val = call quest_convert(%993, %985, %994)
-  store8 %992 + 0, %995
+  %994: ptr = slot 12
+  store8 %994 + 0, %1406
+  %995: val = load8 %988 + 0
+  %996: ptr = symbol quest_type_QT_record_ee3e659f242923d4
+  %997: val = call quest_convert(%995, %987, %996)
+  store8 %994 + 0, %997
   @68:87
   jump b137()
 b136():
   @68:3
-  %1010: ptr = symbol qso_1 + 8
-  jump b133(%1010)
+  %1012: ptr = symbol qso_1 + 8
+  jump b133(%1012)
 b137():
   @68:87
-  %1003: ptr = load8 %992 + 0
+  %1005: ptr = load8 %994 + 0
   jump b138()
 b138():
   @68:87
-  %1004: ptr = load8 %1003 + 0
-  %1005: ptr = load8 %1003 + 8
-  %1006: int = load8 %1005 + 8 invariant
-  %1007: ptr = ptrAdd %1004, %1006
-  %1008: real = load8 %1007 + 0
+  %1006: ptr = load8 %1005 + 0
+  %1007: ptr = load8 %1005 + 8
+  %1008: int = load8 %1007 + 8 invariant
+  %1009: ptr = ptrAdd %1006, %1008
+  %1010: real = load8 %1009 + 0
   @68:77
-  %1009: ptr = call qv_conv_real(%1008)
+  %1011: ptr = call qv_conv_real(%1010)
   @68:3
-  jump b133(%1009)
+  jump b133(%1011)
 b139():
   @71:38
-  %1029: int = load8 %1022 + 0 invariant
-  %1030: int = ult %1025, %1029
-  branch %1030, b140(), b141()
+  %1031: int = load8 %1024 + 0 invariant
+  %1032: int = ult %1027, %1031
+  branch %1032, b140(), b141()
 b140():
   @71:38
-  %1032: int = const 8
-  %1033: int = mul %1025, %1032
-  %1035: ptr = ptrAdd %1022, %1032
-  %1036: ptr = ptrAdd %1035, %1033
-  %1037: val = load8 %1036 + 0
-  %1038: ptr = fromVal %1037
+  %1034: int = const 8
+  %1035: int = mul %1027, %1034
+  %1037: ptr = ptrAdd %1024, %1034
+  %1038: ptr = ptrAdd %1037, %1035
+  %1039: val = load8 %1038 + 0
+  %1040: ptr = fromVal %1039
   @72:11
-  %1041: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
-  %1042: ptr = load8 %1038 + 0 invariant
-  %1043: ptr = callIndirect %1042, %1038, %1041, %39
+  %1043: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
+  %1044: ptr = load8 %1040 + 0 invariant
+  %1045: ptr = callIndirect %1044, %1040, %1043, %39
   @72:3
-  %1044: ptr = load8 %1043 + 0
-  %1045: ptr = load8 %1043 + 8
-  %1046: ptr = symbol quest_type_QVariant_none_Ok_some_QRecord_age_Int_fuel_String_end_19fe22785f444295
-  %1047: int = call quest_is_subtype(%1044, %1046) result narrow
-  %1048: int = zext8 %1047
-  branch %1048, b144(), b145()
+  %1046: ptr = load8 %1045 + 0
+  %1047: ptr = load8 %1045 + 8
+  %1048: ptr = symbol quest_type_QVariant_none_Ok_some_QRecord_age_Int_fuel_String_end_19fe22785f444295
+  %1049: int = call quest_is_subtype(%1046, %1048) result narrow
+  %1050: int = zext8 %1049
+  branch %1050, b144(), b145()
 b141():
   @71:38
-  %1031: ptr = symbol qs_85
-  call quest_raise_array_error_at(%1031)
+  %1033: ptr = symbol qs_85
+  call quest_raise_array_error_at(%1033)
   unreachable
-b142(%1039: ptr):
+b142(%1041: ptr):
   @11:44
-  %1074: ptr = symbol qm_writer
-  %1075: ptr = load8 %1074 + 0
-  %1076: ptr = load8 %1074 + 8
-  %1077: int = load8 %1076 + 40
-  %1078: ptr = ptrAdd %1075, %1077
-  %1079: ptr = load8 %1078 + 0
+  %1076: ptr = symbol qm_writer
+  %1077: ptr = load8 %1076 + 0
+  %1078: ptr = load8 %1076 + 8
+  %1079: int = load8 %1078 + 40
+  %1080: ptr = ptrAdd %1077, %1079
+  %1081: ptr = load8 %1080 + 0
   @11:58
-  %1080: ptr = symbol qso_74 + 8
-  %1081: ptr = call quest_string_concat(%1039, %1080)
+  %1082: ptr = symbol qso_74 + 8
+  %1083: ptr = call quest_string_concat(%1041, %1082)
   @11:27
-  call quest_writer_put_string(%1079, %1081)
-  %1082: ptr = symbol qf_some0_closure
+  call quest_writer_put_string(%1081, %1083)
+  %1084: ptr = symbol qf_some0_closure
   @79:40
-  %1083: int = const 16
-  %1084: ptr = symbol quest_layout_array_pointer
-  %1085: ptr = call quest_alloc(%1083, %1084)
-  %1086: int = const 1
-  store8 %1085 + 0, %1086
-  %1087: val = toVal %1082
-  store8 %1085 + 8, %1087
-  %1088: int = const 0
+  %1085: int = const 16
+  %1086: ptr = symbol quest_layout_array_pointer
+  %1087: ptr = call quest_alloc(%1085, %1086)
+  %1088: int = const 1
+  store8 %1087 + 0, %1088
+  %1089: val = toVal %1084
+  store8 %1087 + 8, %1089
+  %1090: int = const 0
   jump b151()
 b143():
   @11:27
   jump b134()
 b144():
   @72:3
-  %1051: ptr = slot 13
-  store8 %1051 + 0, %1404
-  %1052: val = load8 %1045 + 0
-  %1053: ptr = symbol quest_type_QVariant_none_Ok_some_QRecord_age_Int_fuel_String_end_19fe22785f444295
-  %1054: val = call quest_convert(%1052, %1044, %1053)
-  store8 %1051 + 0, %1054
+  %1053: ptr = slot 13
+  store8 %1053 + 0, %1406
+  %1054: val = load8 %1047 + 0
+  %1055: ptr = symbol quest_type_QVariant_none_Ok_some_QRecord_age_Int_fuel_String_end_19fe22785f444295
+  %1056: val = call quest_convert(%1054, %1046, %1055)
+  store8 %1053 + 0, %1056
   @73:10
   jump b147()
 b145():
   @72:3
-  %1073: ptr = symbol qso_1 + 8
-  jump b142(%1073)
-b146(%1055: ptr):
+  %1075: ptr = symbol qso_1 + 8
+  jump b142(%1075)
+b146(%1057: ptr):
   @72:3
-  jump b142(%1055)
+  jump b142(%1057)
 b147():
   @73:10
-  %1063: ptr = load8 %1051 + 0
+  %1065: ptr = load8 %1053 + 0
   jump b148()
 b148():
   @73:10
-  %1064: int = load8 %1063 + 0
-  %1065: val = load8 %1063 + 8
+  %1066: int = load8 %1065 + 0
+  %1067: val = load8 %1065 + 8
   @73:5
-  switch %1064 [1: b149()] default b150()
+  switch %1066 [1: b149()] default b150()
 b149():
   @73:5
-  %1067: ptr = fromVal %1065
-  %1068: ptr = load8 %1067 + 0
-  %1069: ptr = load8 %1067 + 8
+  %1069: ptr = fromVal %1067
+  %1070: ptr = load8 %1069 + 0
+  %1071: ptr = load8 %1069 + 8
   @73:36
-  %1070: int = load8 %1069 + 8 invariant
-  %1071: ptr = ptrAdd %1068, %1070
-  %1072: ptr = load8 %1071 + 0
+  %1072: int = load8 %1071 + 8 invariant
+  %1073: ptr = ptrAdd %1070, %1072
+  %1074: ptr = load8 %1073 + 0
   @73:5
-  jump b146(%1072)
+  jump b146(%1074)
 b150():
   @73:5
-  %1066: ptr = symbol qso_51 + 8
-  jump b146(%1066)
+  %1068: ptr = symbol qso_51 + 8
+  jump b146(%1068)
 b151():
   @79:40
-  %1092: int = load8 %1085 + 0 invariant
-  %1093: int = ult %1088, %1092
-  branch %1093, b152(), b153()
+  %1094: int = load8 %1087 + 0 invariant
+  %1095: int = ult %1090, %1094
+  branch %1095, b152(), b153()
 b152():
   @79:40
-  %1095: int = const 8
-  %1096: int = mul %1088, %1095
-  %1098: ptr = ptrAdd %1085, %1095
-  %1099: ptr = ptrAdd %1098, %1096
-  %1100: val = load8 %1099 + 0
-  %1101: ptr = fromVal %1100
+  %1097: int = const 8
+  %1098: int = mul %1090, %1097
+  %1100: ptr = ptrAdd %1087, %1097
+  %1101: ptr = ptrAdd %1100, %1098
+  %1102: val = load8 %1101 + 0
+  %1103: ptr = fromVal %1102
   @80:11
-  %1104: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
-  %1105: ptr = load8 %1101 + 0 invariant
-  %1106: ptr = callIndirect %1105, %1101, %1104, %39
+  %1106: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
+  %1107: ptr = load8 %1103 + 0 invariant
+  %1108: ptr = callIndirect %1107, %1103, %1106, %39
   @80:3
-  %1107: ptr = load8 %1106 + 0
-  %1108: ptr = load8 %1106 + 8
-  %1109: ptr = symbol quest_type_QOption_none_some_QTuple_QRecord_age_Int_fuel_String_end_end_1323bb0ef944e396
-  %1110: int = call quest_is_subtype(%1107, %1109) result narrow
-  %1111: int = zext8 %1110
-  branch %1111, b156(), b157()
+  %1109: ptr = load8 %1108 + 0
+  %1110: ptr = load8 %1108 + 8
+  %1111: ptr = symbol quest_type_QOption_none_some_QTuple_QRecord_age_Int_fuel_String_end_end_1323bb0ef944e396
+  %1112: int = call quest_is_subtype(%1109, %1111) result narrow
+  %1113: int = zext8 %1112
+  branch %1113, b156(), b157()
 b153():
   @79:40
-  %1094: ptr = symbol qs_86
-  call quest_raise_array_error_at(%1094)
+  %1096: ptr = symbol qs_86
+  call quest_raise_array_error_at(%1096)
   unreachable
-b154(%1102: ptr):
+b154(%1104: ptr):
   @11:44
-  %1155: ptr = symbol qm_writer
-  %1156: ptr = load8 %1155 + 0
-  %1157: ptr = load8 %1155 + 8
-  %1158: int = load8 %1157 + 40
-  %1159: ptr = ptrAdd %1156, %1158
-  %1160: ptr = load8 %1159 + 0
+  %1157: ptr = symbol qm_writer
+  %1158: ptr = load8 %1157 + 0
+  %1159: ptr = load8 %1157 + 8
+  %1160: int = load8 %1159 + 40
+  %1161: ptr = ptrAdd %1158, %1160
+  %1162: ptr = load8 %1161 + 0
   @11:58
-  %1161: ptr = symbol qso_74 + 8
-  %1162: ptr = call quest_string_concat(%1102, %1161)
+  %1163: ptr = symbol qso_74 + 8
+  %1164: ptr = call quest_string_concat(%1104, %1163)
   @11:27
-  call quest_writer_put_string(%1160, %1162)
-  %1163: ptr = symbol qf_wrap0_closure
+  call quest_writer_put_string(%1162, %1164)
+  %1165: ptr = symbol qf_wrap0_closure
   @86:38
-  %1164: int = const 16
-  %1165: ptr = symbol quest_layout_array_pointer
-  %1166: ptr = call quest_alloc(%1164, %1165)
-  %1167: int = const 1
-  store8 %1166 + 0, %1167
-  %1168: val = toVal %1163
-  store8 %1166 + 8, %1168
-  %1169: int = const 0
+  %1166: int = const 16
+  %1167: ptr = symbol quest_layout_array_pointer
+  %1168: ptr = call quest_alloc(%1166, %1167)
+  %1169: int = const 1
+  store8 %1168 + 0, %1169
+  %1170: val = toVal %1165
+  store8 %1168 + 8, %1170
+  %1171: int = const 0
   jump b173()
 b155():
   @11:27
   jump b143()
 b156():
   @80:3
-  %1114: ptr = slot 14
-  store8 %1114 + 0, %1404
-  %1115: val = load8 %1108 + 0
-  %1116: ptr = symbol quest_type_QOption_none_some_QTuple_QRecord_age_Int_fuel_String_end_end_1323bb0ef944e396
-  %1117: val = call quest_convert(%1115, %1107, %1116)
-  store8 %1114 + 0, %1117
+  %1116: ptr = slot 14
+  store8 %1116 + 0, %1406
+  %1117: val = load8 %1110 + 0
+  %1118: ptr = symbol quest_type_QOption_none_some_QTuple_QRecord_age_Int_fuel_String_end_end_1323bb0ef944e396
+  %1119: val = call quest_convert(%1117, %1109, %1118)
+  store8 %1116 + 0, %1119
   @81:10
   jump b159()
 b157():
   @80:3
-  %1154: ptr = symbol qso_1 + 8
-  jump b154(%1154)
-b158(%1118: ptr):
+  %1156: ptr = symbol qso_1 + 8
+  jump b154(%1156)
+b158(%1120: ptr):
   @80:3
-  jump b154(%1118)
+  jump b154(%1120)
 b159():
   @81:10
-  %1126: ptr = load8 %1114 + 0
+  %1128: ptr = load8 %1116 + 0
   jump b160()
 b160():
   @81:5
-  %1127: int = ptrToInt %1126
-  %1128: int = const 1
-  %1129: int = and %1127, %1128
-  branch %1129, b163(), b164()
+  %1129: int = ptrToInt %1128
+  %1130: int = const 1
+  %1131: int = and %1129, %1130
+  branch %1131, b163(), b164()
 b161():
   @81:5
-  %1134: int = const 1
-  %1135: int = and %1127, %1134
-  branch %1135, b167(), b168()
+  %1136: int = const 1
+  %1137: int = and %1129, %1136
+  branch %1137, b167(), b168()
 b162():
   @81:5
-  %1153: ptr = symbol qso_51 + 8
-  jump b158(%1153)
+  %1155: ptr = symbol qso_51 + 8
+  jump b158(%1155)
 b163():
   @81:5
-  %1131: int = call quest_proxy_tag(%1126)
-  jump b165(%1131)
+  %1133: int = call quest_proxy_tag(%1128)
+  jump b165(%1133)
 b164():
   @81:5
-  %1132: int = load8 %1126 + 0 invariant
-  jump b165(%1132)
-b165(%1130: int):
+  %1134: int = load8 %1128 + 0 invariant
+  jump b165(%1134)
+b165(%1132: int):
   @81:5
-  switch %1130 [1: b161(), 0: b162()] default b166()
+  switch %1132 [1: b161(), 0: b162()] default b166()
 b166():
   @81:5
   call quest_raise_variant_error()
   unreachable
 b167():
   @81:5
-  %1137: ptr = call quest_proxy_option_payload(%1126)
-  jump b169(%1137)
+  %1139: ptr = call quest_proxy_option_payload(%1128)
+  jump b169(%1139)
 b168():
   @81:5
-  %1138: int = const 8
-  %1139: ptr = ptrAdd %1126, %1138
-  jump b169(%1139)
-b169(%1136: ptr):
+  %1140: int = const 8
+  %1141: ptr = ptrAdd %1128, %1140
+  jump b169(%1141)
+b169(%1138: ptr):
   @81:36
-  %1140: int = ptrToInt %1136
-  %1141: int = const 1
-  %1142: int = and %1140, %1141
-  branch %1142, b170(), b171()
+  %1142: int = ptrToInt %1138
+  %1143: int = const 1
+  %1144: int = and %1142, %1143
+  branch %1144, b170(), b171()
 b170():
   @81:36
-  %1144: int = const 0
-  %1145: val = call quest_proxy_element(%1136, %1144)
-  %1146: ptr = fromVal %1145
-  jump b172(%1146)
+  %1146: int = const 0
+  %1147: val = call quest_proxy_element(%1138, %1146)
+  %1148: ptr = fromVal %1147
+  jump b172(%1148)
 b171():
   @81:36
-  %1147: ptr = load8 %1136 + 0
-  jump b172(%1147)
-b172(%1143: ptr):
+  %1149: ptr = load8 %1138 + 0
+  jump b172(%1149)
+b172(%1145: ptr):
   @81:36
-  %1148: ptr = load8 %1143 + 0
-  %1149: ptr = load8 %1143 + 8
-  %1150: int = load8 %1149 + 8 invariant
-  %1151: ptr = ptrAdd %1148, %1150
-  %1152: ptr = load8 %1151 + 0
+  %1150: ptr = load8 %1145 + 0
+  %1151: ptr = load8 %1145 + 8
+  %1152: int = load8 %1151 + 8 invariant
+  %1153: ptr = ptrAdd %1150, %1152
+  %1154: ptr = load8 %1153 + 0
   @81:5
-  jump b158(%1152)
+  jump b158(%1154)
 b173():
   @86:38
-  %1173: int = load8 %1166 + 0 invariant
-  %1174: int = ult %1169, %1173
-  branch %1174, b174(), b175()
+  %1175: int = load8 %1168 + 0 invariant
+  %1176: int = ult %1171, %1175
+  branch %1176, b174(), b175()
 b174():
   @86:38
-  %1176: int = const 8
-  %1177: int = mul %1169, %1176
-  %1179: ptr = ptrAdd %1166, %1176
-  %1180: ptr = ptrAdd %1179, %1177
-  %1181: val = load8 %1180 + 0
-  %1182: ptr = fromVal %1181
+  %1178: int = const 8
+  %1179: int = mul %1171, %1178
+  %1181: ptr = ptrAdd %1168, %1178
+  %1182: ptr = ptrAdd %1181, %1179
+  %1183: val = load8 %1182 + 0
+  %1184: ptr = fromVal %1183
   @87:11
-  %1185: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
-  %1186: ptr = load8 %1182 + 0 invariant
-  %1187: ptr = callIndirect %1186, %1182, %1185, %39
+  %1187: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
+  %1188: ptr = load8 %1184 + 0 invariant
+  %1189: ptr = callIndirect %1188, %1184, %1187, %39
   @87:3
-  %1188: ptr = load8 %1187 + 0
-  %1189: ptr = load8 %1187 + 8
-  %1190: ptr = symbol quest_type_QTuple_QTuple_QRecord_age_Int_fuel_String_end_Bool_end_Int_8ed806a9c1145f66
-  %1191: int = call quest_is_subtype(%1188, %1190) result narrow
-  %1192: int = zext8 %1191
-  branch %1192, b178(), b179()
+  %1190: ptr = load8 %1189 + 0
+  %1191: ptr = load8 %1189 + 8
+  %1192: ptr = symbol quest_type_QTuple_QTuple_QRecord_age_Int_fuel_String_end_Bool_end_Int_8ed806a9c1145f66
+  %1193: int = call quest_is_subtype(%1190, %1192) result narrow
+  %1194: int = zext8 %1193
+  branch %1194, b178(), b179()
 b175():
   @86:38
-  %1175: ptr = symbol qs_87
-  call quest_raise_array_error_at(%1175)
+  %1177: ptr = symbol qs_87
+  call quest_raise_array_error_at(%1177)
   unreachable
-b176(%1183: ptr):
+b176(%1185: ptr):
   @11:44
-  %1229: ptr = symbol qm_writer
-  %1230: ptr = load8 %1229 + 0
-  %1231: ptr = load8 %1229 + 8
-  %1232: int = load8 %1231 + 40
-  %1233: ptr = ptrAdd %1230, %1232
-  %1234: ptr = load8 %1233 + 0
+  %1231: ptr = symbol qm_writer
+  %1232: ptr = load8 %1231 + 0
+  %1233: ptr = load8 %1231 + 8
+  %1234: int = load8 %1233 + 40
+  %1235: ptr = ptrAdd %1232, %1234
+  %1236: ptr = load8 %1235 + 0
   @11:58
-  %1235: ptr = symbol qso_74 + 8
-  %1236: ptr = call quest_string_concat(%1183, %1235)
+  %1237: ptr = symbol qso_74 + 8
+  %1238: ptr = call quest_string_concat(%1185, %1237)
   @11:27
-  call quest_writer_put_string(%1234, %1236)
+  call quest_writer_put_string(%1236, %1238)
   @90:75
-  %1237: int = const 8
-  %1238: ptr = symbol quest_layout_QTuple_Int
-  %1239: ptr = call quest_alloc(%1237, %1238)
-  %1240: int = const 11
-  store8 %1239 + 0, %1240
-  %1241: val = toVal %1239
+  %1239: int = const 8
+  %1240: ptr = symbol quest_layout_QTuple_Int
+  %1241: ptr = call quest_alloc(%1239, %1240)
+  %1242: int = const 11
+  store8 %1241 + 0, %1242
+  %1243: val = toVal %1241
   @90:43
-  %1242: ptr = symbol quest_type_QTuple_Int_90d1073091dd700c
-  %1243: ptr = call qv_dynamic_new(%1242, %1241)
+  %1244: ptr = symbol quest_type_QTuple_Int_90d1073091dd700c
+  %1245: ptr = call qv_dynamic_new(%1244, %1243)
   @90:12
-  %1245: val = call qv_dynamic_be(%1242, %1243)
-  %1246: ptr = fromVal %1245
-  %1247: int = load8 %1246 + 0
+  %1247: val = call qv_dynamic_be(%1244, %1245)
+  %1248: ptr = fromVal %1247
+  %1249: int = load8 %1248 + 0
   @90:3
-  %1248: ptr = call qv_conv_int(%1247)
+  %1250: ptr = call qv_conv_int(%1249)
   @11:44
-  %1250: ptr = load8 %1229 + 0
-  %1251: ptr = load8 %1229 + 8
-  %1252: int = load8 %1251 + 40
-  %1253: ptr = ptrAdd %1250, %1252
-  %1254: ptr = load8 %1253 + 0
+  %1252: ptr = load8 %1231 + 0
+  %1253: ptr = load8 %1231 + 8
+  %1254: int = load8 %1253 + 40
+  %1255: ptr = ptrAdd %1252, %1254
+  %1256: ptr = load8 %1255 + 0
   @11:58
-  %1256: ptr = call quest_string_concat(%1248, %1235)
+  %1258: ptr = call quest_string_concat(%1250, %1237)
   @11:27
-  call quest_writer_put_string(%1254, %1256)
-  %1257: ptr = symbol qf_bounded0_closure
+  call quest_writer_put_string(%1256, %1258)
+  %1259: ptr = symbol qf_bounded0_closure
   @94:47
-  %1258: int = const 16
-  %1259: ptr = symbol quest_layout_array_pointer
-  %1260: ptr = call quest_alloc(%1258, %1259)
-  %1261: int = const 1
-  store8 %1260 + 0, %1261
-  %1262: val = toVal %1257
-  store8 %1260 + 8, %1262
-  %1263: int = const 0
+  %1260: int = const 16
+  %1261: ptr = symbol quest_layout_array_pointer
+  %1262: ptr = call quest_alloc(%1260, %1261)
+  %1263: int = const 1
+  store8 %1262 + 0, %1263
+  %1264: val = toVal %1259
+  store8 %1262 + 8, %1264
+  %1265: int = const 0
   jump b188()
 b177():
   @11:27
   jump b155()
 b178():
   @87:3
-  %1195: ptr = slot 15
-  store8 %1195 + 0, %1404
-  %1196: val = load8 %1189 + 0
-  %1197: ptr = symbol quest_type_QTuple_QTuple_QRecord_age_Int_fuel_String_end_Bool_end_Int_8ed806a9c1145f66
-  %1198: val = call quest_convert(%1196, %1188, %1197)
-  store8 %1195 + 0, %1198
+  %1197: ptr = slot 15
+  store8 %1197 + 0, %1406
+  %1198: val = load8 %1191 + 0
+  %1199: ptr = symbol quest_type_QTuple_QTuple_QRecord_age_Int_fuel_String_end_Bool_end_Int_8ed806a9c1145f66
+  %1200: val = call quest_convert(%1198, %1190, %1199)
+  store8 %1197 + 0, %1200
   @88:5
   jump b180()
 b179():
   @87:3
-  %1228: ptr = symbol qso_1 + 8
-  jump b176(%1228)
+  %1230: ptr = symbol qso_1 + 8
+  jump b176(%1230)
 b180():
   @88:5
-  %1206: ptr = load8 %1195 + 0
+  %1208: ptr = load8 %1197 + 0
   jump b181()
 b181():
   @88:5
-  %1207: int = ptrToInt %1206
-  %1208: int = const 1
-  %1209: int = and %1207, %1208
-  branch %1209, b182(), b183()
+  %1209: int = ptrToInt %1208
+  %1210: int = const 1
+  %1211: int = and %1209, %1210
+  branch %1211, b182(), b183()
 b182():
   @88:5
-  %1211: int = const 0
-  %1212: val = call quest_proxy_element(%1206, %1211)
-  %1213: ptr = fromVal %1212
-  jump b184(%1213)
+  %1213: int = const 0
+  %1214: val = call quest_proxy_element(%1208, %1213)
+  %1215: ptr = fromVal %1214
+  jump b184(%1215)
 b183():
   @88:5
-  %1214: ptr = load8 %1206 + 0
-  jump b184(%1214)
-b184(%1210: ptr):
+  %1216: ptr = load8 %1208 + 0
+  jump b184(%1216)
+b184(%1212: ptr):
   @88:5
-  %1215: int = ptrToInt %1210
-  %1216: int = const 1
-  %1217: int = and %1215, %1216
-  branch %1217, b185(), b186()
+  %1217: int = ptrToInt %1212
+  %1218: int = const 1
+  %1219: int = and %1217, %1218
+  branch %1219, b185(), b186()
 b185():
   @88:5
-  %1219: int = const 0
-  %1220: val = call quest_proxy_element(%1210, %1219)
-  %1221: ptr = fromVal %1220
-  jump b187(%1221)
+  %1221: int = const 0
+  %1222: val = call quest_proxy_element(%1212, %1221)
+  %1223: ptr = fromVal %1222
+  jump b187(%1223)
 b186():
   @88:5
-  %1222: ptr = load8 %1210 + 0
-  jump b187(%1222)
-b187(%1218: ptr):
+  %1224: ptr = load8 %1212 + 0
+  jump b187(%1224)
+b187(%1220: ptr):
   @88:5
-  %1223: ptr = load8 %1218 + 0
-  %1224: ptr = load8 %1218 + 8
-  %1225: int = load8 %1224 + 8 invariant
-  %1226: ptr = ptrAdd %1223, %1225
-  %1227: ptr = load8 %1226 + 0
+  %1225: ptr = load8 %1220 + 0
+  %1226: ptr = load8 %1220 + 8
+  %1227: int = load8 %1226 + 8 invariant
+  %1228: ptr = ptrAdd %1225, %1227
+  %1229: ptr = load8 %1228 + 0
   @87:3
-  jump b176(%1227)
+  jump b176(%1229)
 b188():
   @94:47
-  %1267: int = load8 %1260 + 0 invariant
-  %1268: int = ult %1263, %1267
-  branch %1268, b189(), b190()
+  %1269: int = load8 %1262 + 0 invariant
+  %1270: int = ult %1265, %1269
+  branch %1270, b189(), b190()
 b189():
   @94:47
-  %1270: int = const 8
-  %1271: int = mul %1263, %1270
-  %1273: ptr = ptrAdd %1260, %1270
-  %1274: ptr = ptrAdd %1273, %1271
-  %1275: val = load8 %1274 + 0
-  %1276: ptr = fromVal %1275
+  %1272: int = const 8
+  %1273: int = mul %1265, %1272
+  %1275: ptr = ptrAdd %1262, %1272
+  %1276: ptr = ptrAdd %1275, %1273
+  %1277: val = load8 %1276 + 0
+  %1278: ptr = fromVal %1277
   @95:11
-  %1278: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
-  %1279: ptr = load8 %1276 + 0 invariant
-  %1280: ptr = callIndirect %1279, %1276, %1278, %15, %14 pairs [3]
+  %1280: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
+  %1281: ptr = load8 %1278 + 0 invariant
+  %1282: ptr = callIndirect %1281, %1278, %1280, %15, %14 pairs [3]
   @95:3
-  %1281: ptr = load8 %1280 + 0
-  %1282: ptr = load8 %1280 + 8
-  %1283: ptr = symbol quest_type_QTuple_QRecord_age_Int_fuel_String_end_bf150e7cd2a2ad73
-  %1284: int = call quest_is_subtype(%1281, %1283) result narrow
-  %1285: int = zext8 %1284
-  branch %1285, b193(), b194()
+  %1283: ptr = load8 %1282 + 0
+  %1284: ptr = load8 %1282 + 8
+  %1285: ptr = symbol quest_type_QTuple_QRecord_age_Int_fuel_String_end_bf150e7cd2a2ad73
+  %1286: int = call quest_is_subtype(%1283, %1285) result narrow
+  %1287: int = zext8 %1286
+  branch %1287, b193(), b194()
 b190():
   @94:47
-  %1269: ptr = symbol qs_88
-  call quest_raise_array_error_at(%1269)
+  %1271: ptr = symbol qs_88
+  call quest_raise_array_error_at(%1271)
   unreachable
-b191(%1277: ptr):
+b191(%1279: ptr):
   @11:44
-  %1314: ptr = symbol qm_writer
-  %1315: ptr = load8 %1314 + 0
-  %1316: ptr = load8 %1314 + 8
-  %1317: int = load8 %1316 + 40
-  %1318: ptr = ptrAdd %1315, %1317
-  %1319: ptr = load8 %1318 + 0
+  %1316: ptr = symbol qm_writer
+  %1317: ptr = load8 %1316 + 0
+  %1318: ptr = load8 %1316 + 8
+  %1319: int = load8 %1318 + 40
+  %1320: ptr = ptrAdd %1317, %1319
+  %1321: ptr = load8 %1320 + 0
   @11:58
-  %1320: ptr = symbol qso_74 + 8
-  %1321: ptr = call quest_string_concat(%1277, %1320)
+  %1322: ptr = symbol qso_74 + 8
+  %1323: ptr = call quest_string_concat(%1279, %1322)
   @11:27
-  call quest_writer_put_string(%1319, %1321)
+  call quest_writer_put_string(%1321, %1323)
   @96:11
-  %1323: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
-  %1325: ptr = callIndirect %1279, %1276, %1323, %15, %14 pairs [3]
+  %1325: ptr = symbol quest_type_QT_record_e041b0e95a6dc00f
+  %1327: ptr = callIndirect %1281, %1278, %1325, %15, %14 pairs [3]
   @96:3
-  %1326: ptr = load8 %1325 + 0
-  %1327: ptr = load8 %1325 + 8
-  %1328: ptr = symbol quest_type_QTuple_QRecord_age_Int_end_d181d3284e00604c
-  %1329: int = call quest_is_subtype(%1326, %1328) result narrow
-  %1330: int = zext8 %1329
-  branch %1330, b202(), b203()
+  %1328: ptr = load8 %1327 + 0
+  %1329: ptr = load8 %1327 + 8
+  %1330: ptr = symbol quest_type_QTuple_QRecord_age_Int_end_d181d3284e00604c
+  %1331: int = call quest_is_subtype(%1328, %1330) result narrow
+  %1332: int = zext8 %1331
+  branch %1332, b202(), b203()
 b192():
   @11:27
   jump b177()
 b193():
   @95:3
-  %1288: ptr = slot 16
-  store8 %1288 + 0, %1404
-  %1289: val = load8 %1282 + 0
-  %1290: ptr = symbol quest_type_QTuple_QRecord_age_Int_fuel_String_end_bf150e7cd2a2ad73
-  %1291: val = call quest_convert(%1289, %1281, %1290)
-  store8 %1288 + 0, %1291
+  %1290: ptr = slot 16
+  store8 %1290 + 0, %1406
+  %1291: val = load8 %1284 + 0
+  %1292: ptr = symbol quest_type_QTuple_QRecord_age_Int_fuel_String_end_bf150e7cd2a2ad73
+  %1293: val = call quest_convert(%1291, %1283, %1292)
+  store8 %1290 + 0, %1293
   @95:67
   jump b195()
 b194():
   @95:3
-  %1313: ptr = symbol qso_1 + 8
-  jump b191(%1313)
+  %1315: ptr = symbol qso_1 + 8
+  jump b191(%1315)
 b195():
   @95:67
-  %1299: ptr = load8 %1288 + 0
+  %1301: ptr = load8 %1290 + 0
   jump b196()
 b196():
   @95:67
-  %1300: int = ptrToInt %1299
-  %1301: int = const 1
-  %1302: int = and %1300, %1301
-  branch %1302, b197(), b198()
+  %1302: int = ptrToInt %1301
+  %1303: int = const 1
+  %1304: int = and %1302, %1303
+  branch %1304, b197(), b198()
 b197():
   @95:67
-  %1304: int = const 0
-  %1305: val = call quest_proxy_element(%1299, %1304)
-  %1306: ptr = fromVal %1305
-  jump b199(%1306)
+  %1306: int = const 0
+  %1307: val = call quest_proxy_element(%1301, %1306)
+  %1308: ptr = fromVal %1307
+  jump b199(%1308)
 b198():
   @95:67
-  %1307: ptr = load8 %1299 + 0
-  jump b199(%1307)
-b199(%1303: ptr):
+  %1309: ptr = load8 %1301 + 0
+  jump b199(%1309)
+b199(%1305: ptr):
   @95:67
-  %1308: ptr = load8 %1303 + 0
-  %1309: ptr = load8 %1303 + 8
-  %1310: int = load8 %1309 + 8 invariant
-  %1311: ptr = ptrAdd %1308, %1310
-  %1312: ptr = load8 %1311 + 0
+  %1310: ptr = load8 %1305 + 0
+  %1311: ptr = load8 %1305 + 8
+  %1312: int = load8 %1311 + 8 invariant
+  %1313: ptr = ptrAdd %1310, %1312
+  %1314: ptr = load8 %1313 + 0
   @95:3
-  jump b191(%1312)
-b200(%1322: ptr):
+  jump b191(%1314)
+b200(%1324: ptr):
   @11:44
-  %1360: ptr = symbol qm_writer
-  %1361: ptr = load8 %1360 + 0
-  %1362: ptr = load8 %1360 + 8
-  %1363: int = load8 %1362 + 40
-  %1364: ptr = ptrAdd %1361, %1363
-  %1365: ptr = load8 %1364 + 0
+  %1362: ptr = symbol qm_writer
+  %1363: ptr = load8 %1362 + 0
+  %1364: ptr = load8 %1362 + 8
+  %1365: int = load8 %1364 + 40
+  %1366: ptr = ptrAdd %1363, %1365
+  %1367: ptr = load8 %1366 + 0
   @11:58
-  %1366: ptr = symbol qso_74 + 8
-  %1367: ptr = call quest_string_concat(%1322, %1366)
+  %1368: ptr = symbol qso_74 + 8
+  %1369: ptr = call quest_string_concat(%1324, %1368)
   @11:27
-  call quest_writer_put_string(%1365, %1367)
+  call quest_writer_put_string(%1367, %1369)
   jump b201()
 b201():
   @11:27
   jump b192()
 b202():
   @96:3
-  %1333: ptr = slot 17
-  store8 %1333 + 0, %1404
-  %1334: val = load8 %1327 + 0
-  %1335: ptr = symbol quest_type_QTuple_QRecord_age_Int_end_d181d3284e00604c
-  %1336: val = call quest_convert(%1334, %1326, %1335)
-  store8 %1333 + 0, %1336
+  %1335: ptr = slot 17
+  store8 %1335 + 0, %1406
+  %1336: val = load8 %1329 + 0
+  %1337: ptr = symbol quest_type_QTuple_QRecord_age_Int_end_d181d3284e00604c
+  %1338: val = call quest_convert(%1336, %1328, %1337)
+  store8 %1335 + 0, %1338
   @96:79
   jump b204()
 b203():
   @96:3
-  %1359: ptr = symbol qso_1 + 8
-  jump b200(%1359)
+  %1361: ptr = symbol qso_1 + 8
+  jump b200(%1361)
 b204():
   @96:79
-  %1344: ptr = load8 %1333 + 0
+  %1346: ptr = load8 %1335 + 0
   jump b205()
 b205():
   @96:79
-  %1345: int = ptrToInt %1344
-  %1346: int = const 1
-  %1347: int = and %1345, %1346
-  branch %1347, b206(), b207()
+  %1347: int = ptrToInt %1346
+  %1348: int = const 1
+  %1349: int = and %1347, %1348
+  branch %1349, b206(), b207()
 b206():
   @96:79
-  %1349: int = const 0
-  %1350: val = call quest_proxy_element(%1344, %1349)
-  %1351: ptr = fromVal %1350
-  jump b208(%1351)
+  %1351: int = const 0
+  %1352: val = call quest_proxy_element(%1346, %1351)
+  %1353: ptr = fromVal %1352
+  jump b208(%1353)
 b207():
   @96:79
-  %1352: ptr = load8 %1344 + 0
-  jump b208(%1352)
-b208(%1348: ptr):
+  %1354: ptr = load8 %1346 + 0
+  jump b208(%1354)
+b208(%1350: ptr):
   @96:79
-  %1353: ptr = load8 %1348 + 0
-  %1354: ptr = load8 %1348 + 8
-  %1355: int = load8 %1354 + 0 invariant
-  %1356: ptr = ptrAdd %1353, %1355
-  %1357: int = load8 %1356 + 0
+  %1355: ptr = load8 %1350 + 0
+  %1356: ptr = load8 %1350 + 8
+  %1357: int = load8 %1356 + 0 invariant
+  %1358: ptr = ptrAdd %1355, %1357
+  %1359: int = load8 %1358 + 0
   @96:70
-  %1358: ptr = call qv_conv_int(%1357)
+  %1360: ptr = call qv_conv_int(%1359)
   @96:3
-  jump b200(%1358)
+  jump b200(%1360)
 }
 
 data qs_1 text "no"
@@ -2876,9 +2907,9 @@ data qf_pairUp0_closure words [qf_pairUp0]
 data qf_unpair0_closure words [qf_unpair0]
 data qf_shower0_closure words [qf_shower0]
 data qf_f_closure words [qf_f]
-data qf_f_2_closure words [qf_f_2]
+data qf_f_2_closure words [qf_f_2_entry]
 data qf_show20_closure words [qf_show20]
-data qf_f_3_closure words [qf_f_3]
+data qf_f_3_closure words [qf_f_3_entry]
 data qf_make_closure words [qf_make]
 data qf_maker0_closure words [qf_maker0]
 data qf_show_closure words [qf_show]
