@@ -4289,3 +4289,51 @@ before `main` as in §50.2, 4.23 G instructions in each:
 
 The current layout is clear of the boundary, but any small hot loop that crosses a page runs at about 1.8 times
 the cycles. Aligning such loops to their size (32 bytes here) would keep them from crossing it.
+
+## 52. Functions in shared data: `Real` and `Ok` as words where a closure is called (2026-11-30)
+
+Two steps of the functions-in-shared-data work, each counted by `tools/perf/counts.py` on every program, as built
+by `run.py check`, against the step before.
+
+### 52.1. A `Real` as its bits in a word (`c664391f`, ABI 97)
+
+A call through a closure passes a `Real` as its bits in a general register and reads a `Real` result back from one;
+a function or thunk that takes or returns a `Real` keeps its native signature, for direct calls, and has an entry,
+`<code>_entry`, which its closures point to (c-representation.md §6.2). Against `158a4267`; the counts are in
+`benchmarks/mlton/baselines/2026-11-30/counts-158a4267-reals.jsonl`. Instructions are 1.0009 by geometric mean
+and cycles 1.0046. The programs that move by more than 1% (two or three runs each for the first three):
+
+| Program | Instructions | Cycles |
+|---|--:|--:|
+| zern | 1.025 | 1.035–1.039 |
+| simple | 1.0075 | 1.045–1.047 |
+| raytrace | 1.008 | 1.00–1.02 |
+| tailfib | 1.000 | 1.094 |
+| vliw | 1.0005 | 1.020 |
+| ratio-regions | 1.000 | 1.018 |
+
+zern's cost is the entry's call and return on each of its 16.8 M calls of `unop`'s `f`. simple's is too large for
+its 1 M `Real` calls through closures, and its profile shows different functions hot: placement, or what is
+inlined. tailfib's, with no change in instructions, is placement. The step stays; the entries are to be replaced
+by a closure entry that falls into the code, in arm64 and the JIT (dual-entry-closures-plan.md §9).
+
+### 52.2. An `Ok` result as `Q_OK_VAL`'s word (`9c4d47dc`, ABI 98)
+
+Code a closure points to returns `Q_OK_VAL`'s word for an `Ok` (ssa.md §2.2, `result ok`). Against `b1a03273`
+(§52.1's code); the counts are in `benchmarks/mlton/baselines/2026-11-30/counts-b1a03273-ok.jsonl`. Instructions
+are 1.0008 by geometric mean and cycles 1.0024. The programs that move by more than 1% (the first four twice):
+
+| Program | Instructions | Cycles |
+|---|--:|--:|
+| string-concat | 0.9994 | 1.77–1.80 |
+| peek | 1.023 | 0.83 |
+| tailfib | 1.000 | 0.81–0.84 |
+| mpuz | 1.008 | 0.977–0.979 |
+| barnes-hut | 1.000 | 1.013 |
+| wc-input1 | 1.000 | 1.012 |
+
+string-concat's loop runs at 1.11 G cycles, §51's figure for the loop across a page boundary: the code moved, and
+its instructions did not. tailfib's and peek's cycles are placement too. peek's instructions are the change's: an
+`Ok` function ending with a store's barrier made `quest_barrier` a tail call, and now calls it and returns
+`Q_OK_VAL` (`quest_barrier` is 17% of peek's samples). A barrier that returned `Q_OK_VAL`'s word would make it a
+tail call again.
