@@ -1,6 +1,35 @@
 # Functions in shared data: the plan
 
-Not started. This is the follow-up the array-views work (2026-11-28,
+**Status (2026-11-29).** Steps 1 to 3 are built, step 3's cost waits on a
+decision, and stage B isn't wanted for now:
+
+- **Step 1** (1769c086, pushed): functions whose classes agree share data.
+- **Step 2** (03eefb60, with 99e47f57; not pushed): a closure's code takes and
+  returns a `Bool` or a `Char` as a word. Not done: the `Ok` result as
+  `Q_OK_VAL` (the census, §8, found no adapter that converts only an `Ok`),
+  and `Bool` and `Char` cells as words (`var` and `out` parameters keep
+  bytes, and their cell class).
+- **Added from the census** (158a4267; not pushed): arm64 drops an adapter
+  whose parts are only words boxed or unboxed.
+- **Step 3** (c664391f; not pushed): a closure's code takes and returns a
+  `Real` as its bits in a word, built as entries (`<code>_entry`) around
+  native code, not §4.3's fall-through entry. Counted against 158a4267 on
+  all 46 MLton programs: instructions 1.0009, cycles 1.0046 by geometric
+  mean, but zern 1.025 of the instructions and 1.035 to 1.039 of the cycles,
+  simple 1.0075 and 1.045 to 1.047, raytrace 1.008 and 1.00 to 1.02 (two or
+  three runs each). Over the one percent bar on zern and simple. zern's is
+  the entry's call and return on each of its 16.8 M calls of `unop`'s `f`;
+  simple's is too large for its 1 M `Real` calls, and its profile shows
+  different functions hot, so it may be placement or what is inlined.
+  Whether step 3 stays, or is made cheaper first (§4.3's fall-through entry),
+  is the user's decision.
+- **Step 4:** nothing in the tests, the library, the compiler or the MLton
+  programs is refused now but the two error tests that show it, both over
+  records (errors/run/record_function_arrays, rejected_layout). Stage B
+  isn't built; §9's bootstrap question doesn't arise.
+- **Not done:** the error message naming records and variants, and step 8.
+
+This is the follow-up the array-views work (2026-11-28,
 c-representation.md §5.1) left for functions. In the native backends, a
 closure in shared, mutable data (an array's element, a `var` component, a
 cell) can't be used at a type whose signature differs. Such programs get a
