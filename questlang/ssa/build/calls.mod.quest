@@ -170,6 +170,10 @@ export
             if shapes.kindIs(s shapes.shapeFun) then parts.ofType(shapes.result(s).type) else parts.ofType(s.type) end
         end
 
+    (* The results of a call of a C function (vals.callQuest), a byte
+     * extended: not of a call of code a closure points to (vals.callCode),
+     * whose Bool or Char comes back a word already, and extending which again
+     * would keep a call from being a tail call *)
     let resultsOf(fn: vals.Fn ps: Array(parts.Part) results: Array(Int)): Array(Int) =
         begin
             let r = array of(extent results 0)
@@ -467,7 +471,8 @@ export
                     let all = vals.retyped(fn vals.concat(lead vals.callAtoms(fn args)) vals.codeParamTypes(k.code))
                     let vs = vals.callCode(fn vals.codeName(fn.u k.code) all pairsOf(extent lead args)
                             vals.codeResultParts(k.code))
-                    resultsOf(fn ps vals.retyped(fn vs parts.typesOf(ps)))
+                    (* A Bool or a Char comes back a word (vals.callCode) *)
+                    vals.retyped(fn vs parts.typesOf(ps))
                 end
             else
                 indirectCall(fn callee descs args)
@@ -480,8 +485,8 @@ export
             let fnPtr = vals.invariantWord(fn clos runtimeLayout.offset("QClosure" "fn") vals.tPtr)
             let ps = resultParts(callee.type)
             let all = vals.concat(vals.concat(array of fnPtr clos end descs) vals.callAtoms(fn args))
-            let vs = vals.callCode(fn "" all pairsOf({2 + extent descs} args) ps)
-            resultsOf(fn ps vs)
+            (* A Bool or a Char comes back a word (vals.callCode) *)
+            vals.callCode(fn "" all pairsOf({2 + extent descs} args) ps)
         end
 
     let moduleOf(r: ir.ModuleRef): maybe.T(ir.Module) =

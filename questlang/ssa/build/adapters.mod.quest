@@ -134,7 +134,8 @@ export
                         let fnPtr = vals.invariantWord(fn clos runtimeLayout.offset("QClosure" "fn") vals.tPtr)
                         vals.callCode(fn "" vals.concat(array of fnPtr clos end args) shifted(s.pairs 2) ps)
                     end
-                returnValues(fn calls.resultsOf(fn ps results))
+                (* A Bool or a Char comes back a word (vals.callCode) *)
+                returnValues(fn results)
                 maybe.some(finished(fn))
             end
         end
@@ -303,8 +304,8 @@ export
                     end)
                 end
             end
-            let directResults = calls.resultsOf(thunk retParts vals.callCode(thunk ""
-                    vals.concat(array of closureFn(thunk orig) end directArgs) shifted(s.pairs 1) retParts))
+            let directResults = vals.callCode(thunk ""
+                    vals.concat(array of closureFn(thunk orig) end directArgs) shifted(s.pairs 1) retParts)
             writeBack(backs fun(b: Back w: Int): Ok vals.store(thunk b.location 0 8 w))
             returnValues(thunk if not(isOk(ret)) andif slots.mayBeStoredAsSubtype(shapes.shape(ret)) then
                 vals.fromWord(thunk
@@ -403,8 +404,8 @@ export
                 invokeArgs := vals.concat(invokeArgs if byLocation(p) orif isOk(p.type) then array of w end
                     else vals.fromWord(invoke w p.type) end)
             end
-            let invokeResults = calls.resultsOf(invoke retParts vals.callCode(invoke ""
-                    vals.concat(array of closureFn(invoke c) end invokeArgs) shifted(s.pairs 1) retParts))
+            let invokeResults = vals.callCode(invoke ""
+                    vals.concat(array of closureFn(invoke c) end invokeArgs) shifted(s.pairs 1) retParts)
             returnValues(invoke array of
                 if isOk(ret) then vals.toVal(invoke vals.constant(invoke 0))
                 else vals.toWord(invoke invokeResults ret)
