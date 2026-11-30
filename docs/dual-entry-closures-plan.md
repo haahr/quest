@@ -153,7 +153,7 @@ Terms used below:
 | **What it does** | passes `Bool`, `Char`, `Ok` and `Real` as words where a closure is called, and lets functions whose classes agree share data | records each closure's class in its layout, and checks it where a function is read from shared data at a risky signature |
 | **What it lifts** | functions over scalars: function_arrays, real_function_arrays, rejected_layout, §1's example; aggregates of such functions too | functions over records and variants seen abstractly from another view |
 | **Every indirect call** | a register move for each `Real` argument and result; nothing otherwise | nothing |
-| **Every closure, every array store** | nothing | nothing |
+| **Every closure, every array store** | no time; code: a closure entry for each function with a `Real` parameter whose closure is made, and in the C printers a wrapper for each | nothing |
 | **A read from shared data** | nothing | two loads and a compare, at risky signatures only |
 | **Identity of elements** | kept | kept, but not across a mismatched read that is kept |
 | **Adapters** | those that only box or unbox a scalar go | stay |
@@ -224,18 +224,26 @@ involved:
 - **arm64 and the JIT.** A function with a `Real` parameter whose closure is
   made gets a closure entry before its own: a move from each general register
   to its float register, and of each later word to its own register, falling
-  into the direct entry with no branch. A function that returns a `Real` sets
-  `x0` as well as `d0` before it returns, which a direct caller ignores. A
-  caller through a closure moves each `Real` argument to a general register
-  and the result back.
+  into the direct entry with no branch. Every lifted function that returns a
+  `Real` sets `x0` as well as `d0` at each return, whether or not its closure
+  is made, which a direct caller ignores: a function whose closure is made may
+  tail-call it, and it then returns straight to the closure's caller, which
+  reads `x0`. A caller through a closure moves each `Real` argument to a
+  general register and the result back.
 - **The C printers.** C has no second entry, so a function with a `Real`
   parameter or result gets a wrapper with the word signature, which its
   closure points to. clang inlines the function into it or calls it.
 - **The runtime.** The operator closures over reals take words. Invokers and
-  adapters, which the compilers generate, follow the same rule.
-- **Tail calls.** A call through a closure whose result is a `Real`, in tail
-  position of a function entered directly, is no longer a jump: the result
-  must be moved to `d0`. No tail call is guaranteed by the language.
+  adapters, which the compilers generate, follow the same rule. So must every
+  place the runtime's C code calls a closure by casting its code pointer,
+  which steps 2 and 3 list first: one left behind passes a `bool` byte or a
+  `double` in the wrong register, with no error.
+- **Tail calls.** Two calls in tail position of a function returning a
+  `Real` are no longer jumps, since what they return leaves `x0` unset or
+  `d0` stale: a call through a closure, whose result must be moved to `d0`
+  for a direct caller, and a call of a C function returning a `double` (an
+  external, or the runtime's), which sets only `d0`. No tail call is
+  guaranteed by the language.
 
 **Costs:** a register move for each `Real` argument and result of an indirect
 call, a few cycles each; one instruction at each return of a function
@@ -364,7 +372,8 @@ reseeded, and the stage caches emptied.
 2. **`Bool`, `Char` and `Ok` as words (§4.2),** with the cells. Before it,
    count the adapters made today and how many convert only these (§7). Both
    compilers' lifted functions, the C printers' declarations, the SSA's
-   `narrow` marks, the runtime's classes and operator closures.
+   `narrow` marks, the runtime's classes and operator closures, and every
+   call of a closure in the runtime's C code, listed before the step starts.
    rejected_layout moves to the run tests. New tests: a predicate array across
    views in mixed-backend builds (`--unit-backend`), `var` and `out` `Bool`
    parameters through a closure, `modules/wide_calls` with `Bool`s past the
@@ -373,7 +382,9 @@ reseeded, and the stage caches emptied.
 3. **`Real` as a word (§4.3), measured first.** A prototype in the
    self-hosted arm64 backend and the runtime only, on the MLton programs at
    the usual scale and the compiler's build. It stays if it costs under the
-   one percent bar. Then the C printers, the JIT and the bootstrap.
+   one percent bar, as §8's simulation says it should on the programs that
+   pay for it. Then the C printers, the JIT and the bootstrap, and the
+   runtime's own closure calls over reals.
    real_function_arrays and §1's example become run tests, with a tail call
    through a closure returning a `Real` and `Real`s past the registers. If
    it doesn't stay, record it in optimization-experiments.md and go on.
