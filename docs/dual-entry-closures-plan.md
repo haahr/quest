@@ -437,6 +437,38 @@ represent pass:
 - **Shadow cells already buffer writes** (c-representation.md §6.5), so the
   invoker's handling of `var` arguments adds no new behavior.
 
+- **Step 3's cost, simulated on the programs that use reals.** Of the
+  MLton programs that compute with reals (nucleic, raytrace, simple,
+  barnes-hut, ray, tensor, tsp, fft, zern, mandelbrot, matrix-multiply), every
+  indirect call from compiled code was counted, at counts.py's counts, by a
+  counter inserted before each `blr` and `br x9` in the units' assembly.
+  Calls from the runtime's C code aren't counted. Only three make indirect
+  calls that pass a `Real`:
+
+  | Program | Indirect calls | With a `Real` | Per million instructions |
+  |---|--:|--:|--:|
+  | zern | 16.8 M | 16.8 M, argument and result (`unop`'s `f`) | 2,484 |
+  | raytrace | 12.8 M | 12.6 M, results (`band`'s two calls) | 1,000 |
+  | simple | 39.2 M | 1.0 M, results | 65 |
+
+  The others make none: nucleic's 21 M indirect calls pass no `Real`, and
+  fft, mandelbrot and matrix-multiply make none at all. Then the moves step 3
+  adds were inserted at exactly those sites, a `Real` argument's `d` to `x`
+  and back before the call and the result's `d0` to `x16` and back after it,
+  and the builds counted against plain ones, twice each:
+
+  | Program | Instructions | Cycles |
+  |---|--:|--:|
+  | zern | 1.0094 | 1.003, 1.001 |
+  | raytrace | 1.0012 | 0.992, 0.999 |
+  | simple | 1.0007 | 1.006, 0.997 |
+
+  The moves cost instructions but almost no cycles: the calls in these loops
+  are independent, so the moves overlap other work. Not simulated: the
+  `x0` set at every return of a `Real` function, and a stub's call and
+  return if a closure entry is one. Step 3 is well under the one percent bar
+  on the programs that would pay for it.
+
 Not checked: a function-typed parameter whose own signature differs between
 views, which adapters convert today by a nested thunk. Step 1 has a test for
 the agreeing case and step 7 for the other.
