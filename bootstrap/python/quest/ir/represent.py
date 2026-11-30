@@ -536,6 +536,30 @@ def _abstract_plan(source: QType, target: QType, ss: Shape, ts: Shape, cs: str, 
     return (ir.Plan("view", source, target, layout=(subst, to_generic)),)
 
 
+# How a parameter or result of each C representation is passed, by the classes
+# of the runtime's quest_passing_class; any other (an integer, a pointer, a
+# QVal) goes in a general register, class 0
+_PASSING_CLASSES = {"QReal": 1, "QBool": 2, "QChar": 3, "QRecordVal": 4, "QVariantVal": 5}
+
+
+def _passing_class(s: Shape, is_result: bool) -> int:
+    """How a parameter of shape s, or the result if is_result, is passed: 0 in a
+    general register (an integer, a pointer, a QVal, an Ok parameter), 1 a Real,
+    2 a Bool, 3 a Char, 4 a record, 5 a variant, 6 not at all (an Ok result)."""
+    r = shape_representation(s)
+    if r == "void":
+        return 6 if is_result else 0
+    return _PASSING_CLASSES.get(r, 0)
+
+
+def _cell_class(s: Shape) -> int:
+    """How the cell a var or out parameter of shape s points to holds its value,
+    by the runtime's quest_cell_class: 1 a byte (a Bool or Char), 0 a word
+    (everything else, a record or variant by its box's pointer and a Real by its
+    bits)."""
+    return 1 if shape_representation(s) in ("QBool", "QChar") else 0
+
+
 def _same_slots(source0: QType, target0: QType) -> bool:
     """Whether a value of type source is laid out, word for word, as a value of
     type target is, so that data shared and written through at both (an
@@ -544,8 +568,9 @@ def _same_slots(source0: QType, target0: QType) -> bool:
     variant is boxed in it either way, so a box or unbox changes no slot;
     tuples, records, variants, and options agree where each of their slots
     does; anything held at a bounded type parameter's own view or a module's
-    bound, and a function whose closure's signature would differ, does not. A
-    pair met again within itself (a recursive type's) agrees."""
+    bound does not, and functions agree where their closures are called alike
+    (functions_agree). A pair met again within itself (a recursive type's)
+    agrees."""
     seen: set[tuple[int, int]] = set()
     aggregates = ("array", "tuple", "record", "variant", "option")
 
@@ -561,7 +586,7 @@ def _same_slots(source0: QType, target0: QType) -> bool:
             return True
         s, t = resolved_shape(ss), resolved_shape(ts)
         if s.kind in ("fun", "all") or t.kind in ("fun", "all"):
-            return False
+            return s.kind in ("fun", "all") and t.kind in ("fun", "all") and functions_agree(s, t)
         if s.kind not in aggregates and t.kind not in aggregates:
             # A scalar, string, or external type's slot: alike if of one C type
             return shape_slot_representation(ss) == shape_slot_representation(ts)
@@ -585,6 +610,36 @@ def _same_slots(source0: QType, target0: QType) -> bool:
         if s.kind == "record":
             return components_agree(s.sorted_components(), t.sorted_components())
         return components_agree(s.cases, t.cases)
+
+    def functions_agree(s: Shape, t: Shape) -> bool:
+        """Function types whose closures are called alike, so that a closure
+        made at one serves at the other as it is: as many type parameters and
+        parameters, of the same modes; each value parameter and the result
+        passed the same way (_passing_class) and each var or out parameter's
+        cell holding its value alike (_cell_class), as the runtime's
+        quest_fun_signature_equivalent judges; and each of their types agreeing
+        in turn, a function-typed one by this rule. An argument goes from a
+        caller at t to a callee made at s, the result back, and a cell both
+        ways."""
+        count_s = count_t = 0
+        while s.kind == "all":
+            count_s += len(s.type_params)
+            s = s.body
+        while t.kind == "all":
+            count_t += len(t.type_params)
+            t = t.body
+        if count_s != count_t or s.kind != "fun" or t.kind != "fun" or len(s.params) != len(t.params):
+            return False
+        for p, q in zip(s.params, t.params):
+            if p.mode != q.mode:
+                return False
+            if p.mode == "value":
+                if _passing_class(p.shape, False) != _passing_class(q.shape, False) or not agree(q.shape.type, p.shape.type):
+                    return False
+            elif (_cell_class(p.shape) != _cell_class(q.shape) or not agree(p.shape.type, q.shape.type)
+                    or not agree(q.shape.type, p.shape.type)):
+                return False
+        return _passing_class(s.result, True) == _passing_class(t.result, True) and agree(s.result.type, t.result.type)
 
     def bounded_tuple_agree(a, b, a_is_bound: bool) -> bool:
         """Prefix components of a bounded abstract tuple and its wider concrete

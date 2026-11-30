@@ -379,11 +379,16 @@ Tuples are ordered collections of 64-bit values. In Quest, tuple components can 
     agrees with its concrete tuple when the concrete tuple has at least the bound's prefix fields, with the same
     names, without the bound adding `var`, and with each prefix slot agreeing (the hidden trailing fields stay intact
     on the heap object, and `Array` is invariant while `T` is abstract). Anything else held at a bounded type
-    parameter's own view or a module's bound does not agree. Neither does a function, since a closure's C signature changes with its types
-    (a `QReal` or a record's register pair for a `QVal`). An array of such elements, used at another type, is the
-    program's error ("Compiled code cannot use an array of type ..."; `errors/run/function_arrays`). The WebAssembly
-    backend's closures could serve there (wasm.md §3.1); [dual-entry-closures-plan.md](dual-entry-closures-plan.md)
-    compares six ways to lift the restriction in the native backends, and their costs.
+    parameter's own view or a module's bound does not agree. Two function types agree where their closures are
+    called alike: as many type parameters and parameters, of the same modes, each value parameter and the result of
+    the same passing class (`quest_passing_class`: an integer, pointer, or `QVal` in a general register, and a
+    `Real`, `Bool`, `Char`, record, or variant each its own way), each `var` or `out` parameter's cell of the same
+    class (a byte for a `Bool` or `Char`, else a word), and their types agreeing in turn. So an array of functions
+    over a module's abstract type represented by an `Int` is shared (`modules/function_arrays`), but not one over a
+    `Real` or a `Bool`, whose closure's C signature changes with its types (a `QReal` or a `QBool` for a `QVal`). An
+    array of such elements, used at another type, is the program's error ("Compiled code cannot use an array of type
+    ..."; `errors/run/real_function_arrays`). The WebAssembly backend's closures could serve there (wasm.md §3.1);
+    [dual-entry-closures-plan.md](dual-entry-closures-plan.md) lifts the restriction in the native backends.
   - **Abstract Types (Generic Layout Outside the Module):** a value of an application of a module's abstract type
     operator (`handler.T(Real)`, for `Let T = Fun(K::TYPE) Tuple f: All(k: K) K end`) is opaque outside the module,
     which cannot convert it, so it has one layout there whoever made it: the module's generic code's, its

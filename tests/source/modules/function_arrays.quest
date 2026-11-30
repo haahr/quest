@@ -1,0 +1,31 @@
+(* Shared data of functions over a module's abstract type represented by an
+ * Int (functionarrays), used and written from both sides: an array of
+ * functions, an array of options of them, a var component, and an array of
+ * functions that take a function. Compiled code once refused it; an Int and a
+ * QVal are passed alike, so it is shared as it is *)
+import conv : Conv
+import fa = functionArrays : FunctionArrays
+import writer : Writer
+
+import util/maybe : util/Maybe
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+let show(x: fa.T): String = conv.int(fa.value(x))
+
+(* The module's functions, called here, and this side's, called there *)
+print(show(fa.fs[0](fa.inject(10))) <> " " <> show(fa.run(fa.inject(10))))
+fa.fs[0] := fun(x: fa.T): fa.T fa.inject(fa.value(x) * 10)
+print(show(fa.run(fa.inject(10))))
+
+print(show(maybe.unwrap(fa.maybes[0])(fa.inject(5))) <> " " <> show(fa.runMaybes(fa.inject(5))))
+fa.maybes[1] := maybe.some(fun(x: fa.T): fa.T fa.inject(fa.value(x) + 100))
+print(show(fa.runMaybes(fa.inject(5))))
+
+print(show(fa.holder.f(fa.inject(7))) <> " " <> show(fa.runHolder(fa.inject(7))))
+fa.holder.f := fun(x: fa.T): fa.T fa.inject(fa.value(x) * fa.value(x))
+print(show(fa.runHolder(fa.inject(7))))
+
+let addOne = fun(x: fa.T): fa.T fa.inject(fa.value(x) + 1)
+print(show(fa.twices[0](addOne fa.inject(1))) <> " " <> show(fa.runTwice(addOne fa.inject(1))))
+fa.twices[0] := fun(f: All(x: fa.T) fa.T x: fa.T): fa.T f(f(f(x)))
+print(show(fa.runTwice(addOne fa.inject(1))))

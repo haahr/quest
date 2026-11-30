@@ -345,6 +345,41 @@ export
             conv.int(word.toInt(hash.identityHash(l.subst))) <> if l.toGeneric then "t" else "f" end
         end
 
+    (* How a parameter of shape s, or the result if isResult, is passed, by
+     * the classes of the runtime's quest_passing_class: 0 in a general
+     * register (an integer, a pointer, a QVal, an Ok parameter), 1 a Real,
+     * 2 a Bool, 3 a Char, 4 a record, 5 a variant, 6 not at all (an Ok
+     * result) *)
+    let passingClass(s: Shape isResult: Bool): Int =
+        begin
+            let r = layout.shapeRepresentation(s)
+            if r?repReal then
+                1
+            elsif r?repBool then
+                2
+            elsif r?repChar then
+                3
+            elsif r?repRecord then
+                4
+            elsif r?repVariant then
+                5
+            elsif r?repVoid andif isResult then
+                6
+            else
+                0
+            end
+        end
+
+    (* How the cell a var or out parameter of shape s points to holds its
+     * value, by the runtime's quest_cell_class: 1 a byte (a Bool or Char),
+     * 0 a word (everything else, a record or variant by its box's pointer
+     * and a Real by its bits) *)
+    let cellClass(s: Shape): Int =
+        begin
+            let r = layout.shapeRepresentation(s)
+            if r?repBool orif r?repChar then 1 else 0 end
+        end
+
     (* Whether a value of type source is laid out, word for word, as a value of
      * type target is, so that data shared and written through at both (an
      * array's elements) serves as it is (docs/c-representation.md section
@@ -352,9 +387,9 @@ export
      * bits of, and a record or variant is boxed in it either way, so a box or
      * unbox changes no slot; tuples, records, variants, and options agree
      * where each of their slots does; anything held at a bounded type
-     * parameter's own view or a module's bound, and a function whose
-     * closure's signature would differ, does not. A pair met again within
-     * itself (a recursive type's) agrees *)
+     * parameter's own view or a module's bound does not, and functions
+     * agree where their closures are called alike (functionsAgree). A pair
+     * met again within itself (a recursive type's) agrees *)
     let sameSlots(source0: Type target0: Type): Bool =
         begin
             let seen = maps.newStringSet()
@@ -378,7 +413,7 @@ export
                         if layout.isQVal(ss) orif layout.isQVal(ts) then
                             true
                         elsif isFunctionKind(s) orif isFunctionKind(t) then
-                            false
+                            isFunctionKind(s) andif isFunctionKind(t) andif functionsAgree(s t)
                         elsif not(aggregate(s)) andif not(aggregate(t)) then
                             (* A scalar, string, or external type's slot:
                              * alike if of one C type *)
@@ -409,6 +444,50 @@ export
                                 false
                             end
                         end
+                    end
+                end
+            (* Function types whose closures are called alike, so that a
+             * closure made at one serves at the other as it is: as many type
+             * parameters and parameters, of the same modes; each value
+             * parameter and the result passed the same way (passingClass) and
+             * each var or out parameter's cell holding its value alike
+             * (cellClass), as the runtime's quest_fun_signature_equivalent
+             * judges; and each of their types agreeing in turn, a
+             * function-typed one by this rule. An argument goes from a caller
+             * at t to a callee made at s, the result back, and a cell both
+             * ways *)
+            and functionsAgree(s: shapes.Shape t: shapes.Shape): Bool =
+                begin
+                    let qs = shapes.quantified(s)
+                    let qt = shapes.quantified(t)
+                    let fs = qs.body
+                    let ft = qt.body
+                    if {qs.count isnot qt.count} orif not(shapes.kindIs(fs shapes.shapeFun))
+                            orif not(shapes.kindIs(ft shapes.shapeFun))
+                            orif {extent fs.params isnot extent ft.params} then
+                        false
+                    else
+                        let var all = true
+                        for i = 0 upto {extent fs.params - 1} do
+                            let p = fs.params[i]
+                            let q = ft.params[i]
+                            if all then
+                                if p.mode?modeValue andif q.mode?modeValue then
+                                    all := {passingClass(p.shape false) is passingClass(q.shape false)}
+                                        andif agree(q.shape.type p.shape.type)
+                                elsif {p.mode?modeVar andif q.mode?modeVar}
+                                        orif {p.mode?modeOut andif q.mode?modeOut} then
+                                    all := {cellClass(p.shape) is cellClass(q.shape)}
+                                        andif agree(p.shape.type q.shape.type)
+                                        andif agree(q.shape.type p.shape.type)
+                                else
+                                    all := false
+                                end
+                            end
+                        end
+                        let rs = shapes.result(fs)
+                        let rt = shapes.result(ft)
+                        all andif {passingClass(rs true) is passingClass(rt true)} andif agree(rs.type rt.type)
                     end
                 end
             (* Prefix components of a bounded abstract tuple and its wider

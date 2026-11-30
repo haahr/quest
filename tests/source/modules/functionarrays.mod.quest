@@ -1,0 +1,32 @@
+(* The module's functions take and return Ints, which a client calls at T,
+ * and it calls the functions a client stores at T as Int functions: the data
+ * is shared, since an Int and a QVal are passed alike (docs/c-representation.md
+ * section 5.1) *)
+module functionArrays : FunctionArrays
+import
+    util/maybe : util/Maybe
+export
+    Let T = Int
+    let inject(i: Int): T = i
+    let value(x: T): Int = x
+    let fs: Array(All(x: T) T) = array of fun(x: T): T x + 1 end
+    let run(x: T): T =
+        begin
+            let var y = x
+            for i = 0 upto {extent fs - 1} do y := fs[i](y) end
+            y
+        end
+    let maybes: Array(maybe.T(All(x: T) T)) = array of maybe.some(fun(x: T): T x * 2) maybe.none(:All(x: T) T) end
+    let runMaybes(x: T): T =
+        begin
+            let var y = x
+            for i = 0 upto {extent maybes - 1} do
+                if maybe.isSome(maybes[i]) then y := maybe.unwrap(maybes[i])(y) end
+            end
+            y
+        end
+    let holder: Holder = tuple let var f = fun(x: T): T x - 3 end
+    let runHolder(x: T): T = holder.f(x)
+    let twices: Array(All(f: All(x: T) T x: T) T) = array of fun(f: All(x: T) T x: T): T f(f(x)) end
+    let runTwice(f: All(x: T) T x: T): T = twices[0](f x)
+end
