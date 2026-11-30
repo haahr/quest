@@ -1,14 +1,21 @@
 # Functions in shared data: the plan
 
-**Status (2026-11-30).** Steps 1 to 3 are built and pushed, with the `Ok`
-result as a word since (not pushed); step 3 stays as it is for now, to be
-made cheaper later (§9), and stage B isn't wanted for now:
+**Status (2026-11-30).** Stage A is built: steps 1 to 3 and the `Ok` result
+as a word are pushed, and `Bool` and `Char` cells as words are built (not
+pushed); step 3 stays as it is for now, to be made cheaper later (§9), and
+stage B isn't wanted for now:
 
 - **Step 1** (1769c086): functions whose classes agree share data.
 - **Step 2** (03eefb60, with 99e47f57): a closure's code takes and returns a
-  `Bool` or a `Char` as a word. Not done: `Bool` and `Char` cells as words
-  (`var` and `out` parameters keep bytes, and their cell class).
-- **The `Ok` result as `Q_OK_VAL`** (ABI 98; not pushed): built after step 3,
+  `Bool` or a `Char` as a word.
+- **`Bool` and `Char` cells as words** (ABI 99; not pushed): a location of a
+  `Bool` or a `Char` (a `var` or `out` parameter's, a `var(e)` cell's, a
+  mutable variable's) is a word, as a slot is, in both compilers, so the cell
+  class is gone (the runtime's `quest_cell_class`, the represent passes'
+  check) and a generic layout's cell agrees with a native one.
+  modules/cell_arrays, an array of functions taking a `var` `Bool` or `Char`
+  shared with generic code, runs in every mode and across mixed backends.
+- **The `Ok` result as `Q_OK_VAL`** (9c4d47dc, ABI 98): built after step 3,
   though the census (§8) found no adapter that converts only an `Ok`, with
   modules/ok_function_arrays as the case that needs it. Code a closure points
   to returns `Q_OK_VAL`'s word for an `Ok` (the SSA's `passOk`, `result ok`),

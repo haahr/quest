@@ -46,7 +46,7 @@ _REGISTER_WORDS = frozenset({"QInt", "QVal", "QBool", "QChar", "QReal", "void"})
 
 # The C types of native values that a QVal cell holds in the same eight bytes (a
 # var or out parameter points to one)
-_CELL_WORDS = frozenset({"QInt", "QReal", "QVal", "uint64_t"})
+_CELL_WORDS = frozenset({"QInt", "QReal", "QVal", "uint64_t", "QBool", "QChar"})
 
 # Where a value is held: in an aggregate slot, in a register (a function's
 # parameter or result), or in a cell that a var or out parameter points to (a

@@ -354,7 +354,15 @@ export
             end
         end
 
-    and shapeLocationCType(s: Shape): String = if isBoxedInSlots(s) then shapeSlotCType(s) else shapeCType(s) end
+    (* The C type of a location (a var or out parameter's, a cell's, a
+     * mutable variable's): a record or variant boxed and a Bool or Char a
+     * word, as a slot holds them, so that a slot's address serves as a
+     * location, and generic code's QVal cell agrees with it *)
+    and shapeLocationCType(s: Shape): String =
+        begin
+            let r = shapeRepresentation(s)
+            if isBoxedInSlots(s) orif r?repBool orif r?repChar then shapeSlotCType(s) else shapeCType(s) end
+        end
 
     (* The C type of a slot holding a value of s: a record or variant (16
      * bytes) as a pointer to a box, a Bool or Char widened to a word, Ok,

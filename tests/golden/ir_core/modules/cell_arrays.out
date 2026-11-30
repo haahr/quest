@@ -1,0 +1,93 @@
+import ca = "cellArrays" : CellArrays
+import writer = "writer" : Writer
+main {
+  funs {
+    fun print(s: String): Ok {
+      let %1: writer.T = member writer.output @9:45
+      let %2: String = prim <>(s, "\n") @9:59
+      let %3: Ok = call writer.putString(%1, %2) @9:28
+      return %3
+    }
+  }
+  funs {
+    fun showB(b: Bool): String {
+      join k1(r: String) {
+        return r
+      } in {
+        if b { @10:30
+          jump k1("T") @10:30
+        } else {
+          jump k1("F") @10:30
+        }
+      }
+    }
+  }
+  funs {
+    fun showC(c: Char): String {
+      join k2(r.1: String) {
+        return r.1
+      } in {
+        let %4: Bool = prim is(c, 'a') @11:33
+        if %4 { @11:30
+          jump k2("a") @11:30
+        } else {
+          join k3(r.2: String) {
+            jump k2(r.2) @11:30
+          } in {
+            let %5: Bool = prim is(c, 'b') @11:57
+            if %5 { @11:57
+              jump k3("b") @11:57
+            } else {
+              jump k3("?") @11:57
+            }
+          }
+        }
+      }
+    }
+  }
+  var b.1: Bool = true @13:1
+  let %6: cellArrays.T(Bool) = member ca.flips @14:16
+  let %7: Var(Bool) = addr b.1 @14:25
+  do call ca.apply [Bool](%6, %7) @14:1
+  let %8: String = call showB(b.1) @15:7
+  do call print(%8) @15:1
+  let %9: Var(Bool) = addr b.1 @16:9
+  do call ca.flip(%9) @16:1
+  let %10: String = call showB(b.1) @17:7
+  do call print(%10) @17:1
+  let %11: cellArrays.T(Bool) = member ca.flips @18:18
+  funs {
+    fun f(var x: Bool): Ok {
+      x := true @18:48
+      return ok
+    }
+  }
+  do call ca.replace [Bool](%11, f) @18:1
+  b.1 := false @19:1
+  let %12: cellArrays.T(Bool) = member ca.flips @20:16
+  let %13: Var(Bool) = addr b.1 @20:25
+  do call ca.apply [Bool](%12, %13) @20:1
+  let %14: String = call showB(b.1) @21:7
+  do call print(%14) @21:1
+  var c.1: Char = 'a' @23:1
+  let %15: cellArrays.T(Char) = member ca.bumps @24:16
+  let %16: Var(Char) = addr c.1 @24:25
+  do call ca.apply [Char](%15, %16) @24:1
+  let %17: String = call showC(c.1) @25:7
+  do call print(%17) @25:1
+  let %18: Var(Char) = addr c.1 @26:9
+  do call ca.bump(%18) @26:1
+  let %19: String = call showC(c.1) @27:7
+  do call print(%19) @27:1
+  var d: Bool = false @29:1
+  let %20: Var(Bool) = addr d @30:20
+  do call ca.copy [Bool](true, %20) @30:1
+  let %21: String = call showB(d) @31:7
+  do call print(%21) @31:1
+  var e: Char = 'x' @32:1
+  let %22: Var(Char) = addr e @33:19
+  do call ca.copy [Char]('b', %22) @33:1
+  let %23: String = call showC(e) @34:7
+  do call print(%23) @34:1
+}
+

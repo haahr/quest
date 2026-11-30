@@ -1,0 +1,16 @@
+(* T(A) is an array of functions taking a var parameter of type A. The
+ * module's generic code passes the cell as a word, and a T(Bool) or T(Char)
+ * outside it takes one of a Bool or a Char: shared as it is, since a Bool's
+ * or a Char's cell is a word, as generic code's is (docs/c-representation.md
+ * section 6.5) *)
+module cellArrays : CellArrays
+export
+    Let T = Fun(A::TYPE) Array(All(var x: A) Ok)
+    let flips: T(Bool) = array of fun(var x: Bool): Ok x := not(x) end
+    let bumps: T(Char) = array of fun(var x: Char): Ok x := if x is 'a' then 'b' else 'a' end end
+    let apply(A::TYPE t: T(A) var x: A): Ok = t[0](@x)
+    let replace(A::TYPE t: T(A) f: All(var x: A) Ok): Ok = t[0] := f
+    let flip(var x: Bool): Ok = flips[0](@x)
+    let bump(var x: Char): Ok = bumps[0](@x)
+    let copy(A::TYPE x: A out y: A): Ok = y := x
+end

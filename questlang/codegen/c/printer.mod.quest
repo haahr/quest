@@ -528,9 +528,13 @@ export
     (* An unboxed tuple's C type: its struct, by value *)
     let unboxedCType(t: Type): String = begin cType(t) layout.shapeTag(shapeOf(t)) end
 
+    (* A mutable variable's location is its own, which may be passed to a var
+     * or out parameter: a Bool's or a Char's a word (locationCType) *)
     let varCType(p: P v: Variable): String =
         if hashSet.contains(p.handlerVars v.id) then "QExceptionState"
         elsif v.boxed then slotCType(shapeOf(v.type))
+        elsif v.isMutable andif not(v.unboxed) andif {eq(cType(v.type) "QBool") orif eq(cType(v.type) "QChar")} then
+            types.codeCType(cType(v.type))
         elsif v.unboxed then unboxedCType(v.type)
         else cType(v.type)
         end
@@ -2994,8 +2998,11 @@ export
                 let entry = f.params[i]
                 if entry.mode?modeValue andif not(isOk(entry.v.type)) then
                     let c = cType(entry.v.type)
+                    (* A mutable one is held as its location's word *)
+                    let held = varCType(p entry.v)
                     if arrivesAsWord(c) then
-                        add(prologue c <> " " <> name(p entry.v) <> " = (" <> c <> ")" <> name(p entry.v) <> "_word;")
+                        add(prologue held <> " " <> name(p entry.v) <> " = (" <> held <> ")" <> name(p entry.v)
+                            <> "_word;")
                     end
                 end
             end

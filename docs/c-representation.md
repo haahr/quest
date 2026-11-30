@@ -384,12 +384,11 @@ Tuples are ordered collections of 64-bit values. In Quest, tuple components can 
     the same passing class (`quest_passing_class`: an integer, pointer, `QVal`, `Ok`, `Bool`, `Char`, or `Real` in a
     general register, since the code a closure points to takes and returns a `Bool` or a `Char` as a word, a `Real`
     as its bits in one, and an `Ok` as `Q_OK_VAL`'s, §6.2; and a record or variant, a register pair, each its own
-    way), each `var` or `out`
-    parameter's cell of the same class (a byte for a `Bool` or `Char`, else a word), and their types agreeing in
-    turn. So an array of functions over a module's abstract type represented by an `Int` or a `Real` is shared
+    way), every `var` or `out` parameter's cell being a word (a `Bool`'s or `Char`'s too, §6.5), and their types
+    agreeing in turn. So an array of functions over a module's abstract type represented by an `Int` or a `Real` is shared
     (`modules/function_arrays`, `modules/real_function_arrays`, `modules/real_steps`), and one of a generic layout's
     functions returning a `Bool`, a `Char` (`modules/predicate_arrays`) or an `Ok` (`modules/ok_function_arrays`),
-    but not one over a record, whose
+    or taking a `var` `Bool` or `Char` (`modules/cell_arrays`), but not one over a record, whose
     closure's C signature changes with its types (a `QRecordVal` pair for a `QVal`). An array of such elements, used
     at another type, is the program's error ("Compiled code cannot use an array of type ...";
     `errors/run/record_function_arrays`). The WebAssembly backend's closures could serve there (wasm.md §3.1);
@@ -1035,11 +1034,9 @@ struct QTypeDescriptor {
   subtype's (`mayBeStoredAsSubtype`), in the location's own representation; on the uniform path every one, as a
   `QVal` holding its `QVal` form, which the invoker reads as a cell of its own type (a cell's value starts at the
   word's first byte). Where the two descriptors are one, the location is passed as it is, so that the closure's
-  writes reach it as they are made, even if it then raises. The direct path also needs each `var` or `out` parameter's
-  cell to be held alike: native code holds a `Bool` or `Char` cell in a byte, and a closure made by generic code holds
-  every cell as a `QVal` word, so such a closure, whose descriptor for the parameter is a stored one, is called through
-  its invoker even where its value parameters and result agree (`quest_cell_class`), and the argument is passed as a
-  converted word. Runtime subtyping of function
+  writes reach it as they are made, even if it then raises. Every cell is a word, native code's `Bool` or `Char`
+  cell as generic code's `QVal` (§6.5), so the cells of a `var` or `out` parameter are held alike on the direct
+  path. Runtime subtyping of function
   types is contravariant in value parameters, invariant in `var` parameters, and covariant in `out` parameters and
   the result. Polymorphic function types (`All(A::TYPE x: A) A`) are described the
   same way, plus `quantifier_count` and `quantifier_bounds`: their type parameters are passed as descriptors before the
@@ -1150,9 +1147,9 @@ function passes on ([type-system.md](type-system.md) §6.12).
   (`quest_is_subtype`) looks through stored types; every slot is a word whatever its type (§5.1, Slots).
 - **Layout equivalence:** `quest_layout_equivalent(a, b)` tells whether values laid out as `a` describes can be used
   as `b` describes, for two descriptors of the same type. A stored `QVal` and a native value agree in a slot always
-  (every slot holds a value's `QVal` form, §5.1), in the cell a `var` or `out` parameter points to for eight-byte
-  scalars, pointers, records, and variants (a cell holds a record or variant boxed, but a `Bool` or `Char` in its own
-  byte), and in function parameters and results (registers) only for integers and pointers. A value stored as a
+  (every slot holds a value's `QVal` form, §5.1), in the cell a `var` or `out` parameter points to for scalars,
+  pointers, records, and variants (a cell holds a record or variant boxed, and a `Bool` or `Char` in a word, as a slot
+  does), and in function parameters and results (registers) only for integers and pointers. A value stored as a
   bounded type parameter agrees with its type argument's own value (whose representation is the bound's); a module's
   abstract type's, viewed at its bound, agrees only with the bound's own layout. Aggregates agree when
   their components do, records when their views' field types do. Recursive descriptors are compared coinductively.
@@ -1181,7 +1178,11 @@ Following Cardelli's *Typeful Programming* (§4.8), Quest supports passing mutab
 `var` (read-write) and `out` (write-only) parameters:
 
 #### 1. Native C Representation (`T *`)
-- Parameters declared as `var p: T` or `out p: T` compile directly to native C pointers `T *qv_p`.
+- Parameters declared as `var p: T` or `out p: T` compile directly to native C pointers `T *qv_p`, of `T`'s
+  location representation: a record or variant boxed, and a `Bool` or `Char` a word (`QBoolSlot *`, `QCharSlot *`),
+  as a slot holds them, so that a slot's address is a location and generic code's `QVal` cell agrees with a native
+  one. A mutable `Bool` or `Char` variable, whose address may be passed, is held as that word too
+  (`layout.shapeLocationCType`, `varCType`; the SSA builder's `locationParts` and `heldParts`).
 - In the function body, writes to `qv_p` dereference the pointer (`*qv_p = val;`).
 - Reads from `var` parameters dereference the pointer (`*qv_p`).
 - Direct reads from `out` parameters are strictly rejected at compile time (strict write-only enforcement).

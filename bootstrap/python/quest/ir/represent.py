@@ -551,14 +551,6 @@ def _passing_class(s: Shape) -> int:
     return _PASSING_CLASSES.get(shape_representation(s), 0)
 
 
-def _cell_class(s: Shape) -> int:
-    """How the cell a var or out parameter of shape s points to holds its value,
-    by the runtime's quest_cell_class: 1 a byte (a Bool or Char), 0 a word
-    (everything else, a record or variant by its box's pointer and a Real by its
-    bits)."""
-    return 1 if shape_representation(s) in ("QBool", "QChar") else 0
-
-
 def _same_slots(source0: QType, target0: QType) -> bool:
     """Whether a value of type source is laid out, word for word, as a value of
     type target is, so that data shared and written through at both (an
@@ -614,12 +606,11 @@ def _same_slots(source0: QType, target0: QType) -> bool:
         """Function types whose closures are called alike, so that a closure
         made at one serves at the other as it is: as many type parameters and
         parameters, of the same modes; each value parameter and the result
-        passed the same way (_passing_class) and each var or out parameter's
-        cell holding its value alike (_cell_class), as the runtime's
-        quest_fun_signature_equivalent judges; and each of their types agreeing
-        in turn, a function-typed one by this rule. An argument goes from a
-        caller at t to a callee made at s, the result back, and a cell both
-        ways."""
+        passed the same way (_passing_class), as the runtime's
+        quest_fun_signature_equivalent judges, every cell a var or out parameter
+        points to being a word; and each of their types agreeing in turn, a
+        function-typed one by this rule. An argument goes from a caller at t to
+        a callee made at s, the result back, and a cell both ways."""
         count_s = count_t = 0
         while s.kind == "all":
             count_s += len(s.type_params)
@@ -635,8 +626,7 @@ def _same_slots(source0: QType, target0: QType) -> bool:
             if p.mode == "value":
                 if _passing_class(p.shape) != _passing_class(q.shape) or not agree(q.shape.type, p.shape.type):
                     return False
-            elif (_cell_class(p.shape) != _cell_class(q.shape) or not agree(p.shape.type, q.shape.type)
-                    or not agree(q.shape.type, p.shape.type)):
+            elif not agree(p.shape.type, q.shape.type) or not agree(q.shape.type, p.shape.type):
                 return False
         return _passing_class(s.result) == _passing_class(t.result) and agree(s.result.type, t.result.type)
 

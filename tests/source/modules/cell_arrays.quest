@@ -1,0 +1,34 @@
+(* Arrays of functions taking a var parameter of a Bool or a Char, which the
+ * module's generic code calls with a cell of its own (cellarrays), shared and
+ * written through from both sides; and generic code's var and out parameters
+ * given a native Bool's or Char's cell. A Bool's or a Char's cell is a word,
+ * as generic code's is, so the cell is passed as it is *)
+import ca = cellArrays : CellArrays
+import writer : Writer
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+let showB(b: Bool): String = if b then "T" else "F" end
+let showC(c: Char): String = if c is 'a' then "a" elsif c is 'b' then "b" else "?" end
+
+let var b = true
+ca.apply(:Bool ca.flips @b)
+print(showB(b))
+ca.flip(@b)
+print(showB(b))
+ca.replace(:Bool ca.flips fun(var x: Bool): Ok x := true)
+b := false
+ca.apply(:Bool ca.flips @b)
+print(showB(b))
+
+let var c = 'a'
+ca.apply(:Char ca.bumps @c)
+print(showC(c))
+ca.bump(@c)
+print(showC(c))
+
+let var d = false
+ca.copy(:Bool true @d)
+print(showB(d))
+let var e = 'x'
+ca.copy(:Char 'b' @e)
+print(showC(e))

@@ -731,10 +731,10 @@ static bool quest_stored_equivalent(const QStoredDescriptor *st, const QTypeDesc
         case QTYPE_KIND_RECORD:  /* boxed in slots and cells */
         case QTYPE_KIND_VARIANT:
             return place != QPLACE_REGISTER;
-        case QTYPE_KIND_BOOL:  /* a byte in a cell, a word in a slot and in the
-                                * code a closure points to (docs/ssa.md 2.2) */
+        case QTYPE_KIND_BOOL:  /* a word in a slot, a cell, and the code a
+                                * closure points to (docs/ssa.md 2.2) */
         case QTYPE_KIND_CHAR:
-            return place != QPLACE_CELL;
+            return true;
         case QTYPE_KIND_OK:
             return place == QPLACE_SLOT;
         case QTYPE_KIND_INT:
@@ -876,9 +876,7 @@ bool quest_layout_equivalent(const QTypeDescriptor *a, const QTypeDescriptor *b)
  * (a Bool or a Char a whole word, zero extended, and a Real its bits,
  * docs/ssa.md section 2.2), and a record and a variant each its own way, a
  * pair. An Ok is a QVal, and an Ok result Q_OK_VAL's word */
-typedef enum QPassingClass {
-    QPASS_WORD, QPASS_REAL, QPASS_BOOL, QPASS_CHAR, QPASS_RECORD, QPASS_VARIANT
-} QPassingClass;
+typedef enum QPassingClass { QPASS_WORD, QPASS_RECORD, QPASS_VARIANT } QPassingClass;
 
 static QPassingClass quest_passing_class(const QTypeDescriptor *d) {
     if (d == NULL) return QPASS_WORD;
@@ -893,17 +891,6 @@ static QPassingClass quest_passing_class(const QTypeDescriptor *d) {
     }
 }
 
-/* How the cell a var or out parameter's location points to holds a value of
- * type d: a native Bool or Char in a byte, everything else in a word, as
- * generic code holds every cell (a QVal). A record's or variant's cell is one
- * word either way, its box's pointer, and a Real's is the same bits */
-static QPassingClass quest_cell_class(const QTypeDescriptor *d) {
-    while (d != NULL && d->kind == QTYPE_KIND_STORED) d = ((const QStoredDescriptor *)d->extra)->storage;
-    if (d != NULL && d->kind == QTYPE_KIND_BOOL) return QPASS_BOOL;
-    if (d != NULL && d->kind == QTYPE_KIND_CHAR) return QPASS_CHAR;
-    return QPASS_WORD;
-}
-
 bool quest_fun_signature_equivalent(const QTypeDescriptor *from, const QTypeDescriptor *to) {
     if (from == to) return true;
     const QFunTypeDescriptor *f = (const QFunTypeDescriptor *)from->extra;
@@ -912,16 +899,9 @@ bool quest_fun_signature_equivalent(const QTypeDescriptor *from, const QTypeDesc
         return false;
     }
     for (size_t i = 0; i < t->param_count; ++i) {
-        if (t->params[i].is_var || t->params[i].is_out) {
-            /* A var or out parameter of one type (var parameters are
-             * invariant) may still be a cell of a byte in native code and of
-             * a word in a closure made by generic code, which would write a
-             * word into the byte, or read the bytes after it as part of its
-             * value: such a closure is called through its invoker, where the
-             * differing descriptors pass the argument as a converted QVal */
-            if (quest_cell_class(f->params[i].type) != quest_cell_class(t->params[i].type)) return false;
-            continue;
-        }
+        /* Every cell a var or out parameter points to is a word, a Bool's and
+         * a Char's as generic code's QVal is */
+        if (t->params[i].is_var || t->params[i].is_out) continue;
         if (quest_passing_class(f->params[i].type) != quest_passing_class(t->params[i].type)) return false;
     }
     return quest_passing_class(f->result_type) == quest_passing_class(t->result_type);

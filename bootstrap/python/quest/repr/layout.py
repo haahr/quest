@@ -151,16 +151,19 @@ def shape_slot_representation(s: Shape) -> str:
 
 def location_representation(t: QType) -> str:
     """The C type of the location a var or out parameter points to (or a Var
-    cell is): a record or variant boxed, as a slot holds it, so that the address
-    of a slot can be passed, and a generic parameter's location (a QVal) agrees
-    with it; any other value as its representation."""
+    cell is): a record or variant boxed and a Bool or Char a word, as a slot
+    holds them, so that the address of a slot can be passed, and a generic
+    parameter's location (a QVal) agrees with it; any other value as its
+    representation."""
     return shape_location_representation(shape(t))
 
 
 def shape_location_representation(s: Shape) -> str:
     """The location representation of the values of shape s (see
-    location_representation)."""
-    return layout_of(s).slot if is_boxed_in_slots(s) else layout_of(s).representation
+    location_representation): a record or variant boxed and a Bool or Char a
+    word, as a slot holds them."""
+    l = layout_of(s)
+    return l.slot if is_boxed_in_slots(s) or l.representation in ("QBool", "QChar") else l.representation
 
 
 def may_be_proxied(s: Shape) -> bool:

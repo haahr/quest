@@ -500,7 +500,12 @@ class CPrinter:
             return "QExceptionState"
         if var.boxed:
             return self.slot_c_type(shape(var.type))
-        return self.c_type(var.type)
+        c = self.c_type(var.type)
+        if var.mutable and _arrives_as_word(c):
+            # A mutable variable's location is its own, which may be passed to
+            # a var or out parameter: a Bool's or a Char's a word
+            return code_c_type(c)
+        return c
 
     @staticmethod
     def is_ok(t: QType) -> bool:
@@ -2236,7 +2241,9 @@ class CPrinter:
             # A Bool or a Char arrives as a word (code_c_type), narrowed to a
             # local of its own C type
             if mode == "value" and not self.is_ok(v.type) and _arrives_as_word(c := self.c_type(v.type)):
-                prologue.append(f"{c} {self.name(v)} = ({c}){self.name(v)}_word;")
+                # A mutable one is held as its location's word
+                held = self.var_c_type(v)
+                prologue.append(f"{held} {self.name(v)} = ({held}){self.name(v)}_word;")
         if self.fs.keeps_ok_word:
             prologue.append(f"QVal {_OK_WORD} = Q_OK_VAL;")
         for m in f.view_maps:

@@ -580,8 +580,16 @@ export
      * a location (a cell or var/out parameter), where records and variants are
      * held as box pointers (layout.shapeLocationCType) *)
     let readValue(fn: Fn address: Int t: Type): Array(Int) = readParts(fn address parts.ofType(t))
+    (* A location's parts: a record or variant boxed, and a Bool or a Char a
+     * word, as a slot holds them (layout.shapeLocationCType) *)
     let locationParts(t: Type): Array(parts.Part) =
-        if layout.isBoxedInSlots(shapes.shape(t)) then array of parts.wordPart(tPtr) end else parts.ofType(t) end
+        begin
+            let r = layout.representation(t)
+            if layout.isBoxedInSlots(shapes.shape(t)) then array of parts.wordPart(tPtr) end
+            elsif r?repBool orif r?repChar then array of parts.wordPart(tInt) end
+            else parts.ofType(t)
+            end
+        end
     let readLocation(fn: Fn address: Int t: Type): Array(Int) = readParts(fn address locationParts(t))
 
     (* A location of no words (an Ok's) holds nothing, whatever is stored: a
@@ -599,6 +607,17 @@ export
     let writeLocation(fn: Fn address: Int t: Type values: Array(Int)): Ok =
         writeParts(fn address locationParts(t) values)
 
+    (* The parts of a mutable variable in its slot or global, its location,
+     * whose address may be passed to a var or out parameter: a Bool or a Char
+     * a word, as a location holds it (locationParts) *)
+    let heldParts(v: Variable): Array(parts.Part) =
+        begin
+            let r = layout.representation(v.type)
+            if not(v.boxed orif v.unboxed) andif {r?repBool orif r?repChar} then array of parts.wordPart(tInt) end
+            else parts.varParts(v)
+            end
+        end
+
     (* The values a variable holds now *)
     let read(fn: Fn v: Variable): Array(Int) =
         begin
@@ -612,8 +631,8 @@ export
                     array of loadWord(fn x.state runtimeLayout.offset("QExceptionState" "exc") tPtr) end
                 when bindValues with x then x.values
                 when bindPointer with x then readParts(fn x.address locationParts(v.type))
-                when bindGlobal then readParts(fn symbolAt(fn globalSymbol(fn.u v)) parts.varParts(v))
-                when bindSlot then readParts(fn slotOf(fn v) parts.varParts(v))
+                when bindGlobal then readParts(fn symbolAt(fn globalSymbol(fn.u v)) heldParts(v))
+                when bindSlot then readParts(fn slotOf(fn v) heldParts(v))
             end
         end
 
@@ -623,7 +642,7 @@ export
             let b = binding(fn v)
             if maybe.isNone(b) then
                 if v.isMutable then
-                    writeParts(fn slotOf(fn v) parts.varParts(v) values)
+                    writeParts(fn slotOf(fn v) heldParts(v) values)
                 else
                     bindToValues(fn v values)
                 end
@@ -632,8 +651,8 @@ export
                     when bindPointer with x then
                         writeParts(fn x.address locationParts(v.type) values)
                         if parts.holdsPointer(v.type) then callVoid(fn "quest_barrier_slot" array of x.address end) end
-                    when bindGlobal then writeParts(fn symbolAt(fn globalSymbol(fn.u v)) parts.varParts(v) values)
-                    when bindSlot then writeParts(fn slotOf(fn v) parts.varParts(v) values)
+                    when bindGlobal then writeParts(fn symbolAt(fn globalSymbol(fn.u v)) heldParts(v) values)
+                    when bindSlot then writeParts(fn slotOf(fn v) heldParts(v) values)
                     when bindValues then bindToValues(fn v values)
                     when bindHandler then raise unsupported with "an assignment to a handler's variable" end
                 end

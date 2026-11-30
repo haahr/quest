@@ -73,12 +73,13 @@ class TestGenericLayoutAgrees(unittest.TestCase):
         # The code a closure points to passes a Bool or a Char as a word, and a
         # Real as its bits in one (docs/ssa.md section 2.2); a record is a pair
         for arg, agrees, in_cell in (("Int", True, True), ("String", True, True), ("Box(Bool)", True, True),
-                                     ("Real", True, True), ("Bool", True, False), ("Char", True, False),
+                                     ("Real", True, True), ("Bool", True, True), ("Char", True, True),
                                      ("P", False, True)):
             with self.subTest(arg=arg):
                 self.assertEqual(self.agrees("Tuple f: All(x: A) A end", arg), agrees)
                 # A var parameter points to a cell: natively a variable of the
-                # value's representation, a record boxed
+                # value's location representation, a record boxed and a Bool or
+                # a Char a word, as a slot holds them
                 self.assertEqual(self.agrees("Tuple f: All(var x: A) Int end", arg), in_cell)
 
     def test_types_without_the_parameter_agree(self) -> None:

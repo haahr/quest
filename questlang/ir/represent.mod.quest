@@ -365,16 +365,6 @@ export
             if r?repRecord then 4 elsif r?repVariant then 5 else 0 end
         end
 
-    (* How the cell a var or out parameter of shape s points to holds its
-     * value, by the runtime's quest_cell_class: 1 a byte (a Bool or Char),
-     * 0 a word (everything else, a record or variant by its box's pointer
-     * and a Real by its bits) *)
-    let cellClass(s: Shape): Int =
-        begin
-            let r = layout.shapeRepresentation(s)
-            if r?repBool orif r?repChar then 1 else 0 end
-        end
-
     (* Whether a value of type source is laid out, word for word, as a value of
      * type target is, so that data shared and written through at both (an
      * array's elements) serves as it is (docs/c-representation.md section
@@ -444,13 +434,12 @@ export
             (* Function types whose closures are called alike, so that a
              * closure made at one serves at the other as it is: as many type
              * parameters and parameters, of the same modes; each value
-             * parameter and the result passed the same way (passingClass) and
-             * each var or out parameter's cell holding its value alike
-             * (cellClass), as the runtime's quest_fun_signature_equivalent
-             * judges; and each of their types agreeing in turn, a
-             * function-typed one by this rule. An argument goes from a caller
-             * at t to a callee made at s, the result back, and a cell both
-             * ways *)
+             * parameter and the result passed the same way (passingClass), as
+             * the runtime's quest_fun_signature_equivalent judges, every cell
+             * a var or out parameter points to being a word; and each of
+             * their types agreeing in turn, a function-typed one by this rule.
+             * An argument goes from a caller at t to a callee made at s, the
+             * result back, and a cell both ways *)
             and functionsAgree(s: shapes.Shape t: shapes.Shape): Bool =
                 begin
                     let qs = shapes.quantified(s)
@@ -472,8 +461,7 @@ export
                                         andif agree(q.shape.type p.shape.type)
                                 elsif {p.mode?modeVar andif q.mode?modeVar}
                                         orif {p.mode?modeOut andif q.mode?modeOut} then
-                                    all := {cellClass(p.shape) is cellClass(q.shape)}
-                                        andif agree(p.shape.type q.shape.type)
+                                    all := agree(p.shape.type q.shape.type)
                                         andif agree(q.shape.type p.shape.type)
                                 else
                                     all := false
