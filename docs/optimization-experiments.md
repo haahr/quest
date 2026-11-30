@@ -161,6 +161,34 @@ make hard to keep. And bytes have not been instructions (§1).
 **What would bound it cheaply,** if it comes up again: two throwaway builds, timed: options padded by a word (the
 bytes' cost, the inverse of the gain), and every tag read made the four-instruction sequence (the reads' cost).
 
+### 4.2. Functions in shared data: the designs not taken (2026-11-29)
+
+A closure in shared, mutable data (an array's element, a `var` component, a cell) used at a type whose signature
+differs, the follow-up of the array-views work. What was built makes every scalar a word where a closure is called
+(c-representation.md §5.1, §6.2, §6.5; benchmarks.md §52), leaving records and variants refused (tasklist.md). The
+designs considered and set aside, per the review of 2026-11-29:
+
+- **Dual entries, checked at every call** (WebAssembly's design, wasm.md §3.1, ported): each indirect call compares
+  the closure's class with its own and takes a native or a uniform entry. Every indirect call would pay the loads, the
+  compare and the branch, in every backend.
+- **Uniform storage:** a function in shared data held at its uniform signature, wrapped when stored and peeled when
+  read at its own view. The rule can't stop at shared data: a wholly abstract `T = Fun(x: Real): Real` hands clients
+  uniform closures that the module then takes as native ones, and a bare type variable at a function type must be
+  uniform too, so `Tuple a: A end` and `list.T(A)` stop agreeing with their native layouts, and `vector`, `maybe` and
+  `hashMap` of such closures allocate on the way in. Keeping each view's trampoline in the stored object has the same
+  reach.
+- **Descriptor boxes:** each stored function boxed with its type's descriptor and converted when read. Every call of
+  a converted closure interprets descriptors, and every store allocates.
+- **Proxies of shared data:** an array seen at another view as a tagged proxy of the original. Both sides' accesses
+  test the tag, and generic `Array(A)` code would test on every access or be refused such arrays.
+- **A class tag on the array,** checked once outside a loop: generic `Array(A)` code stores without knowing `A` is a
+  function, so every array store would have to clear the tag.
+- **A hashed class** is unsound alone (equal hashes of different signatures), and with a full comparison no faster
+  than the invoker's path for the few signatures that need it; **the class as an address** needs units to share one
+  symbol's definition, which neither the object writers (no coalesced symbols) nor the JIT's units give.
+- **Records and variants as words where a closure is called** would need no check at all, but their `QVal` form is a
+  box, so each such call would allocate.
+
 ## 5. Under the bar
 
 ### 5.1. String comparisons expanded inline
@@ -291,6 +319,20 @@ after; they were 1.1% of the suite's samples before, so what is left is under th
 
 ## 6. Not started
 
+- **Functions in shared data: a class check for records and variants** (2026-11-29, not wanted until a program
+  needs it; tasklist.md). A closure's signature class (word, record or variant for each parameter and the result,
+  two bits each, and the count: a 64-bit number, `CLASS_INEXACT` for signatures it can't hold) goes in two new
+  `QLayout` fields, with its type's invoker: a capturing closure's layout is its function's own; a static closure gets
+  a header word naming a static layout, as string literals have; an adapt plan's closure a layout per class; the
+  runtime's adapters, made from descriptors, a word of their own behind a layout class that matches nothing. The
+  represent pass checks where a function is read from shared data at a risky signature (function-typed array
+  elements, `var` components and cells, and a conversion from a type variable or abstract type to a function type),
+  by a load of the header, a mask, a load of the class and a compare: two loads that depend on the element's. A
+  mismatch called at once calls the invoker with its arguments' `QVal` forms on the stack (a record argument boxed); a
+  mismatch kept is wrapped in a trampoline, a different closure under `is`; the invoker checks function-typed
+  arguments in turn. Arrays of tuples or options whose function components differ stay refused unless those reads
+  check too. To measure first: the check's two loads on a loop that reads and calls closures from an array, against a
+  class word in each closure (one load, eight bytes a closure).
 - **The start bitmap built at collection.** The allocation fast path sets the object's start bit
   ([collector.md](collector.md) §3.4); instead the collector could walk the objects allocated since the last collection
   and set their bits then, so the allocation sets none. It needs every allocation, the runtime's included, to leave a

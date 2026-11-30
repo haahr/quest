@@ -107,11 +107,11 @@ the ABI by and `ssac` writes C's types from (`nodes.Passed`):
   code a closure points to (a lifted function, a thunk, the runtime's operator trampolines) and every call of it,
   directly or through a closure, pass a `Bool` or a `Char` as a word, zero extended (`vals.codeSignatureOf`,
   `callCode`), so that a closure made where a parameter is a `Bool` is called alike where it is a `QVal`
-  ([dual-entry-closures-plan.md](dual-entry-closures-plan.md) §4.2). An exported wrapper extends its own bytes before
+  ([c-representation.md](c-representation.md) §5.1). An exported wrapper extends its own bytes before
   it calls in. A call through a closure also passes a `Real` as its bits in a word, and reads a `Real` result back
   from its bits (`vals.callClosureCode`, `opRealBits` and `opBitsReal`): a function or thunk that takes or returns a
   `Real` has an entry, `<code>_entry` (`adapters.realEntry`), which its closures point to and which converts around a
-  call of the code, so that direct calls still pass `Real`s in floating-point registers (§4.3 of the plan);
+  call of the code, so that direct calls still pass `Real`s in floating-point registers;
 - an **`Ok`'s word** (`result ok`), a word that is always `Q_OK_VAL`: the code a closure points to returns one for an
   `Ok` (`vals.codeResultTypes`, `vals.returned`), so that it agrees with code returning a `QVal`, and a call of such
   code drops it (`callCode`). C's functions return nothing for an `Ok`, and an exported wrapper drops the word;

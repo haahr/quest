@@ -241,7 +241,7 @@ word where a closure is called. Nothing in the tests, the library, the compiler 
 
 **Where to start.** A class check where such a function is read from shared data: the class in the closure's
 layout, a check of it at the read, and a trampoline converting the arguments where it differs. The design and its
-costs are in optimization-experiments.md ("Functions in shared data").
+costs are in optimization-experiments.md §6, and the designs not taken in §4.2.
 
 **Done when.** record_function_arrays runs as a run test in every mode and across mixed backends, with the check's
 cost measured on the 46 programs.

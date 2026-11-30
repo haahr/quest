@@ -4315,7 +4315,7 @@ and cycles 1.0046. The programs that move by more than 1% (two or three runs eac
 zern's cost is the entry's call and return on each of its 16.8 M calls of `unop`'s `f`. simple's is too large for
 its 1 M `Real` calls through closures, and its profile shows different functions hot: placement, or what is
 inlined. tailfib's, with no change in instructions, is placement. The step stays; the entries are to be replaced
-by a closure entry that falls into the code, in arm64 and the JIT (dual-entry-closures-plan.md §9).
+by a closure entry that falls into the code, in arm64 and the JIT (tasklist.md).
 
 ### 52.2. An `Ok` result as `Q_OK_VAL`'s word (`9c4d47dc`, ABI 98)
 

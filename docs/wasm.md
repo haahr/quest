@@ -355,9 +355,9 @@ across modules by structure (§2.11). A direct call of a function that captures 
   record, variant, or location, S is the uniform signature and one function is both entries.
 
 So a function value can be called at any type it has, with no conversion, and may sit in any array or `var` slot:
-this representation has no need of the conversions C rejects because a function's signature differs inside mutable
-data ([c-representation.md](c-representation.md) §6.4.5). The represent pass still rejects them, so that both
-targets accept the same programs, and still wraps a function passed at a generic type in an adapter, which is
+this representation has no need of the conversions the native backends reject because a function's signature
+differs inside mutable data, by a record or a variant ([c-representation.md](c-representation.md) §5.1). The
+represent pass still rejects them, so that every target accepts the same programs, and still wraps a function passed at a generic type in an adapter, which is
 another closure under `is`, as natively (§3.2, §4.1). The test costs nothing measurable in V8, and the uniform entry
 ten times a native call.
 
