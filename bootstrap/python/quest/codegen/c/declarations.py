@@ -231,6 +231,12 @@ def collect_aggregate_types(
     return result, variant_types, all_types
 
 
+def _declared(decl: str) -> tuple[str, str]:
+    """A C parameter declaration's type and name: "QReal *qa_0" is a QReal *."""
+    c_t, _, n = decl.rpartition(" ")
+    return (f"{c_t} *", n.lstrip("*")) if n.startswith("*") else (c_t, n)
+
+
 class CDeclarationEmitter:
     """Writes the declarations at the top of a unit's C, and of an interface's
     C header, section by section: each method returns the lines of one section.
@@ -1129,10 +1135,10 @@ class CDeclarationEmitter:
             # convention, which its closures point to
             entry_params, entry_args = [], []
             for decl in param_decls:
-                c_t, _, n = decl.rpartition(" ")
+                c_t, n = _declared(decl)
                 entry_params.append(f"{closure_c_type(c_t)} {n}")
-                entry_args.append(f"{n}.r" if c_t == "QReal" else n.lstrip("*"))
-            reals = ret_c == "QReal" or any(decl.rpartition(" ")[0] == "QReal" for decl in param_decls)
+                entry_args.append(f"{n}.r" if c_t == "QReal" else n)
+            reals = ret_c == "QReal" or any(_declared(decl)[0] == "QReal" for decl in param_decls)
             thunk_entry = f"{thunk}_entry" if reals else thunk
             lines.append("    const QFunAdapterClosure *e = (const QFunAdapterClosure *)_raw_env;")
             lines.append("    const QFunTypeDescriptor *from = (const QFunTypeDescriptor *)e->from->extra;")

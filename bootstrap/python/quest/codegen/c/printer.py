@@ -136,6 +136,12 @@ def _type_parameter_count(t: QType) -> int:
 _CALL_RE = re.compile(r"\b(?!sizeof\b)[A-Za-z_]\w*\(|->fn\)\)\(")
 
 
+def _declared(decl: str) -> tuple[str, str]:
+    """A C parameter declaration's type and name: "QReal *qa_0" is a QReal *."""
+    c_t, _, n = decl.rpartition(" ")
+    return (f"{c_t} *", n.lstrip("*")) if n.startswith("*") else (c_t, n)
+
+
 def _arrives_as_word(c: str) -> bool:
     """Whether a parameter of C type c arrives as a word of another C type
     (code_c_type), which the function's prologue narrows to a local of c."""
@@ -938,10 +944,10 @@ class CPrinter:
         # entry of the closure convention (closure_c_type), its closures'
         entry_params, entry_args = ["void *_raw_env"], ["_raw_env"]
         for decl in decls:
-            c_t, _, n = decl.rpartition(" ")
+            c_t, n = _declared(decl)
             entry_params.append(f"{closure_c_type(c_t)} {n}")
-            entry_args.append(f"{n}.r" if c_t == "QReal" else n.lstrip("*"))
-        if ret == "QReal" or any(decl.rpartition(" ")[0] == "QReal" for decl in decls):
+            entry_args.append(f"{n}.r" if c_t == "QReal" else n)
+        if ret == "QReal" or any(_declared(decl)[0] == "QReal" for decl in decls):
             self.thunk_entries.add(name)
             entry = f"static Q_UNUSED {closure_c_type(code_c_type(ret))} {call(name + '_entry', entry_params)}"
             called = call(name, entry_args)
