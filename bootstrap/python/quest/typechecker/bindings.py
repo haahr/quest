@@ -20,12 +20,17 @@ from quest.types import (
     QOutType,
     QParam,
     QQuantifier,
+    QRecordType,
+    QTupleType,
+    QTupleTypeBinding,
+    QTupleTypeFormal,
     QType,
     QTypeVar,
     QVarType,
     is_subkind,
     is_subtype,
     is_type_equal,
+    resolve_metas,
 )
 from quest.types.reduce import collect_fun_quantifiers
 from quest.types.env import (
@@ -118,6 +123,7 @@ class BindingMixin(Checker):
         formal_params: list[TypedParam] = []
         q_params: list[QParam] = []
         seen_params: set[str] = set()
+        seen_param_ids: set[int] = set()
         for i, p in enumerate(params):
             if p.name:
                 if p.name in seen_params:
@@ -144,6 +150,8 @@ class BindingMixin(Checker):
                     offset=p.offset,
                 )
             check_binder(p.name, p.offset)
+            if seen_param_ids:
+                check_no_escaping_path_types(p_type, seen_param_ids, "function parameter scope", p.offset)
             p_sym = ValueSymbol(
                 name=p.name,
                 type_val=p_type,
@@ -153,6 +161,7 @@ class BindingMixin(Checker):
                 function_depth=self.function_depth + 1,
             )
             env.current_scope.declare_value(p_sym)
+            seen_param_ids.add(p_sym.symbol_id)
             formal_params.append(
                 TypedParam(
                     name=p.name,
@@ -266,9 +275,11 @@ class BindingMixin(Checker):
                     ret_type = body_typed.type_val
 
             # The result type may not mention the function's parameters (an
-            # expected one cannot, a written one can)
-            local_symbol_ids = {sym.symbol_id for sym in env.current_scope.values.values()}
-            escape_type = body_expected if body_expected is not None else ret_type
+            # expected one cannot, a written one or a solved metavariable can)
+            local_symbol_ids = {
+                sym.symbol_id for sym in env.current_scope.declarations if isinstance(sym, ValueSymbol)
+            }
+            escape_type = resolve_metas(body_expected) if body_expected is not None else ret_type
             check_no_escaping_path_types(escape_type, local_symbol_ids, "function scope", expr.offset)
 
             if quants:
@@ -495,19 +506,44 @@ class BindingMixin(Checker):
             )
         return self._declare_let(sym, binding.offset, env)
 
+    def _contains_type_component(self, t: QType, env: Environment, seen: Optional[set[int]] = None) -> bool:
+        """Whether t is or contains a tuple with type components (a package),
+        which must not be redefined in place at an interactive top level."""
+        if seen is None:
+            seen = set()
+        if id(t) in seen:
+            return False
+        seen.add(id(t))
+        lazy = t.evaluate_lazily(env)
+        if isinstance(lazy, QTupleType):
+            for f in lazy.fields:
+                if isinstance(f, (QTupleTypeFormal, QTupleTypeBinding)):
+                    return True
+                if self._contains_type_component(f.type_val, env, seen):
+                    return True
+            return False
+        if isinstance(lazy, QRecordType):
+            return any(self._contains_type_component(f.type_val, env, seen) for f in lazy.fields)
+        return False
+
     def _declare_let(self, sym: ValueSymbol, offset: int, env: Environment) -> ValueSymbol:
         """Declares the symbol of a value let in env's current scope. At an
         interactive input's top level (env.interactive, outside any function or
         block), the symbol is a slot (docs/repl.md section 6): the slot of
         the name's earlier symbol, which it redefines, if that is a slot of an
-        equal type and the same var-ness, and otherwise a new one, which
-        shadows the earlier symbol, with a warning if that was a slot."""
+        equal type and the same var-ness (and not a package), and otherwise a
+        new one, which shadows the earlier symbol, with a warning if that was
+        a slot."""
         check_binder(sym.name, offset)
         if env.interactive and self.function_depth == 0 and env.current_scope is env.global_scope:
             slot = sym.symbol_id
             earlier = env.current_scope.lookup_value_local(sym.name)
             if earlier is not None and earlier.symbol_id in env.slots:
-                if earlier.is_var == sym.is_var and is_type_equal(earlier.type_val, sym.type_val, env):
+                if (
+                    earlier.is_var == sym.is_var
+                    and not self._contains_type_component(earlier.type_val, env)
+                    and is_type_equal(earlier.type_val, sym.type_val, env)
+                ):
                     slot = env.slots[earlier.symbol_id]
                 elif env.sink is not None:
                     env.sink.emit(Diagnostic.make_warning(

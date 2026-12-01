@@ -182,12 +182,14 @@ export
                                 let sym = symbols.newValueSymbol(binder binderT false false false c.functionDepth 0)
                                 symbols.declareValue(c.env.currentScope sym)
                                 let body = checker.elaborateSubexpr(c branch.body expected)
-                                if maybe.isNone(expected) then
-                                    let ids = newIds()
-                                    hashSet.insert(ids sym.symbolId)
-                                    escape.checkNoEscapingPathTypes(body.type ids "case branch scope"
-                                            branch.body.span.startOffset)
-                                end
+                                let ids = newIds()
+                                hashSet.insert(ids sym.symbolId)
+                                let escapeT =
+                                    if maybe.isSome(expected) then model.resolveMetas(maybe.unwrap(expected))
+                                    else body.type
+                                    end
+                                escape.checkNoEscapingPathTypes(escapeT ids "case branch scope"
+                                        branch.body.span.startOffset)
                                 tuple let body = body let binder = maybe.some(sym) end
                             end)
                     else
@@ -604,13 +606,19 @@ export
                             result := maybe.some(okExpr(offset))
                         end
                         let resultExpr = maybe.unwrap(result)
+                        let ids = newIds()
+                        for i = 0 upto {vector.length(blockScope.declarations) - 1} do
+                            case vector.get(blockScope.declarations i)
+                                when valueSymbol with v then begin hashSet.insert(ids v.sym.symbolId) ok end
+                                else ok
+                            end
+                        end
                         let resultType =
                             if maybe.isSome(expected) then
+                                escape.checkNoEscapingPathTypes(model.resolveMetas(maybe.unwrap(expected)) ids
+                                        "its scope" resultExpr.offset)
                                 maybe.unwrap(expected)
                             else
-                                let ids = newIds()
-                                let values = hashMap.valueIter(blockScope.values)
-                                while iter.more(values) do hashSet.insert(ids iter.next(values).symbolId) end
                                 escape.checkNoEscapingPathTypes(resultExpr.type ids "its scope" resultExpr.offset)
                                 resultExpr.type
                             end

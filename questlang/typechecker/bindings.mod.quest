@@ -40,12 +40,17 @@ export
 
     let newIds(): maps.IntSet = maps.newIntSet()
 
-    (* The ids of the values declared in a scope *)
+    (* The ids of all values ever declared in a scope, including those later
+     * shadowed in the same scope *)
     let valueIds(s: symbols.Scope): maps.IntSet =
         begin
             let ids = newIds()
-            let values = hashMap.valueIter(s.values)
-            while iter.more(values) do hashSet.insert(ids iter.next(values).symbolId) end
+            for i = 0 upto {vector.length(s.declarations) - 1} do
+                case vector.get(s.declarations i)
+                    when valueSymbol with v then begin hashSet.insert(ids v.sym.symbolId) ok end
+                    else ok
+                end
+            end
             ids
         end
 
@@ -114,6 +119,7 @@ export
             let typed = vector.new(:typedAst.Param)
             let formals = vector.new(:model.Param)
             let seenParams = maps.newStringSet()
+            let seenParamIds = newIds()
             for i = 0 upto {vector.length(params) - 1} do
                 let p = vector.get(params i)
                 if not(stringOp.isEmpty(p.name)) then
@@ -154,8 +160,12 @@ export
                                 p.offset)
                     end
                 checks.checkBinder(p.name p.offset)
+                if hashSet.size(seenParamIds) > 0 then
+                    escape.checkNoEscapingPathTypes(pType seenParamIds "function parameter scope" p.offset)
+                end
                 let sym = symbols.newValueSymbol(p.name pType isVar isOut true {c.functionDepth + 1} 0)
                 symbols.declareValue(c.env.currentScope sym)
+                hashSet.insert(seenParamIds sym.symbolId)
                 vector.append(typed tuple
                     let offset = p.offset
                     let name = p.name
@@ -585,7 +595,9 @@ export
                         end)
                     (* The result type may not mention the function's
                      * parameters *)
-                    escape.checkNoEscapingPathTypes(maybe.unwrapOr(b.expected b.ret) valueIds(c.env.currentScope)
+                    let escapeType =
+                        if maybe.isSome(b.expected) then model.resolveMetas(maybe.unwrap(b.expected)) else b.ret end
+                    escape.checkNoEscapingPathTypes(escapeType valueIds(c.env.currentScope)
                             "function scope" expr.span.startOffset)
                     let quantArray = vector.toArray(quants)
                     let funType =
@@ -628,6 +640,43 @@ export
      * of the name's earlier symbol, which it redefines, if that is a slot of an
      * equal type and the same var-ness, and otherwise a new one, which shadows
      * the earlier symbol, with a warning if that was a slot. *)
+    (* Whether t is or contains a tuple with type components (a package), which
+     * must not be redefined in place at an interactive top level *)
+    let rec containsTypeComponentIn(t: Type seen: maps.IntSet): Bool =
+        if hashSet.contains(seen t.id) then
+            false
+        else
+            hashSet.insert(seen t.id)
+            let lazy = model.evaluateLazily(t symbols.lookup)
+            case lazy.form
+                when typeTuple with x then
+                    begin
+                        let var found = false
+                        for i = 0 upto {extent x.fields - 1} do
+                            if not(found) then
+                                case x.fields[i]
+                                    when tupleTypeFormal then found := true
+                                    when tupleTypeBinding then found := true
+                                    when tupleField with f then found := containsTypeComponentIn(f.type seen)
+                                end
+                            end
+                        end
+                        found
+                    end
+                when typeRecord with x then
+                    begin
+                        let var found = false
+                        for i = 0 upto {extent x.fields - 1} do
+                            if not(found) then found := containsTypeComponentIn(x.fields[i].type seen) end
+                        end
+                        found
+                    end
+                else false
+            end
+        end
+
+    let containsTypeComponent(t: Type): Bool = containsTypeComponentIn(t newIds())
+
     let declareLet(c: checker.T sym: symbols.ValueSymbol offset: Int): symbols.ValueSymbol =
         begin
             checks.checkBinder(sym.name offset)
@@ -637,7 +686,8 @@ export
                 if maybe.isSome(earlier)
                         andif hashMap.contains(c.env.slots maybe.unwrap(earlier).symbolId) then
                     let old = maybe.unwrap(earlier)
-                    if {old.isVar is sym.isVar} andif subtyping.isTypeEqual(old.type sym.type env.symbolLookup) then
+                    if {old.isVar is sym.isVar} andif not(containsTypeComponent(old.type))
+                            andif subtyping.isTypeEqual(old.type sym.type env.symbolLookup) then
                         slot := maybe.unwrap(hashMap.get(c.env.slots old.symbolId))
                     else
                         vector.append(c.warnings diagnostics.errorAt("'" <> sym.name

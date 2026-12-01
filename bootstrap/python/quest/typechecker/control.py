@@ -25,6 +25,7 @@ from quest.types import (
     QVariantType,
     is_subtype,
     is_type_equal,
+    resolve_metas,
     resolve_record_bound,
     resolve_sum_bound,
     resolve_tuple_bound,
@@ -215,13 +216,13 @@ class ControlMixin(Checker):
                     )
                     env.current_scope.declare_value(binder_sym)
                     body_typed = self._elaborate_subexpr(branch.body, expected_type, env, loop_depth)
-                    if expected_type is None:
-                        check_no_escaping_path_types(
-                            body_typed.type_val,
-                            {binder_sym.symbol_id},
-                            "case branch scope",
-                            branch.body.offset,
-                        )
+                    escape_t = resolve_metas(expected_type) if expected_type is not None else body_typed.type_val
+                    check_no_escaping_path_types(
+                        escape_t,
+                        {binder_sym.symbol_id},
+                        "case branch scope",
+                        branch.body.offset,
+                    )
             else:
                 binder_sym = None
                 body_typed = self._elaborate_subexpr(branch.body, expected_type, env, loop_depth)
@@ -551,11 +552,16 @@ class ControlMixin(Checker):
                     )
                 result_expr = TypedOk(offset=expr.offset)
 
+            local_symbol_ids = {
+                sym.symbol_id for sym in block_scope.declarations if isinstance(sym, ValueSymbol)
+            }
             if expected_type is not None:
                 result_type = expected_type
+                check_no_escaping_path_types(
+                    resolve_metas(expected_type), local_symbol_ids, "its scope", result_expr.offset
+                )
             else:
                 result_type = result_expr.type_val
-                local_symbol_ids = {sym.symbol_id for sym in block_scope.values.values()}
                 check_no_escaping_path_types(result_type, local_symbol_ids, "its scope", result_expr.offset)
 
             return TypedBlock(
