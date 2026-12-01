@@ -18,11 +18,13 @@ wrong-code bug needs:
   compute the wrong thing. A first pass took the SSA's passes and the arm64
   backend; a second took the rest of the pipeline from the typed tree to
   machine code; a third took what the second had left of the IR's passes,
-  the representation layer and the SSA's builder.
+  the representation layer and the SSA's builder; a fourth took the
+  tree-walking interpreter, and the parts of the C printer and of
+  WebAssembly's code generator where each does more than translate.
 - **Static sweeps across all 546 `.quest` files** for Quest-specific traps
   (right-associative operator precedence, infix `mod`, string identity `is`,
   `minInt` negation) and idiom/complexity metrics (§5, §7).
-- **Differential testing.** Twenty-five programs written to stress what the
+- **Differential testing.** Twenty-eight programs written to stress what the
   reading suggested was weak, each run in the interpreter, the JIT, arm64
   ahead of time, C, ssac, WebAssembly and a whole-program build, and those
   with a module in mixed-backend builds. The interpreter's output is the
@@ -32,13 +34,15 @@ wrong-code bug needs:
   recursion, functions in shared data across a module, stores of a
   subtype's value into a supertype's location, bounded abstract types used
   at their bounds, identity, the order of evaluation, adapters of every
-  kind, exported `var`s of each type, functions held in `var`s, and equal
-  recursive types written four ways.
-- **Soundness probes.** Two files of conversions that must be refused
-  (twenty-seven in all: `var` components and fields, arrays, `var` and `out`
+  kind, exported `var`s of each type, functions held in `var`s, equal
+  recursive types written four ways, shadowing after a closure is made, and
+  Reals and Ints at their zeros and limits.
+- **Soundness probes.** Four files of phrases that must be refused
+  (sixty-seven in all: `var` components and fields, arrays, `var` and `out`
   parameters and arguments, options, exceptions, bounds, operators,
-  recursive types). The type checker refused every one; §2.6 remains the
-  only hole known.
+  recursive types, joins, assignments to what is immutable, captures,
+  exhaustiveness, constructors). The type checker refused all but one,
+  which is §2.5; §2.8 is the only other hole known.
 
 | Area | Lines | How it was reviewed |
 |---|--:|---|
@@ -52,23 +56,29 @@ wrong-code bug needs:
 | `codegen/c/ssac` in part, `modules/elaboration` in part | 800 | read |
 | `typechecker/control` and `bindings` in part | 300 | read for style |
 | `lib/collections` hashMap, vector and deque; `lib/util` sort, rational and maybe | 1,600 | read |
-| the type checker's subtyping rules | | soundness probes |
+| `interpreter/treewalk` | 1,400 | read line by line |
+| `typechecker/application`'s `var` and `out` arguments | 250 | read line by line |
+| `codegen/c/printer`: barriers, primitives, statements, `try` and `volatile` | 700 | read line by line |
+| `wasm/codegen`: raises, arrays, primitives, tail calls, accumulation, concatenation, statements | 1,100 | read line by line |
+| the type checker's rules | | soundness probes |
 | `types/canonical` | | differential tests of equal types |
 | every backend's generated code | | differential tests |
 | all 546 `.quest` files (`questlang/` and `lib/`) | 134,300 | static sweeps & metrics (§2, §5, §7) |
 
 Still not read: `ssa`'s cfg, blockparams, statics and verifiers; `repr`
-staticdata, objectLayout, descriptors and digests; `codegen/c`'s printer and
-declarations; `wasm` (6,300 lines in one file); `interpreter`; the type
-checker and the rest of `types` (model, canonical, reduce, kinds); `syntax`;
-`modules`; `build`, `driver`, `jit`, `lsp`, `format`, `values`; and most of
-`lib`. The differential tests cover what these generate only as far as the
-twenty-five programs go. Of these, the C printer and `wasm/codegen` are
-where a reading would find most, since each is a second and third writing
-of what the SSA's builder does, and only the tests hold them to it.
+staticdata, objectLayout, descriptors and digests; four fifths of
+`codegen/c`'s printer, and its declarations; four fifths of `wasm/codegen`
+(6,300 lines in one file), and its runtime; `interpreter/irinterp`; the type
+checker but for the part above, and the rest of `types` (model, canonical,
+reduce, kinds); `syntax`; `modules`; `build`, `driver`, `jit`, `lsp`,
+`format`, `values`; and most of `lib`. The differential tests cover what
+these generate only as far as the twenty-eight programs go. What was read
+of the C printer and of `wasm/codegen` was right, and both agree with the
+SSA's builder on every program; each is still a second and third writing
+of what the builder does, with only the tests to hold it to that.
 
 So §2's list is what these methods found, not all there is. The differential
-tests agreed everywhere but at §2.1, §2.2, §2.3 and §2.7 to §2.10, and on
+tests agreed everywhere but at §2.1 to §2.5 and §2.9 to §2.12, and on
 whether two
 string literals of the same text are one string, which
 docs/extensions.md leaves unspecified (its account of which mode shares
@@ -256,7 +266,75 @@ any other expression (`value(l func none)`), and so is read by `select`.
 both assume a member of function type never changes; each should skip a
 `var` member, or say why it need not.
 
-### 2.4. Inline allocation misclassifies multi-flag `Q_LAYOUT_NOSCAN` layouts (wrong code)
+### 2.4. A closure sees a later binding that shadows a variable it names (wrong result, both interpreters)
+
+**Severity: high**, since the interpreter is what the tests and this review
+compare the compilers with. A closure that names a variable of an enclosing
+scope, made in a block before a `let` of the same name, reads the new
+binding in both interpreters. Compiled code reads the one in scope where
+the closure was written, which is right:
+
+```
+let x = 1
+let inBlock(): Int =
+    begin
+        let g() = x
+        let x = 2
+        g() + {x * 10}
+    end
+let ofParam(y: Int): Int = begin let g() = y let y = 50 g() + y end
+let inTuple(): Int =
+    begin
+        let t = tuple let f = fun(): Int x let x = 7 end
+        t.f() + {t.x * 10}
+    end
+```
+
+| | `inBlock()` | `ofParam(3)` | `inTuple()` |
+|---|---|---|---|
+| JIT, arm64, C, WebAssembly, whole-program | 21 | 53 | 71 |
+| `quest --no-jit`, `questboot` | 22 | 100 | 77 |
+
+The same happens in a loop's body, a case's arm and a try's body.
+
+**Cause.** `interpreter/treewalk`, `evalScopedBinding`. A frame maps names
+to values, and a closure keeps the frame it was made in. A binding gets a
+frame of its own only when its name is already bound in that same frame
+(`declaresName`), which is the case its comment describes
+(`let x = 1  let g() = x  let x = 2`). When the earlier `x` is in an
+enclosing frame, the new one is added to the frame `g` holds, and `g`
+finds it first. `evalTuple` adds each label to one frame in the same way.
+
+**Fix.** Give a binding its own frame whenever its name is bound in any
+enclosing frame (a `lookup` that doesn't load modules), or resolve
+variables by symbol rather than by name. The type checker knows when a
+binding shadows, and could mark the binding.
+
+### 2.5. A recursive value may read itself before it is bound (both compilers)
+
+**Severity: medium.** The C backend prints an uninitialized word; every
+other mode fails, each in its own way. docs/type-system.md §6.10 says a
+`let rec` of a value must be a constructor or an abstraction. The type
+checker doesn't enforce it, and a constructor's components can read the
+variable anyway:
+
+```
+let rec c: Int = c + 1
+let rec t: Tuple x: Int y: Int end = tuple let x = 1 let y = t.x + 1 end
+```
+
+| | |
+|---|---|
+| `quest compile --backend c` | prints `70368744213048` for `c`, and the like for `t.y` |
+| both interpreters | `error: Undefined runtime symbol 'c'` |
+| JIT, whole-program | `ssa: unsupported: a use of variable c (12), which nothing binds` |
+| WebAssembly | `wasm: unsupported: the variable c, which has no value here` |
+
+**Fix.** In the type checker: a recursive value's own name, and its
+group's, may appear only inside a function in its right-hand side, and
+the right-hand side must be a constructor or a function.
+
+### 2.6. Inline allocation misclassifies multi-flag `Q_LAYOUT_NOSCAN` layouts (wrong code)
 
 **Severity: high.** Right-associativity bug in `ssa/passes/allocations`
 (`spaces`, line 39):
@@ -280,7 +358,7 @@ instead of `space = 1` (the pointer-free noscan heap).
 so `flags` is 0 or 1 today and the expression gives the right space. It is
 wrong as soon as a second flag exists, not before.
 
-### 2.5. NaN-check elimination can drop a check with no covering check in the region (wrong code)
+### 2.7. NaN-check elimination can drop a check with no covering check in the region (wrong code)
 
 **Severity: high.** In `ssa/passes/nanchecks` (`next`, lines 77–90;
 `removable`, lines 165–180; replay rewiring, lines 208–258): `next(b)` appends
@@ -308,7 +386,7 @@ check; and a value with no users keeps its check (`removable` wants some).
 It rests on the builder's shape, which nothing asserts, so it is fragile
 rather than shown wrong.
 
-### 2.6. Variant subtyping omits the `var` mutability check (type-system soundness, both compilers)
+### 2.8. Variant subtyping omits the `var` mutability check (type-system soundness, both compilers)
 
 **Severity: high.** In `types/subtyping.mod.quest` (lines 412–418) and
 `bootstrap/python/quest/types/subtyping.py` (lines 494–497): unlike
@@ -320,7 +398,7 @@ mutable one (`Variant var a: Int end`).
 
 **Fix.** Match `typeRecord`: reject `supVar.isVar andif not(subVar.isVar)`.
 
-### 2.7. A whole-program build fails to link with an explicit library import
+### 2.9. A whole-program build fails to link with an explicit library import
 
 **Severity: medium.** A build failure, not wrong code.
 `quest compile --whole-program` ends in duplicate symbols when the program,
@@ -347,7 +425,7 @@ ir.md §4 says are compiled apart. Nearly every module of the compiler
 imports `stringOp = string : StringOp`, so the compiler itself probably
 can't be built whole this way; that wasn't tried.
 
-### 2.8. A bounded abstract option can't be used at its bound
+### 2.10. A bounded abstract option can't be used at its bound
 
 **Severity: medium.** A compile failure, in every compiled mode. A value of
 a module's abstract type bounded by an option type, used where the bound
@@ -388,7 +466,7 @@ and the plan falls through to `unsupported`.
 held at its bound, which gives the view (a proxy) the comment there
 describes.
 
-### 2.9. A function converted inside a generic function by a type naming its parameter is refused
+### 2.11. A function converted inside a generic function by a type naming its parameter is refused
 
 **Severity: medium.** A compile failure of a legal module, in every
 compiled backend:
@@ -426,7 +504,7 @@ captures. Until then the refusal should be an ordinary diagnostic at the
 conversion, not at line 1, and shouldn't say "C code generation" under
 every backend.
 
-### 2.10. Two tuple types can spell one tag
+### 2.12. Two tuple types can spell one tag
 
 **Severity: low.** A compiler exception, on a program contrived to show it:
 
@@ -459,7 +537,7 @@ its own way; that wasn't tried.
 **Fix.** Close a recursive type's tag too. `Ref_` and `QArray_` take one
 component and need no closing, which a comment should say.
 
-### 2.11. Formatter `columnAfter` is off by 2 after multiline tokens
+### 2.13. Formatter `columnAfter` is off by 2 after multiline tokens
 
 **Severity: low.** Right-associativity bug in `format/format.mod.quest`
 (`columnAfter`, line 730):
@@ -473,7 +551,7 @@ if nl < 0 then col + stringOp.length(s) else stringOp.length(s) - nl - 1 end
 
 **Fix.** `{stringOp.length(s) - nl} - 1`.
 
-### 2.12. Differences that may be intended
+### 2.14. Differences that may be intended
 
 - **Recursion depth.** The interpreter raises `stack.overflow` at a depth
   under 5,000 where compiled code runs 200,000 deep. A program right in one
@@ -505,6 +583,8 @@ Right today, by a condition somewhere else that nothing checks.
   `uint64_t`, but `opAdd`, `opSub`, and `opMul` (lines 181–183) emit plain
   signed `int64_t` arithmetic (C UB when `word.add`/`word.sub`/`word.mul`
   wraps), and `opDiv`/`opRem` emit raw C `/` and `%` (UB on `INT_MIN / -1`).
+  The driver compiles with `-fwrapv`, which defines the first three; the
+  division is the one that stands, and the flag is what the others rest on.
 - **`ssa/passes/escape`, `firstLoadOnly`.** Allows `opLoad` on parameter 0 at
   any offset without requiring `i.imm >= 0`; a stack-allocated closure has no
   GC header word at offset `-8`.
@@ -563,6 +643,24 @@ Right today, by a condition somewhere else that nothing checks.
 - **`ir/describe`, a stored field's descriptor.** `operation`'s
   `opRecordField` case starts from `fields[0]` and keeps it when no field
   has the name, as `fieldIndex` above does.
+- **`codegen/c/printer`, `emit` and `callsFunction`.** Whether a line of C
+  may collect, and so whether objects being initialized need a barrier
+  before it, is decided by scanning the line's text for an identifier
+  before a parenthesis (`sizeof` aside) or `->fn))(`. It errs toward a
+  barrier today. A new spelling of a call, through a macro that hides its
+  parenthesis or a cast the scan takes for a separator, would drop barriers
+  with nothing to notice. The operations that call should say so.
+- **`codegen/c/printer`, `volatileVars`.** What `setjmp` requires of a
+  function's locals is met by three rules (variables a try's body assigns;
+  bases it stores through; every `@x` in a function with a try), each added
+  for a miscompilation clang made. A join's parameters assigned in a try's
+  body are not among them, and are safe only because nothing can raise
+  between the assignment and the jump that leaves.
+- **`wasm/codegen`, `f.after`.** A tail call is made when the statement
+  after a call returns its result, and for a body's last statement that is
+  `f.after`, which each construct must set to none where control doesn't
+  fall through (a loop's body, a try's, a let rec's do; a new construct
+  must remember to).
 - **`ssa/barriers`, values of type `val`.** The check covers a stored `ptr`,
   and a `val` made from one by `toVal`. Any other `val` (a parameter, a
   load, a call's result) may be a pointer too, and is "left to the builder
@@ -876,15 +974,18 @@ enough that this review could check the code against them.
 - **§2.3:** tests/source/modules/exported_vars.quest with a `var` of
   function type and a polymorphic one, each called before and after an
   assignment, from top level and from a function.
-- **§2.9 and §2.10:** each section's program as a run test.
-- **§2.4–§2.8 and §2.11 regressions:** a multi-flag `Q_LAYOUT_NOSCAN`
-  layout under inline allocation (§2.4); a NaN check followed by an
-  unchecked or dead propagating use in a trailing block (§2.5); an error
+- **§2.4:** its program as a run test; it fails in the interpreters today,
+  and passes compiled.
+- **§2.5:** its two lines as error tests.
+- **§2.11 and §2.12:** each section's program as a run test.
+- **§2.6–§2.10 and §2.13 regressions:** a multi-flag `Q_LAYOUT_NOSCAN`
+  layout under inline allocation (§2.6); a NaN check followed by an
+  unchecked or dead propagating use in a trailing block (§2.7); an error
   test rejecting `Variant a: Int end` as a subtype of
-  `Variant var a: Int end` (§2.6); §2.7's whole-program compile test for
-  each library module compiled apart; §2.8's program, with a
+  `Variant var a: Int end` (§2.8); §2.9's whole-program compile test for
+  each library module compiled apart; §2.10's program, with a
   record, a variant and a tuple bound beside the option; and a formatter
-  test for `columnAfter` after a multiline token/comment (§2.11).
+  test for `columnAfter` after a multiline token/comment (§2.13).
 - **Top-level code and module initialization.** The benchmarks and the
   compiler's own build run inside functions, so the loop passes see little
   of the code that runs at top level, where a `var` is a global. §2.2 lived
@@ -892,9 +993,11 @@ enough that this review could check the code against them.
   in a module's initializers would cover it.
 - **A differential harness** that runs each run test's program in every mode
   and compares outputs, rather than each against its own golden. The
-  twenty-five programs this review wrote are a start (§1). §2.1 was found this
-  way within minutes of being suspected, and no golden could have shown it:
-  every compiled mode agreed with every other.
+  twenty-eight programs this review wrote are a start (§1). §2.1 was found
+  this way within minutes of being suspected, and no golden could have
+  shown it: every compiled mode agreed with every other. §2.4 is the other side of
+  that: there the compilers were right and the reference wrong, so the
+  harness should report a disagreement, not presume which side erred.
 - **The runtime functions' effects** (§3): a test that runs each function
   under a harness that detects a write or a raise the table denies.
 - **The encoder's immediates** (§3): each instruction form at its limits
