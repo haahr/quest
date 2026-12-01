@@ -501,6 +501,8 @@ class CPrinter:
         if var.boxed:
             return self.slot_c_type(shape(var.type))
         c = self.c_type(var.type)
+        if var.mutable and c == "void":
+            return "QVal"
         if var.mutable and _arrives_as_word(c):
             # A mutable variable's location is its own, which may be passed to
             # a var or out parameter: a Bool's or a Char's a word
@@ -1482,6 +1484,8 @@ class CPrinter:
             t = args[0].type if isinstance(args[0], ir.Var) else args[0].shape.type
             if isinstance(args[0], ir.Var) and id(args[0]) in self.handler_vars:
                 t = None
+            if t is not None and self.c_type(t) == "void":
+                return "true" if op == "is" else "false"
             if t is not None and self.c_type(t) == "QVal":
                 negate = "" if op == "is" else "!"
                 return f"({negate}quest_val_is({self.descriptor(descriptor)}, {left}, {right}))"
@@ -2121,7 +2125,7 @@ class CPrinter:
             for v in statement_binders(s):
                 # A let rec's variable is bound by the let rec and by the let in
                 # it that computes its value
-                if id(v) in seen or self.is_ok(v.type):
+                if id(v) in seen or (self.is_ok(v.type) and not v.mutable):
                     continue
                 seen.add(id(v))
                 c_t = self.var_c_type(v)

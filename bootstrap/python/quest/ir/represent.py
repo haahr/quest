@@ -459,7 +459,8 @@ def _plan(source: QType, target: QType, layout: Optional[tuple[dict[int, QType],
         # Equal option types spelled otherwise (an option of an alias, and of
         # the type it names): one representation, nothing to convert
         return None
-    if s_held.kind == t_held.kind == "option" and not _equal(s_held.type, t_held.type):
+    if (s_held.kind == t_held.kind == "option"
+            and (not _equal(s_held.type, t_held.type) or _bounded_view(ss) or _bounded_view(ts))):
         if not (_bounded_view(ss) or _bounded_view(ts)) and _option_cases_agree(s_held, t_held):
             return None if cs == ct else ir.Plan("cast", source, target)
         # Viewed at a bounded type parameter's bound, or an option of a subtype

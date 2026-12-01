@@ -533,6 +533,7 @@ export
     let varCType(p: P v: Variable): String =
         if hashSet.contains(p.handlerVars v.id) then "QExceptionState"
         elsif v.boxed then slotCType(shapeOf(v.type))
+        elsif v.isMutable andif isOk(v.type) then "QVal"
         elsif v.isMutable andif not(v.unboxed) andif {eq(cType(v.type) "QBool") orif eq(cType(v.type) "QChar")} then
             types.codeCType(cType(v.type))
         elsif v.unboxed then unboxedCType(v.type)
@@ -1700,28 +1701,33 @@ export
                             "(" <> negate <> "quest_option_is(" <> maybeDescriptor(p o.descriptor)
                                 <> ", (const void *)(" <> left <> "), (const void *)(" <> right() <> ")))"
                         when identityRecord, identityWords then
-                            let var l = left
-                            let var r = right()
-                            let viaOriginal = case o.access when original then true when direct, proxy then false end
-                            if o.identity?identityRecord then
-                                (* A record is its payload: a view changes only
-                                 * its offset table (quest_record_view) *)
-                                l := "(" <> l <> ").val"
-                                r := "(" <> r <> ").val"
-                            elsif viaOriginal then
-                                (* A proxy is the object it views *)
-                                l := "quest_unproxy(" <> l <> ")"
-                                r := "quest_unproxy(" <> r <> ")"
-                            elsif not(isHandler) andif not(eq(cType(t) cType(atomType(o.args[1]))))
-                                    andif layout.isPointer(shapeOf(t)) then
-                                (* Pointers to aggregates of different (subtype-
-                                 * related) types: compared as addresses (a
-                                 * handler's exception variable is compared as
-                                 * it is) *)
-                                l := "(const void *)(" <> l <> ")"
-                                r := "(const void *)(" <> r <> ")"
+                            if not(isHandler) andif isOk(t) then
+                                if isIs then "true" else "false" end
+                            else
+                                let var l = left
+                                let var r = right()
+                                let viaOriginal =
+                                    case o.access when original then true when direct, proxy then false end
+                                if o.identity?identityRecord then
+                                    (* A record is its payload: a view changes only
+                                     * its offset table (quest_record_view) *)
+                                    l := "(" <> l <> ").val"
+                                    r := "(" <> r <> ").val"
+                                elsif viaOriginal then
+                                    (* A proxy is the object it views *)
+                                    l := "quest_unproxy(" <> l <> ")"
+                                    r := "quest_unproxy(" <> r <> ")"
+                                elsif not(isHandler) andif not(eq(cType(t) cType(atomType(o.args[1]))))
+                                        andif layout.isPointer(shapeOf(t)) then
+                                    (* Pointers to aggregates of different (subtype-
+                                     * related) types: compared as addresses (a
+                                     * handler's exception variable is compared as
+                                     * it is) *)
+                                    l := "(const void *)(" <> l <> ")"
+                                    r := "(const void *)(" <> r <> ")"
+                                end
+                                "((" <> l <> ") " <> if isIs then "==" else "!=" end <> " (" <> r <> "))"
                             end
-                            "((" <> l <> ") " <> if isIs then "==" else "!=" end <> " (" <> r <> "))"
                     end
                 end
             case o.op
@@ -2800,7 +2806,7 @@ export
                     (* A let rec's variable is bound by the let rec and by the
                      * let in it that computes its value *)
                     if not(hashSet.contains(seen v.id)) andif not(hashSet.contains(exclude v.id))
-                            andif not(isOk(v.type)) then
+                            andif {not(isOk(v.type)) orif v.isMutable} then
                         mark(seen v.id)
                         let c = varCType(p v)
                         let typed = if hashSet.contains(p.fs.volatile v.id) then c <> " volatile" else c end

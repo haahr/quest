@@ -99,25 +99,30 @@ export
                             when identityWords then
                                 let a = vals.atom(fn o.args[0])
                                 let b = vals.atom(fn o.args[1])
-                                if extent a isnot 1 then
-                                    raise vals.unsupported with "is of a value of "
-                                        <> layout.cType(ir.atomType(first)) end
-                                end
-                                case ssa.typeOf(fn.f a[0])
-                                    when typePtr then
-                                        case o.access
-                                            when original then
-                                                vals.binary(fn ssa.opPeq objects.unproxy(fn a[0])
-                                                        objects.unproxy(fn b[0]))
-                                            when direct, proxy then vals.binary(fn ssa.opPeq a[0] b[0])
-                                        end
-                                    when typeReal then vals.binary(fn ssa.opFeq a[0] b[0])
-                                    when typeInt then vals.binary(fn ssa.opEq a[0] b[0])
-                                    (* QVal words are the same if their bits
-                                     * are *)
-                                    when typeVal then
-                                        vals.binary(fn ssa.opEq vals.fromVal(fn a[0] vals.tInt)
-                                                vals.fromVal(fn b[0] vals.tInt))
+                                if extent a is 0 then
+                                    (* Ok has one value, so any two Ok values are identical *)
+                                    vals.constant(fn 1)
+                                else
+                                    if extent a isnot 1 then
+                                        raise vals.unsupported with "is of a value of "
+                                            <> layout.cType(ir.atomType(first)) end
+                                    end
+                                    case ssa.typeOf(fn.f a[0])
+                                        when typePtr then
+                                            case o.access
+                                                when original then
+                                                    vals.binary(fn ssa.opPeq objects.unproxy(fn a[0])
+                                                            objects.unproxy(fn b[0]))
+                                                when direct, proxy then vals.binary(fn ssa.opPeq a[0] b[0])
+                                            end
+                                        when typeReal then vals.binary(fn ssa.opFeq a[0] b[0])
+                                        when typeInt then vals.binary(fn ssa.opEq a[0] b[0])
+                                        (* QVal words are the same if their bits
+                                         * are *)
+                                        when typeVal then
+                                            vals.binary(fn ssa.opEq vals.fromVal(fn a[0] vals.tInt)
+                                                    vals.fromVal(fn b[0] vals.tInt))
+                                    end
                                 end
                         end
                     array of if isIs then same else vals.binary(fn ssa.opXor same vals.constant(fn 1)) end end

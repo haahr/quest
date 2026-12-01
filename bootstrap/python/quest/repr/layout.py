@@ -291,7 +291,10 @@ def _recursive_tag(s: Shape) -> str:
 
 
 _SELF_NAMED_KINDS = ("tuple", "record", "variant", "option", "array", "cell", "out", "auto")
-_AGGREGATE_TAG_PREFIXES = ("QTuple_", "QRecord_", "QVariant_", "QOption_", "Auto_")
+# Prefixes whose tags list a variable number of components and must be closed
+# with _end when nested in another tag; Ref_ and QArray_ take one component
+# and need no closing.
+_AGGREGATE_TAG_PREFIXES = ("QTuple_", "QRecord_", "QVariant_", "QOption_", "Auto_", "Rec")
 
 
 def _element_tag(s: Shape) -> str:
