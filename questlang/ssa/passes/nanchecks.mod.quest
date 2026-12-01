@@ -79,7 +79,8 @@ export
                     let c = checkOf(b)
                     if maybe.isSome(c) then
                         let good = maybe.unwrap(c).good
-                        if {extent g.preds[good] is 1} andif {good isnot b} andif allAllowed(good) then
+                        if {extent g.preds[good] is 1} andif {good isnot b} andif allAllowed(good)
+                                andif maybe.isSome(checkOf(good)) then
                             maybe.some(good)
                         else
                             maybe.none(:Int)
@@ -178,16 +179,46 @@ export
                                 all
                             end
                         end
+                    (* Walk the region backwards to track which values
+                     * transitively feed a strictly later check in the region
+                     * through propagating operations. A check is dropped only
+                     * when its value reaches a later check in the region, so
+                     * a dead or unchecked propagating use can never drop a
+                     * check without a covering check jumping to replay. *)
+                    let covered = maps.newIntSet()
+                    let reachesLater = maps.newIntSet()
                     let checks = vector.new(:Check)
                     let drop = vector.new(:Bool)
-                    let var any = false
                     for r = 0 upto {vector.length(blocks) - 1} do
                         let c = checkOf(vector.get(blocks r))
                         if maybe.isSome(c) then
                             vector.append(checks maybe.unwrap(c))
-                            let d = removable(maybe.unwrap(c))
-                            vector.append(drop d)
+                            vector.append(drop false)
+                        end
+                    end
+                    let var any = false
+                    let var ci = vector.length(checks) - 1
+                    for r = {vector.length(blocks) - 1} downto 0 do
+                        let bb = vector.get(blocks r)
+                        let blk = ssa.block(f bb)
+                        if {ci >= 0} andif {vector.get(checks ci).block is bb} then
+                            let c = vector.get(checks ci)
+                            let d = removable(c) andif hashSet.contains(reachesLater c.value)
+                            vector.set(drop ci d)
                             if d then any := true end
+                            let ignored = hashSet.insert(covered c.value)
+                            ci := ci - 1
+                        end
+                        let from = if r is 0 then start else 0 end
+                        for k = {vector.length(blk.insts) - 1} downto from do
+                            let i = vector.get(blk.insts k)
+                            if propagates(i.op) andif {extent i.results > 0}
+                                    andif hashSet.contains(covered i.results[0]) then
+                                for a = 0 upto {extent i.args - 1} do
+                                    let i1 = hashSet.insert(reachesLater i.args[a])
+                                    let i2 = hashSet.insert(covered i.args[a])
+                                end
+                            end
                         end
                     end
                     if any then
