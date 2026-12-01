@@ -1,21 +1,25 @@
 # Review of questlang/ and lib/ (2026-12-01)
 
-A list of future improvements, from a review of the self-hosted compiler
-(`questlang/`, 113,000 lines) and the library (`lib/`, 21,000 lines) at
-`0b3dd6f74`. Nothing here has been changed in the tree. §1 says how the
-review was made and what it covered. §2 has the bugs found, §3 code that is
-right today but fragile, and §4 optimizations that are missed. §5 to §8 are
-about how the code reads: repeated patterns and the abstractions that would
-replace them, what the code wants of the language, the largest functions and
-files, and the library. §9 lists tests to add.
+A list of future improvements, from two independent reviews of the self-hosted
+compiler (`questlang/`, 113,000 lines) and the library (`lib/`, 21,000 lines)
+at `0b3dd6f74`, combined into one report. Nothing here has been changed in the
+tree. §1 says how the reviews were made and what they covered. §2 has the bugs
+found, §3 code that is right today but fragile, and §4 optimizations that are
+missed. §5 to §8 are about how the code reads: repeated patterns and the
+abstractions that would replace them, what the code wants of the language, the
+largest functions and files, and the library. §9 lists tests to add.
 
 ## 1. Method and coverage
 
-Two methods, since the tree is too large to read whole at the care a
+Three methods, since the tree is too large to read whole at the care a
 wrong-code bug needs:
 
 - **Reading for wrong code,** line by line, where a mistake makes a program
-  compute the wrong thing: the SSA's passes and the arm64 backend.
+  compute the wrong thing: the SSA's passes, the arm64 backend, and key parts
+  of subtyping, `ssac`, and `lib/`.
+- **Static sweeps across all 546 `.quest` files** for Quest-specific traps
+  (right-associative operator precedence, infix `mod`, string identity `is`,
+  `minInt` negation) and idiom/complexity metrics (§5, §7).
 - **Differential testing.** Nine programs written to stress what the reading
   suggested was weak (aliasing across calls in loops, exceptions with mutable
   state, bounds checks at their edges, generic code at each scalar class,
@@ -27,19 +31,20 @@ wrong-code bug needs:
 
 | Area | Lines | How it was reviewed |
 |---|--:|---|
-| `ssa/passes` (constants, valueNumbers, escape, promote, loops' hoisting, bounds and cells, conditions, selects, nanChecks, tailCalls, accumulate; scalars in part) | 6,500 | read line by line |
-| `ssa/nodes`, `runtimeFunctions`, `build/calls` in part | 1,700 | read |
+| `ssa/passes` (constants, valueNumbers, escape, promote, allocations, loops' hoisting, bounds and cells, conditions, selects, nanChecks, tailCalls, accumulate; scalars in part) | 6,700 | read line by line |
+| `ssa/nodes`, `ssa/barriers`, `runtimeFunctions`, `build/calls` in part | 2,000 | read |
 | `codegen/arm64` select, encode, peephole; codegen's frame code | 3,000 | read line by line |
+| `codegen/c/ssac` in part, `types/subtyping`, `modules/elaboration` in part | 1,600 | read |
 | `ir/simplify`, `ir/contify` in part | 1,700 | read |
 | `ir/represent` in part, `typechecker/control` and `bindings` in part | 700 | read for style |
-| `lib/collections` hashMap and deque, `lib/util` sort and maybe | 1,100 | read |
-| every backend's generated code | | differential tests only |
-| `codegen/machine/regalloc`, `codegen/c`, `wasm`, `ir/lower`, `inline`, `specialize`, `closure`, `unbox`, `describe`, `thunks`, `interpreter`, `types`, `typechecker`, `syntax`, `modules`, `build`, `driver`, `format`, `lsp`, `jit`, `values`, `repr`, and the rest of `lib` | 100,000 | counted and measured (§5, §7), not read |
+| `lib/collections` hashMap, vector and deque; `lib/util` sort, rational and maybe | 1,600 | read |
+| every backend's generated code | | differential tests |
+| all 546 `.quest` files (`questlang/` and `lib/`) | 134,300 | static sweeps & metrics (§2, §5, §7) |
 
 So §2's list is what these methods found, not all there is. The differential
-tests agreed everywhere but at the two bugs below, which says the backends
-are consistent on what the tests cover; the unread code is covered only that
-far.
+tests agreed everywhere but at §2.1 and §2.5, which says the backends are
+consistent on what the tests cover; the unread code is covered only by the
+differential tests and static sweeps.
 
 ## 2. Bugs
 
@@ -106,7 +111,59 @@ constants pass makes (`ruledOut`). `loops/cells` has the same comment
 (`baseOf`); it is safe only because it refuses loops with calls that aren't
 calm, and should say so.
 
-### 2.2. A whole-program build fails to link with an explicit library import
+### 2.2. Inline allocation misclassifies multi-flag `Q_LAYOUT_NOSCAN` layouts (wrong code)
+
+**Severity: high.** Right-associativity bug in `ssa/passes/allocations`
+(`spaces`, line 39):
+
+```
+let flags = w.n / high
+let space = if {flags - flags / 2 * 2} is noscanFlag then 1 else 0 end
+```
+
+In Quest, `flags / 2 * 2` parses as `flags / (2 * 2)` = `flags / 4`, so the
+expression computes `flags - (flags / 4)` rather than `flags % 2`. It happens
+to agree for `flags` in `{0, 1, 2}`, but any `QLayout` combining
+`Q_LAYOUT_NOSCAN` (bit 0) with another flag bit (e.g. `flags = 3` gives
+`3 - 0 = 3`, not `1`) is misclassified into `space = 0` (the scanned heap)
+instead of `space = 1` (the pointer-free noscan heap).
+
+**Fix.** Replace `{flags - flags / 2 * 2}` with `{flags % 2}` (or bitwise
+`word.andBits` with `noscanFlag`).
+
+### 2.3. NaN-check elimination can drop a check with no covering check in the region (wrong code)
+
+**Severity: high.** In `ssa/passes/nanchecks` (`next`, lines 77–90;
+`removable`, lines 165–180; replay rewiring, lines 208–258): `next(b)` appends
+`good` to `blocks` and marks `inRegion[good] := id` whenever `allAllowed(good)`
+is true, even when `checkOf(good)` is `none`. `removable(c)` then returns
+`true` whenever every user of `c.value` is a propagating operation in
+`inRegion`, without verifying that the propagating operation's result actually
+reaches a **kept** check in the region.
+
+If a trailing block in the region has no NaN check of its own (for example, a
+dead propagating operation before DCE, or a propagating operation whose check
+sits in a multi-predecessor join block outside the region), `c`'s check is
+dropped with no remaining check jumping to `replay` — silently suppressing
+`real.error` or reporting the wrong source location.
+
+**Fix.** Include `good` in `inRegion` only when `maybe.isSome(checkOf(good))`,
+and require that every propagating user of `c.value` transitively feeds a kept
+check in the region.
+
+### 2.4. Variant subtyping omits the `var` mutability check (type-system soundness, both compilers)
+
+**Severity: high.** In `types/subtyping.mod.quest` (lines 412–418) and
+`bootstrap/python/quest/types/subtyping.py` (lines 494–497): unlike
+`typeRecord`, which rejects `supField.isVar andif not(subField.isVar)`,
+`typeVariant` checks `if subVar.isVar orif supVar.isVar then both(a b)`
+without requiring `subVar.isVar` when `supVar.isVar` is true. An immutable
+variant case (`Variant a: Int end`) is therefore accepted as a subtype of a
+mutable one (`Variant var a: Int end`).
+
+**Fix.** Match `typeRecord`: reject `supVar.isVar andif not(subVar.isVar)`.
+
+### 2.5. A whole-program build fails to link with an explicit library import
 
 **Severity: medium.** A build failure, not wrong code.
 `quest compile --whole-program` ends in duplicate symbols when the program,
@@ -133,7 +190,21 @@ ir.md §4 says are compiled apart. Nearly every module of the compiler
 imports `stringOp = string : StringOp`, so the compiler itself probably
 can't be built whole this way; that wasn't tried.
 
-### 2.3. Differences that may be intended
+### 2.6. Formatter `columnAfter` is off by 2 after multiline tokens
+
+**Severity: low.** Right-associativity bug in `format/format.mod.quest`
+(`columnAfter`, line 730):
+
+```
+if nl < 0 then col + stringOp.length(s) else stringOp.length(s) - nl - 1 end
+```
+
+`stringOp.length(s) - nl - 1` parses as `len - (nl - 1)` = `len - nl + 1`
+(off by 2 after any multiline token or comment).
+
+**Fix.** `{stringOp.length(s) - nl} - 1`.
+
+### 2.7. Differences that may be intended
 
 - **Recursion depth.** The interpreter raises `stack.overflow` at a depth
   under 5,000 where compiled code runs 200,000 deep. A program right in one
@@ -150,11 +221,24 @@ Right today, by a condition somewhere else that nothing checks.
   is true of every positive `n` that reaches it, and would emit a `sub` of a
   negative immediate. Both callers test `immediate` first, which keeps such
   an `n` out. The case should say `{n < 0} andif {{0 - n} < 4096}`.
-- **`codegen/arm64/encode`, `opCmpImm`.** No range check: an immediate of
-  4,096 or more that isn't a multiple of 4,096 overflows into the next
-  field. `add` and `sub` go through `addSubImmediate`, which raises
-  `unencodable`; `cmp` should too. The pair forms' offset (`field(n / 8 7)`)
-  is unchecked as well.
+- **`codegen/arm64/encode`, `opCmpImm`, `opCcmpImm`, `opShiftImm`, `opMovImm`.**
+  No range check on `opCmpImm` (an immediate of 4,096 or more that isn't a
+  multiple of 4,096 overflows into the next field), `opCcmpImm` (`0..31`),
+  `opShiftImm` (`0..63`), or the pair forms' offset (`field(n / 8 7)`). `add`
+  and `sub` go through `addSubImmediate`, which raises `unencodable`; these
+  should validate too. Also `opMovImm` (line 272) computes `{0 - x.imm} - 1`
+  (signed negation overflow on `minInt`) instead of `words.notBits`.
+- **`ssa/passes/valuenumbers`, `removable`.** `opDiv` and `opRem` have
+  `effect = effectPure` and `traps = true`, but `removable(i)` checks only
+  `numbered(i)` (`effectPure`), not `not(ssa.info(i.op).traps)`. Masked today
+  because divide-by-zero branches precede `opDiv`/`opRem`.
+- **`codegen/c/ssac` arithmetic UB.** `opShl` and `opLshr` cast through
+  `uint64_t`, but `opAdd`, `opSub`, and `opMul` (lines 181–183) emit plain
+  signed `int64_t` arithmetic (C UB when `word.add`/`word.sub`/`word.mul`
+  wraps), and `opDiv`/`opRem` emit raw C `/` and `%` (UB on `INT_MIN / -1`).
+- **`ssa/passes/escape`, `firstLoadOnly`.** Allows `opLoad` on parameter 0 at
+  any offset without requiring `i.imm >= 0`; a stack-allocated closure has no
+  GC header word at offset `-8`.
 - **`ssa/passes/selects`, `through`.** If a branch's two targets were one
   block without parameters and the graph listed the predecessor once, the
   block's instructions would be appended twice. Whether the graph can list it
@@ -315,6 +399,17 @@ these want (§6).
 `runtimeFunctions.callWrites`, `function` and cells' `calm` scan the table by
 name for each call instruction, beside `byName`, a map of the same table.
 
+### 5.13. Curried vs uncurried polymorphism and minor dead code
+
+- `lib/` uses 320 curried `All(A::TYPE) All(...)` signatures and 0 uncurried
+  ones, while `questlang/` uses uncurried `All(A::TYPE x: ...)`. Inside `lib/`
+  (`deque`, `sort`, `hashMap`), this forces explicit `:A` type arguments on
+  nearly every internal call. Standardizing on uncurried type parameters where
+  type arguments are inferred from value arguments (keeping curried for
+  constructors like `new(A::TYPE)`) would remove the noise.
+- `types/subtyping.mod.quest` (`isNamed`, line 155) is dead code after
+  `powerBoundOf` was extended to `typeApp`.
+
 ## 6. What the code wants of the language
 
 The patterns above come from a few things Quest lacks. Each is a language
@@ -398,10 +493,20 @@ enough that this review could check the code against them.
   entry 0's, deleted or not, so a deleted value can stay alive longer than
   the caller expects.
 - **`collections/deque`:** right. `forEach` raises if the deque changes under
-  it; `iter` doesn't check, and would skip or repeat.
-- **`util/sort`:** right. Each of `bisectRight`, `bisectLeft` and `binarySearch` is written twice, for an
-  array and for a vector, six loops in all. One over a length and a `get`
-  would serve both, inlined.
+  it; `iter` doesn't check, and would skip or repeat. Also `newWithCapacity`
+  is inconsistent across `collections/`: `deque` raises `error` on negative
+  capacity while `vector` and `hashMap` clamp silently.
+- **`util/sort`:** each of `bisectRight`, `bisectLeft` and `binarySearch` is
+  written twice, for an array and for a vector (six loops in all); one over a
+  length and a `get` would serve both, inlined, and `sortVector` currently
+  copies the entire vector to an array and back. Two edge-case issues:
+  `realCompare` (lines 27–34) returns `0` for `NaN` vs any number (violating
+  strict weak ordering), and `quickSort` (lines 183–217) recurses on both
+  partitions rather than recursing on the smaller half and looping on the
+  larger ($O(n)$ worst-case stack depth).
+- **`int.abs` and `util/format`:** `lib/int.mod.quest` (line 12) and
+  `lib/util/format.mod.quest` (line 300) compute `0 - x` without guarding
+  `intOp.minInt`.
 - **`arrayOp`** needs the higher-order functions (§5.2).
 - **`util/maybe`** needs to be manifest and to have combinators (§5.1).
 - **Collections that return a flag** need forms that return `Ok` (§5.4).
@@ -413,8 +518,12 @@ enough that this review could check the code against them.
 
 - **§2.1's two programs** as run tests, with a `while` loop's condition and a
   global array replaced by the call.
-- **§2.2's program** as a whole-program compile test, and one for each
-  library module that is compiled apart.
+- **§2.2–§2.6 regressions:** a multi-flag `Q_LAYOUT_NOSCAN` layout under inline
+  allocation (§2.2); a NaN check followed by an unchecked or dead propagating
+  use in a trailing block (§2.3); an error test rejecting `Variant a: Int end`
+  as a subtype of `Variant var a: Int end` (§2.4); §2.5's whole-program compile
+  test for each library module compiled apart; and a formatter test for
+  `columnAfter` after a multiline token/comment (§2.6).
 - **Top-level code and module initialization.** The benchmarks and the
   compiler's own build run inside functions, so the loop passes see little
   of the code that runs at top level, where a `var` is a global. §2.1 lived
