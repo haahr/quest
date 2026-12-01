@@ -339,6 +339,16 @@ export
      * directly, and yields a static closure. *)
     let adapter(t: Thunker plan: Plan a: Adapted known: maybe.T(Known)): Function =
         begin
+            let hasCaptured = extent plan.capturedParams > 0
+            let capKey =
+                if not(hasCaptured) then ""
+                else
+                    let ids = vector.new(:String)
+                    for i = 0 upto {extent plan.capturedParams - 1} do
+                        vector.append(ids conv.int(plan.capturedParams[i].symbolId))
+                    end
+                    "\ncap " <> strutil.join("," ids)
+                end
             let knownKey = if maybe.isNone(known) then ""
                 else case maybe.unwrap(known)
                     when knownFunction with k then "\nknown " <> conv.int(k.f.id)
@@ -347,17 +357,36 @@ export
                 end
             let key =
                 "adapt\n" <> typeKey(plan.source) <> "\n" <> typeKey(plan.target) <> "\n" <> layoutKey(plan.layout)
-                    <> knownKey
+                    <> capKey <> knownKey
             let found = hashMap.get(t.thunks key)
             if maybe.isSome(found) then
                 maybe.unwrap(found)
             else
                 let source = written.funSignature(plan.source)
                 let target = written.funSignature(plan.target)
-                let typeParams = typeParamsOf(written.quantified(plan.target).quantifiers)
+                let ownTypeParams = typeParamsOf(written.quantified(plan.target).quantifiers)
+                let allTypeParams = vector.new(:nodes.TypeParam)
+                for i = 0 upto {extent plan.capturedParams - 1} do
+                    vector.append(allTypeParams plan.capturedParams[i])
+                end
+                for i = 0 upto {extent ownTypeParams - 1} do vector.append(allTypeParams ownTypeParams[i]) end
+                let typeParams = vector.toArray(allTypeParams)
                 let orig = nodes.newVar("orig" plan.source false)
                 let params = paramsOf(target)
                 let stmts = vector.new(:Stmt)
+                let env =
+                    if maybe.isNone(known) andif hasCaptured then
+                        let e = nodes.newVar("env" model.okType false)
+                        vector.append(stmts nodes.letStmt(orig option opEnvField of Op with
+                            let var env = nodes.atomOfVar(e)
+                            let index = 0
+                        end))
+                        maybe.some(e)
+                    elsif maybe.isNone(known) then
+                        maybe.some(orig)
+                    else
+                        maybe.none(:Variable)
+                    end
                 let member = if maybe.isNone(known) then maybe.none(:Known)
                     else case maybe.unwrap(known)
                         when knownFunction with k then
@@ -373,14 +402,14 @@ export
                     if maybe.isSome(member) then
                         case maybe.unwrap(member)
                             when knownMember with k then
-                                nodes.call(maybe.none() typeVariables(typeParams) args
+                                nodes.call(maybe.none() typeVariables(ownTypeParams) args
                                         maybe.some(option refImport of nodes.ModuleRef with let i = k.i end)
                                         maybe.some(k.member) maybe.some(k.type))
-                            else nodes.call(maybe.some(orig) typeVariables(typeParams) args
+                            else nodes.call(maybe.some(orig) typeVariables(ownTypeParams) args
                                     maybe.none() maybe.none() maybe.none())
                         end
                     else
-                        nodes.call(maybe.some(orig) typeVariables(typeParams) args maybe.none() maybe.none()
+                        nodes.call(maybe.some(orig) typeVariables(ownTypeParams) args maybe.none() maybe.none()
                                 maybe.none())
                     end
                 case called when opCall with c then c.descriptors := descriptorsOf(a.thunkParams) else ok end
@@ -388,7 +417,7 @@ export
                 finish(stmts called source.result target.result last after)
                 let f = nodes.newFunction(nodes.newVar("qa_adapt" plan.target false) typeParams params target.result
                         nodes.bodyOf(vector.toArray(stmts)) maybe.none())
-                if maybe.isNone(known) then f.env := maybe.some(orig) end
+                f.env := env
                 (* Temporaries passed for var and out parameters are held as
                  * the represent pass's slots decisions hold locations *)
                 if not(vector.empty(after)) then slots.decideFunctionSlots(f) end
@@ -396,6 +425,9 @@ export
                  * type-parameter symbol ids; on the adapter function
                  * itself, record only the target's symbol id *)
                 let descriptorParams = vector.new(:nodes.DescriptorParam)
+                for i = 0 upto {extent plan.capturedDescriptors - 1} do
+                    vector.append(descriptorParams plan.capturedDescriptors[i])
+                end
                 for i = 0 upto {extent a.thunkParams - 1} do
                     let tp = a.thunkParams[i]
                     vector.append(descriptorParams
@@ -686,7 +718,8 @@ export
      * compatible Ok-ness between source and target results. *)
     let lambdaOf(t: Thunker x: nodes.OpConvert): maybe.T(nodes.OpMakeClosure) =
         begin
-            let isAdapt = case x.plan.kind when planAdapt then true else false end
+            let isAdapt = {case x.plan.kind when planAdapt then true else false end}
+                andif {extent x.plan.capturedParams is 0}
             let c =
                 case x.value
                     when atomVar with v then
@@ -768,7 +801,8 @@ export
     let globalConversion(t: Thunker x: nodes.OpConvert): maybe.T(Variable) =
         case x.value
             when atomVar with v then
-                let isAdapt = case x.plan.kind when planAdapt then true else false end
+                let isAdapt = {case x.plan.kind when planAdapt then true else false end}
+                andif {extent x.plan.capturedParams is 0}
                 if isAdapt andif not(v.v.isMutable) andif hashMap.contains(t.topLets v.v.id)
                         andif planOwnDescriptors(x.plan.descriptors adaptedOf(t x.plan)
                                 maps.newIntSet()) then
@@ -809,6 +843,11 @@ export
                     case x.value when atomVar with v then begin hashSet.insert(t.dropped v.v.id) ok end else ok end
                     let ignored = hashSet.insert(t.droppedFunctions c.code.id)
                     maybe.some(closureOp(g c.captures array of :Type end array of :Descriptor end))
+                elsif {case x.plan.kind when planAdapt then true else false end}
+                        andif {extent x.plan.capturedParams > 0} then
+                    let f = adapter(t x.plan adaptedOf(t x.plan) known)
+                    let captures = if maybe.isSome(known) then array of :Atom end else array of x.value end end
+                    maybe.some(closureOp(f captures typeVariables(x.plan.capturedParams) x.plan.capturedArgs))
                 elsif maybe.isSome(known) andif {case x.plan.kind when planAdapt then true else false end} then
                     let f = adapter(t x.plan adaptedOf(t x.plan) known)
                     maybe.some(closureOp(f array of :Atom end array of :Type end array of :Descriptor end))

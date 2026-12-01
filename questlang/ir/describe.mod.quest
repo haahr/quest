@@ -173,6 +173,18 @@ export
         begin hashMap.insert(uses v.id maybe.unwrapOr(hashMap.get(uses v.id) 0) + by) ok end
     let descStatic(d: nodes.StaticDescriptor): Descriptor = option descStatic of Descriptor with let d = d end
 
+    Let Rec Capture = Tuple
+        outerScope: maps.IntMap(Variable)
+        outerTypes: maps.IntMap(nodes.TypeParam)
+        outerCapture: maybe.T(Capture)
+        scope: maps.IntMap(Variable)
+        typeParams: maps.IntMap(nodes.TypeParam)
+        seen: maps.IntMap(Variable)
+        params: vector.T(nodes.TypeParam)
+        descriptors: vector.T(nodes.DescriptorParam)
+        args: vector.T(Descriptor)
+    end
+
     (* The pass's state for a unit: the static data it lists, with the keys
      * by which each descriptor and table is listed only once (see static,
      * tagMap, and offsetTable), and the scope of the function, thunk, or
@@ -188,7 +200,9 @@ export
          * descriptors are not available here (an enclosing function's, in a
          * thunk) *)
         var scope: maps.IntMap(Variable)
+        var typeParams: maps.IntMap(nodes.TypeParam)
         var unavailable: maps.IntMap(Bool)
+        var capture: maybe.T(Capture)
         (* The view maps of the function being described, by the symbols of
          * their type parameters, in order *)
         var viewMaps: maps.IntMap(nodes.ViewMapParam)
@@ -244,10 +258,64 @@ export
                     end)
                 end
                 unsupported(:Ok
-                        "C code generation: a thunk converts by the descriptor of '" <> model.show(t)
+                        "a thunk converts by the descriptor of '" <> model.show(t)
                     <> "', which mentions the type parameter " <> strutil.join(", " names)
                     <> " of the function it is made in, whose descriptor it is not passed")
             end
+        end
+
+    let varNameOf(v: Type): String =
+        case v.form
+            when typeVariable with x then x.name
+            when typeAbstract with x then x.name
+            else ""
+        end
+
+    (* Captures an enclosing type parameter's descriptor into cap (and any
+     * enclosing capturing thunks) when it is available from an outer scope *)
+    let rec captureSymbol(d: Describer cap: Capture tv: Type): maybe.T(Variable) =
+        begin
+            let sid = symbolOf(tv)
+            let already = hashMap.get(cap.seen sid)
+            if maybe.isSome(already) then
+                already
+            else
+                let outer =
+                    if hashMap.contains(cap.outerScope sid) then maybe.some(hashMap.find(cap.outerScope sid))
+                    elsif maybe.isSome(cap.outerCapture) then captureSymbol(d maybe.unwrap(cap.outerCapture) tv)
+                    else maybe.none(:Variable)
+                    end
+                if maybe.isNone(outer) then
+                    maybe.none(:Variable)
+                else
+                    let outerVar = maybe.unwrap(outer)
+                    let v = nodes.newVar("qd_cap_" <> conv.int(vector.length(cap.params)) nodes.descriptorType false)
+                    let tp =
+                        if hashMap.contains(cap.outerTypes sid) then
+                            hashMap.find(cap.outerTypes sid)
+                        else
+                            let k = maybe.unwrapOr(boundOf(tv) model.typeKind)
+                            let b = case k.form when kindPower with x then maybe.some(shapes.shape(x.bound))
+                                else maybe.none(:Shape)
+                                end
+                            tuple let name = varNameOf(tv) let symbolId = sid let kind = k let bound = b end
+                        end
+                    vector.append(cap.params tp)
+                    vector.append(cap.descriptors tuple let v = v let symbols = array of sid end end)
+                    vector.append(cap.args descVar(d outerVar))
+                    hashMap.insert(cap.seen sid v)
+                    hashMap.insert(cap.scope sid v)
+                    hashMap.insert(cap.typeParams sid tp)
+                    maybe.some(v)
+                end
+            end
+        end
+
+    let captureFree(d: Describer t: Type): Ok =
+        if maybe.isSome(d.capture) then
+            let cap = maybe.unwrap(d.capture)
+            let missing = freeTypeVars(t fun(sid: Int): Bool not(hashMap.contains(d.scope sid)))
+            for i = 0 upto {extent missing - 1} do captureSymbol(d cap missing[i]) end
         end
 
     (* The descriptor of t with a hole for each of holes (type variables),
@@ -274,6 +342,7 @@ export
      * in scope, instantiated with their descriptors *)
     let rec describeType(d: Describer t: Type): Descriptor =
         begin
+            captureFree(d t)
             let v = shapes.opaqueShape(t).type
             let scoped =
                 case v.form
@@ -301,6 +370,7 @@ export
      * lays it out at the call's type arguments *)
     let layoutDescriptor(d: Describer t: Type lay: nodes.PlanLayout): Descriptor =
         begin
+            captureFree(d t)
             if not(hashMap.empty(d.unavailable)) then checkAvailable(d t) end
             let params = freeTypeVars(t fun(sid: Int): Bool hashMap.contains(lay.subst sid))
             let inScope = freeTypeVars(t fun(sid: Int): Bool
@@ -318,8 +388,10 @@ export
         end
 
     (* Runs f in the scope of a thunk taking type parameters named by symbols,
-     * with its descriptor parameters *)
-    let thunk(d: Describer symbols: Array(Array(Int)) f: All(params: Array(nodes.DescriptorParam)) Ok): Ok =
+     * with its descriptor parameters. When canCapture is true, enclosing
+     * descriptors referenced inside f are captured into the returned Capture. *)
+    let thunk(d: Describer symbols: Array(Array(Int)) canCapture: Bool
+            f: All(params: Array(nodes.DescriptorParam)) Ok): maybe.T(Capture) =
         begin
             let made = vector.new(:nodes.DescriptorParam)
             for k = 0 upto {extent symbols - 1} do
@@ -331,21 +403,47 @@ export
             end
             let params = vector.toArray(made)
             let savedScope = d.scope
+            let savedTypes = d.typeParams
             let savedUnavailable = d.unavailable
+            let savedCapture = d.capture
             let unavailable = maps.newIntMap(:Bool)
             hashMap.forEach(d.unavailable fun(k: Int b: Bool): Ok begin hashMap.insert(unavailable k b) ok end)
-            hashMap.forEach(d.scope fun(k: Int v: Variable): Ok begin hashMap.insert(unavailable k true) ok end)
+            if not(canCapture) then
+                hashMap.forEach(d.scope fun(k: Int v: Variable): Ok begin hashMap.insert(unavailable k true) ok end)
+            end
             let scope = newScope()
+            let tps = maps.newIntMap(:nodes.TypeParam)
             for k = 0 upto {extent params - 1} do
                 for j = 0 upto {extent params[k].symbols - 1} do
                     hashMap.insert(scope params[k].symbols[j] params[k].v)
                 end
             end
+            let cap =
+                if canCapture then
+                    maybe.some(tuple
+                        let outerScope = savedScope
+                        let outerTypes = savedTypes
+                        let outerCapture = savedCapture
+                        let scope = scope
+                        let typeParams = tps
+                        let seen = maps.newIntMap(:Variable)
+                        let params = vector.new(:nodes.TypeParam)
+                        let descriptors = vector.new(:nodes.DescriptorParam)
+                        let args = vector.new(:Descriptor)
+                    end)
+                else
+                    maybe.none(:Capture)
+                end
             d.unavailable := unavailable
             d.scope := scope
+            d.typeParams := tps
+            d.capture := cap
             f(params)
             d.scope := savedScope
+            d.typeParams := savedTypes
             d.unavailable := savedUnavailable
+            d.capture := savedCapture
+            cap
         end
 
     (* Static tables *)
@@ -403,7 +501,7 @@ export
 
     (* Gives a plan (and the plans in it) the descriptors it converts by, in
      * place *)
-    let rec describePlan(d: Describer p0: maybe.T(Plan)): Ok =
+    let rec describePlan(d: Describer p0: maybe.T(Plan) canCapture: Bool): Ok =
         if maybe.isSome(p0) then
             let p = maybe.unwrap(p0)
             case p.kind
@@ -437,14 +535,20 @@ export
                             heldStructure(p.source shapes.shapeVariant))
                     p.tagMap := maybe.some(map)
                 when planCopy then
-                    for i = 0 upto {extent p.fields - 1} do describePlan(d p.fields[i]) end
+                    for i = 0 upto {extent p.fields - 1} do describePlan(d p.fields[i] false) end
                 when planAdapt then
-                    thunk(d p.thunkSymbols fun(params: Array(nodes.DescriptorParam)): Ok
+                    let cap = thunk(d p.thunkSymbols canCapture fun(params: Array(nodes.DescriptorParam)): Ok
                         begin
                             p.thunkParams := params
-                            for i = 0 upto {extent p.fields - 1} do describePlan(d p.fields[i]) end
-                            for i = 0 upto {extent p.writebacks - 1} do describePlan(d p.writebacks[i]) end
+                            for i = 0 upto {extent p.fields - 1} do describePlan(d p.fields[i] true) end
+                            for i = 0 upto {extent p.writebacks - 1} do describePlan(d p.writebacks[i] true) end
                         end)
+                    if maybe.isSome(cap) then
+                        let c = maybe.unwrap(cap)
+                        p.capturedParams := vector.toArray(c.params)
+                        p.capturedDescriptors := vector.toArray(c.descriptors)
+                        p.capturedArgs := vector.toArray(c.args)
+                    end
                 when planBox, planUnbox, planCast, planUnproxy, planSlotBox, planSlotUnbox then ok
             end
         end
@@ -565,16 +669,17 @@ export
                     if shapes.isFunction(origType) then
                         (* The instance is a thunk, whose plans convert its
                          * arguments and result *)
-                        thunk(d x.thunkSymbols fun(params: Array(nodes.DescriptorParam)): Ok
+                        thunk(d x.thunkSymbols false fun(params: Array(nodes.DescriptorParam)): Ok
                             begin
                                 x.thunkParams := maybe.some(params)
-                                for i = 0 upto {extent x.plans - 1} do describePlan(d x.plans[i]) end
-                                for i = 0 upto {extent x.writebacks - 1} do describePlan(d x.writebacks[i]) end
+                                for i = 0 upto {extent x.plans - 1} do describePlan(d x.plans[i] true) end
+                                for i = 0 upto {extent x.writebacks - 1} do describePlan(d x.writebacks[i] true) end
                             end)
+                        ok
                     else
-                        for i = 0 upto {extent x.plans - 1} do describePlan(d x.plans[i]) end
+                        for i = 0 upto {extent x.plans - 1} do describePlan(d x.plans[i] false) end
                     end
-                when opConvert with x then describePlan(d maybe.some(x.plan))
+                when opConvert with x then describePlan(d maybe.some(x.plan) true)
                 when opMakeRecord with x then
                     let fields =
                         array of(extent x.fields tuple let name = "" let type = model.okType let isVar = false end)
@@ -685,7 +790,7 @@ export
                             end
                     end
                     arm.descriptors := pairs
-                    describePlan(d arm.plan)
+                    describePlan(d arm.plan false)
                     d.scope := saved
                 end
             end
@@ -776,8 +881,13 @@ export
             let params = vector.toArray(made)
             f.descriptorParams := params
             let scope = newScope()
-            for i = 0 upto {extent params - 1} do hashMap.insert(scope params[i].symbols[0] params[i].v) end
+            let tps = maps.newIntMap(:nodes.TypeParam)
+            for i = 0 upto {extent params - 1} do
+                hashMap.insert(scope params[i].symbols[0] params[i].v)
+                hashMap.insert(tps f.typeParams[i].symbolId f.typeParams[i])
+            end
             d.scope := scope
+            d.typeParams := tps
             d.viewMaps := maps.newIntMap()
             d.viewMapOrder := vector.new()
             body(d f.body)
@@ -785,6 +895,7 @@ export
             d.viewMaps := maps.newIntMap()
             d.viewMapOrder := vector.new()
             d.scope := newScope()
+            d.typeParams := maps.newIntMap(:nodes.TypeParam)
         end
 
     (* A module's abstract types, each registered with its representation (an
@@ -1140,7 +1251,9 @@ export
                 let offsetKeys = maps.newStringMap(:nodes.OffsetTable)
                 let tagKeys = maps.newStringMap(:nodes.TagMap)
                 let var scope = newScope()
+                let var typeParams = maps.newIntMap(:nodes.TypeParam)
                 let var unavailable = maps.newIntMap(:Bool)
+                let var capture = maybe.none(:Capture)
                 let var viewMaps = maps.newIntMap(:nodes.ViewMapParam)
                 let var viewMapOrder = vector.new(:nodes.ViewMapParam)
                 let handlerVars = maps.newIntSet()
