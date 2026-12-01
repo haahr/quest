@@ -333,6 +333,8 @@ def elaborate_type(ast_type: ast.Type, env: Environment) -> QType:
 
         case ast.TypeTuple(fields=tup_fields):
             components: list[QTupleComponent] = []
+            seen_values: set[str] = set()
+            seen_types: set[str] = set()
             with env.scoped("tuple_sig"):
                 for f in tup_fields:
                     match f:
@@ -342,6 +344,9 @@ def elaborate_type(ast_type: ast.Type, env: Environment) -> QType:
                                     "Type formal in tuple signature must have an identifier",
                                     offset=f.offset,
                                 )
+                            if name in seen_types:
+                                raise KindError(f"Duplicate tuple type component '{name}'", offset=f.offset)
+                            seen_types.add(name)
                             bound_kind = elaborate_kind(bound, env)
                             symbol_id = env.fresh_symbol_id()
                             env.current_scope.declare_type(
@@ -353,6 +358,10 @@ def elaborate_type(ast_type: ast.Type, env: Environment) -> QType:
 
                         case ast.FieldSig(name=name, type_sig=type_sig, mode=mode):
                             check_binder(name, f.offset)
+                            if name:
+                                if name in seen_values:
+                                    raise KindError(f"Duplicate tuple label '{name}'", offset=f.offset)
+                                seen_values.add(name)
                             field_type = elaborate_type(type_sig, env)
                             check_kind(field_type, TYPE_KIND, env)
                             components.append(
@@ -376,6 +385,11 @@ def elaborate_type(ast_type: ast.Type, env: Environment) -> QType:
                             # The members of a group are elaborated together,
                             # then declared together
                             for member, symbol, bound_kind in elaborate_tuple_type_bindings(f, env):
+                                if member.name in seen_types:
+                                    raise KindError(
+                                        f"Duplicate tuple type component '{member.name}'", offset=member.offset
+                                    )
+                                seen_types.add(member.name)
                                 env.current_scope.declare_type(symbol)
                                 # Without a bound, a component is a type
                                 # (checked), as a tuple value's says
@@ -396,15 +410,20 @@ def elaborate_type(ast_type: ast.Type, env: Environment) -> QType:
             return QTupleType(tuple(components))
 
         case ast.TypeRecord(fields=rec_fields):
-            fields = tuple(
-                QRecordField(
-                    name=f.name,
-                    type_val=elaborate_type(f.type_sig, env),
-                    is_var=f.is_var,
+            seen_fields: set[str] = set()
+            rec_list: list[QRecordField] = []
+            for f in rec_fields:
+                if f.name in seen_fields:
+                    raise KindError(f"Duplicate record field '{f.name}'", offset=f.offset)
+                seen_fields.add(f.name)
+                rec_list.append(
+                    QRecordField(
+                        name=f.name,
+                        type_val=elaborate_type(f.type_sig, env),
+                        is_var=f.is_var,
+                    )
                 )
-                for f in rec_fields
-            )
-            return QRecordType(fields)
+            return QRecordType(tuple(rec_list))
 
         case ast.TypeVariant(fields=var_fields):
             variants: list[QVariantField] = []
@@ -425,7 +444,11 @@ def elaborate_type(ast_type: ast.Type, env: Environment) -> QType:
 
         case ast.TypeOption(variants=opt_variants):
             options: list[QOptionField] = []
+            seen_opts: set[str] = set()
             for opt in opt_variants:
+                if opt.tag in seen_opts:
+                    raise KindError(f"Duplicate option case '{opt.tag}'", offset=opt.offset)
+                seen_opts.add(opt.tag)
                 if not opt.payload_sig:
                     options.append(QOptionField(name=opt.tag, payload_type=None))
                 else:
@@ -438,7 +461,11 @@ def elaborate_type(ast_type: ast.Type, env: Environment) -> QType:
         case ast.TypeFun(params=params, body=body):
             with env.scoped("type_fun"):
                 formals: list[QTypeFormal] = []
+                seen_formals: set[str] = set()
                 for p in params:
+                    if p.name in seen_formals:
+                        raise KindError(f"Duplicate type parameter '{p.name}'", offset=p.offset)
+                    seen_formals.add(p.name)
                     bound_kind = elaborate_kind(p.bound, env)
                     symbol_id = env.fresh_symbol_id()
                     env.current_scope.declare_type(
@@ -490,9 +517,14 @@ def elaborate_type(ast_type: ast.Type, env: Environment) -> QType:
             with env.scoped("all_type"):
                 quants: list[QQuantifier] = []
                 val_params: list[QParam] = []
+                seen_tparams: set[str] = set()
+                seen_vparams: set[str] = set()
                 for q in quants_ast:
                     bound_kind = elaborate_kind(q.bound, env)
                     if q.is_type:
+                        if q.name in seen_tparams:
+                            raise KindError(f"Duplicate type parameter '{q.name}'", offset=q.offset)
+                        seen_tparams.add(q.name)
                         symbol_id = env.fresh_symbol_id()
                         env.current_scope.declare_type(
                             TypeSymbol(name=q.name, symbol_id=symbol_id, kind=bound_kind)
@@ -500,6 +532,10 @@ def elaborate_type(ast_type: ast.Type, env: Environment) -> QType:
                         quants.append(QQuantifier(name=q.name, symbol_id=symbol_id, bound=bound_kind))
                     elif isinstance(bound_kind, QPowerKind):
                         check_binder(q.name, q.offset)
+                        if q.name:
+                            if q.name in seen_vparams:
+                                raise KindError(f"Duplicate parameter '{q.name}'", offset=q.offset)
+                            seen_vparams.add(q.name)
                         # Value formal parameter: x : T (represented via
                         # Power(T))
                         val_type = bound_kind.bound
@@ -512,6 +548,9 @@ def elaborate_type(ast_type: ast.Type, env: Environment) -> QType:
                             ValueSymbol(name=q.name, type_val=val_type, is_var=is_var)
                         )
                     else:
+                        if q.name in seen_tparams:
+                            raise KindError(f"Duplicate type parameter '{q.name}'", offset=q.offset)
+                        seen_tparams.add(q.name)
                         symbol_id = env.fresh_symbol_id()
                         env.current_scope.declare_type(
                             TypeSymbol(name=q.name, symbol_id=symbol_id, kind=bound_kind)
@@ -535,14 +574,21 @@ def elaborate_type(ast_type: ast.Type, env: Environment) -> QType:
                 env.current_scope.declare_type(
                     TypeSymbol(name=param_name, symbol_id=symbol_id, kind=kind_bound_val)
                 )
-                fields = tuple(
-                    QRecordField(
-                        name=f.name,
-                        type_val=elaborate_type(f.type_sig, env),
-                        is_var=(f.mode == ast.ParamMode.VAR),
+                seen_auto: set[str] = set()
+                auto_fields: list[QRecordField] = []
+                for f in signature:
+                    if f.name:
+                        if f.name in seen_auto:
+                            raise KindError(f"Duplicate auto component '{f.name}'", offset=f.offset)
+                        seen_auto.add(f.name)
+                    auto_fields.append(
+                        QRecordField(
+                            name=f.name,
+                            type_val=elaborate_type(f.type_sig, env),
+                            is_var=(f.mode == ast.ParamMode.VAR),
+                        )
                     )
-                    for f in signature
-                )
+                fields = tuple(auto_fields)
                 return QAutoType(
                     type_param=param_name,
                     symbol_id=symbol_id,

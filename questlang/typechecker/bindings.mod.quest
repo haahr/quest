@@ -3,6 +3,7 @@
 module bindings : Bindings
 import
     conv : Conv
+    stringOp = string : StringOp
 
     collections/hashMap : collections/HashMap
     collections/hashSet : collections/HashSet
@@ -112,8 +113,15 @@ export
         begin
             let typed = vector.new(:typedAst.Param)
             let formals = vector.new(:model.Param)
+            let seenParams = maps.newStringSet()
             for i = 0 upto {vector.length(params) - 1} do
                 let p = vector.get(params i)
+                if not(stringOp.isEmpty(p.name)) then
+                    if hashSet.contains(seenParams p.name) then
+                        diagnostics.fail(:Ok "Duplicate parameter '" <> p.name <> "'" p.offset)
+                    end
+                    hashSet.insert(seenParams p.name)
+                end
                 let isVar = isVarMode(p.mode)
                 let isOut = isOutMode(p.mode)
                 let expectedParam =
@@ -322,12 +330,18 @@ export
                                 begin
                                     let renaming = model.newSubst()
                                     let quants = vector.new(:model.Quantifier)
+                                    let seenTParams = maps.newStringSet()
                                     for idx = 0 upto {extent all.quantifiers - 1} do
                                         let q = all.quantifiers[idx]
                                         let bound = model.substituteInKind(q.bound renaming)
                                         let name = if nWritten > 0 then vector.get(written idx).name else q.name end
                                         if nWritten > 0 then
                                             let w = vector.get(written idx)
+                                            if hashSet.contains(seenTParams name) then
+                                                diagnostics.fail(:Ok "Duplicate type parameter '" <> name
+                                                    <> "'" w.offset)
+                                            end
+                                            hashSet.insert(seenTParams name)
                                             let writtenBound = elaborateTypes.elaborateKind(w.bound c.env)
                                             if not(subtyping.isSubkind(bound writtenBound env.symbolLookup)) then
                                                 diagnostics.fail(:Ok "Type parameter '" <> name <> "' is declared '"
@@ -525,8 +539,13 @@ export
             env.localScoped(c.env "fun" fun(s: symbols.Scope): typedAst.Expr
                 begin
                     let quants = vector.new(:model.Quantifier)
+                    let seenTParams = maps.newStringSet()
                     for i = 0 upto {vector.length(typeParams) - 1} do
                         let tp = vector.get(typeParams i)
+                        if hashSet.contains(seenTParams tp.name) then
+                            diagnostics.fail(:Ok "Duplicate type parameter '" <> tp.name <> "'" tp.offset)
+                        end
+                        hashSet.insert(seenTParams tp.name)
                         let bound = elaborateTypes.elaborateKind(tp.bound c.env)
                         let symId = env.freshSymbolId(c.env)
                         symbols.declareType(c.env.currentScope
@@ -689,7 +708,91 @@ export
             else checks.unexpected("a let declaration" b.span.startOffset)
         end
 
-    let checkRecValue(c: checker.T b: ast.Decl sym: symbols.ValueSymbol): typedAst.LetValue =
+    (* Rejects references to recursive bindings outside a function body in the
+     * right-hand side of a recursive value declaration *)
+    let rec checkRecValueSafe(name: String recIds: maps.IntSet e: typedAst.Expr): Ok =
+        begin
+            let check = fun(x: typedAst.Expr): Ok checkRecValueSafe(name recIds x)
+            let checkOpt = fun(x: maybe.T(typedAst.Expr)): Ok
+                if maybe.isSome(x) then check(maybe.unwrap(x)) end
+            let checkArr = fun(xs: Array(typedAst.Expr)): Ok
+                for i = 0 upto {extent xs - 1} do check(xs[i]) end
+            let checkBind = fun(b: typedAst.Binding): Ok
+                case b.form
+                    when bindExprStmt with x then check(x.expr)
+                    when bindLetValue with x then check(x.value.value)
+                    when bindLetValueGroup with x then
+                        for i = 0 upto {extent x.members - 1} do check(x.members[i].value) end
+                    else ok
+                end
+            case e.form
+                when exprFun then ok
+                when exprVar with x then
+                    if hashSet.contains(recIds x.symbol.symbolId) then
+                        diagnostics.fail(:Ok "Recursive value '" <> name
+                            <> "' cannot be evaluated during its own definition; "
+                            <> "references to recursive bindings must appear inside a function" e.offset)
+                    end
+                when exprApp with x then begin check(x.func) checkArr(x.args) end
+                when exprTypeApp with x then check(x.func)
+                when exprInfix with x then begin check(x.left) check(x.right) end
+                when exprRecord with x then
+                    for i = 0 upto {extent x.fields - 1} do check(x.fields[i].value) end
+                when exprTuple with x then checkArr(x.elements)
+                when exprSelect with x then check(x.target)
+                when exprIndex with x then begin check(x.target) check(x.index) end
+                when exprIndexAssign with x then begin check(x.target) check(x.index) check(x.value) end
+                when exprArray with x then checkArr(x.elements)
+                when exprArrayRep with x then begin check(x.count) check(x.initVal) end
+                when exprVarCell with x then check(x.value)
+                when exprDerefCell with x then check(x.target)
+                when exprSelectRef with x then check(x.target)
+                when exprIndexRef with x then begin check(x.target) check(x.index) end
+                when exprTupleSelectRef with x then check(x.target)
+                when exprAssign with x then begin check(x.target) check(x.value) end
+                when exprVariant with x then checkOpt(x.payload)
+                when exprOption with x then begin checkOpt(x.payload) checkOpt(x.ordinalExpr) end
+                when exprAuto with x then check(x.payload)
+                when exprVariantCheck with x then check(x.target)
+                when exprVariantAssert with x then check(x.target)
+                when exprCase with x then
+                    begin
+                        check(x.target)
+                        for i = 0 upto {extent x.branches - 1} do check(x.branches[i].body) end
+                        checkOpt(x.elseBranch)
+                    end
+                when exprInspect with x then
+                    begin
+                        check(x.target)
+                        for i = 0 upto {extent x.branches - 1} do check(x.branches[i].body) end
+                        checkOpt(x.elseBranch)
+                    end
+                when exprBlock with x then
+                    begin
+                        for i = 0 upto {extent x.bindings - 1} do checkBind(x.bindings[i]) end
+                        check(x.result)
+                    end
+                when exprIf with x then begin check(x.cond) check(x.thenBranch) check(x.elseBranch) end
+                when exprWhile with x then begin check(x.cond) check(x.body) end
+                when exprLoop with x then check(x.body)
+                when exprFor with x then begin check(x.start) check(x.stop) check(x.body) end
+                when exprRaise with x then begin check(x.exc) checkOpt(x.payload) end
+                when exprTry with x then
+                    begin
+                        check(x.body)
+                        for i = 0 upto {extent x.branches - 1} do
+                            check(x.branches[i].excPattern)
+                            check(x.branches[i].body)
+                        end
+                        checkOpt(x.elseBranch)
+                    end
+                else ok
+            end
+        end
+
+    let checkRecValueWith(
+            c: checker.T b: ast.Decl sym: symbols.ValueSymbol recIds: maps.IntSet
+            ): typedAst.LetValue =
         case b.form
             when declLetVal with x then
                 begin
@@ -703,7 +806,9 @@ export
                             end)
                             checker.checkExpr(c fnExpr sym.type)
                         else
-                            checker.checkExpr(c x.value sym.type)
+                            let v = checker.checkExpr(c x.value sym.type)
+                            checkRecValueSafe(x.name recIds v)
+                            v
                         end
                     tuple
                         let offset = b.span.startOffset
@@ -715,6 +820,13 @@ export
                     end
                 end
             else checks.unexpected("a let declaration" b.span.startOffset)
+        end
+
+    let checkRecValue(c: checker.T b: ast.Decl sym: symbols.ValueSymbol): typedAst.LetValue =
+        begin
+            let recIds = maps.newIntSet()
+            hashSet.insert(recIds sym.symbolId)
+            checkRecValueWith(c b sym recIds)
         end
 
     let letValueBinding(v: typedAst.LetValue): typedAst.Binding =
@@ -921,10 +1033,15 @@ export
                 end
             else
                 let syms = vector.new(:symbols.ValueSymbol)
-                for i = 0 upto {n - 1} do vector.append(syms declareRecValue(c vector.get(members i))) end
+                let recIds = maps.newIntSet()
+                for i = 0 upto {n - 1} do
+                    let s = declareRecValue(c vector.get(members i))
+                    vector.append(syms s)
+                    hashSet.insert(recIds s.symbolId)
+                end
                 for i = 0 upto {n - 1} do
                     vector.append(typed
-                            checkRecValue(c vector.get(members i) vector.get(syms i)))
+                            checkRecValueWith(c vector.get(members i) vector.get(syms i) recIds))
                 end
             end
             typedAst.binding(b.span.startOffset option bindLetValueGroup of typedAst.BindingForm with

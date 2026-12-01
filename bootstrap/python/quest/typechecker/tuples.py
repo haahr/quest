@@ -206,6 +206,7 @@ class TupleMixin(Checker):
                         witnesses[id(member)] = (symbol, bound)
                 return witnesses[id(binding)]
 
+            seen_labels: set[str] = set()
             for index, b in enumerate(fields):
                 for kind_binding in kinds_before.get(index, ()):
                     elaborate_kind_binding(kind_binding, env)
@@ -395,6 +396,10 @@ class TupleMixin(Checker):
                             val_typed = self.check_expr(b.value, expected_field_type, env, loop_depth)
                         label_name, label_type, label_is_var = exp_f.name, expected_field_type, exp_f.is_var
 
+                    if label_name is not None:
+                        if label_name in seen_labels:
+                            raise TypeError(f"Duplicate tuple label '{label_name}'", offset=b.offset)
+                        seen_labels.add(label_name)
                     element_index = len(elem_typeds)
                     elem_typeds.append(val_typed)
                     if id(b) in simultaneous_members:

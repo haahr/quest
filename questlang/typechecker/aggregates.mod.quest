@@ -99,11 +99,14 @@ export
                     if maybe.isSome(early) then
                         maybe.unwrap(early)
                     else
-                        (* Map each field name to its binding; if a name
-                         * appears more than once, the last binding wins *)
+                        (* Map each field name to its binding, rejecting
+                         * duplicate field names *)
                         let fieldMap = maps.newStringMap(:ast.RecordBinding)
                         for i = 0 upto {vector.length(x.fields) - 1} do
                             let b = vector.get(x.fields i)
+                            if hashMap.contains(fieldMap b.name) then
+                                diagnostics.fail(:Ok "Duplicate record field '" <> b.name <> "'" b.offset)
+                            end
                             hashMap.insert(fieldMap b.name b)
                         end
                         let typedFields = vector.new(:typedAst.RecordField)

@@ -117,7 +117,12 @@ class BindingMixin(Checker):
         and signature formals."""
         formal_params: list[TypedParam] = []
         q_params: list[QParam] = []
+        seen_params: set[str] = set()
         for i, p in enumerate(params):
+            if p.name:
+                if p.name in seen_params:
+                    raise TypeError(f"Duplicate parameter '{p.name}'", offset=p.offset)
+                seen_params.add(p.name)
             is_var = p.mode == ast.ParamMode.VAR
             is_out = p.mode == ast.ParamMode.OUT
             expected_param = expected_params[i] if expected_params is not None else None
@@ -218,7 +223,11 @@ class BindingMixin(Checker):
 
         with env.scoped("fun"):
             quants: list[QQuantifier] = []
+            seen_tparams: set[str] = set()
             for tp in expr.type_params:
+                if tp.name in seen_tparams:
+                    raise TypeError(f"Duplicate type parameter '{tp.name}'", offset=tp.offset)
+                seen_tparams.add(tp.name)
                 bound_kind = elaborate_kind(tp.bound, env)
                 sym_id = env.fresh_symbol_id()
                 env.current_scope.declare_type(
@@ -363,10 +372,14 @@ class BindingMixin(Checker):
         with env.scoped("poly_fun"):
             meta_map: dict[int, QType] = {}
             quants: list[QQuantifier] = []
+            seen_tparams: set[str] = set()
             for idx, q in enumerate(expected_lazy.quantifiers):
                 bound = q.bound.substitute_types(meta_map)
                 name = written[idx].name if written else q.name
                 if written:
+                    if name in seen_tparams:
+                        raise TypeError(f"Duplicate type parameter '{name}'", offset=written[idx].offset)
+                    seen_tparams.add(name)
                     written_bound = elaborate_kind(written[idx].bound, env)
                     if not is_subkind(bound, written_bound, env):
                         raise TypeError(
@@ -505,12 +518,36 @@ class BindingMixin(Checker):
             env.slots[sym.symbol_id] = slot
         return env.current_scope.declare_value(sym)
 
+    def _check_rec_value_safe(self, name: str, rec_ids: set[int], node: Any) -> None:
+        """Rejects references to recursive bindings outside a function body in
+        the right-hand side of a recursive value declaration (§2.5)."""
+        if isinstance(node, TypedFun):
+            return
+        if isinstance(node, TypedVar):
+            if node.symbol.symbol_id in rec_ids:
+                raise TypeError(
+                    f"Recursive value '{name}' cannot be evaluated during its own definition; "
+                    f"references to recursive bindings must appear inside a function",
+                    offset=node.offset,
+                )
+            return
+        if isinstance(node, (tuple, list)):
+            for item in node:
+                self._check_rec_value_safe(name, rec_ids, item)
+            return
+        if hasattr(node, "__dataclass_fields__"):
+            for fname in node.__dataclass_fields__:
+                if fname in ("type_val", "symbol", "offset", "name", "tag"):
+                    continue
+                self._check_rec_value_safe(name, rec_ids, getattr(node, fname))
+
     def _check_rec_value(
         self,
         binding: ast.LetValueBinding,
         sym: ValueSymbol,
         env: Environment,
         loop_depth: int,
+        rec_ids: Optional[set[int]] = None,
     ) -> TypedLetValue:
         """Checks the value of a recursive value declaration against the type
         its symbol was declared with."""
@@ -524,6 +561,8 @@ class BindingMixin(Checker):
             typed_val = self.check_expr(fn_expr, sym.type_val, env, loop_depth=0)
         else:
             typed_val = self.check_expr(binding.value, sym.type_val, env, loop_depth)
+            ids = rec_ids if rec_ids is not None else {sym.symbol_id}
+            self._check_rec_value_safe(binding.name, ids, typed_val)
         return TypedLetValue(
             name=binding.name,
             value=typed_val,
@@ -560,9 +599,11 @@ class BindingMixin(Checker):
             members = [replace(member, redefines=env.redefines(member.symbol)) for member in members]
             return TypedLetValueGroup(members=tuple(members), offset=group.offset)
         syms = [self._declare_rec_value(member, env) for member in group.bindings]
+        rec_ids = {sym.symbol_id for sym in syms}
         return TypedLetValueGroup(
             members=tuple(
-                self._check_rec_value(member, sym, env, loop_depth) for member, sym in zip(group.bindings, syms)
+                self._check_rec_value(member, sym, env, loop_depth, rec_ids)
+                for member, sym in zip(group.bindings, syms)
             ),
             offset=group.offset,
         )

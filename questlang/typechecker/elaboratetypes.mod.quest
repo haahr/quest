@@ -269,8 +269,13 @@ export
                 when typeRecord with x then
                     begin
                         let fields = vector.new(:model.RecordField)
+                        let seen = maps.newStringSet()
                         for i = 0 upto {vector.length(x.fields) - 1} do
                             let f = vector.get(x.fields i)
+                            if hashSet.contains(seen f.name) then
+                                diagnostics.fail(:Ok "Duplicate record field '" <> f.name <> "'" f.offset)
+                            end
+                            hashSet.insert(seen f.name)
                             vector.append(fields tuple
                                 let name = f.name
                                 let type = elaborateType(f.typeSig e)
@@ -300,8 +305,13 @@ export
                 when typeOption with x then
                     begin
                         let options = vector.new(:model.OptionField)
+                        let seen = maps.newStringSet()
                         for i = 0 upto {vector.length(x.variants) - 1} do
                             let opt = vector.get(x.variants i)
+                            if hashSet.contains(seen opt.tag) then
+                                diagnostics.fail(:Ok "Duplicate option case '" <> opt.tag <> "'" opt.offset)
+                            end
+                            hashSet.insert(seen opt.tag)
                             (* A case's payload is a tuple type: it may have
                              * type components and var fields *)
                             let payload =
@@ -377,10 +387,18 @@ export
                             let symbolId = env.freshSymbolId(e)
                             declareVariable(e paramName symbolId kindBound)
                             let fields = vector.new(:model.RecordField)
+                            let seen = maps.newStringSet()
                             for i = 0 upto {vector.length(x.signature) - 1} do
                                 let f = vector.get(x.signature i)
+                                let fname = maybe.unwrapOr(f.name "")
+                                if not(stringOp.isEmpty(fname)) then
+                                    if hashSet.contains(seen fname) then
+                                        diagnostics.fail(:Ok "Duplicate auto component '" <> fname <> "'" f.offset)
+                                    end
+                                    hashSet.insert(seen fname)
+                                end
                                 vector.append(fields tuple
-                                    let name = maybe.unwrapOr(f.name "")
+                                    let name = fname
                                     let type = elaborateType(maybe.unwrap(f.typeSig) e)
                                     let isVar = case f.mode when modeVar then true else false end
                                 end)
@@ -452,8 +470,13 @@ export
     and elaborateFormals(params: vector.T(ast.TypeFormal) e: env.T): Array(model.TypeFormal) =
         begin
             let formals = vector.new(:model.TypeFormal)
+            let seen = maps.newStringSet()
             for i = 0 upto {vector.length(params) - 1} do
                 let p = vector.get(params i)
+                if hashSet.contains(seen p.name) then
+                    diagnostics.fail(:Ok "Duplicate type parameter '" <> p.name <> "'" p.offset)
+                end
+                hashSet.insert(seen p.name)
                 let bound = elaborateKind(p.bound e)
                 let symbolId = env.freshSymbolId(e)
                 declareVariable(e p.name symbolId bound)
@@ -620,6 +643,8 @@ export
         env.scoped(e "tuple_sig" fun(s: symbols.Scope): Type
             begin
                 let components = vector.new(:model.TupleComponent)
+                let seenValues = maps.newStringSet()
+                let seenTypes = maps.newStringSet()
                 for i = 0 upto {vector.length(sigs) - 1} do
                     case vector.get(sigs i)
                         when sigType with x then
@@ -629,6 +654,10 @@ export
                                     diagnostics.fail(:Ok "Type formal in tuple signature must have an identifier"
                                             f.offset)
                                 end
+                                if hashSet.contains(seenTypes f.name) then
+                                    diagnostics.fail(:Ok "Duplicate tuple type component '" <> f.name <> "'" f.offset)
+                                end
+                                hashSet.insert(seenTypes f.name)
                                 let bound = elaborateKind(f.bound e)
                                 let symbolId = env.freshSymbolId(e)
                                 declareVariable(e f.name symbolId bound)
@@ -654,6 +683,13 @@ export
                                     else
                                         maybe.none(:String)
                                     end
+                                if maybe.isSome(name) then
+                                    let nm = maybe.unwrap(name)
+                                    if hashSet.contains(seenValues nm) then
+                                        diagnostics.fail(:Ok "Duplicate tuple label '" <> nm <> "'" f.offset)
+                                    end
+                                    hashSet.insert(seenValues nm)
+                                end
                                 vector.append(components model.tupleField(name fieldType isVar))
                                 if maybe.isSome(name) then
                                     symbols.declareValue(e.currentScope symbols.newValueSymbol(maybe.unwrap(name)
@@ -661,9 +697,9 @@ export
                                 end
                             end
                         when sigTypeBinding with x then
-                            declareTupleTypeBindings(components vector.fromArray(array of x.val end)
+                            declareTupleTypeBindings(components seenTypes vector.fromArray(array of x.val end)
                                     false e)
-                        when sigTypeBindingGroup with x then declareTupleTypeBindings(components x.val true e)
+                        when sigTypeBindingGroup with x then declareTupleTypeBindings(components seenTypes x.val true e)
                         when sigKindBinding with x then
                             begin
                                 let k = elaborateKind(x.val.kindVal e)
@@ -678,12 +714,17 @@ export
 
     (* The members of a group are elaborated together, then declared together *)
     and declareTupleTypeBindings(
-            components: vector.T(model.TupleComponent) members: vector.T(ast.TypeBinding) isGroup: Bool e: env.T
+            components: vector.T(model.TupleComponent) seenTypes: maps.StringSet
+            members: vector.T(ast.TypeBinding) isGroup: Bool e: env.T
             ): Ok =
         begin
             let bindings = elaborateTupleTypeBindings(members isGroup e)
             for i = 0 upto {extent bindings - 1} do
                 let b = bindings[i]
+                if hashSet.contains(seenTypes b.member.name) then
+                    diagnostics.fail(:Ok "Duplicate tuple type component '" <> b.member.name <> "'" b.member.offset)
+                end
+                hashSet.insert(seenTypes b.member.name)
                 declare(e b.sym)
                 (* Without an explicit bound, a type component has kind TYPE,
                  * already checked by elaborateTupleTypeBindings *)
@@ -708,11 +749,19 @@ export
             begin
                 let quants = vector.new(:model.Quantifier)
                 let valParams = vector.new(:model.Param)
+                let seenTypes = maps.newStringSet()
+                let seenParams = maps.newStringSet()
                 for i = 0 upto {vector.length(quantifiers) - 1} do
                     let q = vector.get(quantifiers i)
                     let bound = elaborateKind(q.bound e)
                     if not(q.isType) andif model.isPower(bound) then
                         checks.checkBinder(q.name q.offset)
+                        if not(stringOp.isEmpty(q.name)) then
+                            if hashSet.contains(seenParams q.name) then
+                                diagnostics.fail(:Ok "Duplicate parameter '" <> q.name <> "'" q.offset)
+                            end
+                            hashSet.insert(seenParams q.name)
+                        end
                         (* Value formal parameter: x : T (represented via
                          * Power(T)) *)
                         let valType = model.powerBound(bound)
@@ -728,6 +777,10 @@ export
                                 symbols.newValueSymbol(q.name valType isVar false false 0 0))
                         ok
                     else
+                        if hashSet.contains(seenTypes q.name) then
+                            diagnostics.fail(:Ok "Duplicate type parameter '" <> q.name <> "'" q.offset)
+                        end
+                        hashSet.insert(seenTypes q.name)
                         let symbolId = env.freshSymbolId(e)
                         declareVariable(e q.name symbolId bound)
                         vector.append(quants tuple

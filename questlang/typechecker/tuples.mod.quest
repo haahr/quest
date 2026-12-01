@@ -6,6 +6,7 @@ import
     stringOp = string : StringOp
 
     collections/hashMap : collections/HashMap
+    collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
     util/maybe : util/Maybe
 
@@ -104,6 +105,7 @@ export
         labels: maps.IntMap(symbols.ValueSymbol)
         (* The element indices of the group being elaborated *)
         groupIndices: vector.T(Int)
+        seenLabels: maps.StringSet
     end
 
     (* Declares the manifest kinds written before the component at index *)
@@ -349,6 +351,13 @@ export
                         let isVar = expected.isVar
                     end
                 end
+            if maybe.isSome(labeled.name) then
+                let nm = maybe.unwrap(labeled.name)
+                if hashSet.contains(s.seenLabels nm) then
+                    diagnostics.fail(:Ok "Duplicate tuple label '" <> nm <> "'" v.b.offset)
+                end
+                hashSet.insert(s.seenLabels nm)
+            end
             let elementIndex = vector.length(s.elems)
             vector.append(s.elems labeled.value)
             if maybe.isSome(v.group) then
@@ -479,6 +488,7 @@ export
                 let pendingLabels = vector.new(:PendingLabel)
                 let labels = maps.newIntMap(:symbols.ValueSymbol)
                 let groupIndices = vector.new(:Int)
+                let seenLabels = maps.newStringSet()
             end
 
             (* 2. Elaborate the components in order, in a scope of their own,

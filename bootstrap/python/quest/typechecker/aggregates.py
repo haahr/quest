@@ -144,7 +144,11 @@ class AggregateMixin(Checker):
                 return self._check_subsumption(expr, expected_type, env, loop_depth, type_desc="Record")
             expected_rec = expected_lazy
 
-        field_map = {b.name: b for b in expr.fields}
+        field_map: dict[str, ast.RecordBinding] = {}
+        for b in expr.fields:
+            if b.name in field_map:
+                raise TypeError(f"Duplicate record field '{b.name}'", offset=b.offset)
+            field_map[b.name] = b
         field_typeds: list[TypedRecordField] = []
 
         for exp_f in expected_rec.fields if expected_rec is not None else ():
