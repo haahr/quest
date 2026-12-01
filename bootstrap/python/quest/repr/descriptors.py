@@ -25,6 +25,7 @@ from quest.types import (
     reserved_symbol_id,
     reserved_symbol_index,
     ReservedSymbolUse,
+    strip_aliases,
     type_fields,
 )
 from quest.modules.abstract_types import abstract_type_by_symbol, abstract_type_global_name
