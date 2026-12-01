@@ -23,11 +23,16 @@ wrong-code bug needs:
   WebAssembly's code generator where each does more than translate; a
   fifth took the type checker's `bindings` and `aggregates`, against
   docs/type-system.md; a sixth took the rest of the type checker, and most
-  of `types/canonical` and of `interpreter/irinterp`.
+  of `types/canonical` and of `interpreter/irinterp`; a seventh took the
+  inference of type arguments, `types/kinds`, and, in the C runtime, the
+  run-time subtyping and the proxies; an eighth took the writing of
+  canonical forms, and more of the C runtime: conversions between layouts,
+  descriptor instantiation, view maps, the raising of exceptions, and the
+  collector's barriers, log, cards and marking.
 - **Static sweeps across all 546 `.quest` files** for Quest-specific traps
   (right-associative operator precedence, infix `mod`, string identity `is`,
   `minInt` negation) and idiom/complexity metrics (§5, §7).
-- **Differential testing.** Fifty programs written to stress what the
+- **Differential testing.** Fifty-two programs written to stress what the
   reading suggested was weak, now `tests/differential/`, each run by
   `tools/differential` (docs/testing.md §2.11) in twelve modes: both
   tree-walking interpreters, the IR interpreter at two stages, the JIT,
@@ -59,7 +64,7 @@ wrong-code bug needs:
   at a supertype's through generic code. Every one type-checks as written
   and, but for §2.10 and §2.19, runs alike in every mode.
 - **Soundness probes.** Ten files of phrases that must be refused
-  (a hundred and fifty-four in all, twenty-three of them of kinds and
+  (a hundred and sixty in all, twenty-three of them of kinds and
   operators: an operator where a type is wanted and the reverse, arity,
   bounds on operators'
   parameters, an unknown operator's variance, two operator parameters or
@@ -70,7 +75,7 @@ wrong-code bug needs:
   is immutable, captures, exhaustiveness, constructors, path types that
   outlive or are taken for one another, names bound twice, operators
   written where types of values are wanted). The type checker refused all
-  but §2.5, the duplicates of §2.6, the path types of §2.8, and the
+  but §2.5, the duplicates of §2.6, the four escapes of §2.8, and the
   annotations of §2.21; §2.7 and §2.14 are the other holes known.
   Four things it refused that a reader coming from such languages might
   expect are in §6.1.
@@ -88,8 +93,9 @@ wrong-code bug needs:
 | `typechecker/control` and `bindings` in part | 300 | read for style |
 | `lib/collections` hashMap, vector and deque; `lib/util` sort, rational and maybe | 1,600 | read |
 | `interpreter/treewalk` | 1,400 | read line by line |
-| `typechecker`: all but `application`'s inference, `kinds`' callers and `nearMiss` | 5,900 | read line by line |
-| `types/canonical`: shapes, the graph, its minimization and components | 800 | read line by line |
+| `typechecker`: all but `nearMiss` and the printers; `types/kinds` | 6,800 | read line by line |
+| `runtime/quest_types.c` (subtyping), `quest_views.c` (all but record dictionaries), `quest_exceptions.c` (raising), `quest_gc.c` (barriers, log, cards, marking); `runtime/wasm/core`'s `valIs` and instantiation | 2,300 | read line by line |
+| `types/canonical`: all but its cache and `mayRecur` | 1,400 | read line by line |
 | `interpreter/irinterp`: all but primitives, addresses and tuples | 950 | read line by line |
 | `codegen/c/printer`: barriers, primitives, statements, `try` and `volatile` | 700 | read line by line |
 | `wasm/codegen`: raises, arrays, primitives, tail calls, accumulation, concatenation, statements | 1,100 | read line by line |
@@ -103,12 +109,17 @@ Still not read: `ssa`'s cfg, blockparams, statics and verifiers; `repr`
 staticdata, objectLayout, descriptors and digests; four fifths of
 `codegen/c`'s printer, and its declarations; four fifths of `wasm/codegen`
 (6,300 lines in one file), and its runtime; `interpreter/irinterp`; the type
-checker's inference of type arguments (`application`, 450 lines); the
-writing of canonical forms back as types (`types/canonical`'s `build` and
-`recursiveTerm`, 900 lines), and the rest of `types` (model,
+rest of `types` (model,
 reduce, kinds); `syntax`; `modules`; `build`, `driver`, `jit`, `lsp`,
 `format`, `values`; and most of `lib`. The differential tests cover what
-these generate only as far as the fifty programs go. What was read
+these generate only as far as the fifty-two programs go. And the C
+runtime, 12,600 lines that every native mode links, is read only where
+noted. Of the collector's 2,800 lines, 2,500 are not: allocation, the
+scanning of stacks by frame tables and conservatively, sweeping, the
+sizing of the nursery, and its checks. Nor are serialization (2,200), the
+library's C (1,400), printing, and the tracebacks. No differential mode
+can disagree with another about any of it. What was read of the runtime
+had no bug in it. What was read
 of the C printer and of `wasm/codegen` was right, and both agree with the
 SSA's builder on every program; each is still a second and third writing
 of what the builder does, with only the tests to hold it to that.
@@ -373,8 +384,27 @@ redefinition `count` reads the slot, finds `asStack`, and counts a list as
 a stack: the JIT prints `99` (the list's head, read as a stack's size),
 and the interpreter stops with `Cannot select field 'used' from Option`.
 In a file the second `k` shadows the first and both lines print 3.
-Redefining a module at the REPL is sound: what depended on it (`held`,
-`reveal`) becomes undefined. `tests/differential/redefined_package.quest`.
+`tests/differential/redefined_package.quest`.
+
+A module declared again at the REPL does the same. (An earlier version of
+this section said it was sound; the test behind that was void, its
+modules having failed to compile.)
+
+```
+>> interface Box export T::TYPE make(n: Int): T show(t: T): String end
+>> module box : Box export Let T = Int ... end
+>> let held = box.make(41)
+>> module box : Box export Let T = String ... let show(t: T): String = t <> "!" end
+>> say(box.show(held))
+```
+
+`held` keeps the type `box.T`, which now names the second module's type,
+and the call is accepted. The interpreter stops with `Operator '<>'
+requires String operands, got Int and String`; the JIT's REPL prints
+nothing more. An auto value made at the first `box.T` and inspected
+`when box.T` after the redefinition matches as well, since the runtime
+compares abstract types by their names (`runtime/quest_types.c`, the
+opaque case of `quest_subtype_in`).
 
 **Cause.** `typechecker/bindings`, `declareLet`: the slot is reused when
 the types are equal and the `var`-ness is the same. `Collection` equals
@@ -382,9 +412,12 @@ the types are equal and the `var`-ness is the same. `Collection` equals
 
 **Fix.** A binding whose type has type components (or contains one, in a
 tuple or record) is never redefined in place: it shadows, as a binding of
-another type does, with the same warning.
+another type does, with the same warning. A module declared again is a new
+module, whose abstract types are not the old one's: bindings whose types
+name the old ones keep them, under a name that can no longer be written,
+or go, as the bindings of a failed input do.
 
-### 2.8. A path type can outlive its root, three ways (type-system soundness, both compilers)
+### 2.8. A type can outlive what binds it, four ways (type-system soundness, both compilers)
 
 **Severity: high.** A path type `k.C` names the type component of the
 package bound to `k`, and is sound while `k` is one value. The checker
@@ -429,14 +462,39 @@ and stops both interpreters with
   `twice(T::TYPE)(g: All(m: Collection cell: Tuple var v: Opt(T) end) Int)`
   infers `T` to be it and passes one cell with two packages.
 
-`tests/differential/escaping_path_type.quest` and
-`dependent_parameter_type.quest`.
+The fourth is of type parameters, not packages:
+
+- **An inferred type argument may be a parameter bound inside the
+  argument's own type.**
+
+  ```
+  let weird(A::TYPE)(f: All(X::POWER(Named)) All(x: X)
+          Tuple v: A show: All(a: A) String end): String = ...
+  weird(fun(X::POWER(Named))(x: X): Tuple v: X show: All(a: X) String end
+      tuple let v = x let show = fun(a: X): String a.name end)
+  ```
+
+  `weird`'s parameter must give one type `A` whatever `X` is, and its body
+  rightly passes one call's `v` to another's `show`. The function passed
+  gives `X` itself. Comparing the two All types renames both sides'
+  quantifiers to one fresh variable, and the metavariable for `A`, met
+  under it, is solved to that variable: a metavariable has no record of
+  the binders it was made outside (`typechecker/application`,
+  `inferredTypeApp`; `types/subtyping`). Written out, `weird(:Int)(...)` is
+  refused. Accepted, `show` at one record type reads the other's value:
+  the interpreters print `one two one`, every native mode prints nothing
+  (the program dies), and WebAssembly traps in `viewRecordField`.
+
+`tests/differential/escaping_path_type.quest`,
+`dependent_parameter_type.quest` and `extruded_type_parameter.quest`.
 
 **Fix.** Collect a scope's variables by symbol, including those a later
 binding shadowed; run the escape check on the solved type of every block,
 arm and function result, expected or not, when the expected type held a
 metavariable; and refuse a parameter's type that is rooted at an earlier
-parameter, as a result's is refused.
+parameter, as a result's is refused. For the fourth, a metavariable
+records how many binders enclose the call it was made for, and may not be
+solved to a type with a variable bound inside them.
 
 ### 2.9. Compiled `inspect` does not match a curried `All` type with its uncurried equal (wrong result)
 
@@ -469,33 +527,45 @@ be asked of type operators (`sOperator with count`:
 `Fun(A::TYPE) Fun(B::TYPE) T` and `Fun(A::TYPE B::TYPE) T`), which no
 program here told apart.
 
-### 2.10. WebAssembly compares values of `F(A)` by reference in code generic in `F` (wrong result)
+### 2.10. In code generic in an operator `F`, the run-time type of `F(A)` is not its instance's (wrong result, every backend)
 
-**Severity: medium.** `is` on values whose type is an operator parameter's
-application gives false for equal Reals, and for options that `is`
-compares by case, under WebAssembly alone:
+**Severity: medium.** Code generic in a type operator has a descriptor for
+`F(A)` wherever a value's type matters at run time. In compiled code that
+descriptor is never the type `F` gives at `A`:
 
 ```
 Def Id(X::TYPE) = X
 let rec same(F::ALL(A::TYPE) TYPE A::TYPE)(p: F(A) q: F(A) n: Int): Bool =
     if n > 0 then same(:F :A)(p q n - 1) else p is q end
-say(b(same(:Id :Real)(1.5 real(1.5 2) 2)))
+let rec wrap(F::ALL(A::TYPE) TYPE A::TYPE)(x: F(A) n: Int): Any =
+    if n > 0 then wrap(:F :A)(x n - 1) else auto :F(A) with let value = x end end
 ```
 
-`tests/differential/operator_identity.quest` prints `TFTT` and `TFTT` for
-its first and third lines in eleven modes, and `FFTF` and `FFFF` under
-WebAssembly: `Id(Real)`, `Const(Real)(Int)`, `Id(Id(Real))`, an option of
-payload-free cases, and an empty `Opt(Real)` are each unequal to
-themselves. The same comparison in a function of a plain type parameter
-(`T::TYPE`) is right, as are Ints, Bools, Chars and Strings at `F(A)`.
+| | interpreters | JIT, arm64, C | WebAssembly |
+|---|---|---|---|
+| `same(:Id :Real)(1.5 1.5)` | true | true | false |
+| `same(:Id :Real)(0.0 ~0.0)` | true | false | false |
+| `same(:Opt :Real)` of two `none`s | true | true | false |
+| `inspect wrap(:Id :Real)(1.5) when Real ...` | matches | `other` | `other` |
+| `inspect wrap(:Box :Int)(...) when Box(Int) ...` | matches | `other` | `other` |
 
-**Cause, as far as it was followed.** `wasm/codegen`, `prim`, the
-`identityQVal` case: two references that are not the same reference are
-compared by the core's `valIs` at the operand's descriptor, here the
-descriptor of `F(A)` instantiated at run time. The native runtime's
-`quest_val_is` finds a Real or an option under that descriptor; the
-WebAssembly core's does not. Its `valIs`, and how an instantiated
-descriptor of an operator's application is reduced there, were not read.
+The same code over a plain type parameter (`T::TYPE`) is right in every
+mode. `tests/differential/operator_identity.quest`.
+
+**Cause.** A descriptor has a kind for each form of type of values, and
+none for an operator or its application: `F(A)` with `F` a type parameter
+is described as an opaque type and is not reduced when `F`'s descriptor
+arrives (`runtime/quest_views.c`, `quest_identity_type`; the WebAssembly
+core's `identityType` mirrors it exactly, and its `valIs` is
+`quest_val_is` line for line). The native modes answer `is` rightly only
+where equal values have equal bits, which unboxed Reals mostly do and
+the two zeros don't; WebAssembly boxes Reals and is wrong for all of
+them. `inspect` compares the descriptors themselves and fails everywhere.
+
+**Fix.** Either an operator's descriptor and an application that reduces
+when instantiated, or, in `ir/describe`, no template for a type whose
+constructor is a type parameter: a function generic in an operator would
+then be given, with `F`, the descriptors of the applications it uses.
 
 ### 2.11. An interface's `f(A::TYPE)(): T` means three things
 
@@ -525,18 +595,19 @@ A signature with value parameters, or with none of either kind
 `tests/differential/interfaceSignatures` exports: kinds of every form,
 bounds naming earlier parameters, curried polymorphic values.
 
-**Cause.** For the compiled modes, `modules/artifacts/interfacecompiler`
-(line 198): a polymorphic function's type is written to the `.qi` file
-with its quantifiers and parameters in one list,
-`All(A::TYPE t: T(A)) Int`. With no parameters that is
-`All(A::TYPE ) T(A)`, which reads back as a polymorphic value that is no
-function. The bootstrap, and the whole-program build's reading of the
-interface, lose the empty list earlier, where the signature is
-elaborated; that was not traced.
+**Cause.** One, for all three. The parser makes the signature the type
+`All(A::TYPE) All() T(A)` in both compilers, and elaborating that keeps the
+empty list. `modules/artifacts/interfacecompiler` (line 198) writes a
+polymorphic function's type to the `.qi` file with its quantifiers and
+parameters in one list, `All(A::TYPE t: T(A)) Int`. With no parameters
+that is `All(A::TYPE ) T(A)`, which reads back as a polymorphic value that
+is no function. Whoever reads the interface from its `.qi` sees that: an
+importer in a compiled build, and the bootstrap and the whole-program
+build when they check the module against its interface. The interpreter
+reads the source.
 
 **Fix.** Write `All(A::TYPE) All() T(A)` when the function has no
-parameters, and make the signature's elaboration keep the empty list in
-both compilers.
+parameters, in both compilers' writers.
 
 ### 2.16. A bounded abstract option can't be used at its bound
 
@@ -694,6 +765,14 @@ component and need no closing, which a comment should say.
   nothing else it elaborates; a `Def` is checked as a whole by its
   declaration, which reports the error at line 1, column 1. No value has
   such a type, and nothing wrong was made to follow.
+- **Kind errors at line 1, column 1.** `types/kinds`' `kindError` fails at
+  offset 0, so an error its caller doesn't locate again (a `Def`'s, above)
+  points at the start of the file.
+- **The runtime's subtyping keeps the checker's holes.**
+  `runtime/quest_types.c`'s `quest_subtype_in`, which `inspect` and dynamic
+  values use, compares as `types/subtyping` does, and so also lets a
+  variant with an immutable case pass for one whose case is `var` (§2.14),
+  and tells a curried All type from its uncurried equal (§2.9).
 - **`x.y.A`, a type component of a component.** `elaborateProjection` asks
   that `x` be immutable and not that `y` be. No value can be given such a
   type today, since a type-dependent member is selected from an
@@ -815,6 +894,19 @@ Right today, by a condition somewhere else that nothing checks.
   `f.after`, which each construct must set to none where control doesn't
   fall through (a loop's body, a try's, a let rec's do; a new construct
   must remember to).
+- **`runtime/quest_views.c`, `Q_EQUIV_TRAIL_MAX`.** `quest_layout_equiv_rec`
+  keeps the pairs it is comparing in a table of 64, and answers "not
+  equivalent" when the table is full. For an array or an exception that
+  answer is a fatal error (`converting it would copy mutable data`). It
+  needs two descriptors of one type, as two units make, nested 65 deep.
+  `quest_subtype_in`'s trail grows instead.
+- **`runtime/quest_views.c`, `quest_variant_adapt`.** A case the supertype
+  lacks is given tag 0, as `fieldIndex` gives field 0.
+- **The runtime's trails and a raise.** `quest_reraise` releases every hold
+  on collections, and nothing else: the subtyping and equivalence trails'
+  lengths are thread-local state it leaves. Nothing raises while one is in
+  use today; a comparison that came to raise (or to call Quest code) would
+  leave pairs assumed true for every later comparison.
 - **`ssa/barriers`, values of type `val`.** The check covers a stored `ptr`,
   and a `val` made from one by `toVal`. Any other `val` (a parameter, a
   load, a call's result) may be a pointer too, and is "left to the builder
@@ -1170,8 +1262,8 @@ enough that this review could check the code against them.
   there. A group of tests whose loops, tries and calls are at top level and
   in a module's initializers would cover it.
 - **The differential harness is built** (`tools/differential`,
-  docs/testing.md §2.11), with this review's fifty programs and a list
-  of the twenty-eight that disagree today, each with its section here. Every
+  docs/testing.md §2.11), with this review's fifty-two programs and a list
+  of the twenty-nine that disagree today, each with its section here. Every
   bug of §2 that a program can show has one. What remains is to run it:
   it is not among `tools/check`'s suites, and could be once the list is
   short. §2.1 was found this way within minutes of being suspected, and no
@@ -1182,12 +1274,12 @@ enough that this review could check the code against them.
 - **§2.10, §2.11, §2.19:** `operator_identity`, `emptyParameterSignature` and
   `ok_locations` in `tests/differential`; each also wants a run test once
   fixed.
-- **§2.8:** an error test for each of the three, beside the escape tests
+- **§2.8:** an error test for each of the four, beside the escape tests
   there are; **§2.9:** `inspect_equal_types` as a run test.
 - **§2.6:** an error test for each construct, once each is refused;
   `duplicate_names` goes then, since nothing of it will compile.
-- **§2.7:** a REPL transcript beside `tests/repl`'s redefinition tests,
-  with `redefined_package`'s lines.
+- **§2.7:** REPL transcripts beside `tests/repl`'s redefinition tests,
+  with `redefined_package`'s lines and the module's.
 - **The error suite has no kinds.** The phrases §1's probes refused
   are in no test. The twenty-three of kinds and operators would be the
   first error tests of their sort.

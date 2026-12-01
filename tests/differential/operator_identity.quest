@@ -23,3 +23,27 @@ say("3 " <> b(same(:Color :Int)(option green of Color(Int) end option green of C
     <> b(same(:Color :Int)(option green of Color(Int) end option blue of Color(Int) end 2))
     <> b(same(:Opt :Real)(option none of Opt(Real) end option none of Opt(Real) end 2))
     <> b(same(:Compose :Real)(1.5 real(1.5 2) 2)))
+(* Where the bits differ and the values do not: the two zeros, alone and in a
+ * variant, at F(A) and at a plain type parameter *)
+Def Shade(X::TYPE) = Variant dark: X light: Int end
+let zero = real(0.0 2)
+let negZero = zero ** real(~1.0 2)
+let v1: Shade(Real) = variant dark of Shade(Real) with zero end
+let v2: Shade(Real) = variant dark of Shade(Real) with negZero end
+say("4 " <> b(plain(zero negZero 2)) <> b(same(:Id :Real)(zero negZero 2)) <> b(zero is negZero) <> " "
+    <> b(plain(v1 v2 2)) <> b(same(:Shade :Real)(v1 v2 2)) <> b(v1 is v2))
+(* An auto value made at F(A), inspected at the instance's type *)
+Def Box(X::TYPE) = Tuple item: X end
+Def Any = Auto T::TYPE with value: T end
+let rec wrap(F::ALL(A::TYPE) TYPE A::TYPE)(x: F(A) n: Int): Any =
+    if n > 0 then wrap(:F :A)(x n - 1) else auto :F(A) with let value = x end end
+let rec wrapPlain(T::TYPE)(x: T n: Int): Any = if n > 0 then wrapPlain(x n - 1) else auto :T with let value = x end end
+let kind(a: Any): String =
+    inspect a
+        when Real with x then "real " <> conv.real(x.value)
+        when Int with x then "int " <> conv.int(x.value)
+        when Box(Int) with x then "box " <> conv.int(x.value.item)
+        else "other"
+    end
+say("5 " <> kind(wrapPlain(1.5 2)) <> "; " <> kind(wrap(:Id :Real)(1.5 2)) <> "; " <> kind(wrap(:Id :Int)(7 2)) <> "; "
+    <> kind(wrap(:Box :Int)(tuple let item = 3 end 2)) <> "; " <> kind(wrapPlain(tuple let item = 3 end 2)))

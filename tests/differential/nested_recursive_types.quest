@@ -1,0 +1,69 @@
+(* Recursive types inside recursive types: a list of lists, a tree whose nodes
+ * hold lists of trees, a list of functions that return lists. Their canonical
+ * forms bind an inner recursion variable inside an outer one. Values are
+ * built, taken apart, passed through generic code, held as auto values and
+ * matched by inspect at the same types written another way. *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+Def Rec List(X::TYPE) = Option nil cons with head: X tail: List(X) end end
+Def Rec Ints = Option nil cons with head: Int tail: Ints end end
+Def Rec Lists = Option nil cons with head: Ints tail: Lists end end
+Def Rec Tree = Option leaf with value: Int end node with kids: List(Tree) end end
+Def Rec Rose = Option leaf with value: Int end
+    node with kids: Option nil cons with head: Rose tail: List(Rose) end end end end
+Def Rec Thunks = Option nil cons with head: All() Ints tail: Thunks end end
+Def Any = Auto T::TYPE with value: T end
+
+let rec ints(n: Int): Ints =
+    if n is 0 then option nil of Ints end else option cons of Ints with let head = n let tail = ints(n - 1) end end
+let rec lists(n: Int): Lists =
+    if n is 0 then
+        option nil of Lists end
+    else
+        option cons of Lists with let head = ints(n) let tail = lists(n - 1) end
+    end
+let rec sum(l: Ints): Int = case l when nil then 0 when cons with c then c.head + sum(c.tail) end
+let rec total(l: Lists): Int = case l when nil then 0 when cons with c then sum(c.head) + total(c.tail) end
+let rec count(l: List(List(Int))): Int = case l when nil then 0 when cons with c then 1 + count(c.tail) end
+let rec keep(T::TYPE)(x: T n: Int): T = if n > 0 then keep(x n - 1) else x end
+let l3 = lists(3)
+let same: List(List(Int)) = l3
+let inner: List(Int) = case l3 when nil then ints(0) when cons with c then c.head end
+say("1 " <> conv.int(total(keep(l3 2))) <> " " <> conv.int(count(keep(same 2))) <> " " <> conv.int(sum(keep(inner 2))))
+
+let leaf(n: Int): Tree = option leaf of Tree with let value = n end
+let rec kids(n: Int): List(Tree) =
+    if n is 0 then option nil of List(Tree) end
+    else option cons of List(Tree) with let head = tree(n - 1) let tail = kids(n - 1) end
+    end
+and tree(n: Int): Tree = if n is 0 then leaf(1) else option node of Tree with let kids = kids(n) end end
+let rec size(t: Tree): Int = case t when leaf with l then l.value when node with n then sizes(n.kids) end
+and sizes(ts: List(Tree)): Int = case ts when nil then 0 when cons with c then size(c.head) + sizes(c.tail) end
+let rec roseSize(t: Rose): Int =
+    case t
+        when leaf with l then l.value
+        when node with n then case n.kids when nil then 0 when cons with c then roseSize(c.head) + roseSizes(c.tail) end
+    end
+and roseSizes(ts: List(Rose)): Int =
+    case ts when nil then 0 when cons with c then roseSize(c.head) + roseSizes(c.tail) end
+let t4 = tree(4)
+let asRose: Rose = t4
+say("2 " <> conv.int(size(keep(t4 2))) <> " " <> conv.int(roseSize(keep(asRose 2))))
+
+let rec thunks(n: Int): Thunks =
+    if n is 0 then option nil of Thunks end
+    else option cons of Thunks with let head = fun(): Ints ints(n) let tail = thunks(n - 1) end
+    end
+let rec forced(l: Thunks): Int = case l when nil then 0 when cons with c then sum(c.head()) + forced(c.tail) end
+say("3 " <> conv.int(forced(keep(thunks(4) 2))))
+
+let kind(a: Any): String =
+    inspect a
+        when List(List(Int)) with x then "lists " <> conv.int(count(x.value))
+        when List(Int) with x then "ints " <> conv.int(sum(x.value))
+        when Rose with x then "tree " <> conv.int(roseSize(x.value))
+        when List(All() List(Int)) with x then "thunks"
+        else "other"
+    end
+say("4 " <> kind(auto :Lists with let value = l3 end) <> "; " <> kind(auto :Ints with let value = inner end) <> "; "
+    <> kind(auto :Tree with let value = t4 end) <> "; " <> kind(auto :Thunks with let value = thunks(2) end) <> "; "
+    <> kind(auto :List(Tree) with let value = kids(2) end))

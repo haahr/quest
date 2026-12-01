@@ -1,0 +1,22 @@
+(* An inferred type argument that is a type parameter bound inside the
+ * argument's own type. weird's parameter f must give one type A whatever X
+ * is; the functions passed give X itself, and the type checker should refuse
+ * each call. Accepted, A stands for two types at once. *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+Def Named = Record name: String end
+let weird(A::TYPE)(f: All(X::POWER(Named)) All(x: X) Tuple v: A show: All(a: A) String end): String =
+    begin
+        let t1 = f(:Record name: String end)(record name = "one" end)
+        let t2 = f(:Record extra: Int more: Int name: String end)(record extra = 5 more = 6 name = "two" end)
+        t1.show(t1.v) <> " " <> t2.show(t2.v) <> " " <> try t2.show(t1.v) else "raised" end
+    end
+say(weird(fun(X::POWER(Named))(x: X): Tuple v: X show: All(a: X) String end
+    tuple let v = x let show = fun(a: X): String a.name end))
+let pair(A::TYPE)(f: All(X::TYPE) All(x: X) Tuple v: A same: All(a: A b: A) Bool end): String =
+    begin
+        let t1 = f(:Real)(1.5)
+        let t2 = f(:String)("text")
+        conv.bool(t1.same(t1.v t1.v)) <> " " <> try conv.bool(t1.same(t1.v t2.v)) else "raised" end
+    end
+say(pair(fun(X::TYPE)(x: X): Tuple v: X same: All(a: X b: X) Bool end
+    tuple let v = x let same = fun(a: X b: X): Bool a is b end))
