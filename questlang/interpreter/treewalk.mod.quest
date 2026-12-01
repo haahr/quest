@@ -449,8 +449,26 @@ export
         else define(f v.name if v.symbol.isVar then model.cellValue(val) else val end)
         end
 
+    (* Whether name is bound in f or any enclosing frame, without loading
+     * modules *)
+    let isBoundInChain(f: Frame name: String): Bool =
+        begin
+            let var cur = maybe.some(f)
+            let var found = false
+            while not(found) andif maybe.isSome(cur) do
+                let frame = maybe.unwrap(cur)
+                if hashMap.contains(frame.bindings name) then
+                    found := true
+                else
+                    cur := frame.parent
+                end
+            end
+            found
+        end
+
     (* Whether binding b (or a member of its group) declares a name already
-     * bound in f's own frame, other than by redefining an interactive slot *)
+     * bound in f or an enclosing frame, other than by redefining an
+     * interactive slot *)
     let declaresName(b: Binding f: Frame): Bool =
         begin
             let members = typedAst.bindingMembers(b)
@@ -458,7 +476,7 @@ export
             for i = 0 upto {extent members - 1} do
                 let name = typedAst.declaredName(members[i])
                 if maybe.isSome(name)
-                        andif hashMap.contains(f.bindings maybe.unwrap(name))
+                        andif isBoundInChain(f maybe.unwrap(name))
                         andif not(redefines(members[i])) then
                     found := true
                 end
@@ -1053,7 +1071,18 @@ export
                 let group = maybe.unwrapOr(found array of idx end)
                 let values = array of(extent group model.okValue)
                 for i = 0 upto {extent group - 1} do values[i] := evalExpr(elements[group[i]] tupEnv) end
-                if {extent group > 1} orif maybe.isSome(found) then tupEnv := pushScope(tupEnv) end
+                let var shadows = {extent group > 1} orif maybe.isSome(found)
+                if not(shadows) andif maybe.isSome(labels) then
+                    let ls = maybe.unwrap(:Array(maybe.T(String)) labels)
+                    for i = 0 upto {extent group - 1} do
+                        let j = group[i]
+                        if {j < extent ls} andif maybe.isSome(ls[j])
+                                andif isBoundInChain(tupEnv maybe.unwrap(ls[j])) then
+                            shadows := true
+                        end
+                    end
+                end
+                if shadows then tupEnv := pushScope(tupEnv) end
                 for i = 0 upto {extent group - 1} do
                     let j = group[i]
                     elems[j] := values[i]

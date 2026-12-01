@@ -769,7 +769,13 @@ def eval_expr(expr: TypedExpr, env: RuntimeEnvironment, tail: bool = False) -> Q
             while idx < len(elements):
                 group = group_of.get(idx, (idx,))
                 values = [eval_expr(elements[i], tup_env) for i in group]
-                if len(group) > 1 or idx in group_of:
+                shadows = len(group) > 1 or idx in group_of
+                if not shadows and labels is not None:
+                    shadows = any(
+                        i < len(labels) and labels[i] is not None and _is_bound_in_chain(tup_env, labels[i])
+                        for i in group
+                    )
+                if shadows:
                     tup_env = tup_env.push_scope()
                 for i, val in zip(group, values):
                     elems.append(val)
@@ -1259,20 +1265,37 @@ def eval_binding(binding: TypedBinding, env: RuntimeEnvironment) -> QValue:
             raise QuestRuntimeError(f"Unhandled binding node: {binding.__class__.__name__}")
 
 
+def _is_bound_in_chain(env: RuntimeEnvironment, name: Optional[str]) -> bool:
+    """Whether name is bound in env or any enclosing frame, without loading
+    modules."""
+    if name is None:
+        return False
+    cur: Optional[RuntimeEnvironment] = env
+    while cur is not None:
+        if name in cur.bindings:
+            return True
+        cur = cur.parent
+    return False
+
+
 def eval_scoped_binding(binding: TypedBinding, env: RuntimeEnvironment) -> tuple[QValue, RuntimeEnvironment]:
     """Evaluates a binding of a block, a program, or a module in env's frame,
     returning its value and the frame the bindings after it are evaluated in. A
-    binding that rebinds a name of env's frame gets a frame of its own, so that
-    closures built earlier keep the binding they captured (scoping is lexical),
-    and so do the members of a simultaneous declaration, so that closures built
-    by their values keep the bindings the members shadow. A let that redefines
-    an interactive slot rebinds nothing: it stores to the slot (bind_let)."""
+    binding that rebinds a name of env's frame or an enclosing frame gets a
+    frame of its own, so that closures built earlier keep the binding they
+    captured (scoping is lexical), and so do the members of a simultaneous
+    declaration, so that closures built by their values keep the bindings the
+    members shadow. A let that redefines an interactive slot rebinds nothing:
+    it stores to the slot (bind_let)."""
     if isinstance(binding, TypedLetValueGroup) and not binding.is_rec:
         values = tuple(eval_bound_value(member.name, member.value, env) for member in binding.members)
         env = env.push_scope()
         _define_members(binding.members, values, env)
         return QTuple(values, tuple(member.name for member in binding.members)), env
-    if any(declared_name(member) in env.bindings and not redefines(member) for member in binding_members(binding)):
+    if any(
+        _is_bound_in_chain(env, declared_name(member)) and not redefines(member)
+        for member in binding_members(binding)
+    ):
         env = env.push_scope()
     return eval_binding(binding, env), env
 
