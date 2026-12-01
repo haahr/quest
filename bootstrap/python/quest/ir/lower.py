@@ -339,8 +339,10 @@ class _Lowerer:
                 if isinstance(target, TypedVar) and (box := self.boxes.get(target.symbol.symbol_id)) is not None:
                     return self.let(ir.TupleField(box, 0), e.type_val, into)
                 if isinstance(target, TypedVar) and (var := self.vars.get(target.symbol.symbol_id)) and var.mutable:
-                    # Reading a mutable variable
-                    return self.copy_into(var, into)
+                    # Reading a mutable variable: snapshot into an immutable
+                    # variable so later operands that assign it do not change
+                    # this operand's value
+                    return self.let(var, e.type_val, into)
                 if isinstance(target, TypedVar) and target.symbol.symbol_id in self.value_labels:
                     # A tuple's var label holds its component's value
                     return self.copy_into(self.vars[target.symbol.symbol_id], into)
@@ -470,7 +472,11 @@ class _Lowerer:
     def callee(self, func: TypedExpr) -> tuple[Optional[ir.Var], Optional[ir.ModuleRef], Optional[str]]:
         """What a call or type application applies: a variable, or a module's
         member."""
-        if isinstance(func, TypedSelect) and (module := self.module_ref(func.target)) is not None:
+        if (
+            isinstance(func, TypedSelect)
+            and not _is_var_field(func.target.type_val, func.field)
+            and (module := self.module_ref(func.target)) is not None
+        ):
             return None, module, func.field
         atom = self.value(func)
         if not isinstance(atom, ir.Var):

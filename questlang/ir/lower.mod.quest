@@ -524,8 +524,10 @@ export
                 if maybe.isSome(box) then
                     letOp(l nodes.tupleField(va(maybe.unwrap(box)) 0) e.type into)
                 elsif maybe.isSome(target) andif maybe.unwrap(target).isMutable then
-                    (* Reading a mutable variable *)
-                    copyInto(l va(maybe.unwrap(target)) into)
+                    (* Reading a mutable variable: snapshot into an immutable
+                     * variable so later operands that assign it do not change
+                     * this operand's value *)
+                    letOp(l nodes.opOfAtom(va(maybe.unwrap(target))) e.type into)
                 elsif maybe.isSome(target)
                         andif case x.target.form
                             when exprVar with v then hashSet.contains(l.valueLabels v.symbol.symbolId)
@@ -757,7 +759,10 @@ export
         begin
             let m =
                 case func.form
-                    when exprSelect with x then moduleRefOf(l x.target)
+                    when exprSelect with x then
+                        if isVarField(x.target.type x.field) then maybe.none(:nodes.ModuleRef)
+                        else moduleRefOf(l x.target)
+                        end
                     else maybe.none(:nodes.ModuleRef)
                 end
             if maybe.isSome(m) then
