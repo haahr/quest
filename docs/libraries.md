@@ -1068,15 +1068,16 @@ A function of one argument wrapped with a table of the results it has returned, 
 
 ```quest
 let area = memo.memoize(fun(s: String): Int slowArea(s) stringOp.equal hash.string);
-let fib = memo.asFunction(memo.makeRecursive(fun(self: All(n: Int) Int n: Int): Int
+let fib = memo.memoizeRecursive(fun(self: All(n: Int) Int n: Int): Int
     if n < 2 then n else self(n - 1) + self(n - 2) end
-    fun(a: Int b: Int): Bool a is b hash.int));
+    fun(a: Int b: Int): Bool a is b hash.int);
 ```
 
 - **Four constructors:** `make` keeps every result; `makeBounded` keeps the `capacity` most recently used, dropping the
   least recently used to make room; `makeRecursive` and `makeBoundedRecursive` pass the memoized function to the
   function as `self`, so that its own calls are memoized too. (A Quest function's own name always means itself, so a
-  wrapper cannot take its place as Python's decorator does.) `memoize` is `asFunction` of `make`, for the common case.
+  wrapper cannot take its place as Python's decorator does.) `memoize` is `asFunction` of `make`, and
+  `memoizeRecursive` of `makeRecursive`, for the common cases.
 - **One argument.** A function of several takes them as a tuple or a record, with an `equal` and a `hash` for it
   (`hash.combine`); `hash.identityEqual` and `hash.identityHash` key by identity.
 - **A result is kept only when the function returns;** one that raises keeps nothing, and is called again the next
@@ -1092,8 +1093,9 @@ let fib = memo.asFunction(memo.makeRecursive(fun(self: All(n: Int) Int n: Int): 
   recursive call for the key in progress, which would cost a set of keys per cache on every miss for a mistake the
   stack overflow already reports.
 
-`tests/source/stdlib/memo_operations.quest` tests each constructor, `fib` of 80 in 81 calls, a raise, the least
-recently used order through hits, `forget`, and `clear`, a key of two values, and the error for a capacity below 1.
+`tests/source/stdlib/memo_operations.quest` tests each constructor, `fib` of 80 in 81 calls, `memoizeRecursive`, a
+raise, the least recently used order through hits, `forget`, and `clear`, a key of two values, and the error for a
+capacity below 1.
 
 #### Interface Summary
 
@@ -1117,6 +1119,8 @@ export
     asFunction: All(K::TYPE V::TYPE) All(c: T(K V)) All(k: K) V
     memoize: All(K::TYPE V::TYPE)
         All(f: All(k: K) V equal: All(k1: K k2: K) Bool hash: All(k: K) word.T) All(k: K) V
+    memoizeRecursive: All(K::TYPE V::TYPE)
+        All(f: All(self: All(k: K) V k: K) V equal: All(k1: K k2: K) Bool hash: All(k: K) word.T) All(k: K) V
     contains: All(K::TYPE V::TYPE) All(c: T(K V) k: K) Bool
     size: All(K::TYPE V::TYPE) All(c: T(K V)) Int
     forget: All(K::TYPE V::TYPE) All(c: T(K V) k: K) Bool

@@ -8,11 +8,11 @@
  * an equal and a hash for it (hash.combine). A result is kept only when the
  * function returns: one that raises keeps nothing, and is called again the
  * next time. A recursive function's own calls are memoized only if it calls
- * the memoized version: makeRecursive passes it in as self.
+ * the memoized version: makeRecursive and memoizeRecursive pass it in as self.
  *
- *     let fib = memo.asFunction(memo.makeRecursive(fun(self: All(n: Int) Int n: Int): Int
+ *     let fib = memo.memoizeRecursive(fun(self: All(n: Int) Int n: Int): Int
  *         if n < 2 then n else self(n - 1) + self(n - 2) end
- *         fun(a: Int b: Int): Bool a is b hash.int));
+ *         fun(a: Int b: Int): Bool a is b hash.int);
  *
  * A bounded cache keeps the capacity most recently used results, dropping
  * the least recently used one to make room for another. *)
@@ -55,6 +55,10 @@ export
     (* asFunction of make, for the common case *)
     memoize: All(K::TYPE V::TYPE)
             All(f: All(k: K) V equal: All(k1: K k2: K) Bool hash: All(k: K) word.T) All(k: K) V
+
+    (* asFunction of makeRecursive, for the common recursive case *)
+    memoizeRecursive: All(K::TYPE V::TYPE)
+            All(f: All(self: All(k: K) V k: K) V equal: All(k1: K k2: K) Bool hash: All(k: K) word.T) All(k: K) V
 
     (* Whether a result for k is kept; neither computes it nor counts as a
      * use *)

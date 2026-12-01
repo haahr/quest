@@ -1,8 +1,9 @@
 (* Standard library: util/memo (docs/libraries.md section 1.17): a memoized
  * function calls its function once per key; recursive memoizes its own calls
- * (fib of 80 in 81 calls); a raise keeps nothing; a bounded cache drops the
- * least recently used key, a hit counting as a use; forget, clear, contains,
- * size, hits, and misses; a key of two values; and the error for capacity 0 *)
+ * (fib of 80 in 81 calls), as memoizeRecursive does; a raise keeps nothing; a
+ * bounded cache drops the least recently used key, a hit counting as a use;
+ * forget, clear, contains, size, hits, and misses; a key of two values; and
+ * the error for capacity 0 *)
 
 import conv : Conv
 import stringOp = string : StringOp
@@ -43,6 +44,13 @@ let fib = memo.makeRecursive(fun(self: All(n: Int) Int n: Int): Int
         if n < 2 then n else self(n - 1) + self(n - 2) end
     end same hash.int)
 print("fib 80 " <> conv.int(memo.apply(fib 80)) <> ", calls " <> conv.int(fibCalls.n) <> ", " <> stats(fib))
+let stepCalls = tuple let var n = 0 end
+let steps = memo.memoizeRecursive(fun(self: All(n: Int) Int n: Int): Int
+    begin
+        stepCalls.n := stepCalls.n + 1
+        if n < 3 then n else self(n - 1) + self(n - 2) + self(n - 3) end
+    end same hash.int)
+print("memoizeRecursive " <> conv.int(steps(50)) <> " " <> conv.int(steps(50)) <> ", calls " <> conv.int(stepCalls.n))
 
 (* A raise keeps nothing *)
 let failure = exception failure: Int end
