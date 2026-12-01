@@ -1,0 +1,39 @@
+(* Names bound twice in one construct, each of which the type checker accepts:
+ * a parameter, a type parameter, a record's field, a tuple's label, an option
+ * type's case, an operator's parameter. The modes answer five ways. *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+(* 1: a parameter named twice *)
+let rec d3(x: Int x: Int n: Int): Int = if n > 0 then d3(x x n - 1) else x end
+say("1 " <> conv.int(d3(1 2 2)))
+(* 2: a type parameter named twice *)
+let rec d4(A::TYPE A::TYPE)(x: A n: Int): A = if n > 0 then d4(:A :A)(x n - 1) else x end
+say("2 " <> conv.int(d4(:String :Int)(5 2)))
+(* 3: a record type with a field twice *)
+Def D5 = Record a: Int a: Int b: Int end
+let rec mk5(n: Int): D5 = if n > 0 then mk5(n - 1) else record a = 1 a = 2 b = 3 end end
+let r5 = mk5(2)
+say("3 " <> conv.int(r5.a) <> conv.int(r5.b))
+(* 4: a tuple with a label twice *)
+let rec mk6(n: Int): Tuple a: Int a: Int end = if n > 0 then mk6(n - 1) else tuple let a = 1 let a = 2 end end
+let t6 = mk6(2)
+say("4 " <> conv.int(t6.a))
+(* 5: an option type with a case twice *)
+Def D7 = Option a a b end
+let rec mk7(n: Int): D7 = if n > 0 then mk7(n - 1) else option b of D7 end end
+let o7 = mk7(2)
+say("5 " <> conv.int(ordinal(o7)) <> " " <> case o7 when a then "a" when b then "b" end <> " "
+    <> conv.int(ordinal(option a of D7 end)))
+(* 6: an operator with a parameter twice *)
+Def D11(X::TYPE X::TYPE) = X
+let v11: D11(String Int) = 6
+say("6 " <> conv.int(v11))
+(* 7: a record literal that names a field twice, with and without an expected type *)
+let note(t: String v: Int): Int =
+    begin
+        say("eval " <> t)
+        v
+    end
+let r1 = record a = note("first" 1) a = note("second" 2) end
+say("7 " <> conv.int(r1.a))
+let r2: Record a: Int end = record a = note("third" 3) a = note("fourth" 4) end
+say("8 " <> conv.int(r2.a))
