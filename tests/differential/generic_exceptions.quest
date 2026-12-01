@@ -1,0 +1,41 @@
+(* Exceptions declared in a generic function, whose payload's type is the
+ * function's type parameter: each call makes its own exception, so one
+ * instance's handler does not catch another's *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let rec make(A::TYPE)(n: Int): Exception(A) = if n > 0 then make(:A)(n - 1) else exception made: A end end
+let rec thrower(A::TYPE)(e: Exception(A) x: A n: Int): Ok = if n > 0 then thrower(e x n - 1) else raise e with x end end
+let ints = make(:Int)(2)
+let texts = make(:String)(2)
+let reals = make(:Real)(2)
+let moreInts = make(:Int)(2)
+let caught(f: All() Ok): String =
+    try
+        begin
+            f()
+            "none"
+        end
+    when ints with p then "int " <> conv.int(p)
+    when texts with p then "text " <> p
+    when reals with p then "real " <> conv.real(p)
+    else "other"
+    end
+say(caught(fun(): Ok thrower(ints 7 2)) <> "; " <> caught(fun(): Ok thrower(texts "seven" 2)) <> "; "
+    <> caught(fun(): Ok thrower(reals 7.5 2)) <> "; " <> caught(fun(): Ok thrower(moreInts 8 2)) <> "; "
+    <> conv.bool(ints is moreInts) <> conv.bool(ints is ints))
+(* An exception local to a generic function, caught in the call that made it *)
+let rec escape(A::TYPE)(x: A depth: Int): A =
+    begin
+        let leave: Exception(A) = exception leave: A end
+        let rec dive(n: Int): A = if n is 0 then raise leave with x end else dive(n - 1) end
+        try dive(depth) when leave with p then p end
+    end
+say(conv.int(escape(5 3)) <> " " <> escape("five" 3) <> " " <> conv.real(escape(5.5 3)) <> " "
+    <> conv.bool(escape(true 3)))
+(* Nested: the inner call's exception passes the outer call's handler *)
+let rec nest(A::TYPE)(x: A inner: All() A depth: Int): A =
+    begin
+        let mine: Exception(A) = exception mine: A end
+        try if depth is 0 then raise mine with x end else inner() end when mine with p then p end
+    end
+say(conv.int(nest(1 fun(): Int nest(2 fun(): Int 3 0) 1)) <> " "
+    <> nest("a" fun(): String try nest("b" fun(): String "c" 0) else "leaked" end 1))

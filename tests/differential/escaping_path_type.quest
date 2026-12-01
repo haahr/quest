@@ -1,0 +1,55 @@
+(* A block whose value's type is rooted at a variable of its own that a later
+ * binding of the block shadows, and a block that is the argument of a call
+ * whose type argument is inferred. The type checker should refuse both f and
+ * g: their results' types name a k that is gone, and two calls' results, made
+ * by different packages, then have one type. *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+Def Rec List(X::TYPE) = Option nil cons with head: X tail: List(X) end end
+Def Counted(X::TYPE) = Tuple count: Int last: X end
+Def Collection =
+    Tuple
+        C::ALL(A::TYPE) TYPE
+        single: All(A::TYPE) All(x: A) C(A)
+        add: All(A::TYPE) All(c: C(A) x: A) C(A)
+        count: All(A::TYPE) All(c: C(A)) Int
+    end
+let rec listCount(A::TYPE)(l: List(A)): Int = case l when nil then 0 when cons with c then 1 + listCount(c.tail) end
+let asList: Collection =
+    tuple
+        Let C::ALL(A::TYPE) TYPE = List
+        let single =
+                fun(A::TYPE)(x: A): List(A)
+                    option cons of List(A) with let head = x let tail = option nil of List(A) end end
+        let add = fun(A::TYPE)(c: List(A) x: A): List(A) option cons of List(A) with let head = x let tail = c end
+        let count = listCount
+    end
+let asCounted: Collection =
+    tuple
+        Let C::ALL(A::TYPE) TYPE = Counted
+        let single = fun(A::TYPE)(x: A): Counted(A) tuple let count = 1 let last = x end
+        let add = fun(A::TYPE)(c: Counted(A) x: A): Counted(A) tuple let count = c.count + 1 let last = x end
+        let count = fun(A::TYPE)(c: Counted(A)): Int c.count
+    end
+let rec pick(n: Int): Collection = if n > 2 then pick(n - 2) elsif n is 1 then asList else asCounted end
+let f(n: Int) =
+    begin
+        let k = pick(n)
+        let made =
+            tuple let value = k.add(:Int)(k.single(:Int)(99) 5) let count = fun(c: k.C(Int)): Int k.count(:Int)(c) end
+        let k = 0
+        made
+    end
+let a = f(1)
+let b = f(2)
+say(conv.int(a.count(a.value)) <> " " <> conv.int(b.count(b.value)))
+say(try conv.int(b.count(a.value)) else "raised" end)
+let id(T::TYPE)(v: T): T = v
+let g(n: Int) =
+    id(begin
+        let k = pick(n)
+        tuple let value = k.add(:Int)(k.single(:Int)(77) 6) let count = fun(c: k.C(Int)): Int k.count(:Int)(c) end
+    end)
+let c = g(1)
+let d = g(2)
+say(conv.int(c.count(c.value)) <> " " <> conv.int(d.count(d.value)))
+say(try conv.int(d.count(c.value)) else "raised" end)

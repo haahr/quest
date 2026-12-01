@@ -1,0 +1,49 @@
+(* A function whose second parameter's type names its first parameter (a path
+ * type rooted at it). The type checker should refuse f: its type then names
+ * a parameter no caller can see, and an inferred type argument takes it for
+ * one type whatever package is passed. *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+Def Rec List(X::TYPE) = Option nil cons with head: X tail: List(X) end end
+Def Counted(X::TYPE) = Tuple count: Int last: X end
+Def Opt(X::TYPE) = Option none some with value: X end end
+Def Collection =
+    Tuple
+        C::ALL(A::TYPE) TYPE
+        single: All(A::TYPE) All(x: A) C(A)
+        count: All(A::TYPE) All(c: C(A)) Int
+    end
+let rec listCount(A::TYPE)(l: List(A)): Int = case l when nil then 0 when cons with c then 1 + listCount(c.tail) end
+let asList: Collection =
+    tuple
+        Let C::ALL(A::TYPE) TYPE = List
+        let single =
+                fun(A::TYPE)(x: A): List(A)
+                    option cons of List(A) with let head = x let tail = option nil of List(A) end end
+        let count = listCount
+    end
+let asCounted: Collection =
+    tuple
+        Let C::ALL(A::TYPE) TYPE = Counted
+        let single = fun(A::TYPE)(x: A): Counted(A) tuple let count = 1 let last = x end
+        let count = fun(A::TYPE)(c: Counted(A)): Int c.count
+    end
+(* A function whose second parameter's type names its first parameter *)
+let f = fun(m: Collection cell: Tuple var v: Opt(m.C(Int)) end): Int
+    case cell.v
+        when none then
+            begin
+                cell.v := option some of Opt(m.C(Int)) with let value = m.single(:Int)(99) end
+                0
+            end
+        when some with s then m.count(:Int)(s.value)
+    end
+let mkCell(T::TYPE)(): Tuple var v: Opt(T) end = tuple let var v = option none of Opt(T) end end
+let twice(T::TYPE)(g: All(m: Collection cell: Tuple var v: Opt(T) end) Int): String =
+    begin
+        let cell = mkCell(:T)()
+        let a = g(asList cell)
+        let b = g(asList cell)
+        let c = try conv.int(g(asCounted cell)) else "raised" end
+        conv.int(a) <> " " <> conv.int(b) <> " " <> c
+    end
+say(twice(f))

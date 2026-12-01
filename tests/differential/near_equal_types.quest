@@ -1,0 +1,103 @@
+(* Recursive types that differ only far from their roots, used side by side:
+ * a list whose elements alternate Int and Real beside one of Ints and one of
+ * Reals; the same shapes with a var component, with another label, with
+ * another case's name; functions that differ in a parameter's mode or a type
+ * parameter's bound. Each must keep its own representation. *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+Def Rec Ints = Option nil cons with head: Int tail: Ints end end
+Def Rec Reals = Option nil cons with head: Real tail: Reals end end
+Def Rec Alt = Option nil cons with head: Int tail: Option nil cons with head: Real tail: Alt end end end end
+Def Rec Tla = Option nil cons with head: Real tail: Option nil cons with head: Int tail: Tla end end end end
+Def Rec Ints2 = Option nil cons with head: Int tail: Option nil cons with head: Int tail: Ints2 end end end end
+Def Rec VarInts = Option nil cons with var head: Int tail: VarInts end end
+Def Rec Named = Option nil cons with first: Int tail: Named end end
+Def Rec Other = Option cons with head: Int tail: Other end done end
+
+let rec ints(n: Int): Ints =
+    if n is 0 then option nil of Ints end else option cons of Ints with let head = n let tail = ints(n - 1) end end
+let rec reals(n: Int): Reals =
+    if n is 0 then
+        option nil of Reals end
+    else
+        option cons of Reals with let head = real.int(n) ++ 0.5 let tail = reals(n - 1) end
+    end
+let rec alt(n: Int): Alt =
+    if n <= 0 then
+        option nil of Alt end
+    else
+        option cons of Alt with
+            let head = n
+            let tail =
+                option cons of Option nil cons with head: Real tail: Alt end end with
+                    let head = real.int(n) ++ 0.25
+                    let tail = alt(n - 2)
+                end
+        end
+    end
+let rec sumInts(l: Ints): Int = case l when nil then 0 when cons with c then c.head + sumInts(c.tail) end
+let rec sumInts2(l: Ints2): Int =
+    case l
+        when nil then 0
+        when cons with c then c.head + case c.tail when nil then 0 when cons with d then d.head + sumInts2(d.tail) end
+    end
+let rec sumReals(l: Reals): Real = case l when nil then 0.0 when cons with c then c.head ++ sumReals(c.tail) end
+let rec sumAlt(l: Alt): Real =
+    case l
+        when nil then 0.0
+        when cons with c then
+            real.int(c.head) ++ case c.tail when nil then 0.0 when cons with d then d.head ++ sumAlt(d.tail) end
+    end
+let rec sumTla(l: Tla): Real =
+    case l
+        when nil then 0.0
+        when cons with c then
+            c.head ++ case c.tail when nil then 0.0 when cons with d then real.int(d.head) ++ sumTla(d.tail) end
+    end
+(* Ints2 is Ints; the tail of an Alt is a Tla *)
+let i5 = ints(5)
+let same: Ints2 = i5
+let a6 = alt(6)
+let tail: Tla = case a6 when nil then option nil of Tla end when cons with c then c.tail end
+say("1 " <> conv.int(sumInts(i5)) <> " " <> conv.int(sumInts2(same)) <> " " <> conv.real(sumReals(reals(3))) <> " "
+    <> conv.real(sumAlt(a6)) <> " " <> conv.real(sumTla(tail)))
+(* Generic code at each, and each in an array and a tuple *)
+let rec keep(T::TYPE)(x: T n: Int): T = if n > 0 then keep(x n - 1) else x end
+let cells = tuple let var a = i5 let var b = reals(2) let var c = a6 let var d = tail end
+cells.a := keep(ints(2) 2)
+cells.b := keep(reals(4) 2)
+cells.c := keep(alt(4) 2)
+cells.d := keep(tail 2)
+let arrA = array of a6 alt(2) end
+let arrT = array of tail tail end
+say("2 " <> conv.int(sumInts(cells.a)) <> " " <> conv.real(sumReals(cells.b)) <> " " <> conv.real(sumAlt(cells.c))
+    <> " "
+    <> conv.real(sumTla(cells.d)) <> " " <> conv.real(sumAlt(arrA[1])) <> " " <> conv.real(sumTla(arrT[1])))
+(* A var component, another label, another case *)
+let rec varInts(n: Int): VarInts =
+    if n is 0 then
+        option nil of VarInts end
+    else
+        option cons of VarInts with let var head = n let tail = varInts(n - 1) end
+    end
+let rec bump(l: VarInts): Int =
+    case l when nil then 0 when cons with c then begin c.head := c.head * 10 c.head + bump(c.tail) end end
+let rec named(n: Int): Named =
+    if n is 0 then option nil of Named end else option cons of Named with let first = n let tail = named(n - 1) end end
+let rec sumNamed(l: Named): Int = case l when nil then 0 when cons with c then c.first + sumNamed(c.tail) end
+let rec other(n: Int): Other =
+    if n is 0 then option done of Other end else option cons of Other with let head = n let tail = other(n - 1) end end
+let rec sumOther(l: Other): Int = case l when done then 100 when cons with c then c.head + sumOther(c.tail) end
+let v3 = varInts(3)
+let asInts: Ints = v3
+say("3 " <> conv.int(bump(v3)) <> " " <> conv.int(sumInts(asInts)) <> " " <> conv.int(sumNamed(named(4))) <> " "
+    <> conv.int(sumOther(other(4))) <> " " <> conv.int(ordinal(other(0))) <> conv.int(ordinal(ints(0))))
+(* Function types that differ in a mode or a bound *)
+Def Shape = Record area: Real end
+let byValue(x: Real): Real = x ++ 1.0
+let byVar(var x: Real): Real = begin x := x ++ 1.0 x end
+let anyOf(T::TYPE)(x: T): Int = 1
+let shapeOf(T::POWER(Shape))(x: T): Int = 2
+let fs = tuple let a = byValue let b = byVar let c = anyOf let d = shapeOf end
+let var r = 1.0
+say("4 " <> conv.real(keep(fs.a 2)(r)) <> " " <> conv.real(keep(fs.b 2)(@r)) <> " " <> conv.real(r) <> " "
+    <> conv.int(keep(fs.c 2)(:Real)(r)) <> conv.int(keep(fs.d 2)(:Shape)(record area = 1.0 end)))

@@ -1,0 +1,71 @@
+(* Two packages of one type, whose components are written with the type
+ * component's own name (C, T) where each means another type: a list in one
+ * and a counter in the other, a Real in one and a record in the other *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+Def Rec List(X::TYPE) = Option nil cons with head: X tail: List(X) end end
+Def Counted(X::TYPE) = Tuple count: Int last: X end
+Def Collection =
+    Tuple
+        C::ALL(A::TYPE) TYPE
+        single: All(A::TYPE) All(x: A) C(A)
+        add: All(A::TYPE) All(c: C(A) x: A) C(A)
+        count: All(A::TYPE) All(c: C(A)) Int
+        last: All(A::TYPE) All(c: C(A)) A
+    end
+let asList: Collection =
+    tuple
+        Let C::ALL(A::TYPE) TYPE = List
+        let single =
+                fun(A::TYPE)(x: A): C(A)
+                    option cons of C(A) with let head = x let tail = option nil of C(A) end end
+        let add = fun(A::TYPE)(c: C(A) x: A): C(A) option cons of C(A) with let head = x let tail = c end
+        let rec count(A::TYPE)(c: C(A)): Int = case c when nil then 0 when cons with k then 1 + count(k.tail) end
+        let last = fun(A::TYPE)(c: C(A)): A case c when nil then raise list.error end when cons with k then k.head end
+    end
+let asCounted: Collection =
+    tuple
+        Let C::ALL(A::TYPE) TYPE = Counted
+        let single = fun(A::TYPE)(x: A): C(A) tuple let count = 1 let last = x end
+        let add = fun(A::TYPE)(c: C(A) x: A): C(A) tuple let count = c.count + 1 let last = x end
+        let count = fun(A::TYPE)(c: C(A)): Int c.count
+        let last = fun(A::TYPE)(c: C(A)): A c.last
+    end
+let rec use(k: Collection n: Int): String =
+    if n > 0 then
+        use(k n - 1)
+    else
+        let reals = k.add(:Real)(k.add(:Real)(k.single(:Real)(1.5) 2.5) 3.5)
+        let texts = k.add(:String)(k.single(:String)("a") "b")
+        conv.int(k.count(:Real)(reals)) <> " " <> conv.real(k.last(:Real)(reals)) <> " "
+            <> conv.int(k.count(:String)(texts)) <> k.last(:String)(texts)
+    end
+say("1 " <> use(asList 2) <> " / " <> use(asCounted 2) <> " / " <> use(asList 2))
+
+(* A type component of kind TYPE, with operations that hold it *)
+Def Measure = Tuple T::TYPE zero: T plus: All(a: T b: T) T show: All(a: T) String cells: All(a: T) Array(T) end
+let asReal: Measure =
+    tuple
+        Let T::TYPE = Real
+        let zero: T = 0.0
+        let plus = fun(a: T b: T): T a ++ b ++ 0.5
+        let show = fun(a: T): String conv.real(a)
+        let cells = fun(a: T): Array(T) array of a a end
+    end
+let asPair: Measure =
+    tuple
+        Let T::TYPE = Record n: Int text: String end
+        let zero: T = record n = 0 text = "" end
+        let plus = fun(a: T b: T): T record n = a.n + b.n + 1 text = a.text <> b.text <> "." end
+        let show = fun(a: T): String conv.int(a.n) <> a.text
+        let cells = fun(a: T): Array(T) array of a a a end
+    end
+let rec fold(m: Measure n: Int): String =
+    if n > 0 then
+        fold(m n - 1)
+    else
+        let cs = m.cells(m.plus(m.zero m.zero))
+        let var acc = m.zero
+        for i = 0 upto extent cs - 1 do acc := m.plus(acc cs[i]) end
+        m.show(acc) <> " " <> conv.int(extent cs)
+    end
+say("2 " <> fold(asReal 2) <> " / " <> fold(asPair 2) <> " / " <> fold(asReal 2))

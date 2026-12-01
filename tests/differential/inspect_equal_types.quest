@@ -1,0 +1,44 @@
+(* An auto value's type component matched, by inspect, against an equal type
+ * written another way: a curried All for an uncurried one, a renamed
+ * parameter, a recursive type unrolled, cases and fields reordered, an
+ * operator's application for what it reduces to *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+Def Any = Auto T::TYPE with value: T end
+Def Rec L = Option nil cons with head: Int tail: L end end
+Def Rec M = Option cons with head: Int tail: Option nil cons with head: Int tail: M end end end nil end
+Def Pair(A::TYPE B::TYPE) = Tuple a: A b: B end
+Def Curried = All(A::TYPE) All(B::TYPE) All(x: A y: B) A
+Def Uncurried = All(A::TYPE B::TYPE) All(x: A y: B) A
+Def Renamed = All(P::TYPE Q::TYPE) All(first: P second: Q) P
+let first(A::TYPE B::TYPE)(x: A y: B): A = x
+let rec match(a: Any n: Int): String =
+    if n > 0 then
+        match(a n - 1)
+    else
+        inspect a
+            when Uncurried with x then "uncurried " <> conv.int(x.value(:Int :String)(1 "s"))
+            when M with x then "list " <> conv.bool(x.value?nil)
+            when Record b: Int a: Real end with x then "record " <> conv.int(x.value.b)
+            when Variant q: Int p: Real end with x then "variant " <> conv.bool(x.value?p)
+            when Tuple a: Int b: Tuple a: Bool b: Char end end with x then "pair " <> conv.int(x.value.a)
+            when All(n: Int) All(m: Int) Int with x then "arrows " <> conv.int(x.value(1)(2))
+            else "other"
+        end
+    end
+let curried: Curried = first
+let renamed: Renamed = first
+let nil: L = option nil of L end
+let arrows: All(a: Int) All(b: Int) Int = fun(a: Int): All(b: Int) Int fun(b: Int): Int a + b
+say(match(auto :Curried with let value = curried end 2) <> "; " <> match(auto :Renamed with let value = renamed end 2)
+    <> "; "
+    <> match(auto :Uncurried with let value = first end 2))
+say(match(auto :L with let value = nil end 2) <> "; "
+    <> match(auto :Record a: Real b: Int end with let value = record a = 1.5 b = 7 end end 2) <> "; "
+    <> match(auto :Variant p: Real
+        q: Int
+    end with let value = variant p of Variant p: Real q: Int end with 2.5 end end 2))
+say(match(auto :Pair(Int Pair(Bool Char)) with
+    let value = tuple let a = 3 let b = tuple let a = true let b = 'c' end end
+end 2)
+    <> "; " <> match(auto :All(a: Int) All(b: Int) Int with let value = arrows end 2) <> "; "
+    <> match(auto :Pair(Int Int) with let value = tuple let a = 1 let b = 2 end end 2))
