@@ -692,10 +692,12 @@ export
                                 case optType.form
                                     when typeOption with o then
                                         if {n.n < 0} orif {n.n >= extent o.options} then
-                                            model.internalError(:Ok "Option ordinal "
-                                                <> model.toString(model.intValue(n.n))
+                                            let msg = "Option ordinal " <> model.toString(model.intValue(n.n))
                                                 <> " out of bounds (0 <= ordinal < "
-                                                <> model.toString(model.intValue(extent o.options)) <> ")" offset)
+                                                <> model.toString(model.intValue(extent o.options)) <> ")"
+                                            raise model.runError with model.raisedError(primitives.optionOrdinalError
+                                                    maybe.some(model.stringValue(msg)) maybe.some(tm.stringType)
+                                                    offset) end
                                         end
                                         model.optionValue(o.options[n.n].name payload)
                                     else model.internalError("Expected Option type, got " <> tm.show(optType) offset)

@@ -26,6 +26,7 @@ from quest.common.diagnostics import (
 from quest.interpreter.primitives import (
     ARRAY_OP_ERROR_EXC,
     MAX_CALL_DEPTH,
+    OPTION_ORDINAL_ERROR_EXC,
     QuestRuntimeError,
     STACK_OVERFLOW_EXC,
     VARIANT_ERROR_EXC,
@@ -40,6 +41,7 @@ from quest.modules.resolution import Roots
 from quest.modules.graph import UnitGraph
 from quest.modules.units import UnitKind
 from quest.common.location import SourceMap, display_file_name, read_source
+from quest.types.model import STRING_TYPE
 from quest.values.model import (
     DYNAMIC_ERROR_EXC,
     QuestException,
@@ -853,8 +855,11 @@ def eval_expr(expr: TypedExpr, env: RuntimeEnvironment, tail: bool = False) -> Q
                 if not isinstance(opt_type, QOptionType):
                     raise QuestRuntimeError(f"Expected Option type, got {opt_type}", offset=offset)
                 if n < 0 or n >= len(opt_type.options):
-                    raise QuestRuntimeError(
-                        f"Option ordinal {n} out of bounds (0 <= ordinal < {len(opt_type.options)})",
+                    msg = f"Option ordinal {n} out of bounds (0 <= ordinal < {len(opt_type.options)})"
+                    raise QuestException(
+                        OPTION_ORDINAL_ERROR_EXC,
+                        payload=QString(msg),
+                        payload_type=STRING_TYPE,
                         offset=offset,
                     )
                 branch_tag = opt_type.options[n].name

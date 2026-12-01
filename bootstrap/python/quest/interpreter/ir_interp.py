@@ -36,6 +36,7 @@ from quest.common.diagnostics import MAIN_FRAME, QuestCompilerError, init_frame
 from quest.interpreter.formatting import exposed_type, format_value_with_type
 from quest.interpreter.primitives import (
     ARRAY_OP_ERROR_EXC,
+    OPTION_ORDINAL_ERROR_EXC,
     QuestRuntimeError,
     VARIANT_ERROR_EXC,
     inspect_matches,
@@ -53,6 +54,7 @@ from quest.interpreter.treewalk import (
     run_call,
     run_closure,
 )
+from quest.types.model import STRING_TYPE
 from quest.values.model import (
     DYNAMIC_ERROR_EXC,
     QuestException,
@@ -648,7 +650,8 @@ class Interpreter:
         if ordinal is not None:
             n = self.atom(ordinal, frame).value
             if n < 0 or n >= len(cases):
-                raise QuestRuntimeError(f"Option ordinal {n} out of bounds (0 <= ordinal < {len(cases)})")
+                msg = f"Option ordinal {n} out of bounds (0 <= ordinal < {len(cases)})"
+                raise QuestException(OPTION_ORDINAL_ERROR_EXC, payload=QString(msg), payload_type=STRING_TYPE)
             return QOption(tag=cases[n], payload=p)
         return QOption(tag=tag, payload=p)
 

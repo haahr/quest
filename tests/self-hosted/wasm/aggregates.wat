@@ -81,6 +81,7 @@
   (import "quest.runtime" "exception:string.error" (global $string.error (ref $exception)))
   (import "quest.runtime" "exception:arrayOp.error" (global $arrayOp.error (ref $exception)))
   (import "quest.runtime" "exception:variant.tagMismatch" (global $variant.tagMismatch (ref $exception)))
+  (import "quest.runtime" "exception:option.ordinalOutOfBounds" (global $option.ordinalOutOfBounds (ref $exception)))
   (import "quest.runtime" "exception:ascii.error" (global $ascii.error (ref $exception)))
   (import "quest.runtime" "exception:dynamic.error" (global $dynamic.error (ref $exception)))
   (import "quest.runtime" "exception:writer.error" (global $writer.error (ref $exception)))
@@ -1106,6 +1107,7 @@
     i64.lt_u
     i32.eqz
     if
+      global.get $option.ordinalOutOfBounds
       i32.const 0
       i32.const 15
       i32.const 647
@@ -1116,14 +1118,27 @@
       call $decimal
       call $concat
       i32.const 0
-      i32.const 85
+      i32.const 33
       i32.const 662
-      i32.const 85
+      i32.const 33
       array.new_data $bytes $strings
       struct.new $string
       call $concat
-      i32.const 1
-      call $fatal
+      i32.const 0
+      i32.const 45
+      i32.const 695
+      i32.const 45
+      array.new_data $bytes $strings
+      struct.new $string
+      i32.const 0
+      i32.const 6
+      i32.const 740
+      i32.const 6
+      array.new_data $bytes $strings
+      struct.new $string
+      i32.const 4
+      ref.null none
+      call $raise
       unreachable
     end
     array.new_fixed $slots 0
@@ -1210,7 +1225,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 747
+      i32.const 746
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -1233,7 +1248,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 748
+      i32.const 747
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -1348,7 +1363,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 749
+      i32.const 748
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -1371,7 +1386,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 750
+      i32.const 749
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -1399,7 +1414,7 @@
     if
       i32.const 1073741824
       i32.const 3
-      i32.const 751
+      i32.const 750
       i32.const 3
       array.new_data $bytes $strings
       struct.new $string
@@ -1428,7 +1443,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 754
+      i32.const 753
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -1475,7 +1490,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 755
+      i32.const 754
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -1542,7 +1557,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 756
+      i32.const 755
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -1555,7 +1570,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 757
+      i32.const 756
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -1568,7 +1583,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 758
+      i32.const 757
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -1587,7 +1602,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 759
+      i32.const 758
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -1619,7 +1634,7 @@
       ref.i31
       i32.const 0
       i32.const 44
-      i32.const 760
+      i32.const 759
       i32.const 44
       array.new_data $bytes $strings
       struct.new $string
@@ -1639,7 +1654,7 @@
     if
       i32.const 0
       i32.const 63
-      i32.const 804
+      i32.const 803
       i32.const 63
       array.new_data $bytes $strings
       struct.new $string
@@ -1685,7 +1700,7 @@
             ref.i31
             i32.const 0
             i32.const 45
-            i32.const 867
+            i32.const 866
             i32.const 45
             array.new_data $bytes $strings
             struct.new $string
@@ -1741,7 +1756,7 @@
       ref.i31
       i32.const 0
       i32.const 45
-      i32.const 912
+      i32.const 911
       i32.const 45
       array.new_data $bytes $strings
       struct.new $string
@@ -1783,7 +1798,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 957
+      i32.const 956
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -1806,7 +1821,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 958
+      i32.const 957
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -1843,7 +1858,7 @@
     if
       i32.const 1073741824
       i32.const 6
-      i32.const 959
+      i32.const 958
       i32.const 6
       array.new_data $bytes $strings
       struct.new $string
@@ -1859,7 +1874,7 @@
     if
       i32.const 1073741824
       i32.const 2
-      i32.const 965
+      i32.const 964
       i32.const 2
       array.new_data $bytes $strings
       struct.new $string
@@ -1871,7 +1886,7 @@
     if
       i32.const 1073741824
       i32.const 2
-      i32.const 967
+      i32.const 966
       i32.const 2
       array.new_data $bytes $strings
       struct.new $string
@@ -1889,7 +1904,7 @@
     if
       i32.const 1073741824
       i32.const 3
-      i32.const 969
+      i32.const 968
       i32.const 3
       array.new_data $bytes $strings
       struct.new $string
@@ -1909,7 +1924,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 972
+      i32.const 971
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -1922,7 +1937,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 973
+      i32.const 972
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -1935,7 +1950,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 974
+      i32.const 973
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -1954,7 +1969,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 975
+      i32.const 974
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -1984,7 +1999,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 976
+      i32.const 975
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -2094,7 +2109,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 977
+      i32.const 976
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -2107,7 +2122,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 978
+      i32.const 977
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -2128,7 +2143,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 979
+      i32.const 978
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -2158,7 +2173,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 980
+      i32.const 979
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -2206,7 +2221,7 @@
       ref.i31
       i32.const 0
       i32.const 44
-      i32.const 981
+      i32.const 980
       i32.const 44
       array.new_data $bytes $strings
       struct.new $string
@@ -2261,7 +2276,7 @@
       ref.i31
       i32.const 0
       i32.const 45
-      i32.const 1025
+      i32.const 1024
       i32.const 45
       array.new_data $bytes $strings
       struct.new $string
@@ -2433,7 +2448,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 1070
+      i32.const 1069
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -2455,7 +2470,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 1071
+      i32.const 1070
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -2507,7 +2522,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 1072
+      i32.const 1071
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -2544,7 +2559,7 @@
       ref.i31
       i32.const 0
       i32.const 45
-      i32.const 1073
+      i32.const 1072
       i32.const 45
       array.new_data $bytes $strings
       struct.new $string
@@ -2579,7 +2594,7 @@
     if
       i32.const 1073741824
       i32.const 1
-      i32.const 1118
+      i32.const 1117
       i32.const 1
       array.new_data $bytes $strings
       struct.new $string
@@ -2961,6 +2976,6 @@
     i31.get_s
     i64.extend_i32_s
   )
-  (data $strings "Record x: Int var y: Int name: String endTuple r: Int endTuple x: Int y: Int endTuple side: Int endTuple v: Int endOption circle: Tuple r: Int end empty point: Tuple x: Int y: Int end square: Tup...Option none some: Tuple v: Int end endnamexyrxysidevcircleemptypointsquarenonesometests/self-hosted/wasm/aggregates.quest:25:55\0atests/self-hosted/wasm/aggregates.quest:26:10tests/self-hosted/wasm/aggregates.quest:26:10 \0atests/self-hosted/wasm/aggregates.quest:28:15tests/self-hosted/wasm/aggregates.quest:28:75tests/self-hosted/wasm/aggregates.quest:29:25tests/self-hosted/wasm/aggregates.quest:29:57tests/self-hosted/wasm/aggregates.quest:29:70   \0aOption ordinal  out of bounds (0 <= ordinal < 3)\0a  at tests/self-hosted/wasm/aggregates.quest:31:13\0a \0a \0atwo!\0a   \0atests/self-hosted/wasm/aggregates.quest:54:9quest: out of memory: an array of more than 134217720 elements\0atests/self-hosted/wasm/aggregates.quest:55:21tests/self-hosted/wasm/aggregates.quest:56:14 \0aabcdefabababc   \0ap  \0aqtests/self-hosted/wasm/aggregates.quest:68:5tests/self-hosted/wasm/aggregates.quest:68:33 \0a\0atests/self-hosted/wasm/aggregates.quest:71:14\0a")
+  (data $strings "Record x: Int var y: Int name: String endTuple r: Int endTuple x: Int y: Int endTuple side: Int endTuple v: Int endOption circle: Tuple r: Int end empty point: Tuple x: Int y: Int end square: Tup...Option none some: Tuple v: Int end endnamexyrxysidevcircleemptypointsquarenonesometests/self-hosted/wasm/aggregates.quest:25:55\0atests/self-hosted/wasm/aggregates.quest:26:10tests/self-hosted/wasm/aggregates.quest:26:10 \0atests/self-hosted/wasm/aggregates.quest:28:15tests/self-hosted/wasm/aggregates.quest:28:75tests/self-hosted/wasm/aggregates.quest:29:25tests/self-hosted/wasm/aggregates.quest:29:57tests/self-hosted/wasm/aggregates.quest:29:70   \0aOption ordinal  out of bounds (0 <= ordinal < 3)tests/self-hosted/wasm/aggregates.quest:31:13String \0a \0atwo!\0a   \0atests/self-hosted/wasm/aggregates.quest:54:9quest: out of memory: an array of more than 134217720 elements\0atests/self-hosted/wasm/aggregates.quest:55:21tests/self-hosted/wasm/aggregates.quest:56:14 \0aabcdefabababc   \0ap  \0aqtests/self-hosted/wasm/aggregates.quest:68:5tests/self-hosted/wasm/aggregates.quest:68:33 \0a\0atests/self-hosted/wasm/aggregates.quest:71:14\0a")
 )
 

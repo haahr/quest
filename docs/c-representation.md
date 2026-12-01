@@ -1568,8 +1568,10 @@ runtime/
     negative exponent), and `word.div`/`word.mod` respectively. Uncaught, they print `Exception: int.error\n` (or
     `real.error`, `word.error`) to `stderr` and terminate the process with exit code 1.
   - `void quest_option_ordinal_error(int64_t n, int64_t count)`: Triggered by `option ordinal(n) of T end` when
-    `n` is outside `0 <= n < count`. Prints the same message as the interpreter and exits with code 1; like the
-    interpreter's runtime error, it cannot be caught.
+    `n` is outside `0 <= n < count`. Raises `option.ordinalOutOfBounds` (`quest_exc_option_ordinal_error`) with a
+    descriptive `String` payload (`"Option ordinal n out of bounds (0 <= ordinal < count)"`), which `try ... else`
+    catches; uncaught, it prints `Exception: option.ordinalOutOfBounds with "...":String\n` to `stderr` and exits with
+    code 1.
   - `void quest_raise_array_error(void)`: Triggered on out-of-bounds array access or negative array sizes. Prints
     `Exception: arrayOp.error\n` to `stderr` and terminates the process with exit code 1.
   - `void quest_raise_string_error(void)`: Triggered on out-of-bounds string index or slice bounds. Prints

@@ -47,6 +47,7 @@ READLINE_ERROR_EXC = QExceptionVal("readline.error")
 READLINE_END_OF_INPUT_EXC = QExceptionVal("readline.endOfInput")
 READLINE_INTERRUPTED_EXC = QExceptionVal("readline.interrupted")
 VARIANT_ERROR_EXC = QExceptionVal("variant.tagMismatch")
+OPTION_ORDINAL_ERROR_EXC = QExceptionVal("option.ordinalOutOfBounds")
 
 # Raised by a call that would make more than MAX_CALL_DEPTH calls of Quest
 # functions active at once, so that runaway recursion in an interpreter is an

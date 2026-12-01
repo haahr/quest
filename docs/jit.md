@@ -516,7 +516,7 @@ Running in the driver's own process adds one more, which the run goldens through
 - a program that calls the compiler's own modules (the questlang tests) calls the running compiler's, and sees its
   state (§1, "the driver is the library").
 
-A fatal runtime error (an option's ordinal out of bounds, say), which ends a compiled program, ended the driver until
+A fatal runtime error, which ends a compiled program, ended the driver until
 2026-11-15, with the input's internal source name (`<repl>#N`) as its site. It now ends the input, reported as the
 compiled program reports it (exceptions.md §2.5), and a REPL goes on.
 

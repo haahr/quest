@@ -908,9 +908,10 @@ export
                 if maybe.isSome(x.ordinalAtom) then
                     let n = intOf(atom(it maybe.unwrap(x.ordinalAtom) f))
                     if {n < 0} orif {n >= extent x.cases} then
-                        at(it x.offset fun(): Ok
-                            model.internalError(:Ok "Option ordinal " <> model.toString(model.intValue(n))
-                                <> " out of bounds (0 <= ordinal < " <> conv.int(extent x.cases) <> ")" none))
+                        let msg = "Option ordinal " <> model.toString(model.intValue(n))
+                            <> " out of bounds (0 <= ordinal < " <> conv.int(extent x.cases) <> ")"
+                        rethrow(:Ok located(it model.raisedError(primitives.optionOrdinalError
+                                maybe.some(model.stringValue(msg)) maybe.some(tm.stringType) maybe.none()) x.offset))
                     end
                     model.optionValue(x.cases[n] p)
                 else

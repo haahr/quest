@@ -122,7 +122,7 @@ To see every frame, run the program with the interpreter (`--stop-after interpre
 A program or REPL input that the JIT runs (by default, unless `--no-jit`; [jit.md](jit.md)) is compiled code, so it
 reports exceptions as §2.1 and §2.4 describe, perhaps with fewer frames, and runaway recursion ends the driver (§6).
 Running in the driver's process, it also differs in a way of its own: the frames it lists stop at the input's `<main>`,
-leaving out the driver's. A fatal runtime error (an option's ordinal out of bounds) is reported as the compiled
+leaving out the driver's. A fatal runtime error (such as an unrecoverable internal failure) is reported as the compiled
 program's is, at its site in the input's file, and ends the input, not the driver: `os/code`'s call, which runs the
 input, returns it as an exception named `fatal: ` and the message (`quest_fatal`), which no handler in the input
 catches; on WebAssembly the runtime holds it while the host runs an input, and traps. jit.md §4 lists the differences
@@ -179,7 +179,7 @@ The C printer turns an offset into a string literal `"file:line:col"`, one per r
   `quest_check_option_ordinal_at`, `quest_raise_variant_error_at`, `quest_raise_dynamic_error_at`, ...). The literal
   is referenced only on the failing branch, so the path that does not raise is a compare-and-branch alone.
 - The versions without `_at`, which the runtime's primitives use, raise with a null location.
-- A fatal run-time error with a site (an option ordinal out of bounds) prints the same `at` line after its message.
+- A fatal run-time error with a site prints the same `at` line after its message.
 - `QExceptionState` has `const char *loc`, so a caught exception carries its raise site into the handler, and
   `ir.Reraise` prints `quest_reraise(state)`, which raises with the same location.
 
@@ -200,7 +200,7 @@ The interpreters may keep per-call state, so they keep an explicit stack of fram
   ([interpreter.md](interpreter.md) §3.3). The functions the IR passes make push nothing.
 - `QuestCompilerError.frames: Optional[tuple[str, ...]]`, rendered as `Diagnostic.trace`, is set the first time an
   error leaves a frame without them (`note_frames`), to the stack reversed. A re-raise keeps them. Fatal run-time
-  errors (an option ordinal out of bounds) have frames as exceptions do.
+  errors have frames as exceptions do.
 
 Names are given by the rules of §2.3 where functions are made (`frame_name`, `quest/common/diagnostics.py`). A let-bound
 function is the value of a `TypedLetValue`, which both consumers see, so the binder needs no field of its own:
@@ -328,8 +328,10 @@ output ends with `  ... (traceback truncated)`.
 
 ## 6. Running Out of Stack
 
-Runaway recursion, such as `let rec f(n: Int): Int = f(n + 1)`, ends differently in the interpreters and in compiled
-code.
+Non-tail recursion depth is bounded by each execution engine's call stack — an implementation limitation, not a
+language difference. Because the interpreters have a much smaller call-depth limit than compiled code's OS stack, a
+program with deep non-tail recursion (such as `let rec f(n: Int): Int = f(n + 1)`) hits `stack.overflow` much earlier
+in the interpreters, and ends differently in the interpreters and in compiled code.
 
 **The interpreters raise `stack.overflow`.** A call that would make more than 1,000 calls of Quest functions active
 at once (`MAX_CALL_DEPTH` in `quest/interpreter/primitives.py`, `maxCallDepth` in `questlang/interpreter/primitives`,

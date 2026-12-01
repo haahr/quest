@@ -1588,22 +1588,23 @@ export
             a
         end
 
-    (* A fatal error for an option made by an ordinal out of its type's cases
+    (* Raises option.ordinalOutOfBounds with a descriptive String payload for
+     * an option made by an ordinal out of its type's cases
      * (quest_option_ordinal_error_at), the ordinal an Int atom *)
     let ordinalError(f: F value: ir.Atom count: Int offset: maybe.T(Int)): Ok =
         begin
+            emit(f i1(ops.globalGet builtinException("option.ordinalOutOfBounds")))
             literal(f "Option ordinal ")
             atom(f value)
             runtimeCall(f "decimal")
             runtimeCall(f "concat")
-            let site = if maybe.isNone(offset) then ""
-                else maybe.unwrapOr(ir.site(f.g.unit maybe.unwrap(offset)) "")
-                end
-            literal(f " out of bounds (0 <= ordinal < " <> conv.int(count) <> ")\n"
-                <> {if stringOp.isEmpty(site) then "" else "  at " <> site <> "\n" end})
+            literal(f " out of bounds (0 <= ordinal < " <> conv.int(count) <> ")")
             runtimeCall(f "concat")
-            emit(f model.i32Const(1))
-            runtimeCall(f "fatal")
+            literal(f siteText(f offset))
+            literal(f "String")
+            emit(f model.i32Const(4))
+            emit(f option instRefNull of Inst with let heap = option heapNone of model.HeapType end end)
+            runtimeCall(f "raise")
             emit(f i(ops.unreachable))
         end
 

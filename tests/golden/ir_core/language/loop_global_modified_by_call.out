@@ -1,0 +1,99 @@
+import conv = "conv" : Conv
+import writer = "writer" : Writer
+main {
+  funs {
+    fun say(s: String): Ok {
+      let %1: writer.T = member writer.output @6:43
+      let %2: String = prim <>(s, "\n") @6:57
+      let %3: Ok = call writer.putString(%1, %2) @6:26
+      return %3
+    }
+  }
+  funs rec {
+    fun bump(var c: Int, n: Int): Ok {
+      let %4: Bool = prim >(n, 0) @10:8
+      if %4 { @10:5
+        let %5: Int = prim +(c, 1) @11:14
+        c := %5 @11:9
+        let %6: Var(Int) = addr c @12:14
+        let %7: Int = prim -(n, 1) @12:17
+        do call bump(%6, %7) @12:9
+      }
+      return ok
+    }
+  }
+  let fs: Array(Fun(var c: Int n: Int): Ok) = array(bump) @14:10
+  var count: Int = 0 @15:1
+  var i: Int = 1 @16:1
+  let %8: Bool = prim <=(i, 3) @16:1
+  if %8 { @16:1
+    loop L1 {
+      let i.1: Int = i @16:1
+      let %9: Fun(var c: Int n: Int): Ok = index(fs, 0) @17:5
+      let %10: Var(Int) = addr count @17:11
+      do call %9(%10, 1) @17:5
+      let %11: String = call conv.int(count) @18:9
+      do call say(%11) @18:5
+      let %12: Bool = prim is(i, 3) @16:1
+      if %12 { @16:1
+        break L1 @16:1
+      }
+      let %13: Int = prim +(i, 1) @16:1
+      i := %13 @16:1
+    }
+  }
+  var limit: Int = 0 @22:1
+  funs {
+    fun step(var x: Int): Ok {
+      let %14: Int = prim +(x, 1) @23:33
+      x := %14 @23:28
+      return ok
+    }
+  }
+  let steps: Array(Fun(var x: Int): Ok) = array(step) @24:13
+  loop L2 {
+    let %15: Bool = prim <(limit, 3) @25:7
+    if %15 { @25:1
+      let %16: Fun(var x: Int): Ok = index(steps, 0) @26:5
+      let %17: Var(Int) = addr limit @26:14
+      do call %16(%17) @26:5
+      let %18: String = call conv.int(limit) @27:17
+      let %19: String = prim <>("w:", %18) @27:9
+      do call say(%19) @27:5
+    } else {
+      break L2 @25:1
+    }
+  }
+  let %20: Array(Int) = array(10) @31:17
+  var items: Array(Int) = %20 @31:1
+  funs {
+    fun swapItems(var xs: Array(Int), n.1: Int): Ok {
+      let %21: Array(Int) = array(n.1) @32:54
+      xs := %21 @32:48
+      return ok
+    }
+  }
+  let swappers: Array(Fun(var xs: Array(Int) n: Int): Ok) = array(swapItems) @33:16
+  var i.2: Int = 1 @34:1
+  let %22: Bool = prim <=(i.2, 3) @34:1
+  if %22 { @34:1
+    loop L3 {
+      let i.3: Int = i.2 @34:1
+      let %23: Fun(var xs: Array(Int) n: Int): Ok = index(swappers, 0) @35:5
+      let %24: Var(Array(Int)) = addr items @35:17
+      let %25: Int = prim *(i.3, 100) @35:24
+      do call %23(%24, %25) @35:5
+      let %26: Int = index(items, 0) @36:26
+      let %27: String = call conv.int(%26) @36:17
+      let %28: String = prim <>("a:", %27) @36:9
+      do call say(%28) @36:5
+      let %29: Bool = prim is(i.2, 3) @34:1
+      if %29 { @34:1
+        break L3 @34:1
+      }
+      let %30: Int = prim +(i.2, 1) @34:1
+      i.2 := %30 @34:1
+    }
+  }
+}
+

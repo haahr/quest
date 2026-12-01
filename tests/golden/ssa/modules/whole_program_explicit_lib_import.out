@@ -1,0 +1,68 @@
+function qr_register_dicts() {
+b0():
+  %0: ptr = symbol qr_roots
+  call quest_register_roots(%0)
+  %1: ptr = symbol qr_frames
+  call quest_register_frames(%1)
+  %2: ptr = symbol qr_funcs
+  %3: int = const 1
+  tail call quest_register_funcs(%2, %3)
+}
+
+function main exported(%0: int, %1: ptr) int32 [0]: int result int32 {
+b0(%0: int, %1: ptr):
+  call quest_gc_init()
+  call quest_builtins_init(%0, %1) int32 [0]
+  call qr_register_dicts()
+  call qv_mod_ascii_init()
+  call qv_mod_real_init()
+  call qv_mod_string_init()
+  call qv_mod_word_init()
+  call qv_mod_conv_init()
+  @10:19
+  %2: real = realConst 4613937818241073152
+  %3: real = realConst 4607182418800017408
+  %4: int = call qv_real_greater(%2, %3) result narrow
+  %5: int = zext8 %4
+  @10:9
+  %6: ptr = call qv_conv_bool(%5) narrow [0]
+  @10:71
+  %7: ptr = symbol qso_2 + 8
+  %8: int = const 0
+  jump b1()
+b1():
+  @10:71
+  %11: int = load8 %7 + 0 invariant
+  %12: int = ult %8, %11
+  branch %12, b2(), b3()
+b2():
+  @10:71
+  %13: ptr = load8 %7 + 8 invariant
+  %14: ptr = ptrAdd %13, %8
+  %15: int = load1 %14 + 0
+  @10:52
+  %16: ptr = call qv_conv_int(%15)
+  @11:17
+  %17: ptr = symbol qm_word
+  %18: ptr = load8 %17 + 0
+  %19: ptr = load8 %17 + 8
+  %20: int = load8 %19 + 16
+  %21: ptr = ptrAdd %18, %20
+  %22: int = load8 %21 + 0
+  @11:8
+  %23: ptr = call qv_conv_int(%22)
+  %24: int = const 0
+  return %24
+b3():
+  @10:71
+  call quest_raise_string_error()
+  unreachable
+}
+
+data qs_1 text "<main>"
+data qr_frames words [0]
+data qr_funcs words [main, qs_1]
+data qs_2 text "A"
+data qso_2 words [quest_layout_string + ~9223372036854775808, 1, qs_2]
+data qr_roots words [0, 0]
+

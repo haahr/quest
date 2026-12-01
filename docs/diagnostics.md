@@ -136,6 +136,7 @@ with `try ... when exc with p then ... end`; the standard library raises its own
 | `int.error` | integer division or remainder by zero |
 | `arrayOp.error` | an index out of bounds, or a negative array size |
 | `variant.tagMismatch` | extracting an option's or variant's case (`!`) when the value is another case |
+| `option.ordinalOutOfBounds` | `option ordinal(n) of T end` when `n` is outside `0 <= n < count` (with a `String` message payload) |
 | `dynamic.error` | `dynamic.be` on a type mismatch, and `copy`, `intern`, and `extern` failures |
 | `stack.overflow` | a call that would go too deep, in the interpreters (compiled code ends, [exceptions.md](exceptions.md) §6) |
 

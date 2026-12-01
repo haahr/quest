@@ -23,6 +23,7 @@ QExceptionState    quest_current_exception = { NULL, { .u = 0 }, NULL, NULL };
 const QException quest_exc_arrayOp_error = { "arrayOp.error" };
 const QException quest_exc_string_error  = { "string.error" };
 const QException quest_exc_variant_error = { "variant.tagMismatch" };
+static const QException quest_exc_option_ordinal_error = { "option.ordinalOutOfBounds" };
 const QException quest_exc_dynamic_error = { "dynamic.error" };
 const QException quest_exc_writer_error  = { "writer.error" };
 const QException quest_exc_reader_error  = { "reader.error" };
@@ -513,9 +514,12 @@ void quest_raise_dynamic_error(void) {
 
 void quest_option_ordinal_error_at(int64_t n, int64_t count, const char *loc) {
     char message[128];
-    snprintf(message, sizeof message, "Option ordinal %lld out of bounds (0 <= ordinal < %lld)", (long long)n,
-             (long long)count);
-    quest_fatal(message, loc);
+    int  len = snprintf(message, sizeof message, "Option ordinal %lld out of bounds (0 <= ordinal < %lld)",
+                        (long long)n, (long long)count);
+    if (len < 0) len = 0;
+    if ((size_t)len >= sizeof message) len = (int)(sizeof message - 1);
+    QString *s = quest_string_new(message, (int64_t)len);
+    quest_raise_typed_at(&quest_exc_option_ordinal_error, (QVal){ .p = s }, &quest_type_String, "String", loc);
 }
 
 void quest_option_ordinal_error(int64_t n, int64_t count) {
