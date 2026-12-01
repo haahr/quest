@@ -162,6 +162,13 @@ substituted with the arguments before it. So `P(String)`, for `P(Y <: Int)`, and
 `Pair(X::TYPE Y <: X)`, are errors (`tests/errors/typecheck/operator_argument_bound.quest`,
 `operator_argument_dependent_bound.quest`).
 
+**A parameter is not in scope in its own bound.** A signature is a telescope: each parameter's kind may name the
+parameters before it (`Pair(X::TYPE Y <: X)`), and is formed before the parameter itself is introduced, as in
+Cardelli's bounded quantification. So `T <: Ord(T)` (F-bounded quantification, a later extension Quest does not have)
+is an error, an undefined `T`; what such a bound would ask for is passed as a value instead, a view of `T`
+(`ord: All(x: T) Ord(T)`). Nor is `Array` an operator by itself: `Array(T)` is a form of type (docs/grammar.txt), so
+where an operator of kind `ALL(A::TYPE) TYPE` is wanted one writes `Fun(X::TYPE) Array(X)`.
+
 **Applications of operators** are curried, as operator kinds are: `Fun(A::TYPE B::TYPE) T` has kind
 `ALL(A::TYPE) ALL(B::TYPE) TYPE`, so it may be applied to fewer arguments than its parameters, and a curried
 `Fun(A::TYPE) Fun(B::TYPE) T` to both at once. `type_app` (`types/model.py`; `model.typeApp` in the self-hosted
