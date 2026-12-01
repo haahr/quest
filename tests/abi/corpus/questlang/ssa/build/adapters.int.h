@@ -150,9 +150,9 @@ typedef struct RecGroup0_0_QOption_type_8b0ae4b2c2d35fb5 RecGroup0_0_QOption_typ
 #define QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_TYPEDEF
 typedef struct RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874;
 #endif
-#ifndef QUEST_TYPE_QTuple_Int_String_RecGro_c47bc54103c1c163_TYPEDEF
-#define QUEST_TYPE_QTuple_Int_String_RecGro_c47bc54103c1c163_TYPEDEF
-typedef struct QTuple_Int_String_RecGro_c47bc54103c1c163 QTuple_Int_String_RecGro_c47bc54103c1c163;
+#ifndef QUEST_TYPE_QTuple_Int_String_RecGro_cef58701fad1c58c_TYPEDEF
+#define QUEST_TYPE_QTuple_Int_String_RecGro_cef58701fad1c58c_TYPEDEF
+typedef struct QTuple_Int_String_RecGro_cef58701fad1c58c QTuple_Int_String_RecGro_cef58701fad1c58c;
 #endif
 #ifndef QUEST_TYPE_QTuple_Int_TYPEDEF
 #define QUEST_TYPE_QTuple_Int_TYPEDEF
@@ -230,77 +230,77 @@ typedef struct QTuple_Int_Int QTuple_Int_Int;
 #define QUEST_TYPE_QTuple_QVal_QVal_QVal_TYPEDEF
 typedef struct QTuple_QVal_QVal_QVal QTuple_QVal_QVal_QVal;
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_58570fe494517756_TYPEDEF
-#define QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_58570fe494517756_TYPEDEF
-typedef struct RecGroup0_0_QTuple_Int_Q_58570fe494517756 RecGroup0_0_QTuple_Int_Q_58570fe494517756;
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_60b757ae76483e63_TYPEDEF
+#define QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_60b757ae76483e63_TYPEDEF
+typedef struct RecGroup0_0_QTuple_Int_Q_60b757ae76483e63 RecGroup0_0_QTuple_Int_Q_60b757ae76483e63;
 #endif
 #ifndef QUEST_TYPE_QTuple_Int_String_String_String_String_QVal_QVal_TYPEDEF
 #define QUEST_TYPE_QTuple_Int_String_String_String_String_QVal_QVal_TYPEDEF
 typedef struct QTuple_Int_String_String_String_String_QVal_QVal QTuple_Int_String_String_String_String_QVal_QVal;
 #endif
-#ifndef QUEST_TYPE_QTuple_Bool_RecGroup0_0__baf67738329d4e01_TYPEDEF
-#define QUEST_TYPE_QTuple_Bool_RecGroup0_0__baf67738329d4e01_TYPEDEF
-typedef struct QTuple_Bool_RecGroup0_0__baf67738329d4e01 QTuple_Bool_RecGroup0_0__baf67738329d4e01;
+#ifndef QUEST_TYPE_QTuple_Bool_RecGroup0_0__d9df9f49f7123ba3_TYPEDEF
+#define QUEST_TYPE_QTuple_Bool_RecGroup0_0__d9df9f49f7123ba3_TYPEDEF
+typedef struct QTuple_Bool_RecGroup0_0__d9df9f49f7123ba3 QTuple_Bool_RecGroup0_0__d9df9f49f7123ba3;
 #endif
 #ifndef QUEST_TYPE_QTuple_QVal_QVal_TYPEDEF
 #define QUEST_TYPE_QTuple_QVal_QVal_TYPEDEF
 typedef struct QTuple_QVal_QVal QTuple_QVal_QVal;
 #endif
-#ifndef QUEST_TYPE_QTuple_QTuple_Bool_RecGr_77451918bc649123_TYPEDEF
-#define QUEST_TYPE_QTuple_QTuple_Bool_RecGr_77451918bc649123_TYPEDEF
-typedef struct QTuple_QTuple_Bool_RecGr_77451918bc649123 QTuple_QTuple_Bool_RecGr_77451918bc649123;
+#ifndef QUEST_TYPE_QTuple_QTuple_Bool_RecGr_a41f45db802d6919_TYPEDEF
+#define QUEST_TYPE_QTuple_QTuple_Bool_RecGr_a41f45db802d6919_TYPEDEF
+typedef struct QTuple_QTuple_Bool_RecGr_a41f45db802d6919 QTuple_QTuple_Bool_RecGr_a41f45db802d6919;
 #endif
-#ifndef QUEST_TYPE_QTuple_QTuple_QTuple_Boo_e459c22bcaee2f45_TYPEDEF
-#define QUEST_TYPE_QTuple_QTuple_QTuple_Boo_e459c22bcaee2f45_TYPEDEF
-typedef struct QTuple_QTuple_QTuple_Boo_e459c22bcaee2f45 QTuple_QTuple_QTuple_Boo_e459c22bcaee2f45;
+#ifndef QUEST_TYPE_QTuple_QTuple_QTuple_Boo_b98cef87c264191e_TYPEDEF
+#define QUEST_TYPE_QTuple_QTuple_QTuple_Boo_b98cef87c264191e_TYPEDEF
+typedef struct QTuple_QTuple_QTuple_Boo_b98cef87c264191e QTuple_QTuple_QTuple_Boo_b98cef87c264191e;
 #endif
-#ifndef QUEST_TYPE_QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_Bool_TYPEDEF
-#define QUEST_TYPE_QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_Bool_TYPEDEF
-typedef struct QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_Bool QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_Bool;
+#ifndef QUEST_TYPE_QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_end_Bool_TYPEDEF
+#define QUEST_TYPE_QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_end_Bool_TYPEDEF
+typedef struct QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_end_Bool QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_end_Bool;
 #endif
-#ifndef QUEST_TYPE_QTuple_String_Int_QTuple_e0c9a7e345d6af75_TYPEDEF
-#define QUEST_TYPE_QTuple_String_Int_QTuple_e0c9a7e345d6af75_TYPEDEF
-typedef struct QTuple_String_Int_QTuple_e0c9a7e345d6af75 QTuple_String_Int_QTuple_e0c9a7e345d6af75;
+#ifndef QUEST_TYPE_QTuple_String_Int_QTuple_b9f28e8cf63fe360_TYPEDEF
+#define QUEST_TYPE_QTuple_String_Int_QTuple_b9f28e8cf63fe360_TYPEDEF
+typedef struct QTuple_String_Int_QTuple_b9f28e8cf63fe360 QTuple_String_Int_QTuple_b9f28e8cf63fe360;
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Int_S_f5943c7174c6a4d2_TYPEDEF
-#define QUEST_TYPE_RecGroup0_0_QTuple_Int_S_f5943c7174c6a4d2_TYPEDEF
-typedef struct RecGroup0_0_QTuple_Int_S_f5943c7174c6a4d2 RecGroup0_0_QTuple_Int_S_f5943c7174c6a4d2;
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Int_S_a07aa1b3ddc8a87a_TYPEDEF
+#define QUEST_TYPE_RecGroup0_0_QTuple_Int_S_a07aa1b3ddc8a87a_TYPEDEF
+typedef struct RecGroup0_0_QTuple_Int_S_a07aa1b3ddc8a87a RecGroup0_0_QTuple_Int_S_a07aa1b3ddc8a87a;
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Strin_e00ed18de358d076_TYPEDEF
-#define QUEST_TYPE_RecGroup0_0_QTuple_Strin_e00ed18de358d076_TYPEDEF
-typedef struct RecGroup0_0_QTuple_Strin_e00ed18de358d076 RecGroup0_0_QTuple_Strin_e00ed18de358d076;
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b_TYPEDEF
+#define QUEST_TYPE_RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b_TYPEDEF
+typedef struct RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b;
 #endif
-#ifndef QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end_String_TYPEDEF
-#define QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end_String_TYPEDEF
-typedef struct QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end_String QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end_String;
+#ifndef QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end_String_TYPEDEF
+#define QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end_String_TYPEDEF
+typedef struct QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end_String QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end_String;
 #endif
-#ifndef QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end_QArray_Int_TYPEDEF
-#define QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end_QArray_Int_TYPEDEF
-typedef struct QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end_QArray_Int QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end_QArray_Int;
+#ifndef QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end_QArray_Int_TYPEDEF
+#define QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end_QArray_Int_TYPEDEF
+typedef struct QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end_QArray_Int QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end_QArray_Int;
 #endif
-#ifndef QUEST_TYPE_Rec0_QTuple_RecGroup0_0_QTupl_6b7114dc17f43d25_TYPEDEF
-#define QUEST_TYPE_Rec0_QTuple_RecGroup0_0_QTupl_6b7114dc17f43d25_TYPEDEF
-typedef struct Rec0_QTuple_RecGroup0_0_QTupl_6b7114dc17f43d25 Rec0_QTuple_RecGroup0_0_QTupl_6b7114dc17f43d25;
+#ifndef QUEST_TYPE_Rec0_QTuple_RecGroup0_0_QTupl_42ab5a60c2aecd44_TYPEDEF
+#define QUEST_TYPE_Rec0_QTuple_RecGroup0_0_QTupl_42ab5a60c2aecd44_TYPEDEF
+typedef struct Rec0_QTuple_RecGroup0_0_QTupl_42ab5a60c2aecd44 Rec0_QTuple_RecGroup0_0_QTupl_42ab5a60c2aecd44;
 #endif
-#ifndef QUEST_TYPE_QTuple_QTuple_Int_RecGro_eb33fc02058a07c1_TYPEDEF
-#define QUEST_TYPE_QTuple_QTuple_Int_RecGro_eb33fc02058a07c1_TYPEDEF
-typedef struct QTuple_QTuple_Int_RecGro_eb33fc02058a07c1 QTuple_QTuple_Int_RecGro_eb33fc02058a07c1;
+#ifndef QUEST_TYPE_QTuple_QTuple_Int_RecGro_21d3f3cab6c2a24f_TYPEDEF
+#define QUEST_TYPE_QTuple_QTuple_Int_RecGro_21d3f3cab6c2a24f_TYPEDEF
+typedef struct QTuple_QTuple_Int_RecGro_21d3f3cab6c2a24f QTuple_QTuple_Int_RecGro_21d3f3cab6c2a24f;
 #endif
-#ifndef QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end_TYPEDEF
-#define QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end_TYPEDEF
-typedef struct QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end;
+#ifndef QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end_TYPEDEF
+#define QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end_TYPEDEF
+typedef struct QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end;
 #endif
-#ifndef QUEST_TYPE_Rec0_QOption_descInstantiate__711b91f6c0ddb989_TYPEDEF
-#define QUEST_TYPE_Rec0_QOption_descInstantiate__711b91f6c0ddb989_TYPEDEF
-typedef struct Rec0_QOption_descInstantiate__711b91f6c0ddb989 Rec0_QOption_descInstantiate__711b91f6c0ddb989;
+#ifndef QUEST_TYPE_Rec0_QOption_descInstantiate__6f54d878456bf6eb_TYPEDEF
+#define QUEST_TYPE_Rec0_QOption_descInstantiate__6f54d878456bf6eb_TYPEDEF
+typedef struct Rec0_QOption_descInstantiate__6f54d878456bf6eb Rec0_QOption_descInstantiate__6f54d878456bf6eb;
 #endif
-#ifndef QUEST_TYPE_QTuple_QTuple_Int_String_2efb2662a2d7c65f_TYPEDEF
-#define QUEST_TYPE_QTuple_QTuple_Int_String_2efb2662a2d7c65f_TYPEDEF
-typedef struct QTuple_QTuple_Int_String_2efb2662a2d7c65f QTuple_QTuple_Int_String_2efb2662a2d7c65f;
+#ifndef QUEST_TYPE_QTuple_QTuple_Int_String_926c37798f7e15fa_TYPEDEF
+#define QUEST_TYPE_QTuple_QTuple_Int_String_926c37798f7e15fa_TYPEDEF
+typedef struct QTuple_QTuple_Int_String_926c37798f7e15fa QTuple_QTuple_Int_String_926c37798f7e15fa;
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_014a204af7ef82b0_TYPEDEF
-#define QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_014a204af7ef82b0_TYPEDEF
-typedef struct RecGroup0_0_QTuple_Int_Q_014a204af7ef82b0 RecGroup0_0_QTuple_Int_Q_014a204af7ef82b0;
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_16171d80da1bdcba_TYPEDEF
+#define QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_16171d80da1bdcba_TYPEDEF
+typedef struct RecGroup0_0_QTuple_Int_Q_16171d80da1bdcba RecGroup0_0_QTuple_Int_Q_16171d80da1bdcba;
 #endif
 #ifndef QUEST_TYPE_QTuple_QVal_QVal_QVal_QVal_TYPEDEF
 #define QUEST_TYPE_QTuple_QVal_QVal_QVal_QVal_TYPEDEF
@@ -350,41 +350,41 @@ typedef struct QOption_constBool_QTuple_85f3104e1156d5c4 QOption_constBool_QTupl
 #define QUEST_TYPE_QOption_shapeAbstract_sh_5cdd313e21128496_TYPEDEF
 typedef struct QOption_shapeAbstract_sh_5cdd313e21128496 QOption_shapeAbstract_sh_5cdd313e21128496;
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_QVal__be1f805910f49821_TYPEDEF
-#define QUEST_TYPE_RecGroup0_0_QTuple_QVal__be1f805910f49821_TYPEDEF
-typedef struct RecGroup0_0_QTuple_QVal__be1f805910f49821 RecGroup0_0_QTuple_QVal__be1f805910f49821;
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_QVal__c5e5154220c36c79_TYPEDEF
+#define QUEST_TYPE_RecGroup0_0_QTuple_QVal__c5e5154220c36c79_TYPEDEF
+typedef struct RecGroup0_0_QTuple_QVal__c5e5154220c36c79 RecGroup0_0_QTuple_QVal__c5e5154220c36c79;
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Strin_2e138c8be834a75d_TYPEDEF
-#define QUEST_TYPE_RecGroup0_0_QTuple_Strin_2e138c8be834a75d_TYPEDEF
-typedef struct RecGroup0_0_QTuple_Strin_2e138c8be834a75d RecGroup0_0_QTuple_Strin_2e138c8be834a75d;
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Strin_a81cfecd7d323a30_TYPEDEF
+#define QUEST_TYPE_RecGroup0_0_QTuple_Strin_a81cfecd7d323a30_TYPEDEF
+typedef struct RecGroup0_0_QTuple_Strin_a81cfecd7d323a30 RecGroup0_0_QTuple_Strin_a81cfecd7d323a30;
 #endif
-#ifndef QUEST_TYPE_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843_TYPEDEF
-#define QUEST_TYPE_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843_TYPEDEF
-typedef struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843 Rec0_QTuple_Int_QOption_shape_345d9095b42bd843;
+#ifndef QUEST_TYPE_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752_TYPEDEF
+#define QUEST_TYPE_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752_TYPEDEF
+typedef struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752 Rec0_QTuple_Int_QOption_shape_5fe58231a0285752;
 #endif
-#ifndef QUEST_TYPE_QTuple_QOption_constBool_80f4b709113829a9_TYPEDEF
-#define QUEST_TYPE_QTuple_QOption_constBool_80f4b709113829a9_TYPEDEF
-typedef struct QTuple_QOption_constBool_80f4b709113829a9 QTuple_QOption_constBool_80f4b709113829a9;
+#ifndef QUEST_TYPE_QTuple_QOption_constBool_8358a896d7ac8ce1_TYPEDEF
+#define QUEST_TYPE_QTuple_QOption_constBool_8358a896d7ac8ce1_TYPEDEF
+typedef struct QTuple_QOption_constBool_8358a896d7ac8ce1 QTuple_QOption_constBool_8358a896d7ac8ce1;
 #endif
-#ifndef QUEST_TYPE_QTuple_QTuple_QOption_constBool_80f4b709113829a9_end_TYPEDEF
-#define QUEST_TYPE_QTuple_QTuple_QOption_constBool_80f4b709113829a9_end_TYPEDEF
-typedef struct QTuple_QTuple_QOption_constBool_80f4b709113829a9_end QTuple_QTuple_QOption_constBool_80f4b709113829a9_end;
+#ifndef QUEST_TYPE_QTuple_QTuple_QOption_constBool_8358a896d7ac8ce1_end_TYPEDEF
+#define QUEST_TYPE_QTuple_QTuple_QOption_constBool_8358a896d7ac8ce1_end_TYPEDEF
+typedef struct QTuple_QTuple_QOption_constBool_8358a896d7ac8ce1_end QTuple_QTuple_QOption_constBool_8358a896d7ac8ce1_end;
 #endif
-#ifndef QUEST_TYPE_QOption_atomConst_QTuple_da5df5e7b4faf274_TYPEDEF
-#define QUEST_TYPE_QOption_atomConst_QTuple_da5df5e7b4faf274_TYPEDEF
-typedef struct QOption_atomConst_QTuple_da5df5e7b4faf274 QOption_atomConst_QTuple_da5df5e7b4faf274;
+#ifndef QUEST_TYPE_QOption_atomConst_QTuple_18dc84e9cac83739_TYPEDEF
+#define QUEST_TYPE_QOption_atomConst_QTuple_18dc84e9cac83739_TYPEDEF
+typedef struct QOption_atomConst_QTuple_18dc84e9cac83739 QOption_atomConst_QTuple_18dc84e9cac83739;
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Self3_38e737ba40af0426_TYPEDEF
-#define QUEST_TYPE_RecGroup0_0_QTuple_Self3_38e737ba40af0426_TYPEDEF
-typedef struct RecGroup0_0_QTuple_Self3_38e737ba40af0426 RecGroup0_0_QTuple_Self3_38e737ba40af0426;
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Self3_92a523b5665781f7_TYPEDEF
+#define QUEST_TYPE_RecGroup0_0_QTuple_Self3_92a523b5665781f7_TYPEDEF
+typedef struct RecGroup0_0_QTuple_Self3_92a523b5665781f7 RecGroup0_0_QTuple_Self3_92a523b5665781f7;
 #endif
 #ifndef QUEST_TYPE_QOption_bindGlobal_bindH_3f2ecf28db76bdfd_TYPEDEF
 #define QUEST_TYPE_QOption_bindGlobal_bindH_3f2ecf28db76bdfd_TYPEDEF
 typedef struct QOption_bindGlobal_bindH_3f2ecf28db76bdfd QOption_bindGlobal_bindH_3f2ecf28db76bdfd;
 #endif
-#ifndef QUEST_TYPE_QTuple_Int_Int_QOption_atomConst_QTuple_da5df5e7b4faf274_end_TYPEDEF
-#define QUEST_TYPE_QTuple_Int_Int_QOption_atomConst_QTuple_da5df5e7b4faf274_end_TYPEDEF
-typedef struct QTuple_Int_Int_QOption_atomConst_QTuple_da5df5e7b4faf274_end QTuple_Int_Int_QOption_atomConst_QTuple_da5df5e7b4faf274_end;
+#ifndef QUEST_TYPE_QTuple_Int_Int_QOption_atomConst_QTuple_18dc84e9cac83739_end_TYPEDEF
+#define QUEST_TYPE_QTuple_Int_Int_QOption_atomConst_QTuple_18dc84e9cac83739_end_TYPEDEF
+typedef struct QTuple_Int_Int_QOption_atomConst_QTuple_18dc84e9cac83739_end QTuple_Int_Int_QOption_atomConst_QTuple_18dc84e9cac83739_end;
 #endif
 #ifndef QUEST_TYPE_QTuple_QOption_typeInt_typePtr_typeReal_typeVal_end_Int_Bool_TYPEDEF
 #define QUEST_TYPE_QTuple_QOption_typeInt_typePtr_typeReal_typeVal_end_Int_Bool_TYPEDEF
@@ -771,9 +771,9 @@ struct RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 {
     QArray * _5;
 };
 #endif
-#ifndef QUEST_TYPE_QTuple_Int_String_RecGro_c47bc54103c1c163_DEFINED
-#define QUEST_TYPE_QTuple_Int_String_RecGro_c47bc54103c1c163_DEFINED
-struct QTuple_Int_String_RecGro_c47bc54103c1c163 {
+#ifndef QUEST_TYPE_QTuple_Int_String_RecGro_cef58701fad1c58c_DEFINED
+#define QUEST_TYPE_QTuple_Int_String_RecGro_cef58701fad1c58c_DEFINED
+struct QTuple_Int_String_RecGro_cef58701fad1c58c {
     QInt _0;
     QString * _1;
     RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * _2;
@@ -962,9 +962,9 @@ struct QTuple_QVal_QVal_QVal {
     QVal _2;
 };
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_58570fe494517756_DEFINED
-#define QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_58570fe494517756_DEFINED
-struct RecGroup0_0_QTuple_Int_Q_58570fe494517756 {
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_60b757ae76483e63_DEFINED
+#define QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_60b757ae76483e63_DEFINED
+struct RecGroup0_0_QTuple_Int_Q_60b757ae76483e63 {
     QInt _0;
     QVal _1;
 };
@@ -981,11 +981,11 @@ struct QTuple_Int_String_String_String_String_QVal_QVal {
     QVal _6;
 };
 #endif
-#ifndef QUEST_TYPE_QTuple_Bool_RecGroup0_0__baf67738329d4e01_DEFINED
-#define QUEST_TYPE_QTuple_Bool_RecGroup0_0__baf67738329d4e01_DEFINED
-struct QTuple_Bool_RecGroup0_0__baf67738329d4e01 {
+#ifndef QUEST_TYPE_QTuple_Bool_RecGroup0_0__d9df9f49f7123ba3_DEFINED
+#define QUEST_TYPE_QTuple_Bool_RecGroup0_0__d9df9f49f7123ba3_DEFINED
+struct QTuple_Bool_RecGroup0_0__d9df9f49f7123ba3 {
     QBoolSlot _0;
-    RecGroup0_0_QTuple_Int_Q_58570fe494517756 * _1;
+    RecGroup0_0_QTuple_Int_Q_60b757ae76483e63 * _1;
     QVal _2;
     QArray * _3;
     QVal _4;
@@ -1003,10 +1003,10 @@ struct QTuple_QVal_QVal {
     QVal _1;
 };
 #endif
-#ifndef QUEST_TYPE_QTuple_QTuple_Bool_RecGr_77451918bc649123_DEFINED
-#define QUEST_TYPE_QTuple_QTuple_Bool_RecGr_77451918bc649123_DEFINED
-struct QTuple_QTuple_Bool_RecGr_77451918bc649123 {
-    QTuple_Bool_RecGroup0_0__baf67738329d4e01 * _0;
+#ifndef QUEST_TYPE_QTuple_QTuple_Bool_RecGr_a41f45db802d6919_DEFINED
+#define QUEST_TYPE_QTuple_QTuple_Bool_RecGr_a41f45db802d6919_DEFINED
+struct QTuple_QTuple_Bool_RecGr_a41f45db802d6919 {
+    QTuple_Bool_RecGroup0_0__d9df9f49f7123ba3 * _0;
     QTuple_QVal_QVal_QVal * _1;
     QVal _2;
     QVal _3;
@@ -1020,10 +1020,10 @@ struct QTuple_QTuple_Bool_RecGr_77451918bc649123 {
     QTuple_QVal_QVal * _11;
 };
 #endif
-#ifndef QUEST_TYPE_QTuple_QTuple_QTuple_Boo_e459c22bcaee2f45_DEFINED
-#define QUEST_TYPE_QTuple_QTuple_QTuple_Boo_e459c22bcaee2f45_DEFINED
-struct QTuple_QTuple_QTuple_Boo_e459c22bcaee2f45 {
-    QTuple_QTuple_Bool_RecGr_77451918bc649123 * _0;
+#ifndef QUEST_TYPE_QTuple_QTuple_QTuple_Boo_b98cef87c264191e_DEFINED
+#define QUEST_TYPE_QTuple_QTuple_QTuple_Boo_b98cef87c264191e_DEFINED
+struct QTuple_QTuple_QTuple_Boo_b98cef87c264191e {
+    QTuple_QTuple_Bool_RecGr_a41f45db802d6919 * _0;
     QTuple_String_Bool_QVal__2ce49d2a84d5590a * _1;
     QInt _2;
     QVal _3;
@@ -1036,113 +1036,113 @@ struct QTuple_QTuple_QTuple_Boo_e459c22bcaee2f45 {
     QVal _10;
 };
 #endif
-#ifndef QUEST_TYPE_QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_Bool_DEFINED
-#define QUEST_TYPE_QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_Bool_DEFINED
-struct QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_Bool {
+#ifndef QUEST_TYPE_QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_end_Bool_DEFINED
+#define QUEST_TYPE_QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_end_Bool_DEFINED
+struct QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_end_Bool {
     QInt _0;
     RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * _1;
     QBoolSlot _2;
 };
 #endif
-#ifndef QUEST_TYPE_QTuple_String_Int_QTuple_e0c9a7e345d6af75_DEFINED
-#define QUEST_TYPE_QTuple_String_Int_QTuple_e0c9a7e345d6af75_DEFINED
-struct QTuple_String_Int_QTuple_e0c9a7e345d6af75 {
+#ifndef QUEST_TYPE_QTuple_String_Int_QTuple_b9f28e8cf63fe360_DEFINED
+#define QUEST_TYPE_QTuple_String_Int_QTuple_b9f28e8cf63fe360_DEFINED
+struct QTuple_String_Int_QTuple_b9f28e8cf63fe360 {
     QString * _0;
     QInt _1;
-    QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_Bool * _2;
+    QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_end_Bool * _2;
 };
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Int_S_f5943c7174c6a4d2_DEFINED
-#define QUEST_TYPE_RecGroup0_0_QTuple_Int_S_f5943c7174c6a4d2_DEFINED
-struct RecGroup0_0_QTuple_Int_S_f5943c7174c6a4d2 {
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Int_S_a07aa1b3ddc8a87a_DEFINED
+#define QUEST_TYPE_RecGroup0_0_QTuple_Int_S_a07aa1b3ddc8a87a_DEFINED
+struct RecGroup0_0_QTuple_Int_S_a07aa1b3ddc8a87a {
     QInt _0;
     QString * _1;
     QString * _2;
-    RecGroup0_0_QTuple_Int_Q_58570fe494517756 * _3;
+    RecGroup0_0_QTuple_Int_Q_60b757ae76483e63 * _3;
     QTuple_QVal_QVal * _4;
     QVal _5;
     QVal _6;
     QArray * _7;
 };
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Strin_e00ed18de358d076_DEFINED
-#define QUEST_TYPE_RecGroup0_0_QTuple_Strin_e00ed18de358d076_DEFINED
-struct RecGroup0_0_QTuple_Strin_e00ed18de358d076 {
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b_DEFINED
+#define QUEST_TYPE_RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b_DEFINED
+struct RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b {
     QString * _0;
     QInt _1;
     RecGroup0_0_QTuple_Int_Q_ec9f82cf5c45c8e5 * _2;
     QVal _3;
 };
 #endif
-#ifndef QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end_String_DEFINED
-#define QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end_String_DEFINED
-struct QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end_String {
-    QTuple_Int_String_RecGro_c47bc54103c1c163 * _0;
+#ifndef QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end_String_DEFINED
+#define QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end_String_DEFINED
+struct QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end_String {
+    QTuple_Int_String_RecGro_cef58701fad1c58c * _0;
     QString * _1;
 };
 #endif
-#ifndef QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end_QArray_Int_DEFINED
-#define QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end_QArray_Int_DEFINED
-struct QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end_QArray_Int {
-    QTuple_Int_String_RecGro_c47bc54103c1c163 * _0;
+#ifndef QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end_QArray_Int_DEFINED
+#define QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end_QArray_Int_DEFINED
+struct QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end_QArray_Int {
+    QTuple_Int_String_RecGro_cef58701fad1c58c * _0;
     QArray * _1;
 };
 #endif
-#ifndef QUEST_TYPE_Rec0_QTuple_RecGroup0_0_QTupl_6b7114dc17f43d25_DEFINED
-#define QUEST_TYPE_Rec0_QTuple_RecGroup0_0_QTupl_6b7114dc17f43d25_DEFINED
-struct Rec0_QTuple_RecGroup0_0_QTupl_6b7114dc17f43d25 {
+#ifndef QUEST_TYPE_Rec0_QTuple_RecGroup0_0_QTupl_42ab5a60c2aecd44_DEFINED
+#define QUEST_TYPE_Rec0_QTuple_RecGroup0_0_QTupl_42ab5a60c2aecd44_DEFINED
+struct Rec0_QTuple_RecGroup0_0_QTupl_42ab5a60c2aecd44 {
     RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * _0;
     QArray * _1;
 };
 #endif
-#ifndef QUEST_TYPE_QTuple_QTuple_Int_RecGro_eb33fc02058a07c1_DEFINED
-#define QUEST_TYPE_QTuple_QTuple_Int_RecGro_eb33fc02058a07c1_DEFINED
-struct QTuple_QTuple_Int_RecGro_eb33fc02058a07c1 {
-    QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_Bool * _0;
+#ifndef QUEST_TYPE_QTuple_QTuple_Int_RecGro_21d3f3cab6c2a24f_DEFINED
+#define QUEST_TYPE_QTuple_QTuple_Int_RecGro_21d3f3cab6c2a24f_DEFINED
+struct QTuple_QTuple_Int_RecGro_21d3f3cab6c2a24f {
+    QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_end_Bool * _0;
 };
 #endif
-#ifndef QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end_DEFINED
-#define QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end_DEFINED
-struct QTuple_QTuple_Int_String_RecGro_c47bc54103c1c163_end {
-    QTuple_Int_String_RecGro_c47bc54103c1c163 * _0;
+#ifndef QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end_DEFINED
+#define QUEST_TYPE_QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end_DEFINED
+struct QTuple_QTuple_Int_String_RecGro_cef58701fad1c58c_end {
+    QTuple_Int_String_RecGro_cef58701fad1c58c * _0;
 };
 #endif
-#ifndef QUEST_TYPE_Rec0_QOption_descInstantiate__711b91f6c0ddb989_DEFINED
-#define QUEST_TYPE_Rec0_QOption_descInstantiate__711b91f6c0ddb989_DEFINED
-struct Rec0_QOption_descInstantiate__711b91f6c0ddb989 {
+#ifndef QUEST_TYPE_Rec0_QOption_descInstantiate__6f54d878456bf6eb_DEFINED
+#define QUEST_TYPE_Rec0_QOption_descInstantiate__6f54d878456bf6eb_DEFINED
+struct Rec0_QOption_descInstantiate__6f54d878456bf6eb {
     int64_t tag;
     union {
-        struct Rec0_QOption_descInstantiate__711b91f6c0ddb989_descInstantiate_payload {
+        struct Rec0_QOption_descInstantiate__6f54d878456bf6eb_descInstantiate_payload {
             RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * _0;
             QArray * _1;
         } qo_descInstantiate;
-        struct Rec0_QOption_descInstantiate__711b91f6c0ddb989_descStatic_payload {
-            QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_Bool * _0;
+        struct Rec0_QOption_descInstantiate__6f54d878456bf6eb_descStatic_payload {
+            QTuple_Int_RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874_end_Bool * _0;
         } qo_descStatic;
-        struct Rec0_QOption_descInstantiate__711b91f6c0ddb989_descVar_payload {
-            QTuple_Int_String_RecGro_c47bc54103c1c163 * _0;
+        struct Rec0_QOption_descInstantiate__6f54d878456bf6eb_descVar_payload {
+            QTuple_Int_String_RecGro_cef58701fad1c58c * _0;
         } qo_descVar;
     } u;
 };
 #endif
-#ifndef QUEST_TYPE_QTuple_QTuple_Int_String_2efb2662a2d7c65f_DEFINED
-#define QUEST_TYPE_QTuple_QTuple_Int_String_2efb2662a2d7c65f_DEFINED
-struct QTuple_QTuple_Int_String_2efb2662a2d7c65f {
-    QTuple_Int_String_RecGro_c47bc54103c1c163 * _0;
+#ifndef QUEST_TYPE_QTuple_QTuple_Int_String_926c37798f7e15fa_DEFINED
+#define QUEST_TYPE_QTuple_QTuple_Int_String_926c37798f7e15fa_DEFINED
+struct QTuple_QTuple_Int_String_926c37798f7e15fa {
+    QTuple_Int_String_RecGro_cef58701fad1c58c * _0;
     QInt _1;
-    QTuple_Int_String_RecGro_c47bc54103c1c163 * _2;
-    Rec0_QOption_descInstantiate__711b91f6c0ddb989 * _3;
+    QTuple_Int_String_RecGro_cef58701fad1c58c * _2;
+    Rec0_QOption_descInstantiate__6f54d878456bf6eb * _3;
 };
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_014a204af7ef82b0_DEFINED
-#define QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_014a204af7ef82b0_DEFINED
-struct RecGroup0_0_QTuple_Int_Q_014a204af7ef82b0 {
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_16171d80da1bdcba_DEFINED
+#define QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_16171d80da1bdcba_DEFINED
+struct RecGroup0_0_QTuple_Int_Q_16171d80da1bdcba {
     QInt _0;
-    QTuple_Int_String_RecGro_c47bc54103c1c163 * _1;
+    QTuple_Int_String_RecGro_cef58701fad1c58c * _1;
     QArray * _2;
     QArray * _3;
     RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * _4;
-    RecGroup0_0_QTuple_Int_Q_58570fe494517756 * _5;
+    RecGroup0_0_QTuple_Int_Q_60b757ae76483e63 * _5;
     QVal _6;
     QVal _7;
     QArray * _8;
@@ -1266,25 +1266,25 @@ struct QOption_shapeAbstract_sh_5cdd313e21128496 {
     int64_t tag;
 };
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_QVal__be1f805910f49821_DEFINED
-#define QUEST_TYPE_RecGroup0_0_QTuple_QVal__be1f805910f49821_DEFINED
-struct RecGroup0_0_QTuple_QVal__be1f805910f49821 {
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_QVal__c5e5154220c36c79_DEFINED
+#define QUEST_TYPE_RecGroup0_0_QTuple_QVal__c5e5154220c36c79_DEFINED
+struct RecGroup0_0_QTuple_QVal__c5e5154220c36c79 {
     QVal _0;
     QVal _1;
     QBoolSlot _2;
 };
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Strin_2e138c8be834a75d_DEFINED
-#define QUEST_TYPE_RecGroup0_0_QTuple_Strin_2e138c8be834a75d_DEFINED
-struct RecGroup0_0_QTuple_Strin_2e138c8be834a75d {
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Strin_a81cfecd7d323a30_DEFINED
+#define QUEST_TYPE_RecGroup0_0_QTuple_Strin_a81cfecd7d323a30_DEFINED
+struct RecGroup0_0_QTuple_Strin_a81cfecd7d323a30 {
     QString * _0;
-    Rec0_QTuple_Int_QOption_shape_345d9095b42bd843 * _1;
+    Rec0_QTuple_Int_QOption_shape_5fe58231a0285752 * _1;
     QString * _2;
 };
 #endif
-#ifndef QUEST_TYPE_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843_DEFINED
-#define QUEST_TYPE_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843_DEFINED
-struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843 {
+#ifndef QUEST_TYPE_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752_DEFINED
+#define QUEST_TYPE_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752_DEFINED
+struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752 {
     QInt _0;
     QOption_shapeAbstract_sh_5cdd313e21128496 * _1;
     RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * _2;
@@ -1301,37 +1301,37 @@ struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843 {
     QString * _13;
 };
 #endif
-#ifndef QUEST_TYPE_QTuple_QOption_constBool_80f4b709113829a9_DEFINED
-#define QUEST_TYPE_QTuple_QOption_constBool_80f4b709113829a9_DEFINED
-struct QTuple_QOption_constBool_80f4b709113829a9 {
+#ifndef QUEST_TYPE_QTuple_QOption_constBool_8358a896d7ac8ce1_DEFINED
+#define QUEST_TYPE_QTuple_QOption_constBool_8358a896d7ac8ce1_DEFINED
+struct QTuple_QOption_constBool_8358a896d7ac8ce1 {
     QOption_constBool_QTuple_85f3104e1156d5c4 * _0;
-    Rec0_QTuple_Int_QOption_shape_345d9095b42bd843 * _1;
+    Rec0_QTuple_Int_QOption_shape_5fe58231a0285752 * _1;
 };
 #endif
-#ifndef QUEST_TYPE_QTuple_QTuple_QOption_constBool_80f4b709113829a9_end_DEFINED
-#define QUEST_TYPE_QTuple_QTuple_QOption_constBool_80f4b709113829a9_end_DEFINED
-struct QTuple_QTuple_QOption_constBool_80f4b709113829a9_end {
-    QTuple_QOption_constBool_80f4b709113829a9 * _0;
+#ifndef QUEST_TYPE_QTuple_QTuple_QOption_constBool_8358a896d7ac8ce1_end_DEFINED
+#define QUEST_TYPE_QTuple_QTuple_QOption_constBool_8358a896d7ac8ce1_end_DEFINED
+struct QTuple_QTuple_QOption_constBool_8358a896d7ac8ce1_end {
+    QTuple_QOption_constBool_8358a896d7ac8ce1 * _0;
 };
 #endif
-#ifndef QUEST_TYPE_QOption_atomConst_QTuple_da5df5e7b4faf274_DEFINED
-#define QUEST_TYPE_QOption_atomConst_QTuple_da5df5e7b4faf274_DEFINED
-struct QOption_atomConst_QTuple_da5df5e7b4faf274 {
+#ifndef QUEST_TYPE_QOption_atomConst_QTuple_18dc84e9cac83739_DEFINED
+#define QUEST_TYPE_QOption_atomConst_QTuple_18dc84e9cac83739_DEFINED
+struct QOption_atomConst_QTuple_18dc84e9cac83739 {
     int64_t tag;
     union {
-        struct QOption_atomConst_QTuple_da5df5e7b4faf274_atomConst_payload {
-            QTuple_QOption_constBool_80f4b709113829a9 * _0;
+        struct QOption_atomConst_QTuple_18dc84e9cac83739_atomConst_payload {
+            QTuple_QOption_constBool_8358a896d7ac8ce1 * _0;
         } qo_atomConst;
-        struct QOption_atomConst_QTuple_da5df5e7b4faf274_atomVar_payload {
-            QTuple_Int_String_RecGro_c47bc54103c1c163 * _0;
+        struct QOption_atomConst_QTuple_18dc84e9cac83739_atomVar_payload {
+            QTuple_Int_String_RecGro_cef58701fad1c58c * _0;
         } qo_atomVar;
     } u;
 };
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Self3_38e737ba40af0426_DEFINED
-#define QUEST_TYPE_RecGroup0_0_QTuple_Self3_38e737ba40af0426_DEFINED
-struct RecGroup0_0_QTuple_Self3_38e737ba40af0426 {
-    RecGroup0_0_QTuple_Int_Q_014a204af7ef82b0 * _0;
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Self3_92a523b5665781f7_DEFINED
+#define QUEST_TYPE_RecGroup0_0_QTuple_Self3_92a523b5665781f7_DEFINED
+struct RecGroup0_0_QTuple_Self3_92a523b5665781f7 {
+    RecGroup0_0_QTuple_Int_Q_16171d80da1bdcba * _0;
     QArray * _1;
     QArray * _2;
     QArray * _3;
@@ -1357,12 +1357,12 @@ struct QOption_bindGlobal_bindH_3f2ecf28db76bdfd {
     } u;
 };
 #endif
-#ifndef QUEST_TYPE_QTuple_Int_Int_QOption_atomConst_QTuple_da5df5e7b4faf274_end_DEFINED
-#define QUEST_TYPE_QTuple_Int_Int_QOption_atomConst_QTuple_da5df5e7b4faf274_end_DEFINED
-struct QTuple_Int_Int_QOption_atomConst_QTuple_da5df5e7b4faf274_end {
+#ifndef QUEST_TYPE_QTuple_Int_Int_QOption_atomConst_QTuple_18dc84e9cac83739_end_DEFINED
+#define QUEST_TYPE_QTuple_Int_Int_QOption_atomConst_QTuple_18dc84e9cac83739_end_DEFINED
+struct QTuple_Int_Int_QOption_atomConst_QTuple_18dc84e9cac83739_end {
     QInt _0;
     QInt _1;
-    QOption_atomConst_QTuple_da5df5e7b4faf274 * _2;
+    QOption_atomConst_QTuple_18dc84e9cac83739 * _2;
 };
 #endif
 #ifndef QUEST_TYPE_QTuple_QOption_typeInt_typePtr_typeReal_typeVal_end_Int_Bool_DEFINED
@@ -1374,15 +1374,15 @@ struct QTuple_QOption_typeInt_typePtr_typeReal_typeVal_end_Int_Bool {
 };
 #endif
 typedef RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * quest_type_questlang__ssa__build__Adapters_Type;
-typedef QTuple_Int_String_RecGro_c47bc54103c1c163 * quest_type_questlang__ssa__build__Adapters_Variable;
+typedef QTuple_Int_String_RecGro_cef58701fad1c58c * quest_type_questlang__ssa__build__Adapters_Variable;
 typedef QTuple_String_Bool_QVal__2ce49d2a84d5590a * quest_type_questlang__ssa__build__Adapters_Function;
 typedef QTuple_QVal_QVal_QVal * quest_type_questlang__ssa__build__Adapters_Params;
-typedef void (*quest_sig_questlang__ssa__build__Adapters_returnValues)(QTuple_QTuple_QTuple_Boo_e459c22bcaee2f45 * fn, QArray * vs);
+typedef void (*quest_sig_questlang__ssa__build__Adapters_returnValues)(QTuple_QTuple_QTuple_Boo_b98cef87c264191e * fn, QArray * vs);
 typedef QTuple_QVal_QVal_QVal * (*quest_sig_questlang__ssa__build__Adapters_pointers)(QInt n);
-typedef QTuple_QTuple_QTuple_Boo_e459c22bcaee2f45 * (*quest_sig_questlang__ssa__build__Adapters_newFunction)(QTuple_QTuple_Bool_RecGr_77451918bc649123 * u, QString * symbol, QBool exported, QTuple_QVal_QVal_QVal * s, QArray * results);
-typedef QTuple_String_Bool_QVal__2ce49d2a84d5590a * (*quest_sig_questlang__ssa__build__Adapters_finished)(QTuple_QTuple_QTuple_Boo_e459c22bcaee2f45 * fn);
-typedef QVal (*quest_sig_questlang__ssa__build__Adapters_exportedFunction)(QTuple_QTuple_Bool_RecGr_77451918bc649123 * u, QString * clean, QString * name, QTuple_Int_String_RecGro_c47bc54103c1c163 * v);
-typedef QArray * (*quest_sig_questlang__ssa__build__Adapters_funTypeAdapters)(QTuple_QTuple_Bool_RecGr_77451918bc649123 * u, QString * tag, RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * funType);
+typedef QTuple_QTuple_QTuple_Boo_b98cef87c264191e * (*quest_sig_questlang__ssa__build__Adapters_newFunction)(QTuple_QTuple_Bool_RecGr_a41f45db802d6919 * u, QString * symbol, QBool exported, QTuple_QVal_QVal_QVal * s, QArray * results);
+typedef QTuple_String_Bool_QVal__2ce49d2a84d5590a * (*quest_sig_questlang__ssa__build__Adapters_finished)(QTuple_QTuple_QTuple_Boo_b98cef87c264191e * fn);
+typedef QVal (*quest_sig_questlang__ssa__build__Adapters_exportedFunction)(QTuple_QTuple_Bool_RecGr_a41f45db802d6919 * u, QString * clean, QString * name, QTuple_Int_String_RecGro_cef58701fad1c58c * v);
+typedef QArray * (*quest_sig_questlang__ssa__build__Adapters_funTypeAdapters)(QTuple_QTuple_Bool_RecGr_a41f45db802d6919 * u, QString * tag, RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * funType);
 #ifdef __cplusplus
 }
 #endif

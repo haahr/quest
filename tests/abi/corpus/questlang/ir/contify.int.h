@@ -7,17 +7,17 @@ extern "C" {
 #include "questlang/ir/nodes.int.h"
 #include "questlang/ir/clone.int.h"
 #include "collections/hashmap.int.h"
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_58570fe494517756_TYPEDEF
-#define QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_58570fe494517756_TYPEDEF
-typedef struct RecGroup0_0_QTuple_Int_Q_58570fe494517756 RecGroup0_0_QTuple_Int_Q_58570fe494517756;
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_60b757ae76483e63_TYPEDEF
+#define QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_60b757ae76483e63_TYPEDEF
+typedef struct RecGroup0_0_QTuple_Int_Q_60b757ae76483e63 RecGroup0_0_QTuple_Int_Q_60b757ae76483e63;
 #endif
 #ifndef QUEST_TYPE_QTuple_Int_TYPEDEF
 #define QUEST_TYPE_QTuple_Int_TYPEDEF
 typedef struct QTuple_Int QTuple_Int;
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_58570fe494517756_DEFINED
-#define QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_58570fe494517756_DEFINED
-struct RecGroup0_0_QTuple_Int_Q_58570fe494517756 {
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_60b757ae76483e63_DEFINED
+#define QUEST_TYPE_RecGroup0_0_QTuple_Int_Q_60b757ae76483e63_DEFINED
+struct RecGroup0_0_QTuple_Int_Q_60b757ae76483e63 {
     QInt _0;
     QVal _1;
 };

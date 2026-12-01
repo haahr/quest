@@ -158,9 +158,9 @@ typedef struct QTuple_QVal QTuple_QVal;
 #define QUEST_TYPE_QTuple_QTuple_QVal_end_QVal_TYPEDEF
 typedef struct QTuple_QTuple_QVal_end_QVal QTuple_QTuple_QVal_end_QVal;
 #endif
-#ifndef QUEST_TYPE_Rec0_QTuple_Rec0_QTuple_QVal__21f904f68978337f_TYPEDEF
-#define QUEST_TYPE_Rec0_QTuple_Rec0_QTuple_QVal__21f904f68978337f_TYPEDEF
-typedef struct Rec0_QTuple_Rec0_QTuple_QVal__21f904f68978337f Rec0_QTuple_Rec0_QTuple_QVal__21f904f68978337f;
+#ifndef QUEST_TYPE_Rec0_QTuple_Rec0_QTuple_QVal__355315d3e2ef7a45_TYPEDEF
+#define QUEST_TYPE_Rec0_QTuple_Rec0_QTuple_QVal__355315d3e2ef7a45_TYPEDEF
+typedef struct Rec0_QTuple_Rec0_QTuple_QVal__355315d3e2ef7a45 Rec0_QTuple_Rec0_QTuple_QVal__355315d3e2ef7a45;
 #endif
 #ifndef QUEST_TYPE_RecGroup0_0_QTuple_Strin_483bc82e07ff306c_DEFINED
 #define QUEST_TYPE_RecGroup0_0_QTuple_Strin_483bc82e07ff306c_DEFINED
@@ -571,9 +571,9 @@ struct QTuple_QTuple_QVal_end_QVal {
     QVal _1;
 };
 #endif
-#ifndef QUEST_TYPE_Rec0_QTuple_Rec0_QTuple_QVal__21f904f68978337f_DEFINED
-#define QUEST_TYPE_Rec0_QTuple_Rec0_QTuple_QVal__21f904f68978337f_DEFINED
-struct Rec0_QTuple_Rec0_QTuple_QVal__21f904f68978337f {
+#ifndef QUEST_TYPE_Rec0_QTuple_Rec0_QTuple_QVal__355315d3e2ef7a45_DEFINED
+#define QUEST_TYPE_Rec0_QTuple_Rec0_QTuple_QVal__355315d3e2ef7a45_DEFINED
+struct Rec0_QTuple_Rec0_QTuple_QVal__355315d3e2ef7a45 {
     Rec0_QTuple_QVal_String_QVal_Bool_QVal_QVal_QVal_QVal_QVal_QVal * _0;
     Rec0_QTuple_QVal_String_QVal_Bool_QVal_QVal_QVal_QVal_QVal_QVal * _1;
     Rec0_QTuple_QVal_String_QVal_Bool_QVal_QVal_QVal_QVal_QVal_QVal * _2;
@@ -599,7 +599,7 @@ struct Rec0_QTuple_Rec0_QTuple_QVal__21f904f68978337f {
     QVal _22;
 };
 #endif
-typedef RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * (*quest_sig_questlang__typechecker__Lvalues_checkLvalueModeType)(RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * paramType, RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * destRawType, QBool isOut, QString * targetDesc, QInt offset, Rec0_QTuple_Rec0_QTuple_QVal__21f904f68978337f * e);
+typedef RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * (*quest_sig_questlang__typechecker__Lvalues_checkLvalueModeType)(RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * paramType, RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * destRawType, QBool isOut, QString * targetDesc, QInt offset, Rec0_QTuple_Rec0_QTuple_QVal__355315d3e2ef7a45 * e);
 #ifdef __cplusplus
 }
 #endif

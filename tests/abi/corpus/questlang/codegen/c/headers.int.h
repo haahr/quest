@@ -174,9 +174,9 @@ typedef struct QTuple_QTuple_String_Int_Int_end_QVal QTuple_QTuple_String_Int_In
 #define QUEST_TYPE_QTuple_Int_QVal_String_QVal_QVal_TYPEDEF
 typedef struct QTuple_Int_QVal_String_QVal_QVal QTuple_Int_QVal_String_QVal_QVal;
 #endif
-#ifndef QUEST_TYPE_QTuple_QTuple_String_QVa_fa44c0bc3c99a9cf_TYPEDEF
-#define QUEST_TYPE_QTuple_QTuple_String_QVa_fa44c0bc3c99a9cf_TYPEDEF
-typedef struct QTuple_QTuple_String_QVa_fa44c0bc3c99a9cf QTuple_QTuple_String_QVa_fa44c0bc3c99a9cf;
+#ifndef QUEST_TYPE_QTuple_QTuple_String_QVa_e81f1644ad776238_TYPEDEF
+#define QUEST_TYPE_QTuple_QTuple_String_QVa_e81f1644ad776238_TYPEDEF
+typedef struct QTuple_QTuple_String_QVa_e81f1644ad776238 QTuple_QTuple_String_QVa_e81f1644ad776238;
 #endif
 #ifndef QUEST_TYPE_QOption_interfaceUnit_moduleUnit_programUnit_TYPEDEF
 #define QUEST_TYPE_QOption_interfaceUnit_moduleUnit_programUnit_TYPEDEF
@@ -194,9 +194,9 @@ typedef struct QTuple_QOption_interface_d389162375b8ce53 QTuple_QOption_interfac
 #define QUEST_TYPE_QTuple_QTuple_QVal_end_QVal_TYPEDEF
 typedef struct QTuple_QTuple_QVal_end_QVal QTuple_QTuple_QVal_end_QVal;
 #endif
-#ifndef QUEST_TYPE_Rec0_QTuple_Rec0_QTuple_QVal__21f904f68978337f_TYPEDEF
-#define QUEST_TYPE_Rec0_QTuple_Rec0_QTuple_QVal__21f904f68978337f_TYPEDEF
-typedef struct Rec0_QTuple_Rec0_QTuple_QVal__21f904f68978337f Rec0_QTuple_Rec0_QTuple_QVal__21f904f68978337f;
+#ifndef QUEST_TYPE_Rec0_QTuple_Rec0_QTuple_QVal__355315d3e2ef7a45_TYPEDEF
+#define QUEST_TYPE_Rec0_QTuple_Rec0_QTuple_QVal__355315d3e2ef7a45_TYPEDEF
+typedef struct Rec0_QTuple_Rec0_QTuple_QVal__355315d3e2ef7a45 Rec0_QTuple_Rec0_QTuple_QVal__355315d3e2ef7a45;
 #endif
 #ifndef QUEST_TYPE_QTuple_String_String_DEFINED
 #define QUEST_TYPE_QTuple_String_String_DEFINED
@@ -613,9 +613,9 @@ struct QTuple_Int_QVal_String_QVal_QVal {
     QVal _4;
 };
 #endif
-#ifndef QUEST_TYPE_QTuple_QTuple_String_QVa_fa44c0bc3c99a9cf_DEFINED
-#define QUEST_TYPE_QTuple_QTuple_String_QVa_fa44c0bc3c99a9cf_DEFINED
-struct QTuple_QTuple_String_QVa_fa44c0bc3c99a9cf {
+#ifndef QUEST_TYPE_QTuple_QTuple_String_QVa_e81f1644ad776238_DEFINED
+#define QUEST_TYPE_QTuple_QTuple_String_QVa_e81f1644ad776238_DEFINED
+struct QTuple_QTuple_String_QVa_e81f1644ad776238 {
     QTuple_String_QVal_QVal_Bool * _0;
     Rec0_QTuple_QVal_String_QVal_Bool_QVal_QVal_QVal_QVal_QVal_QVal * _1;
     QString * _2;
@@ -658,9 +658,9 @@ struct QTuple_QTuple_QVal_end_QVal {
     QVal _1;
 };
 #endif
-#ifndef QUEST_TYPE_Rec0_QTuple_Rec0_QTuple_QVal__21f904f68978337f_DEFINED
-#define QUEST_TYPE_Rec0_QTuple_Rec0_QTuple_QVal__21f904f68978337f_DEFINED
-struct Rec0_QTuple_Rec0_QTuple_QVal__21f904f68978337f {
+#ifndef QUEST_TYPE_Rec0_QTuple_Rec0_QTuple_QVal__355315d3e2ef7a45_DEFINED
+#define QUEST_TYPE_Rec0_QTuple_Rec0_QTuple_QVal__355315d3e2ef7a45_DEFINED
+struct Rec0_QTuple_Rec0_QTuple_QVal__355315d3e2ef7a45 {
     Rec0_QTuple_QVal_String_QVal_Bool_QVal_QVal_QVal_QVal_QVal_QVal * _0;
     Rec0_QTuple_QVal_String_QVal_Bool_QVal_QVal_QVal_QVal_QVal_QVal * _1;
     Rec0_QTuple_QVal_String_QVal_Bool_QVal_QVal_QVal_QVal_QVal_QVal * _2;
@@ -690,10 +690,10 @@ typedef QTuple_String_String * quest_type_questlang__codegen__c__Headers_Artifac
 typedef QString * (*quest_sig_questlang__codegen__c__Headers_compileInterfaceToHeader)(QTuple_String_QVal_QVal_Bool * decl, Rec0_QTuple_QVal_String_QVal_Bool_QVal_QVal_QVal_QVal_QVal_QVal * scope, QString * canonicalName);
 typedef QString * (*quest_sig_questlang__codegen__c__Headers_interfaceHeaderFile)(QString * qi);
 typedef QBool (*quest_sig_questlang__codegen__c__Headers_headerIsCurrent)(QString * qi, QString * header);
-typedef QString * (*quest_sig_questlang__codegen__c__Headers_writeInterfaceHeader)(QTuple_QTuple_String_QVa_fa44c0bc3c99a9cf * compiled, QVal buildDir, QVal programDir, QTuple_QVal * res);
+typedef QString * (*quest_sig_questlang__codegen__c__Headers_writeInterfaceHeader)(QTuple_QTuple_String_QVa_e81f1644ad776238 * compiled, QVal buildDir, QVal programDir, QTuple_QVal * res);
 typedef QTuple_String_String * (*quest_sig_questlang__codegen__c__Headers_compileInterfaceWithHeader)(QString * file, QVal outputDir, QArray * includePaths, QVal buildDir, QVal programDir);
 typedef QTuple_String_String * (*quest_sig_questlang__codegen__c__Headers_ensureResolvedInterfaceHeader)(QTuple_QOption_interface_d389162375b8ce53 * resolved, QString * buildDir, QTuple_QVal * res);
-typedef QVal (*quest_sig_questlang__codegen__c__Headers_ensureImportedInterfaceHeader)(QString * name, Rec0_QTuple_Rec0_QTuple_QVal__21f904f68978337f * e);
+typedef QVal (*quest_sig_questlang__codegen__c__Headers_ensureImportedInterfaceHeader)(QString * name, Rec0_QTuple_Rec0_QTuple_QVal__355315d3e2ef7a45 * e);
 #ifdef __cplusplus
 }
 #endif

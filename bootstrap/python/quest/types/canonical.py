@@ -121,7 +121,7 @@ def _flatten_all_structure(t: QType) -> QType:
     body = t.body
     changed = False
     while True:
-        inner = _canonical_structure(body)
+        inner = strip_aliases(pruned(body))
         if isinstance(inner, QAllType):
             quants.extend(inner.quantifiers)
             body = inner.body

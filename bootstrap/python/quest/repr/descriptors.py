@@ -146,7 +146,7 @@ def canonical_fun_type(t: QType) -> QType:
         return t
     quants_list = list(t.quantifiers)
     raw_body = t.body
-    while isinstance((inner := shape(raw_body).structure), QAllType):
+    while isinstance((inner := strip_aliases(raw_body)), QAllType):
         quants_list.extend(inner.quantifiers)
         raw_body = inner.body
     quants = tuple(quants_list)

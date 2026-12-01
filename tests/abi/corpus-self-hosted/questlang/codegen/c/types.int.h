@@ -155,21 +155,21 @@ typedef struct RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 RecGroup0_0_QTuple_Int_
 #define QUEST_TYPE_QOption_shapeAbstract_sh_5cdd313e21128496_TYPEDEF
 typedef struct QOption_shapeAbstract_sh_5cdd313e21128496 QOption_shapeAbstract_sh_5cdd313e21128496;
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_QVal__be1f805910f49821_TYPEDEF
-#define QUEST_TYPE_RecGroup0_0_QTuple_QVal__be1f805910f49821_TYPEDEF
-typedef struct RecGroup0_0_QTuple_QVal__be1f805910f49821 RecGroup0_0_QTuple_QVal__be1f805910f49821;
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_QVal__c5e5154220c36c79_TYPEDEF
+#define QUEST_TYPE_RecGroup0_0_QTuple_QVal__c5e5154220c36c79_TYPEDEF
+typedef struct RecGroup0_0_QTuple_QVal__c5e5154220c36c79 RecGroup0_0_QTuple_QVal__c5e5154220c36c79;
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Strin_2e138c8be834a75d_TYPEDEF
-#define QUEST_TYPE_RecGroup0_0_QTuple_Strin_2e138c8be834a75d_TYPEDEF
-typedef struct RecGroup0_0_QTuple_Strin_2e138c8be834a75d RecGroup0_0_QTuple_Strin_2e138c8be834a75d;
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Strin_a81cfecd7d323a30_TYPEDEF
+#define QUEST_TYPE_RecGroup0_0_QTuple_Strin_a81cfecd7d323a30_TYPEDEF
+typedef struct RecGroup0_0_QTuple_Strin_a81cfecd7d323a30 RecGroup0_0_QTuple_Strin_a81cfecd7d323a30;
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Strin_e00ed18de358d076_TYPEDEF
-#define QUEST_TYPE_RecGroup0_0_QTuple_Strin_e00ed18de358d076_TYPEDEF
-typedef struct RecGroup0_0_QTuple_Strin_e00ed18de358d076 RecGroup0_0_QTuple_Strin_e00ed18de358d076;
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b_TYPEDEF
+#define QUEST_TYPE_RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b_TYPEDEF
+typedef struct RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b;
 #endif
-#ifndef QUEST_TYPE_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843_TYPEDEF
-#define QUEST_TYPE_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843_TYPEDEF
-typedef struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843 Rec0_QTuple_Int_QOption_shape_345d9095b42bd843;
+#ifndef QUEST_TYPE_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752_TYPEDEF
+#define QUEST_TYPE_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752_TYPEDEF
+typedef struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752 Rec0_QTuple_Int_QOption_shape_5fe58231a0285752;
 #endif
 #ifndef QUEST_TYPE_QTuple_String_String_QVal_String_String_String_QVal_String_Int_DEFINED
 #define QUEST_TYPE_QTuple_String_String_QVal_String_String_String_QVal_String_Int_DEFINED
@@ -761,47 +761,47 @@ struct QOption_shapeAbstract_sh_5cdd313e21128496 {
 };
 static_assert(sizeof(struct QOption_shapeAbstract_sh_5cdd313e21128496) == 8, layout_QOption_shapeAbstract_sh_5cdd313e21128496_size);
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_QVal__be1f805910f49821_DEFINED
-#define QUEST_TYPE_RecGroup0_0_QTuple_QVal__be1f805910f49821_DEFINED
-struct RecGroup0_0_QTuple_QVal__be1f805910f49821 {
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_QVal__c5e5154220c36c79_DEFINED
+#define QUEST_TYPE_RecGroup0_0_QTuple_QVal__c5e5154220c36c79_DEFINED
+struct RecGroup0_0_QTuple_QVal__c5e5154220c36c79 {
     QVal _0;
     QVal _1;
     QBoolSlot _2;
 };
-static_assert(offsetof(struct RecGroup0_0_QTuple_QVal__be1f805910f49821, _0) == 0, layout_RecGroup0_0_QTuple_QVal__be1f805910f49821__0);
-static_assert(offsetof(struct RecGroup0_0_QTuple_QVal__be1f805910f49821, _1) == 8, layout_RecGroup0_0_QTuple_QVal__be1f805910f49821__1);
-static_assert(offsetof(struct RecGroup0_0_QTuple_QVal__be1f805910f49821, _2) == 16, layout_RecGroup0_0_QTuple_QVal__be1f805910f49821__2);
-static_assert(sizeof(struct RecGroup0_0_QTuple_QVal__be1f805910f49821) == 24, layout_RecGroup0_0_QTuple_QVal__be1f805910f49821_size);
+static_assert(offsetof(struct RecGroup0_0_QTuple_QVal__c5e5154220c36c79, _0) == 0, layout_RecGroup0_0_QTuple_QVal__c5e5154220c36c79__0);
+static_assert(offsetof(struct RecGroup0_0_QTuple_QVal__c5e5154220c36c79, _1) == 8, layout_RecGroup0_0_QTuple_QVal__c5e5154220c36c79__1);
+static_assert(offsetof(struct RecGroup0_0_QTuple_QVal__c5e5154220c36c79, _2) == 16, layout_RecGroup0_0_QTuple_QVal__c5e5154220c36c79__2);
+static_assert(sizeof(struct RecGroup0_0_QTuple_QVal__c5e5154220c36c79) == 24, layout_RecGroup0_0_QTuple_QVal__c5e5154220c36c79_size);
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Strin_2e138c8be834a75d_DEFINED
-#define QUEST_TYPE_RecGroup0_0_QTuple_Strin_2e138c8be834a75d_DEFINED
-struct RecGroup0_0_QTuple_Strin_2e138c8be834a75d {
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Strin_a81cfecd7d323a30_DEFINED
+#define QUEST_TYPE_RecGroup0_0_QTuple_Strin_a81cfecd7d323a30_DEFINED
+struct RecGroup0_0_QTuple_Strin_a81cfecd7d323a30 {
     QString * _0;
-    Rec0_QTuple_Int_QOption_shape_345d9095b42bd843 * _1;
+    Rec0_QTuple_Int_QOption_shape_5fe58231a0285752 * _1;
     QString * _2;
 };
-static_assert(offsetof(struct RecGroup0_0_QTuple_Strin_2e138c8be834a75d, _0) == 0, layout_RecGroup0_0_QTuple_Strin_2e138c8be834a75d__0);
-static_assert(offsetof(struct RecGroup0_0_QTuple_Strin_2e138c8be834a75d, _1) == 8, layout_RecGroup0_0_QTuple_Strin_2e138c8be834a75d__1);
-static_assert(offsetof(struct RecGroup0_0_QTuple_Strin_2e138c8be834a75d, _2) == 16, layout_RecGroup0_0_QTuple_Strin_2e138c8be834a75d__2);
-static_assert(sizeof(struct RecGroup0_0_QTuple_Strin_2e138c8be834a75d) == 24, layout_RecGroup0_0_QTuple_Strin_2e138c8be834a75d_size);
+static_assert(offsetof(struct RecGroup0_0_QTuple_Strin_a81cfecd7d323a30, _0) == 0, layout_RecGroup0_0_QTuple_Strin_a81cfecd7d323a30__0);
+static_assert(offsetof(struct RecGroup0_0_QTuple_Strin_a81cfecd7d323a30, _1) == 8, layout_RecGroup0_0_QTuple_Strin_a81cfecd7d323a30__1);
+static_assert(offsetof(struct RecGroup0_0_QTuple_Strin_a81cfecd7d323a30, _2) == 16, layout_RecGroup0_0_QTuple_Strin_a81cfecd7d323a30__2);
+static_assert(sizeof(struct RecGroup0_0_QTuple_Strin_a81cfecd7d323a30) == 24, layout_RecGroup0_0_QTuple_Strin_a81cfecd7d323a30_size);
 #endif
-#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Strin_e00ed18de358d076_DEFINED
-#define QUEST_TYPE_RecGroup0_0_QTuple_Strin_e00ed18de358d076_DEFINED
-struct RecGroup0_0_QTuple_Strin_e00ed18de358d076 {
+#ifndef QUEST_TYPE_RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b_DEFINED
+#define QUEST_TYPE_RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b_DEFINED
+struct RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b {
     QString * _0;
     QInt _1;
     RecGroup0_0_QTuple_Int_Q_ec9f82cf5c45c8e5 * _2;
     QVal _3;
 };
-static_assert(offsetof(struct RecGroup0_0_QTuple_Strin_e00ed18de358d076, _0) == 0, layout_RecGroup0_0_QTuple_Strin_e00ed18de358d076__0);
-static_assert(offsetof(struct RecGroup0_0_QTuple_Strin_e00ed18de358d076, _1) == 8, layout_RecGroup0_0_QTuple_Strin_e00ed18de358d076__1);
-static_assert(offsetof(struct RecGroup0_0_QTuple_Strin_e00ed18de358d076, _2) == 16, layout_RecGroup0_0_QTuple_Strin_e00ed18de358d076__2);
-static_assert(offsetof(struct RecGroup0_0_QTuple_Strin_e00ed18de358d076, _3) == 24, layout_RecGroup0_0_QTuple_Strin_e00ed18de358d076__3);
-static_assert(sizeof(struct RecGroup0_0_QTuple_Strin_e00ed18de358d076) == 32, layout_RecGroup0_0_QTuple_Strin_e00ed18de358d076_size);
+static_assert(offsetof(struct RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b, _0) == 0, layout_RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b__0);
+static_assert(offsetof(struct RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b, _1) == 8, layout_RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b__1);
+static_assert(offsetof(struct RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b, _2) == 16, layout_RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b__2);
+static_assert(offsetof(struct RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b, _3) == 24, layout_RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b__3);
+static_assert(sizeof(struct RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b) == 32, layout_RecGroup0_0_QTuple_Strin_aff8c0ba718f7c9b_size);
 #endif
-#ifndef QUEST_TYPE_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843_DEFINED
-#define QUEST_TYPE_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843_DEFINED
-struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843 {
+#ifndef QUEST_TYPE_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752_DEFINED
+#define QUEST_TYPE_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752_DEFINED
+struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752 {
     QInt _0;
     QOption_shapeAbstract_sh_5cdd313e21128496 * _1;
     RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * _2;
@@ -817,32 +817,32 @@ struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843 {
     QVal _12;
     QString * _13;
 };
-static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843, _0) == 0, layout_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843__0);
-static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843, _1) == 8, layout_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843__1);
-static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843, _2) == 16, layout_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843__2);
-static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843, _3) == 24, layout_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843__3);
-static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843, _4) == 32, layout_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843__4);
-static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843, _5) == 40, layout_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843__5);
-static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843, _6) == 48, layout_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843__6);
-static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843, _7) == 56, layout_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843__7);
-static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843, _8) == 64, layout_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843__8);
-static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843, _9) == 72, layout_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843__9);
-static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843, _10) == 80, layout_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843__10);
-static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843, _11) == 88, layout_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843__11);
-static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843, _12) == 96, layout_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843__12);
-static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843, _13) == 104, layout_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843__13);
-static_assert(sizeof(struct Rec0_QTuple_Int_QOption_shape_345d9095b42bd843) == 112, layout_Rec0_QTuple_Int_QOption_shape_345d9095b42bd843_size);
+static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752, _0) == 0, layout_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752__0);
+static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752, _1) == 8, layout_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752__1);
+static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752, _2) == 16, layout_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752__2);
+static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752, _3) == 24, layout_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752__3);
+static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752, _4) == 32, layout_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752__4);
+static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752, _5) == 40, layout_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752__5);
+static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752, _6) == 48, layout_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752__6);
+static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752, _7) == 56, layout_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752__7);
+static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752, _8) == 64, layout_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752__8);
+static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752, _9) == 72, layout_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752__9);
+static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752, _10) == 80, layout_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752__10);
+static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752, _11) == 88, layout_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752__11);
+static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752, _12) == 96, layout_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752__12);
+static_assert(offsetof(struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752, _13) == 104, layout_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752__13);
+static_assert(sizeof(struct Rec0_QTuple_Int_QOption_shape_5fe58231a0285752) == 112, layout_Rec0_QTuple_Int_QOption_shape_5fe58231a0285752_size);
 #endif
 typedef QString * (*quest_sig_questlang__codegen__c__Types_cExpr)(QTuple_String_String_QVal_String_String_String_QVal_String_Int * f);
 typedef QString * (*quest_sig_questlang__codegen__c__Types_qtypeToCType)(RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * t);
 typedef QString * (*quest_sig_questlang__codegen__c__Types_qvalWrap)(QString * e, RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * t);
-typedef QString * (*quest_sig_questlang__codegen__c__Types_shapeQvalWrap)(QString * e, Rec0_QTuple_Int_QOption_shape_345d9095b42bd843 * s);
+typedef QString * (*quest_sig_questlang__codegen__c__Types_shapeQvalWrap)(QString * e, Rec0_QTuple_Int_QOption_shape_5fe58231a0285752 * s);
 typedef QString * (*quest_sig_questlang__codegen__c__Types_qvalUnwrap)(QString * e, RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * t);
-typedef QString * (*quest_sig_questlang__codegen__c__Types_shapeQvalUnwrap)(QString * e, Rec0_QTuple_Int_QOption_shape_345d9095b42bd843 * s);
-typedef QString * (*quest_sig_questlang__codegen__c__Types_shapeSlotLoad)(QString * e, Rec0_QTuple_Int_QOption_shape_345d9095b42bd843 * s);
-typedef QString * (*quest_sig_questlang__codegen__c__Types_shapeSlotStore)(QString * e, Rec0_QTuple_Int_QOption_shape_345d9095b42bd843 * s);
-typedef QString * (*quest_sig_questlang__codegen__c__Types_shapeSlotToQval)(QString * e, Rec0_QTuple_Int_QOption_shape_345d9095b42bd843 * s);
-typedef QString * (*quest_sig_questlang__codegen__c__Types_shapeQvalToSlot)(QString * e, Rec0_QTuple_Int_QOption_shape_345d9095b42bd843 * s);
+typedef QString * (*quest_sig_questlang__codegen__c__Types_shapeQvalUnwrap)(QString * e, Rec0_QTuple_Int_QOption_shape_5fe58231a0285752 * s);
+typedef QString * (*quest_sig_questlang__codegen__c__Types_shapeSlotLoad)(QString * e, Rec0_QTuple_Int_QOption_shape_5fe58231a0285752 * s);
+typedef QString * (*quest_sig_questlang__codegen__c__Types_shapeSlotStore)(QString * e, Rec0_QTuple_Int_QOption_shape_5fe58231a0285752 * s);
+typedef QString * (*quest_sig_questlang__codegen__c__Types_shapeSlotToQval)(QString * e, Rec0_QTuple_Int_QOption_shape_5fe58231a0285752 * s);
+typedef QString * (*quest_sig_questlang__codegen__c__Types_shapeQvalToSlot)(QString * e, Rec0_QTuple_Int_QOption_shape_5fe58231a0285752 * s);
 typedef QString * (*quest_sig_questlang__codegen__c__Types_closureFnPtrType)(RecGroup0_0_QTuple_Int_Q_1ac3f974e02e8874 * t);
 #ifdef __cplusplus
 }
