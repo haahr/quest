@@ -491,9 +491,17 @@ def _prove_subtype_step(sub: QType, sup: QType, env: Optional[Any], trail: Subty
                 if sub_var.type_val is not None:
                     if sup_var.type_val is None:
                         return False
-                    if sub_var.is_var or sup_var.is_var:
-                        if not (_prove_subtype(sub_var.type_val, sup_var.type_val, env, trail, fuel)
-                                and _prove_subtype(sup_var.type_val, sub_var.type_val, env, trail, fuel)):
+                    if sup_var.is_var:
+                        if not sub_var.is_var or not (
+                            _prove_subtype(sub_var.type_val, sup_var.type_val, env, trail, fuel)
+                            and _prove_subtype(sup_var.type_val, sub_var.type_val, env, trail, fuel)
+                        ):
+                            return False
+                    elif sub_var.is_var:
+                        if not (
+                            _prove_subtype(sub_var.type_val, sup_var.type_val, env, trail, fuel)
+                            and _prove_subtype(sup_var.type_val, sub_var.type_val, env, trail, fuel)
+                        ):
                             return False
                     else:
                         if not _prove_subtype(sub_var.type_val, sup_var.type_val, env, trail, fuel):
