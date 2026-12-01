@@ -303,11 +303,18 @@ let finish(bag: diagbag.T sm: location.SourceMap): Ok =
  * shown *)
 let lowered(program: typedAst.Program e: env.T sm: location.SourceMap printResult: Bool stage: String): nodes.Unit =
     begin
+        (* Any module compiled apart (options.apart, prelude modules not
+         * elaborated from source, and their transitive imports) must be
+         * marked apart before lowering so its abstract types stay opaque,
+         * and kept out of the merged unit so its object is not linked twice *)
+        let allApart = if options.wholeProgram then whole.apartModules(e options.apart)
+            else array of :String end end
+        for i = 0 upto {extent allApart - 1} do abstractTypes.markModuleApart(allApart[i]) end
         let var unit = lower.lowerProgram(program e maybe.some(sm) options.echo printResult)
         (* A whole program is one unit, its modules merged into it, with only
          * the members it can reach *)
         if options.wholeProgram then
-            unit := whole.dropUnreachable(whole.mergeImports(unit e options.apart))
+            unit := whole.dropUnreachable(whole.mergeImports(unit e allApart))
         else
             (* Compiled separately, with copies of the inlined modules it
              * imports (ir/opened) *)

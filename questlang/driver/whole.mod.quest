@@ -9,6 +9,7 @@ import
     collections/vector : collections/Vector
     util/maybe : util/Maybe
 
+    questlang/common/diagnostics : questlang/common/Diagnostics
     questlang/common/files : questlang/common/Files
     questlang/common/location : questlang/common/Location
     questlang/common/maps : questlang/common/Maps
@@ -19,7 +20,9 @@ import
     questlang/modules/elaboration : questlang/modules/Elaboration
     questlang/modules/graph : questlang/modules/Graph
     questlang/modules/paths : questlang/modules/Paths
+    questlang/modules/resolution : questlang/modules/Resolution
     questlang/modules/units : questlang/modules/Units
+    questlang/syntax/ast : questlang/syntax/AST
     questlang/typechecker/typedAst : questlang/typechecker/TypedAST
     questlang/types/env : questlang/types/Env
 export
@@ -94,6 +97,75 @@ export
                     else ok
                 end
             end
+        end
+
+    let apartModules(e: env.T apart: Array(String)): Array(String) =
+        begin
+            let seen = maps.newStringSet()
+            let result = vector.new(:String)
+            let queue = vector.new(:String)
+            let add = fun(name: String): Ok
+                if not(hashSet.contains(seen key(name))) then
+                    hashSet.insert(seen key(name))
+                    vector.append(result name)
+                    vector.append(queue name)
+                end
+            for k = 0 upto {extent apart - 1} do add(apart[k]) end
+            let addIfKept = fun(name: String): Ok
+                begin
+                    let typed = graph.typedModule(e.units name)
+                    let kept = if maybe.isNone(typed) then true
+                        else case maybe.unwrap(typed).form
+                            when bindModule with x then x.isPrecompiled
+                            else true
+                        end end
+                    if kept then add(name) end
+                end
+            let builtins = hashMap.keys(e.builtinModules)
+            for k = 0 upto {vector.length(builtins) - 1} do addIfKept(vector.get(builtins k)) end
+            let mods = hashMap.keys(e.modules)
+            for k = 0 upto {vector.length(mods) - 1} do addIfKept(vector.get(mods k)) end
+            let exported = graph.exportScopes(e.units)
+            for k = 0 upto {extent exported - 1} do addIfKept(exported[k].name) end
+            let roots = resolution.rootsOf(vector.toArray(e.includePaths) e.programDir)
+            let var head = 0
+            while head < vector.length(queue) do
+                let name = vector.get(queue head)
+                head := head + 1
+                try
+                    let resolved = resolution.resolveModule(e.units.resolver name e.currentDir roots)
+                    if maybe.isSome(resolved.source) then
+                        let src = maybe.unwrap(resolved.source)
+                        let text = files.readText(src)
+                        if maybe.isSome(text) then
+                            case units.unitDeclaration(units.parseUnit(location.newSourceMap(src
+                                    maybe.unwrap(text))) src)
+                                when moduleDecl with d then
+                                    for i = 0 upto {vector.length(d.decl.imports) - 1} do
+                                        let it = vector.get(d.decl.imports i)
+                                        let modulePaths = ast.effectiveModulePaths(it)
+                                        for j = 0 upto {vector.length(it.names) - 1} do
+                                            let path =
+                                                if {j < vector.length(modulePaths)}
+                                                        andif {stringOp.length(vector.get(modulePaths j)) > 0} then
+                                                    vector.get(modulePaths j)
+                                                else
+                                                    vector.get(it.names j)
+                                                end
+                                            let dep = resolution.resolveModule(e.units.resolver path
+                                                    maybe.some(files.parent(src)) roots)
+                                            add(resolution.canonicalName(dep))
+                                        end
+                                    end
+                                else ok
+                            end
+                        end
+                    end
+                when diagnostics.compilerError then
+                    ok
+                end
+            end
+            vector.toArray(result)
         end
 
     let mergeImports(unit: nodes.Unit e: env.T apart: Array(String)): nodes.Unit =
