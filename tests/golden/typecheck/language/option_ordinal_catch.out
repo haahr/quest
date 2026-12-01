@@ -1,44 +1,75 @@
 (TypedProgram
   :phrases (
+    (TypedImport
+      :items (
+        (TypedImportItem ('runtime') : 'Runtime')
+      ))
     (TypedLetType 'Light' :kind TYPE)
-    (TypedLetValue 'make' :type Fun(n: Int): Int
-      :value (TypedFun :params (('n' : Int)) :type Fun(n: Int): Int
-        :body (TypedTry :type Int
-          :body (TypedBlock :type Int
+    (TypedLetValue 'make' :type Fun(n: Int): String
+      :value (TypedFun :params (('n' : Int)) :type Fun(n: Int): String
+        :body (TypedTry :type String
+          :body (TypedBlock :type String
             :bindings (
               (TypedLetValue 'v' :type Light
                 :value (TypedOption ordinal :type Light
                   :ordinal (TypedVar 'n' :type Int)))
             )
-            :result (TypedApp :type Int
-              :func (TypedVar 'ordinal' :type All(A :: TYPE) Fun(o: A): Int)
+            :result (TypedApp :type String
+              :func (TypedSelect 'int' :type Fun(n: Int): String
+                :target (TypedVar 'conv' :type Module 'conv'))
               :args (
-                (TypedVar 'v' :type Light)
+                (TypedApp :type Int
+                  :func (TypedVar 'ordinal' :type All(A :: TYPE) Fun(o: A): Int)
+                  :args (
+                    (TypedVar 'v' :type Light)
+                  ))
               )))
-          :branches ()
-          :else (TypedInt -1 :type Int))))
+          :branches (
+            (TypedTryBranch
+              :exc_pattern (TypedSelect 'ordinalOutOfBounds' :type Exception(String)
+                :target (TypedVar 'runtime' :type Module 'runtime'))
+              :body (TypedVar 'msg' :type String))
+          ))))
+    (TypedLetValue 'mismatch' :type String
+      :value (TypedTry :type String
+        :body (TypedBlock :type String
+          :bindings (
+            (TypedLetValue 'v' :type Light
+              :value (TypedOption 'red' :type Light))
+            (TypedLetValue 'ignored' :type Tuple Int end
+              :value (TypedVariantAssert 'green' :type Tuple Int end
+                :target (TypedVar 'v' :type Light)))
+          )
+          :result (TypedString 'ok' :type String))
+        :branches (
+          (TypedTryBranch
+            :exc_pattern (TypedSelect 'tagMismatch' :type Exception
+              :target (TypedVar 'runtime' :type Module 'runtime'))
+            :body (TypedString 'tagMismatch' :type String))
+        )))
     (TypedExprStmt
-      :expr (TypedTuple :type Tuple a: Int b: Int c: Int d: Int end
+      :expr (TypedTuple :type Tuple a: String b: String c: String d: String e: String end
         :elements (
-          (TypedApp :type Int
-            :func (TypedVar 'make' :type Fun(n: Int): Int)
+          (TypedApp :type String
+            :func (TypedVar 'make' :type Fun(n: Int): String)
             :args (
               (TypedInt 0 :type Int)
             ))
-          (TypedApp :type Int
-            :func (TypedVar 'make' :type Fun(n: Int): Int)
+          (TypedApp :type String
+            :func (TypedVar 'make' :type Fun(n: Int): String)
             :args (
               (TypedInt 1 :type Int)
             ))
-          (TypedApp :type Int
-            :func (TypedVar 'make' :type Fun(n: Int): Int)
+          (TypedApp :type String
+            :func (TypedVar 'make' :type Fun(n: Int): String)
             :args (
               (TypedInt -1 :type Int)
             ))
-          (TypedApp :type Int
-            :func (TypedVar 'make' :type Fun(n: Int): Int)
+          (TypedApp :type String
+            :func (TypedVar 'make' :type Fun(n: Int): String)
             :args (
               (TypedInt 5 :type Int)
             ))
+          (TypedVar 'mismatch' :type String)
         )))
   ))

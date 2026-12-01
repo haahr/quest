@@ -1568,10 +1568,10 @@ runtime/
     negative exponent), and `word.div`/`word.mod` respectively. Uncaught, they print `Exception: int.error\n` (or
     `real.error`, `word.error`) to `stderr` and terminate the process with exit code 1.
   - `void quest_option_ordinal_error(int64_t n, int64_t count)`: Triggered by `option ordinal(n) of T end` when
-    `n` is outside `0 <= n < count`. Raises `option.ordinalOutOfBounds` (`quest_exc_option_ordinal_error`) with a
-    descriptive `String` payload (`"Option ordinal n out of bounds (0 <= ordinal < count)"`), which `try ... else`
-    catches; uncaught, it prints `Exception: option.ordinalOutOfBounds with "...":String\n` to `stderr` and exits with
-    code 1.
+    `n` is outside `0 <= n < count`. Raises `runtime.ordinalOutOfBounds` (`quest_exc_runtime_ordinalOutOfBounds`) with
+    a descriptive `String` payload (`"Option ordinal n out of bounds (0 <= ordinal < count)"`), which
+    `when runtime.ordinalOutOfBounds with msg` or `else` catches; uncaught, it prints
+    `Exception: runtime.ordinalOutOfBounds with "...":String\n` to `stderr` and exits with code 1.
   - `void quest_raise_array_error(void)`: Triggered on out-of-bounds array access or negative array sizes. Prints
     `Exception: arrayOp.error\n` to `stderr` and terminates the process with exit code 1.
   - `void quest_raise_string_error(void)`: Triggered on out-of-bounds string index or slice bounds. Prints
@@ -1579,8 +1579,9 @@ runtime/
   - `void quest_raise_dynamic_error(void)`: Triggered on dynamic coercion failure (`dynamic.be`) or invalid
     serialization/deserialization. Prints `Exception: dynamic.error\n` to `stderr` and terminates process.
 - **Debug & Value Printing:**
-  - `void quest_raise_variant_error(void)`: Triggered on failed variant tag assertions (`!tag`). Prints
-    `Exception: variant.tagMismatch\n` to `stderr` and terminates the process with exit code 1.
+  - `void quest_raise_variant_error(void)`: Triggered on failed variant tag assertions (`!tag`). Raises
+    `runtime.tagMismatch` (`quest_exc_runtime_tagMismatch`); uncaught, prints `Exception: runtime.tagMismatch\n` to
+    `stderr` and terminates the process with exit code 1.
   - `void quest_print_val(QVal val, const char *type_name)`: Formats and prints interactive expression results
     matching Cardelli's typescript format (e.g., `42 : Int`, `15.75 : Real`, `true : Bool`, `"hello" : String`).
 

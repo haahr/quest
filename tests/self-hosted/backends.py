@@ -157,7 +157,7 @@ def check_overflow(driver: str) -> list[str]:
             except subprocess.TimeoutExpired:
                 problems.append(f"overflow with {backend}: the program ran for a minute")
                 continue
-            if run.returncode != 1 or run.stdout != expected or "stack.overflow" not in run.stderr:
+            if run.returncode != 1 or run.stdout != expected or "runtime.stackOverflow" not in run.stderr:
                 problems.append(f"overflow with {backend}: exit status {run.returncode}, stdout {run.stdout[:100]!r}, "
                             f"stderr {run.stderr[:300]!r}")
     return problems

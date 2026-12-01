@@ -122,7 +122,7 @@ def check_driver_run(driver: str) -> list[str]:
             if got[:2] != (200, "before\n"):
                 problems.append(f"--backend wasm in {engine}: status {got[0]}, output {got[1]!r}, stderr {got[2]!r}")
             got = run(base + ["deep.quest"], d, environment)
-            if got[0] != 1 or not got[2].startswith("Exception: stack.overflow"):
+            if got[0] != 1 or not got[2].startswith("Exception: runtime.stackOverflow"):
                 problems.append(f"an overflow in {engine}: status {got[0]}, stderr {got[2][:300]!r}")
         got = run([driver, "--backend", "wasm", "-e", "1 + 1"], d, environment)
         if got[0] != 2:

@@ -1593,7 +1593,7 @@ export
      * (quest_option_ordinal_error_at), the ordinal an Int atom *)
     let ordinalError(f: F value: ir.Atom count: Int offset: maybe.T(Int)): Ok =
         begin
-            emit(f i1(ops.globalGet builtinException("option.ordinalOutOfBounds")))
+            emit(f i1(ops.globalGet builtinException("runtime.ordinalOutOfBounds")))
             literal(f "Option ordinal ")
             atom(f value)
             runtimeCall(f "decimal")
@@ -1746,7 +1746,7 @@ export
                 emit(f model.i32Const(shapes.tagIndex(s x.tag)))
                 emit(f i(ops.i32Ne))
                 emit(f model.ifInst(empty ""))
-                raiseAt(f "variant.tagMismatch" x.offset)
+                raiseAt(f "runtime.tagMismatch" x.offset)
                 emit(f model.endInst)
             end
             emit(f i1(ops.localGet held))
@@ -1767,7 +1767,7 @@ export
                 emit(f model.i32Const(shapes.tagIndex(s x.tag)))
                 emit(f i(ops.i32Ne))
                 emit(f model.ifInst(empty ""))
-                raiseAt(f "variant.tagMismatch" x.offset)
+                raiseAt(f "runtime.tagMismatch" x.offset)
                 emit(f model.endInst)
             end
             let n = extent shapeOf(t).components
@@ -2814,7 +2814,8 @@ export
                 "int.error" "int.error" "real.error" "real.error" "word.error" "word.error" "string.error"
                 "string.error" "arrayop.error" "arrayOp.error" "ascii.error" "ascii.error" "dynamic.error"
                 "dynamic.error" "writer.error" "writer.error" "reader.error" "reader.error" "system.error"
-                "system.error"
+                "system.error" "runtime.tagMismatch" "runtime.tagMismatch" "runtime.ordinalOutOfBounds"
+                "runtime.ordinalOutOfBounds" "runtime.stackOverflow" "runtime.stackOverflow"
             end
             let var found = maybe.none(:String)
             for k = 0 upto {extent pairs / 2} - 1 do
@@ -5269,7 +5270,7 @@ export
             end
             close(f)
             if maybe.isSome(x.elseBody) then body(f maybe.unwrap(x.elseBody))
-            else raiseAt(f "variant.tagMismatch" maybe.none())
+            else raiseAt(f "runtime.tagMismatch" maybe.none())
             end
             close(f)
         end

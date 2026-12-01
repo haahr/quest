@@ -46,8 +46,8 @@ SYSTEM_ERROR_EXC = QExceptionVal("system.error")
 READLINE_ERROR_EXC = QExceptionVal("readline.error")
 READLINE_END_OF_INPUT_EXC = QExceptionVal("readline.endOfInput")
 READLINE_INTERRUPTED_EXC = QExceptionVal("readline.interrupted")
-VARIANT_ERROR_EXC = QExceptionVal("variant.tagMismatch")
-OPTION_ORDINAL_ERROR_EXC = QExceptionVal("option.ordinalOutOfBounds")
+VARIANT_ERROR_EXC = QExceptionVal("runtime.tagMismatch")
+OPTION_ORDINAL_ERROR_EXC = QExceptionVal("runtime.ordinalOutOfBounds")
 
 # Raised by a call that would make more than MAX_CALL_DEPTH calls of Quest
 # functions active at once, so that runaway recursion in an interpreter is an
@@ -55,7 +55,7 @@ OPTION_ORDINAL_ERROR_EXC = QExceptionVal("option.ordinalOutOfBounds")
 # crash. Both interpreters, the bootstrap's and the self-hosted one, stop at the
 # same depth; compiled code reports running out of stack, uncaught, instead
 # (docs/exceptions.md §6).
-STACK_OVERFLOW_EXC = QExceptionVal("stack.overflow")
+STACK_OVERFLOW_EXC = QExceptionVal("runtime.stackOverflow")
 MAX_CALL_DEPTH = 1000
 
 

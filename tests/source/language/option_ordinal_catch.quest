@@ -1,13 +1,24 @@
-(* Option ordinal out of bounds raises option.ordinalOutOfBounds, catchable by
- * try ... else. *)
+(* Built-in runtime exceptions (runtime.ordinalOutOfBounds and
+ * runtime.tagMismatch) are catchable by name as well as by else. *)
+import runtime : Runtime
+
 Let Light = Option red green end
 
-let make(n: Int): Int =
+let make(n: Int): String =
     try
         let v = option ordinal(n) of Light end
-        ordinal v
-    else
-        ~1
+        conv.int(ordinal v)
+    when runtime.ordinalOutOfBounds with msg then
+        msg
+    end
+
+let mismatch: String =
+    try
+        let v = option red of Light end
+        let ignored = v!green
+        "ok"
+    when runtime.tagMismatch then
+        "tagMismatch"
     end
 
 tuple
@@ -15,4 +26,5 @@ tuple
     let b = make(1)
     let c = make(~1)
     let d = make(5)
+    let e = mismatch
 end

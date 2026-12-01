@@ -39,14 +39,17 @@ from quest.interpreter.primitives import (
     ARRAY_OP_ERROR_EXC,
     ASCII_ERROR_EXC,
     INT_ERROR_EXC,
+    OPTION_ORDINAL_ERROR_EXC,
     QuestRuntimeError,
     READER_ERROR_EXC,
     READLINE_END_OF_INPUT_EXC,
     READLINE_ERROR_EXC,
     READLINE_INTERRUPTED_EXC,
     REAL_ERROR_EXC,
+    STACK_OVERFLOW_EXC,
     STRING_ERROR_EXC,
     SYSTEM_ERROR_EXC,
+    VARIANT_ERROR_EXC,
     WORD_ERROR_EXC,
     WRITER_ERROR_EXC,
     real_divide,
@@ -1389,6 +1392,14 @@ EXTERNAL_VALUES: dict[str, QValue] = {
     # Dynamic
     "(&quest_exc_dynamic_error)": DYNAMIC_ERROR_EXC,
     "quest_exc_dynamic_error": DYNAMIC_ERROR_EXC,
+
+    # Runtime
+    "(&quest_exc_runtime_tagMismatch)": VARIANT_ERROR_EXC,
+    "quest_exc_runtime_tagMismatch": VARIANT_ERROR_EXC,
+    "(&quest_exc_runtime_ordinalOutOfBounds)": OPTION_ORDINAL_ERROR_EXC,
+    "quest_exc_runtime_ordinalOutOfBounds": OPTION_ORDINAL_ERROR_EXC,
+    "(&quest_exc_runtime_stackOverflow)": STACK_OVERFLOW_EXC,
+    "quest_exc_runtime_stackOverflow": STACK_OVERFLOW_EXC,
 }
 
 

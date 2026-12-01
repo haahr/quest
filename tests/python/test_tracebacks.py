@@ -261,12 +261,12 @@ class TestStackOverflow(unittest.TestCase):
         for phase in INTERPRETER_PHASES:
             with self.subTest(phase=phase):
                 stderr = self.stderr_of(phase)
-                self.assertIn("error: Exception: stack.overflow", stderr)
+                self.assertIn("error: Exception: runtime.stackOverflow", stderr)
                 self.assertEqual(_frames(stderr), ["in down", "... down repeated 998 more times", "in <main>"])
 
     def test_compiled_code_reports_it(self) -> None:
         stderr = self.stderr_of("run_c_compiled")
-        self.assertIn("error: Exception: stack.overflow", stderr)
+        self.assertIn("error: Exception: runtime.stackOverflow", stderr)
         frames = _expanded(_frames(stderr))
         self.assertEqual(frames[-1], "in <main>", stderr)
         self.assertIn("in down", frames, stderr)

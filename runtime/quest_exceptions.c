@@ -20,11 +20,12 @@ QExceptionHandler *quest_current_exception_handler = NULL;
 QExceptionState    quest_current_exception = { NULL, { .u = 0 }, NULL, NULL };
 
 /* Built-in singleton exception descriptors */
-const QException quest_exc_arrayOp_error = { "arrayOp.error" };
-const QException quest_exc_string_error  = { "string.error" };
-const QException quest_exc_variant_error = { "variant.tagMismatch" };
-static const QException quest_exc_option_ordinal_error = { "option.ordinalOutOfBounds" };
-const QException quest_exc_dynamic_error = { "dynamic.error" };
+const QException quest_exc_arrayOp_error            = { "arrayOp.error" };
+const QException quest_exc_string_error             = { "string.error" };
+const QException quest_exc_runtime_tagMismatch      = { "runtime.tagMismatch" };
+const QException quest_exc_runtime_ordinalOutOfBounds = { "runtime.ordinalOutOfBounds" };
+const QException quest_exc_runtime_stackOverflow    = { "runtime.stackOverflow" };
+const QException quest_exc_dynamic_error            = { "dynamic.error" };
 const QException quest_exc_writer_error  = { "writer.error" };
 const QException quest_exc_reader_error  = { "reader.error" };
 const QException quest_exc_ascii_error   = { "ascii.error" };
@@ -497,7 +498,7 @@ void quest_raise_string_error(void) {
 }
 
 void quest_raise_variant_error_at(const char *loc) {
-    quest_raise_at(&quest_exc_variant_error, Q_OK_VAL, loc);
+    quest_raise_at(&quest_exc_runtime_tagMismatch, Q_OK_VAL, loc);
 }
 
 void quest_raise_variant_error(void) {
@@ -519,7 +520,7 @@ void quest_option_ordinal_error_at(int64_t n, int64_t count, const char *loc) {
     if (len < 0) len = 0;
     if ((size_t)len >= sizeof message) len = (int)(sizeof message - 1);
     QString *s = quest_string_new(message, (int64_t)len);
-    quest_raise_typed_at(&quest_exc_option_ordinal_error, (QVal){ .p = s }, &quest_type_String, "String", loc);
+    quest_raise_typed_at(&quest_exc_runtime_ordinalOutOfBounds, (QVal){ .p = s }, &quest_type_String, "String", loc);
 }
 
 void quest_option_ordinal_error(int64_t n, int64_t count) {
@@ -594,7 +595,7 @@ static void quest_on_fault(int sig, siginfo_t *info, void *context) {
     if (quest_stack_low != 0 && addr + Q_STACK_REACH_BELOW >= quest_stack_low &&
         addr < quest_stack_low + Q_STACK_REACH_ABOVE) {
         fflush(stdout);
-        fprintf(stderr, "Exception: stack.overflow\n");
+        fprintf(stderr, "Exception: runtime.stackOverflow\n");
         /* Nothing to check at exit: the handler's stack is not the one the
          * collector would scan */
         quest_gc_check_flags = 0;

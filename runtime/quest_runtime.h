@@ -286,7 +286,9 @@ extern QExceptionState    quest_current_exception;
 /* Built-in singleton exception descriptors */
 extern const QException quest_exc_arrayOp_error;
 extern const QException quest_exc_string_error;
-extern const QException quest_exc_variant_error;
+extern const QException quest_exc_runtime_tagMismatch;
+extern const QException quest_exc_runtime_ordinalOutOfBounds;
+extern const QException quest_exc_runtime_stackOverflow;
 extern const QException quest_exc_dynamic_error;
 extern const QException quest_exc_value_error;
 

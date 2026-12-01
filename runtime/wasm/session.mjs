@@ -190,7 +190,7 @@ export class Session {
       // the session starts again without the file, which it reports
       const escaped = e instanceof WebAssembly.Exception;
       if (this.loadFailed || !(isStackOverflow(e) || e instanceof WebAssembly.RuntimeError || escaped)) throw e;
-      const kind = isStackOverflow(e) ? "stack.overflow" : escaped ? "an exception" : "a trap";
+      const kind = isStackOverflow(e) ? "runtime.stackOverflow" : escaped ? "an exception" : "a trap";
       if (o.stderr) o.stderr(encoder.encode(`quest: the file -i runs failed (${kind}); the session starts without it\n`));
       this.loadFailed = true;
       return this.start();
@@ -217,7 +217,7 @@ export class Session {
       // No Quest handler saw it, and the interpreter's structures may be half
       // updated: a new session, with the committed inputs run again
       const lost = this.replay();
-      const kind = isStackOverflow(e) ? "stack.overflow" : escaped ? "exception" : "trap";
+      const kind = isStackOverflow(e) ? "runtime.stackOverflow" : escaped ? "exception" : "trap";
       const records = failure(kind, escaped ? "an exception the driver did not catch" : String(e.message));
       if (lost) records[0].rendered += lost;
       if (this.options.record && !this.quiet) {

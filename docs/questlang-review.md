@@ -183,69 +183,6 @@ sources), so the cost is a move where no later operand could write the
 variable; lowering can leave the atom as it is when every operand after it
 is a constant or a variable.
 
-### 2.2. A loop reads a stale global after a call writes it (wrong code)
-
-**Severity: high.** Silent wrong results. In the SSA backends: the JIT, which
-is how `quest FILE` runs a program, arm64 ahead of time, and ssac. The C
-backend and WebAssembly are right.
-
-A top-level `var` passed by address to a function called in a loop is read
-before the loop, once, and never again:
-
-```
-let say(s: String): Ok = writer.putString(writer.output s <> "\n")
-let rec bump(var c: Int n: Int): Ok = if n > 0 then begin c := c + 1 bump(@c n - 1) end end
-let fs = array of bump end
-let var count = 0
-for i = 1 upto 3 do
-    fs[0](@count 1)
-    say(conv.int(count))
-end
-```
-
-The interpreter prints `1`, `2`, `3`; `quest FILE` prints `0`, `0`, `0`.
-The same happens to a `while` loop's condition, to a global `Real` or `Bool`,
-and to a global array replaced by the call, where the loop goes on reading
-the old array. In a program compiled ahead of time the top-level `var` is not
-a global, so the program above is right there, but a module's is, and a loop
-in a module's initialization is wrong in arm64 and ssac alike:
-
-```
-module glob : Glob
-export
-    let rec bump(var c: Int n: Int): Ok = if n > 0 then begin c := c + 1 bump(@c n - 1) end end
-    let fs = array of bump end
-    let var count = 0
-    let total: Int =
-        begin
-            let var t = 0
-            for i = 1 upto 3 do
-                fs[0](@count i)
-                t := t + count
-            end
-            t
-        end
-end
-```
-
-`glob.total` is 10 in the interpreter and through C, and 0 through arm64,
-ssac and the JIT.
-
-**Cause.** `ssa/passes/loops/hoisting`, `steady` and `storedGlobals`: a load
-of a global (`g_...`) is taken to read the same on every pass unless the
-loop stores to the symbol directly, on the comment's ground that "only its
-module's initialization writes a global". The loop is that initialization,
-and a callee given the address writes it. `QUEST_SKIP_PASSES=loops` gives the
-right output.
-
-**Fix.** A global's load is steady only if no call in the loop can write it:
-either the loop calls nothing that writes memory
-(`runtimeFunctions.callWrites`), or the function uses the symbol's address
-only as the address of its own loads and stores, which is the test the
-constants pass makes (`ruledOut`). `loops/cells` has the same comment
-(`baseOf`); it is safe only because it refuses loops with calls that aren't
-calm, and should say so.
-
 ### 2.3. A call of an exported function `var` calls the function it first held (wrong code)
 
 **Severity: high.** Wrong output in every compiled mode. An interface may
@@ -601,97 +538,6 @@ elaborated; that was not traced.
 parameters, and make the signature's elaboration keep the empty list in
 both compilers.
 
-### 2.12. Inline allocation misclassifies multi-flag `Q_LAYOUT_NOSCAN` layouts (wrong code)
-
-**Severity: high.** Right-associativity bug in `ssa/passes/allocations`
-(`spaces`, line 39):
-
-```
-let flags = w.n / high
-let space = if {flags - flags / 2 * 2} is noscanFlag then 1 else 0 end
-```
-
-In Quest, `flags / 2 * 2` parses as `flags / (2 * 2)` = `flags / 4`, so the
-expression computes `flags - (flags / 4)` rather than `flags % 2`. It happens
-to agree for `flags` in `{0, 1, 2}`, but any `QLayout` combining
-`Q_LAYOUT_NOSCAN` (bit 0) with another flag bit (e.g. `flags = 3` gives
-`3 - 0 = 3`, not `1`) is misclassified into `space = 0` (the scanned heap)
-instead of `space = 1` (the pointer-free noscan heap).
-
-**Fix.** Replace `{flags - flags / 2 * 2}` with `{flags % 2}` (or bitwise
-`word.andBits` with `noscanFlag`).
-
-**Second reading.** `Q_LAYOUT_NOSCAN` is the only flag `quest_gc.h` defines,
-so `flags` is 0 or 1 today and the expression gives the right space. It is
-wrong as soon as a second flag exists, not before.
-
-### 2.13. NaN-check elimination can drop a check with no covering check in the region (wrong code)
-
-**Severity: high.** In `ssa/passes/nanchecks` (`next`, lines 77–90;
-`removable`, lines 165–180; replay rewiring, lines 208–258): `next(b)` appends
-`good` to `blocks` and marks `inRegion[good] := id` whenever `allAllowed(good)`
-is true, even when `checkOf(good)` is `none`. `removable(c)` then returns
-`true` whenever every user of `c.value` is a propagating operation in
-`inRegion`, without verifying that the propagating operation's result actually
-reaches a **kept** check in the region.
-
-If a trailing block in the region has no NaN check of its own (for example, a
-dead propagating operation before DCE, or a propagating operation whose check
-sits in a multi-predecessor join block outside the region), `c`'s check is
-dropped with no remaining check jumping to `replay` — silently suppressing
-`real.error` or reporting the wrong source location.
-
-**Fix.** Include `good` in `inRegion` only when `maybe.isSome(checkOf(good))`,
-and require that every propagating user of `c.value` transitively feeds a kept
-check in the region.
-
-**Second reading.** No program was found that shows it. The builder ends a
-block with a check right after each propagating operation
-(`ssa/build/calls`, `real`), and this pass runs before any that merges
-blocks, so a block of the region that holds such an operation has its
-check; and a value with no users keeps its check (`removable` wants some).
-It rests on the builder's shape, which nothing asserts, so it is fragile
-rather than shown wrong.
-
-### 2.14. Variant subtyping omits the `var` mutability check (type-system soundness, both compilers)
-
-**Severity: high.** In `types/subtyping.mod.quest` (lines 412–418) and
-`bootstrap/python/quest/types/subtyping.py` (lines 494–497): unlike
-`typeRecord`, which rejects `supField.isVar andif not(subField.isVar)`,
-`typeVariant` checks `if subVar.isVar orif supVar.isVar then both(a b)`
-without requiring `subVar.isVar` when `supVar.isVar` is true. An immutable
-variant case (`Variant a: Int end`) is therefore accepted as a subtype of a
-mutable one (`Variant var a: Int end`).
-
-**Fix.** Match `typeRecord`: reject `supVar.isVar andif not(subVar.isVar)`.
-
-### 2.15. A whole-program build fails to link with an explicit library import
-
-**Severity: medium.** A build failure, not wrong code.
-`quest compile --whole-program` ends in duplicate symbols when the program,
-or one of its modules, imports one of `real`, `ascii`, `string` or `word` by
-name and uses it:
-
-```
-import real : RealOp
-writer.putString(writer.output conv.bool(real.greater(3.0 1.0)) <> "\n")
-```
-
-```
-duplicate symbol '_qv_real_greater' in: program.o, real.o
-duplicate symbol '_qm_real' ...
-duplicate symbol '_qv_mod_real_init' ...
-```
-
-`conv` and `list` are fine, the same names used through the prelude are
-fine, and run mode (`quest --whole-program FILE`) is fine. The compiler at
-`3b7b4b41c` fails the same way, so it is not new. The module is both merged
-into the program's unit and linked from its object; `driver/whole` merges
-"each imported module with a source", and these are also among the modules
-ir.md §4 says are compiled apart. Nearly every module of the compiler
-imports `stringOp = string : StringOp`, so the compiler itself probably
-can't be built whole this way; that wasn't tried.
-
 ### 2.16. A bounded abstract option can't be used at its bound
 
 **Severity: medium.** A compile failure, in every compiled mode. A value of
@@ -818,28 +664,12 @@ component and need no closing, which a comment should say.
   in the C backend alone: `declareLocals` declares no variable of type
   `Ok`, and `opAddrVar` writes `&l_a` all the same.
 
-### 2.20. Formatter `columnAfter` is off by 2 after multiline tokens
-
-**Severity: low.** Right-associativity bug in `format/format.mod.quest`
-(`columnAfter`, line 730):
-
-```
-if nl < 0 then col + stringOp.length(s) else stringOp.length(s) - nl - 1 end
-```
-
-`stringOp.length(s) - nl - 1` parses as `len - (nl - 1)` = `len - nl + 1`
-(off by 2 after any multiline token or comment).
-
-**Fix.** `{stringOp.length(s) - nl} - 1`.
-
 ### 2.21. Differences that may be intended
 
-- **Recursion depth.** The interpreter raises `stack.overflow` at a depth
-  under 5,000 where compiled code runs 200,000 deep. A program right in one
-  is wrong in the other.
-- **An option's ordinal out of range** (`option ordinal(10) of Color end`)
-  is a fatal error that `try ... else` doesn't catch, in every mode, where an
-  array's index out of range is an exception.
+- **Recursion depth (implementation limitation).** The interpreter raises
+  `runtime.stackOverflow` at a depth under 5,000 where compiled code runs
+  200,000 deep. Documented in `docs/exceptions.md` §6 as an implementation
+  limitation of each execution engine's call stack, not a language difference.
 - **The REPL's echo** writes a value of an operator's application
   (`let k1: K(String Int) = ...`) as its tuple under the JIT and as
   `<hidden>` interpreted, and an auto value's function type as
@@ -1325,8 +1155,6 @@ enough that this review could check the code against them.
 
 - **§2.1's table** as a run test, in a function and at top level: each row
   is a line of output that every mode must print as the interpreter does.
-- **§2.2's two programs** as run tests, with a `while` loop's condition and a
-  global array replaced by the call.
 - **§2.3:** tests/source/modules/exported_vars.quest with a `var` of
   function type and a polymorphic one, each called before and after an
   assignment, from top level and from a function.
@@ -1334,14 +1162,8 @@ enough that this review could check the code against them.
   and passes compiled.
 - **§2.5:** its two lines as error tests.
 - **§2.17 and §2.18:** each section's program as a run test.
-- **§2.12–§2.16 and §2.20 regressions:** a multi-flag `Q_LAYOUT_NOSCAN`
-  layout under inline allocation (§2.12); a NaN check followed by an
-  unchecked or dead propagating use in a trailing block (§2.13); an error
-  test rejecting `Variant a: Int end` as a subtype of
-  `Variant var a: Int end` (§2.14); §2.15's whole-program compile test for
-  each library module compiled apart; §2.16's program, with a
-  record, a variant and a tuple bound beside the option; and a formatter
-  test for `columnAfter` after a multiline token/comment (§2.20).
+- **§2.16 regression:** §2.16's program, with a record, a variant and a tuple
+  bound beside the option.
 - **Top-level code and module initialization.** The benchmarks and the
   compiler's own build run inside functions, so the loop passes see little
   of the code that runs at top level, where a `var` is a global. §2.2 lived

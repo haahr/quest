@@ -283,7 +283,7 @@ stack's and the heap's.**
   with its message, before `array.new` can trap. The maximum is the least of the engines' figures (§9.4), V8's, so a
   program behaves alike on each: 134,217,720 `eqref` elements (`codegen`'s `maxElements`), and for a string's bytes
   `maxBytes` (`questlang/wasm/runtime`, 2³⁰; but see §10).
-- **An option's ordinal out of bounds** raises `option.ordinalOutOfBounds` with a `String` message payload, as
+- **An option's ordinal out of bounds** raises `runtime.ordinalOutOfBounds` with a `String` message payload, as
   natively.
 - **A failed cast or a null** cannot happen. Where a program's values decide (unboxing, a proxy), the code is a
   `br_on_cast`, which does not trap. A trap is reported by the host as an internal error.

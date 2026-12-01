@@ -1,23 +1,50 @@
+import runtime = "runtime" : Runtime
+import conv = "conv" : Conv
 main {
   funs {
-    fun make(n: Int): Int {
-      join k1(r: Int) {
+    fun make(n: Int): String {
+      join k1(r: String) {
         return r
       } in {
-        try catching all {
-          let v: Light = option(#n in (red green)) @7:17
-          let %1: Int = ordinal(v) in (red green) @8:9
-          jump k1(%1) @6:5
+        let %1: Exception(String) = member runtime.ordinalOutOfBounds @11:10
+        try catching (%1) {
+          let v: Light = option(#n in (red green)) @9:17
+          let %2: Int = ordinal(v) in (red green) @10:18
+          let %3: String = call conv.int(%2) @10:9
+          jump k1(%3) @8:5
         } handle (e: Exception) {
-          jump k1(-1) @6:5
+          let %4: Bool = prim is(e, %1) @8:5
+          if %4 { @8:5
+            let msg: String = exception_payload(e) @8:5
+            jump k1(msg) @8:5
+          } else {
+            reraise e @8:5
+          }
         }
       }
     }
   }
-  let a: Int = call make(0) @14:13
-  let b: Int = call make(1) @15:13
-  let c: Int = call make(-1) @16:13
-  let d: Int = call make(5) @17:13
-  let %2: Tuple a: Int b: Int c: Int d: Int end = tuple(a, b, c, d) @13:1
+  join k2(mismatch: String) {
+    let a: String = call make(0) @25:13
+    let b: String = call make(1) @26:13
+    let c: String = call make(-1) @27:13
+    let d: String = call make(5) @28:13
+    let e.1: String = mismatch @29:13
+    let %5: Tuple a: String b: String c: String d: String e: String end = tuple(a, b, c, d, e.1) @24:1
+  } in {
+    let %6: Exception = member runtime.tagMismatch @20:10
+    try catching (%6) {
+      let v.1: Light = option(red) @17:17
+      let ignored: Tuple Int end = payload(v.1, green) #1 @18:23
+      jump k2("ok") @16:5
+    } handle (e.2: Exception) {
+      let %7: Bool = prim is(e.2, %6) @16:5
+      if %7 { @16:5
+        jump k2("tagMismatch") @16:5
+      } else {
+        reraise e.2 @16:5
+      }
+    }
+  }
 }
 

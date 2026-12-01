@@ -123,7 +123,7 @@ def check_recovery(command: list[str], scratch: Path) -> list[str]:
         s.execute("let a = 10")
         reply = s.execute("let lost = 1\nlet rec down(n: Int): Int = 1 + down(n + 1)\ndown(0)")
         got = (reply.status, reply.error and reply.error["error"])
-        if got != ("error", "stack.overflow"):
+        if got != ("error", "runtime.stackOverflow"):
             problems.append(f"an overflow past the interpreter's limit: {got}")
         after = (s.execute("a").results, s.execute("lost").status)
         if after != (["10 : Int"], "error"):
@@ -143,14 +143,14 @@ def check_recovery(command: list[str], scratch: Path) -> list[str]:
         s.execute("let held = array of 1 end")
         reply = s.execute("let lost = 1\nlet rec down(n: Int): Int = n - down(n + 1)\nheld[0] := 2\ndown(0)")
         got = (reply.status, reply.error and reply.error["error"])
-        if got != ("error", "stack.overflow"):
+        if got != ("error", "runtime.stackOverflow"):
             problems.append(f"an overflow in an input's code: {got}")
         after = (s.execute("held[0]").results, s.execute("lost").status)
         if after != (["2 : Int"], "error"):
             problems.append(f"the session after an overflow in an input's code (no replay): {after}")
         reply = s.execute("held[0] := 3\n" + "1 + " * 3000 + "1")
         got = (reply.status, reply.error and reply.error["error"])
-        if got != ("error", "stack.overflow"):
+        if got != ("error", "runtime.stackOverflow"):
             problems.append(f"an overflow in the compiler: {got}")
         if s.execute("held[0]").results != ["1 : Int"]:
             problems.append(f"the session after an overflow in the compiler (a replay): {s.execute('held[0]').results}")
@@ -176,7 +176,7 @@ REVIEW = [
     ("an overflow inside a host's file call", [
         "import system : System",
         'let rec down(n: Int): Int = if system.fileExists("flag") then n - down(n + 1) else 0 end',
-        "down(0)"], "stack.overflow"),
+        "down(0)"], "runtime.stackOverflow"),
     # Natively the open raises writer.error; here the bytes, not records, go
     # to the client's standard error, and the session goes on
     ("a write to the session's own descriptor 4", [

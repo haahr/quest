@@ -1,5 +1,10 @@
 (Program
   :phrases (
+    (ImportPhrase
+      :items (
+        (ImportItem ('runtime') 'Runtime')
+      )
+    )
     (TypeBinding
       :name 'Light'
       :type_val (TypeOption
@@ -23,15 +28,32 @@
             )
             (ExprStmt
               :expr (ExprApp
-                :func (ExprId 'ordinal')
+                :func (ExprSelect
+                  :target (ExprId 'conv')
+                  :field 'int'
+                )
                 :args (
-                  (ExprId 'v')
+                  (ExprApp
+                    :func (ExprId 'ordinal')
+                    :args (
+                      (ExprId 'v')
+                    )
+                  )
                 )
               )
             )
           )
         )
-        :else_branch (ExprInt -1 '~1')
+        :branches (
+          (TryBranch
+            :exc_pattern (ExprSelect
+              :target (ExprId 'runtime')
+              :field 'ordinalOutOfBounds'
+            )
+            :binder 'msg'
+            :body (ExprId 'msg')
+          )
+        )
       )
       :params (
         (FormalParam
@@ -40,7 +62,43 @@
           :mode VALUE
         )
       )
-      :type_annot (TypePath ('Int'))
+      :type_annot (TypePath ('String'))
+    )
+    (LetValueBinding
+      :name 'mismatch'
+      :value (ExprTry
+        :body (ExprBlock
+          :bindings (
+            (LetValueBinding
+              :name 'v'
+              :value (ExprOption
+                :tag 'red'
+                :option_type (TypePath ('Light'))
+              )
+            )
+            (LetValueBinding
+              :name 'ignored'
+              :value (ExprVariantAssert
+                :target (ExprId 'v')
+                :tag 'green'
+              )
+            )
+            (ExprStmt
+              :expr (ExprString 'ok' '"ok"')
+            )
+          )
+        )
+        :branches (
+          (TryBranch
+            :exc_pattern (ExprSelect
+              :target (ExprId 'runtime')
+              :field 'tagMismatch'
+            )
+            :body (ExprString 'tagMismatch' '"tagMismatch"')
+          )
+        )
+      )
+      :type_annot (TypePath ('String'))
     )
     (ExprStmt
       :expr (ExprTuple
@@ -80,6 +138,10 @@
                 (ExprInt 5 '5')
               )
             )
+          )
+          (TupleBinding
+            :name 'e'
+            :value (ExprId 'mismatch')
           )
         )
       )

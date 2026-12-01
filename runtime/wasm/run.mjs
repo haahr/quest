@@ -70,7 +70,7 @@ try {
   if (isStackOverflow(e)) {
     // as natively an overflow no handler caught ends a program
     // (docs/wasm.md section 6.3)
-    process.stderr.write("Exception: stack.overflow\n");
+    process.stderr.write("Exception: runtime.stackOverflow\n");
     process.exitCode = 1;
   } else {
     if (!(e instanceof Exit)) throw e;

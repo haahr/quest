@@ -80,8 +80,9 @@
   (import "quest.runtime" "exception:word.error" (global $word.error (ref $exception)))
   (import "quest.runtime" "exception:string.error" (global $string.error (ref $exception)))
   (import "quest.runtime" "exception:arrayOp.error" (global $arrayOp.error (ref $exception)))
-  (import "quest.runtime" "exception:variant.tagMismatch" (global $variant.tagMismatch (ref $exception)))
-  (import "quest.runtime" "exception:option.ordinalOutOfBounds" (global $option.ordinalOutOfBounds (ref $exception)))
+  (import "quest.runtime" "exception:runtime.tagMismatch" (global $runtime.tagMismatch (ref $exception)))
+  (import "quest.runtime" "exception:runtime.ordinalOutOfBounds" (global $runtime.ordinalOutOfBounds (ref $exception)))
+  (import "quest.runtime" "exception:runtime.stackOverflow" (global $runtime.stackOverflow (ref $exception)))
   (import "quest.runtime" "exception:ascii.error" (global $ascii.error (ref $exception)))
   (import "quest.runtime" "exception:dynamic.error" (global $dynamic.error (ref $exception)))
   (import "quest.runtime" "exception:writer.error" (global $writer.error (ref $exception)))
@@ -517,7 +518,7 @@
                   i64.const 0
                   br $inlined1
                 end
-                global.get $variant.tagMismatch
+                global.get $runtime.tagMismatch
                 i32.const 0
                 ref.i31
                 i32.const 0
@@ -646,7 +647,7 @@
     i32.const 2
     i32.ne
     if
-      global.get $variant.tagMismatch
+      global.get $runtime.tagMismatch
       i32.const 0
       ref.i31
       i32.const 0
@@ -1107,7 +1108,7 @@
     i64.lt_u
     i32.eqz
     if
-      global.get $option.ordinalOutOfBounds
+      global.get $runtime.ordinalOutOfBounds
       i32.const 0
       i32.const 15
       i32.const 647

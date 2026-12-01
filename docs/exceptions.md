@@ -330,17 +330,18 @@ output ends with `  ... (traceback truncated)`.
 
 Non-tail recursion depth is bounded by each execution engine's call stack — an implementation limitation, not a
 language difference. Because the interpreters have a much smaller call-depth limit than compiled code's OS stack, a
-program with deep non-tail recursion (such as `let rec f(n: Int): Int = f(n + 1)`) hits `stack.overflow` much earlier
-in the interpreters, and ends differently in the interpreters and in compiled code.
+program with deep non-tail recursion (such as `let rec f(n: Int): Int = f(n + 1)`) hits `runtime.stackOverflow` much
+earlier in the interpreters, and ends differently in the interpreters and in compiled code.
 
-**The interpreters raise `stack.overflow`.** A call that would make more than 1,000 calls of Quest functions active
-at once (`MAX_CALL_DEPTH` in `quest/interpreter/primitives.py`, `maxCallDepth` in `questlang/interpreter/primitives`,
-`<main>` counting as one) raises the exception `stack.overflow` instead of calling. It is an ordinary exception: a
-handler's `else` catches it, and the program goes on, and the REPL reports it and rolls the input back
-([repl.md](repl.md) §5). Uncaught, it is reported like any other, its frames collapsed:
+**The interpreters raise `runtime.stackOverflow`.** A call that would make more than 1,000 calls of Quest functions
+active at once (`MAX_CALL_DEPTH` in `quest/interpreter/primitives.py`, `maxCallDepth` in
+`questlang/interpreter/primitives`, `<main>` counting as one) raises the exception `runtime.stackOverflow` (exported by
+`lib/runtime`) instead of calling. It is an ordinary exception: a handler's `when runtime.stackOverflow` or `else`
+catches it, and the program goes on, and the REPL reports it and rolls the input back ([repl.md](repl.md) §5).
+Uncaught, it is reported like any other, its frames collapsed:
 
 ```
-fib.quest:1:49: error: Exception: stack.overflow
+fib.quest:1:49: error: Exception: runtime.stackOverflow
     let rec fib(n: Int): Int = if n < 2 then n else fib(n - 1) + fib(n + 2) end; fib(10)
                                                     ^
   in fib
@@ -359,7 +360,7 @@ thread's stack, which both compilers link every program with at 64 MB on macOS (
 
 **Compiled code ends.** Compiled code does not count its calls. Runaway recursion runs into the guard page below the
 main thread's stack, and a handler for the fault, on a signal stack of its own (`quest_install_stack_guard` in
-`runtime/quest_exceptions.c`, on macOS and on Linux with glibc), prints `Exception: stack.overflow` and the frames running,
+`runtime/quest_exceptions.c`, on macOS and on Linux with glibc), prints `Exception: runtime.stackOverflow` and the frames running,
 with no site, and exits with status 1, as for any uncaught exception (§2.2); output written before is flushed. On macOS
 on arm64 the frames are walked from the faulting context: its `pc`'s function, then its `x29`'s chain (§5.3). A handler
 cannot catch it. Other faults keep their default action. The C compiler and the SSA (`ssa/passes/accumulate`, [ssa.md](ssa.md)
