@@ -13,6 +13,7 @@ data qlk_pair words [256]
 data quest_layout_pair words [0, 0, 16, 2, qlk_pair]
 data qlk_ints words [0]
 data quest_layout_ints words [0, 4294967296, 16, 2, qlk_ints]
+data quest_layout_ints_flagged words [0, 12884901888, 16, 2, qlk_ints]
 -- after inlineAllocation
 function pair(%0: int, %1: ptr): ptr {
 b0(%0: int, %1: ptr):
@@ -65,6 +66,7 @@ data qlk_pair words [256]
 data quest_layout_pair words [0, 0, 16, 2, qlk_pair]
 data qlk_ints words [0]
 data quest_layout_ints words [0, 4294967296, 16, 2, qlk_ints]
+data quest_layout_ints_flagged words [0, 12884901888, 16, 2, qlk_ints]
 == two ints, in the noscan space
 function ints(%0: int): ptr {
 b0(%0: int):
@@ -80,6 +82,7 @@ data qlk_pair words [256]
 data quest_layout_pair words [0, 0, 16, 2, qlk_pair]
 data qlk_ints words [0]
 data quest_layout_ints words [0, 4294967296, 16, 2, qlk_ints]
+data quest_layout_ints_flagged words [0, 12884901888, 16, 2, qlk_ints]
 -- after inlineAllocation
 function ints(%0: int): ptr {
 b0(%0: int):
@@ -132,6 +135,76 @@ data qlk_pair words [256]
 data quest_layout_pair words [0, 0, 16, 2, qlk_pair]
 data qlk_ints words [0]
 data quest_layout_ints words [0, 4294967296, 16, 2, qlk_ints]
+data quest_layout_ints_flagged words [0, 12884901888, 16, 2, qlk_ints]
+== two ints with extra layout flags, still in the noscan space
+function intsFlagged(%0: int): ptr {
+b0(%0: int):
+  %1: int = const 16
+  %2: ptr = symbol quest_layout_ints_flagged
+  %3: ptr = call quest_alloc(%1, %2)
+  store8 %3 + 0, %0
+  store8 %3 + 8, %0
+  return %3
+}
+
+data qlk_pair words [256]
+data quest_layout_pair words [0, 0, 16, 2, qlk_pair]
+data qlk_ints words [0]
+data quest_layout_ints words [0, 4294967296, 16, 2, qlk_ints]
+data quest_layout_ints_flagged words [0, 12884901888, 16, 2, qlk_ints]
+-- after inlineAllocation
+function intsFlagged(%0: int): ptr {
+b0(%0: int):
+  %1: int = const 16
+  %2: ptr = symbol quest_layout_ints_flagged
+  %4: ptr = symbol quest_gc_cursor + 8
+  %5: ptr = symbol quest_gc_limit + 8
+  %6: int = load8 %4 + 0
+  %7: int = load8 %5 + 0
+  %8: int = const 24
+  %9: int = sub %7, %6
+  %10: int = ult %9, %8
+  branch %10, b2(), b1()
+b1():
+  %11: int = add %6, %8
+  store8 %4 + 0, %11
+  %12: ptr = intToPtr %6
+  store8 %12 + 0, %2
+  jump b3(%6)
+b2():
+  %13: ptr = call quest_gc_alloc_slow(%8, %2)
+  %14: int = ptrToInt %13
+  jump b3(%14)
+b3(%15: int):
+  %16: int = const 8
+  %17: int = add %15, %16
+  %3: ptr = intToPtr %17
+  %18: ptr = symbol quest_gc_start_base
+  %19: int = load8 %18 + 0
+  %20: int = ptrToInt %3
+  %21: int = const 6
+  %22: int = lshr %20, %21
+  %23: int = add %19, %22
+  %24: ptr = intToPtr %23
+  %25: int = const 1
+  %26: int = const 3
+  %27: int = lshr %20, %26
+  %28: int = const 7
+  %29: int = and %27, %28
+  %30: int = shl %25, %29
+  %31: int = load1 %24 + 0
+  %32: int = or %31, %30
+  store1 %24 + 0, %32
+  store8 %3 + 0, %0
+  store8 %3 + 8, %0
+  return %3
+}
+
+data qlk_pair words [256]
+data quest_layout_pair words [0, 0, 16, 2, qlk_pair]
+data qlk_ints words [0]
+data quest_layout_ints words [0, 4294967296, 16, 2, qlk_ints]
+data quest_layout_ints_flagged words [0, 12884901888, 16, 2, qlk_ints]
 == a closure, whose layout is the runtime's, and a second allocation after it
 function closure(%0: ptr, %1: ptr): ptr {
 b0(%0: ptr, %1: ptr):
@@ -151,6 +224,7 @@ data qlk_pair words [256]
 data quest_layout_pair words [0, 0, 16, 2, qlk_pair]
 data qlk_ints words [0]
 data quest_layout_ints words [0, 4294967296, 16, 2, qlk_ints]
+data quest_layout_ints_flagged words [0, 12884901888, 16, 2, qlk_ints]
 -- after inlineAllocation
 function closure(%0: ptr, %1: ptr): ptr {
 b0(%0: ptr, %1: ptr):
@@ -244,6 +318,7 @@ data qlk_pair words [256]
 data quest_layout_pair words [0, 0, 16, 2, qlk_pair]
 data qlk_ints words [0]
 data quest_layout_ints words [0, 4294967296, 16, 2, qlk_ints]
+data quest_layout_ints_flagged words [0, 12884901888, 16, 2, qlk_ints]
 == a size that is not a constant, left to the runtime
 function sized(%0: int): ptr {
 b0(%0: int):
@@ -256,6 +331,7 @@ data qlk_pair words [256]
 data quest_layout_pair words [0, 0, 16, 2, qlk_pair]
 data qlk_ints words [0]
 data quest_layout_ints words [0, 4294967296, 16, 2, qlk_ints]
+data quest_layout_ints_flagged words [0, 12884901888, 16, 2, qlk_ints]
 -- after inlineAllocation
 function sized(%0: int): ptr {
 b0(%0: int):
@@ -268,3 +344,4 @@ data qlk_pair words [256]
 data quest_layout_pair words [0, 0, 16, 2, qlk_pair]
 data qlk_ints words [0]
 data quest_layout_ints words [0, 4294967296, 16, 2, qlk_ints]
+data quest_layout_ints_flagged words [0, 12884901888, 16, 2, qlk_ints]
