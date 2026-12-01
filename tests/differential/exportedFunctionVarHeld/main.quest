@@ -1,0 +1,18 @@
+import steps : Steps
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let rec twice(T::TYPE)(f: All(x: T) T n: Int): All(x: T) T = if n > 0 then twice(f n - 1) else fun(x: T): T f(f(x)) end
+(* A converted function is the var's value when it was converted *)
+let before = twice(steps.step 2)
+let flagBefore = twice(steps.flag 2)
+steps.step := fun(x: Real): Real x ++ 100.0
+steps.flag := fun(b: Bool): Bool true
+let after = twice(steps.step 2)
+say(conv.real(before(8.0)) <> " " <> conv.real(after(8.0)) <> " " <> conv.bool(flagBefore(false)) <> " "
+    <> conv.real(steps.step(1.0)))
+let inFunction(): String =
+    begin
+        let held = twice(steps.step 2)
+        steps.step := steps.half
+        conv.real(held(8.0)) <> " " <> conv.real(twice(steps.step 2)(8.0)) <> " " <> conv.real(twice(steps.half 2)(8.0))
+    end
+say(inFunction())

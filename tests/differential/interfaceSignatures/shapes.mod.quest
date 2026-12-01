@@ -1,0 +1,47 @@
+module shapes : Shapes
+export
+    Let Bag = Fun(A::TYPE) Array(A)
+    Let Small = Record name: String extra: Int end
+    Let Same = Fun(B::TYPE) B
+    Let Key = Fun(K::Named V::TYPE) Tuple k: K v: V end
+    let small(name: String): Small = record name = name extra = 7 end
+    let describe(N::Named)(x: N): String = "<" <> x.name <> ">"
+    let pair(A::TYPE B::POWER(A))(w: A n: B): Pair(A B) = tuple let wide = w let narrow = n end
+    let bag(A::TYPE)(x: A y: A): Bag(A) = array of x y end
+    let bagMap(A::TYPE B::TYPE)(f: All(x: A) B xs: Bag(A)): Bag(B) =
+        if extent xs is 0 then
+            array of :B end
+        else
+            let made = array of(extent xs f(xs[0]))
+            for i = 1 upto extent xs - 1 do made[i] := f(xs[i]) end
+            made
+        end
+    let rec treeMap(A::TYPE B::TYPE)(f: All(x: A) B t: Tree(A)): Tree(B) =
+        case t
+            when leaf with l then option leaf of Tree(B) with let value = f(l.value) end
+            when node with n then
+                option node of Tree(B) with let left = treeMap(f n.left) let right = treeMap(f n.right) end
+        end
+    let bagDict: Dict(Bag) = record map = bagMap end
+    let treeDict: Dict(Tree) = record map = treeMap end
+    let emptyBag(A::TYPE): Bag(A) = array of :A end
+    let total(F::Container)(d: Dict(F) xs: F(Sized)): F(Int) = d.map(:Sized :Int)(fun(s: Sized): Int s.size xs)
+    let fill(A::TYPE)(out slot: A x: A): Ok = slot := x
+    let bump(N::Named)(var slot: N x: N): N =
+        begin
+            let old = slot
+            slot := x
+            old
+        end
+    let same(A::TYPE)(x: A): Same(A) = x
+    let key(K::Named V::TYPE)(k: K v: V): Key(K V) = tuple let k = k let v = v end
+    let valueOf(K::Named V::TYPE)(e: Key(K V)): V = e.v
+    let nameOf(K::Named V::TYPE)(e: Key(K)(V)): String = e.k.name
+    let twice(F::Container)(d: Dict(F))(A::TYPE)(f: All(x: A) A xs: F(A)): F(A) =
+        d.map(:A :A)(fun(x: A): A f(f(x)) xs)
+    let count(A::TYPE)(b: Bag(A)): Int = extent b
+    let first(A::TYPE)(b: Bag(A) d: A): A = if extent b > 0 then b[0] else d end
+    let choose(A::TYPE)(first: Bool)(x: A y: A): A = if first then x else y end
+    let handlers: Array(All(N::Named) All(x: N) String) =
+        array of describe fun(N::Named)(x: N): String x.name <> "!" end
+end

@@ -1,0 +1,54 @@
+(* Order of evaluation where a later operand changes an earlier one's variable *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let rec bump(var c: Int n: Int): Int = if n > 0 then bump(@c n - 1) else begin c := c + 100 c end end
+let rec pair(a: Int b: Int n: Int): Int = if n > 0 then pair(a b n - 1) else {a * 1000} + b end
+Let Cell = Tuple var n: Int end
+
+let f(): String =
+    begin
+        (* 1: an infix's left operand, then a block that assigns it *)
+        let var x = 1
+        let r1 = x + begin x := 10 x end
+        (* 2: an argument, then one that assigns it through its address *)
+        let var y = 1
+        let r2 = pair(y bump(@y 2) 2)
+        (* 3: an array's elements *)
+        let var z = 1
+        let a = array of z begin z := 2 z end z end
+        (* 4: a tuple's components *)
+        let var w = 1
+        let t = tuple let p = w let q = begin w := 5 w end let r = w end
+        (* 5: an index, then a block that assigns the index variable *)
+        let var i = 0
+        let arr = array of 10 20 30 end
+        let r5 = arr[i] + begin i := 2 arr[i] end
+        (* 6: a store's value computed after its index *)
+        let var j = 0
+        arr[j] := begin j := 1 99 end
+        (* 7: a call whose function value is a var *)
+        let var g = fun(n: Int): Int n + 1
+        let r7 = g(begin g := fun(n: Int): Int n + 1000 5 end)
+        (* 8: a cell's component read, then changed by a later operand *)
+        let c: Cell = tuple let var n = 1 end
+        let r8 = c.n + begin c.n := 50 c.n end
+        (* 9: a comparison and a conditional *)
+        let var k = 1
+        let r9 = if k < begin k := 0 5 end then k else ~1 end
+        (* 10: a record's fields *)
+        let var m = 1
+        let rec1 = record a = m b = begin m := 7 m end c = m end
+        conv.int(r1) <> " " <> conv.int(r2) <> " " <> conv.int(a[0]) <> conv.int(a[1]) <> conv.int(a[2]) <> " "
+            <> conv.int(t.p) <> conv.int(t.q) <> conv.int(t.r) <> " " <> conv.int(r5) <> " " <> conv.int(arr[0])
+            <> "," <> conv.int(arr[1]) <> " " <> conv.int(r7) <> " " <> conv.int(r8) <> " " <> conv.int(r9) <> " "
+            <> conv.int(rec1.a) <> conv.int(rec1.b) <> conv.int(rec1.c)
+    end
+say(f())
+
+(* The same at top level, where a var is a global *)
+let var x = 1
+let r1 = x + begin x := 10 x end
+let var y = 1
+let r2 = pair(y bump(@y 2) 2)
+let var z = 1
+let a = array of z begin z := 2 z end z end
+say(conv.int(r1) <> " " <> conv.int(r2) <> " " <> conv.int(a[0]) <> conv.int(a[1]) <> conv.int(a[2]))

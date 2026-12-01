@@ -1,0 +1,88 @@
+(* Values of an operator's application seen at a supertype's (Pair(Circle) as
+ * Pair(Shape), a list of circles as a list of shapes, an option with fewer
+ * cases as one with more), then passed through code generic in the operator,
+ * compared with the values they view, and read at both types *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let b(x: Bool): String = if x then "T" else "F" end
+Def Shape = Record area: Real end
+Def Circle = Record area: Real radius: Real end
+Def Disc = Record area: Real color: Int radius: Real end
+Def Pair(X::TYPE) = Tuple a: X b: X end
+Def Rec List(X::TYPE) = Option nil cons with head: X tail: List(X) end end
+Def Opt(X::TYPE) = Option none some with value: X end end
+Def Result(X::TYPE) = Option failed with why: String end missing none some with value: X end end
+Def Functor(F::ALL(A::TYPE) TYPE) = Record map: All(A::TYPE B::TYPE) All(f: All(x: A) B xs: F(A)) F(B) end
+
+let circle(r: Real): Circle = record area = r ** r radius = r end
+let disc(r: Real c: Int): Disc = record area = r ** r color = c radius = r end
+let rec keep(F::ALL(A::TYPE) TYPE A::TYPE)(x: F(A) n: Int): F(A) = if n > 0 then keep(:F :A)(x n - 1) else x end
+let pairMap(A::TYPE B::TYPE)(f: All(x: A) B p: Pair(A)): Pair(B) = tuple let a = f(p.a) let b = f(p.b) end
+let rec listMap(A::TYPE B::TYPE)(f: All(x: A) B xs: List(A)): List(B) =
+    case xs
+        when nil then option nil of List(B) end
+        when cons with c then option cons of List(B) with let head = f(c.head) let tail = listMap(f c.tail) end
+    end
+let pairFunctor: Functor(Pair) = record map = pairMap end
+let listFunctor: Functor(List) = record map = listMap end
+let rec areas(F::ALL(A::TYPE) TYPE)(d: Functor(F) xs: F(Shape) n: Int): F(Real) =
+    if n > 0 then areas(d xs n - 1) else d.map(:Shape :Real)(fun(s: Shape): Real s.area xs) end
+let rec radii(F::ALL(A::TYPE) TYPE)(d: Functor(F) xs: F(Circle) n: Int): F(Real) =
+    if n > 0 then radii(d xs n - 1) else d.map(:Circle :Real)(fun(c: Circle): Real c.radius xs) end
+let rec sum(xs: List(Real)): Real = case xs when nil then 0.0 when cons with c then c.head ++ sum(c.tail) end
+
+(* 1: a pair of discs seen as circles and as shapes *)
+let discs: Pair(Disc) = tuple let a = disc(1.0 7) let b = disc(2.0 8) end
+let circles: Pair(Circle) = discs
+let shapes: Pair(Shape) = circles
+let kept = keep(:Pair :Shape)(shapes 2)
+let a1 = areas(:Pair)(pairFunctor kept 2)
+let r1 = radii(:Pair)(pairFunctor keep(:Pair :Circle)(circles 2) 2)
+say("1 " <> conv.real(a1.a ++ a1.b) <> " " <> conv.real(r1.a ++ r1.b) <> " " <> conv.int(discs.b.color) <> " "
+    <> b(kept is shapes) <> b(shapes.a is discs.a) <> b(circles.b is discs.b))
+
+(* 2: lists, upcast whole and by element *)
+let rec discsTo(n: Int): List(Disc) =
+    if n is 0 then option nil of List(Disc) end
+    else option cons of List(Disc) with let head = disc(real.int(n) n) let tail = discsTo(n - 1) end
+    end
+let ds = discsTo(3)
+let cs: List(Circle) = ds
+let ss: List(Shape) = keep(:List :Circle)(cs 2)
+say("2 " <> conv.real(sum(areas(:List)(listFunctor ss 2))) <> " " <> conv.real(sum(radii(:List)(listFunctor cs 2)))
+    <> " "
+    <> conv.real(sum(listMap(:Disc :Real)(fun(d: Disc): Real real.int(d.color) ds))))
+
+(* 3: an option with fewer cases seen as one with more, in a pair and a list *)
+let some(X::TYPE)(x: X): Opt(X) = option some of Opt(X) with let value = x end
+let opts: Pair(Opt(Disc)) = tuple let a = some(disc(3.0 1)) let b = option none of Opt(Disc) end end
+let results: Pair(Result(Shape)) = opts
+let show(r: Result(Shape)): String =
+    case r
+        when failed with f then "failed " <> f.why
+        when missing then "missing"
+        when none then "none"
+        when some with s then "some " <> conv.real(s.value.area)
+    end
+let shown = pairMap(:Result(Shape) :String)(show keep(:Pair :Result(Shape))(results 2))
+let optList: List(Opt(Circle)) =
+    option cons of List(Opt(Circle)) with
+        let head = some(circle(2.0))
+        let tail =
+            option cons of List(Opt(Circle)) with
+                let head = option none of Opt(Circle) end
+                let tail = option nil of List(Opt(Circle)) end
+            end
+    end
+let resultList: List(Result(Shape)) = optList
+let rec joined(xs: List(String)): String =
+    case xs when nil then "" when cons with c then c.head <> "; " <> joined(c.tail) end
+say("3 " <> shown.a <> ", " <> shown.b <> " / " <> joined(listMap(:Result(Shape) :String)(show resultList))
+    <> b(results.a is opts.a))
+
+(* 4: a dictionary's function used at a supertype's instance, and a function of pairs *)
+let narrow: All(p: Pair(Shape)) Real = fun(p: Pair(Shape)): Real p.a.area ++ p.b.area
+let onDiscs: All(p: Pair(Disc)) Real = narrow
+let wide: All(c: Real) Pair(Disc) = fun(c: Real): Pair(Disc) tuple let a = disc(c 1) let b = disc(c ++ 1.0 2) end
+let asShapes: All(c: Real) Pair(Shape) = wide
+let fs: Array(All(c: Real) Pair(Shape)) = array of asShapes wide end
+say("4 " <> conv.real(onDiscs(discs)) <> " " <> conv.real(narrow(asShapes(2.0))) <> " " <> conv.real(fs[1](1.0).b.area))

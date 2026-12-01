@@ -1,0 +1,94 @@
+(* Code generic in an operator F, run where F(A) is held each way a value can
+ * be: a Real, a Bool and a Char in no pointer, a record and a variant in
+ * two words, a function, a tuple with a var component, and an array. Values
+ * of F(A) are passed, returned, stored in arrays and tuples, swapped through
+ * var parameters, given through out parameters, and passed to functions
+ * written at the instance's own type. (Locations of type Ok, and is on
+ * F(A), are ok_locations' and operator_identity's.) *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let b(x: Bool): String = if x then "T" else "F" end
+
+Def Id(X::TYPE) = X
+Def Const(C::TYPE)(X::TYPE) = C
+Def Rec2(X::TYPE) = Record v: X n: Int end
+Def Var2(X::TYPE) = Variant one: X other: Int end
+Def Fn(X::TYPE) = All(k: Int) X
+Def Cell(X::TYPE) = Tuple var v: X end
+Def Arr(X::TYPE) = Array(X)
+Def Compose(F::ALL(A::TYPE) TYPE G::ALL(A::TYPE) TYPE)(X::TYPE) = F(G(X))
+
+let rec thread(F::ALL(A::TYPE) TYPE A::TYPE)(x: F(A) n: Int): F(A) = if n > 0 then thread(:F :A)(x n - 1) else x end
+let rec swap(F::ALL(A::TYPE) TYPE A::TYPE)(var p: F(A) var q: F(A) n: Int): Ok =
+    if n > 0 then
+        swap(:F :A)(@p @q n - 1)
+    else
+        let held = p
+        p := q
+        q := held
+    end
+let rec give(F::ALL(A::TYPE) TYPE A::TYPE)(out r: F(A) x: F(A) n: Int): Ok =
+    if n > 0 then give(:F :A)(@r x n - 1) else r := x end
+let rec same(F::ALL(A::TYPE) TYPE A::TYPE)(p: F(A) q: F(A) n: Int): Bool =
+    if n > 0 then same(:F :A)(p q n - 1) else p is q end
+let rec apply(F::ALL(A::TYPE) TYPE A::TYPE B::TYPE)(f: All(x: F(A)) F(B) x: F(A) n: Int): F(B) =
+    if n > 0 then apply(:F :A :B)(f x n - 1) else f(x) end
+(* x and y through an array, a var component, a closure and a swap: y, then x *)
+let rec shuffle(F::ALL(A::TYPE) TYPE A::TYPE)(x: F(A) y: F(A) n: Int): Tuple first: F(A) second: F(A) end =
+    if n > 0 then
+        shuffle(:F :A)(x y n - 1)
+    else
+        let xs = array of(3 x)
+        xs[1] := y
+        let cell = tuple let var v = xs[0] end
+        let get = fun(): F(A) cell.v
+        let var p = get()
+        let var q = xs[1]
+        swap(:F :A)(@p @q 1)
+        cell.v := p
+        give(:F :A)(@q thread(:F :A)(q 2) 1)
+        tuple let first = get() let second = q end
+    end
+
+(* Id at each scalar *)
+let r = shuffle(:Id :Real)(1.5 2.5 2)
+let t = shuffle(:Id :Bool)(true false 2)
+let c = shuffle(:Id :Char)('x' 'y' 2)
+let s = shuffle(:Id :String)("left" "right" 2)
+say("1 " <> conv.real(r.first) <> conv.real(r.second) <> " " <> b(t.first) <> b(t.second) <> " "
+    <> string.new(1 c.first)
+    <> string.new(1 c.second) <> " " <> s.first <> s.second)
+
+(* A constant operator, whose values do not depend on its argument *)
+let k = shuffle(:Const(Real) :String)(0.25 0.75 2)
+let k2 = shuffle(:Const(Bool) :Real)(false true 2)
+say("2 " <> conv.real(k.first) <> conv.real(k.second) <> " " <> b(k2.first) <> b(k2.second) <> " "
+    <> conv.real(apply(:Const(Real) :Int :String)(fun(x: Real): Real x ++ 1.0 0.5 2)))
+
+(* A record and a variant *)
+let rec2(X::TYPE)(v: X n: Int): Rec2(X) = record v = v n = n end
+let rr = shuffle(:Rec2 :Real)(rec2(1.25 1) rec2(2.25 2) 2)
+let rb = shuffle(:Rec2 :Bool)(rec2(true 3) rec2(false 4) 2)
+let one(X::TYPE)(x: X): Var2(X) = variant one of Var2(X) with x end
+let vv = shuffle(:Var2 :Real)(one(3.5) variant other of Var2(Real) with 9 end 2)
+let showVar(v: Var2(Real)): String = case v when one with x then conv.real(x) when other with n then conv.int(n) end
+say("3 " <> conv.real(rr.first.v) <> conv.int(rr.first.n) <> conv.real(rr.second.v) <> conv.int(rr.second.n) <> " "
+    <> b(rb.first.v) <> conv.int(rb.second.n) <> " " <> showVar(vv.first) <> showVar(vv.second) <> " "
+    <> conv.real(apply(:Rec2 :Real :Real)(fun(x: Rec2(Real)): Rec2(Real) rec2(x.v ** 2.0 x.n + 1) rec2(4.0 1) 2).v)
+    <> showVar(apply(:Var2 :Int :Real)(fun(x: Var2(Int)): Var2(Real)
+        case x when one with i then one(real.int(i)) when other with n then variant other of Var2(Real) with n end end
+            one(6) 2)))
+
+(* Functions, cells, arrays, and compositions *)
+let ff = shuffle(:Fn :Real)(fun(k: Int): Real real.int(k) fun(k: Int): Real real.int(k) ** 0.5 2)
+let cc = shuffle(:Cell :Bool)(tuple let var v = true end tuple let var v = false end 2)
+cc.first.v := true
+let aa = shuffle(:Arr :Char)(array of 'a' 'b' end array of 'c' end 2)
+let nested = shuffle(:Compose(Rec2 Var2) :Real)(rec2(one(0.5) 1) rec2(variant other of Var2(Real) with 4 end 2) 2)
+let deep = shuffle(:Compose(Arr Compose(Cell Id)) :Real)(array of tuple let var v = 1.0 end end
+        array of tuple let var v = 2.0 end tuple let var v = 3.0 end end 2)
+say("4 " <> conv.real(ff.first(3)) <> conv.real(ff.second(3)) <> " " <> b(cc.first.v) <> b(cc.second.v) <> " "
+    <> conv.int(extent aa.first) <> string.new(1 aa.second[1]) <> " " <> showVar(nested.first.v)
+    <> showVar(nested.second.v)
+    <> " " <> conv.real(deep.first[1].v) <> conv.int(extent deep.second) <> " "
+    <> b(same(:Cell :Bool)(cc.first cc.first 2)) <> b(same(:Cell :Bool)(cc.first cc.second 2))
+    <> b(same(:Arr :Char)(aa.first aa.first 2)))

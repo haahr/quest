@@ -1,0 +1,142 @@
+(* Bounds checks at their edges *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let guard(f: All() Int): String = try conv.int(f()) else "raised" end
+
+let a = array of 1 2 3 4 5 end
+
+(* 1: one past the end *)
+say("1 " <> guard(fun(): Int begin let var t = 0 for i = 0 upto extent a do t := t + a[i] end t end))
+(* 2: from below zero *)
+say("2 " <> guard(fun(): Int begin let var t = 0 for i = ~1 upto extent a - 1 do t := t + a[i] end t end))
+(* 3: downto below zero *)
+say("3 " <> guard(fun(): Int begin let var t = 0 for i = extent a - 1 downto ~1 do t := t + a[i] end t end))
+(* 4: downto, in range *)
+say("4 " <> guard(fun(): Int begin let var t = 0 for i = extent a - 1 downto 0 do t := t * 10 + a[i] end t end))
+
+(* 5: an index behind the loop's *)
+let behind(b: Array(Int)): Int =
+    begin
+        let var t = 0
+        for i = 0 upto extent b - 1 do t := t + b[i - 1] end
+        t
+    end
+say("5 " <> guard(fun(): Int behind(a)))
+
+(* 6: an index ahead of the loop's *)
+let ahead(b: Array(Int)): Int =
+    begin
+        let var t = 0
+        for i = 0 upto extent b - 1 do t := t + b[i + 1] end
+        t
+    end
+say("6 " <> guard(fun(): Int ahead(a)))
+
+(* 7: a while loop whose index is tested against another array's extent *)
+let other(b: Array(Int) c: Array(Int)): Int =
+    begin
+        let var t = 0
+        let var i = 0
+        while i < extent c do
+            t := t + b[i]
+            i := i + 1
+        end
+        t
+    end
+say("7 " <> guard(fun(): Int other(a array of 0 0 0 end)) <> " " <> guard(fun(): Int other(array of 9 end a)))
+
+(* 8: an index that steps by two, and one that is doubled *)
+let stride(b: Array(Int)): Int =
+    begin
+        let var t = 0
+        let var i = 0
+        while i < extent b do
+            t := t + b[i]
+            i := i + 2
+        end
+        t
+    end
+let doubled(b: Array(Int)): Int =
+    begin
+        let var t = 0
+        for i = 0 upto extent b - 1 do t := t + b[i * 2] end
+        t
+    end
+say("8 " <> guard(fun(): Int stride(a)) <> " " <> guard(fun(): Int doubled(a)))
+
+(* 9: an index tested with isnot, counting up and counting down *)
+let countUp(b: Array(Int)): Int =
+    begin
+        let var t = 0
+        let var i = 0
+        while i isnot extent b do
+            t := t + b[i]
+            i := i + 1
+        end
+        t
+    end
+let countDown(b: Array(Int)): Int =
+    begin
+        let var t = 0
+        let var i = extent b
+        while i isnot 0 do
+            t := t + b[i]
+            i := i - 1
+        end
+        t
+    end
+say("9 " <> guard(fun(): Int countUp(a)) <> " " <> guard(fun(): Int countDown(a)))
+
+(* 10: a negative index held in a tuple, compared signed before it is used *)
+Let Limit = Tuple limit: Int end
+let limited(l: Limit b: Array(Int)): Int = if l.limit < extent b then b[l.limit] else 0 end
+say("10 " <> guard(fun(): Int limited(tuple let limit = ~3 end a)) <> " "
+    <> guard(fun(): Int limited(tuple let limit = 2 end a)))
+
+(* 11: the index changed inside the body *)
+let jumpy(b: Array(Int)): Int =
+    begin
+        let var t = 0
+        let var i = 0
+        while i < extent b do
+            if b[i] is 3 then i := i + 5 end
+            t := t + b[i]
+            i := i + 1
+        end
+        t
+    end
+say("11 " <> guard(fun(): Int jumpy(a)))
+
+(* 12: a string's characters one past its end, and an empty array *)
+let chars(s: String): Int =
+    begin
+        let var t = 0
+        for i = 0 upto string.length(s) do t := t + ascii.val(string.getChar(s i)) end
+        t
+    end
+let empty(b: Array(Int)): Int = begin let var t = 7 for i = 0 upto extent b - 1 do t := t + b[i] end t end
+say("12 " <> guard(fun(): Int chars("abc")) <> " " <> guard(fun(): Int empty(array of :Int end)))
+
+(* 13: two-dimensional, the inner extent differing by row *)
+let grid = array of array of 1 2 3 end array of 4 end array of 5 6 end end
+let ragged(): Int =
+    begin
+        let var t = 0
+        for i = 0 upto extent grid - 1 do
+            for j = 0 upto extent grid[0] - 1 do t := t + grid[i][j] end
+        end
+        t
+    end
+say("13 " <> guard(fun(): Int ragged()))
+
+(* 14: a store past the end in a loop that reads in range *)
+let copyUp(b: Array(Int)): Int =
+    begin
+        for i = 0 upto extent b - 1 do b[i + 1] := b[i] end
+        b[0]
+    end
+say("14 " <> guard(fun(): Int copyUp(array of 1 2 3 end)))
+
+(* 15: a huge index and a huge negative one *)
+let at(b: Array(Int) i: Int): Int = b[i]
+say("15 " <> guard(fun(): Int at(a 4611686018427387904)) <> " " <> guard(fun(): Int at(a ~4611686018427387904))
+    <> " " <> guard(fun(): Int at(a 4)))

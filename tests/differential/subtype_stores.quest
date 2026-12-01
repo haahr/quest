@@ -1,0 +1,78 @@
+(* Stores of a subtype's value into a location of a supertype *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+Def Small = Variant a: Int end
+Def Big = Variant b: Int a: Int c: Int end
+Def Named = Record name: String end
+Def Counted = Record count: Int name: String extra: Int end
+Def Few = Option x y end
+Def Many = Option w x y z end
+Def Pair = Tuple r: Named n: Int end
+Def WidePair = Tuple r: Counted n: Int m: Int end
+let showBig(v: Big): String =
+    case v
+        when a with i then "a" <> conv.int(i)
+        when b with i then "b" <> conv.int(i)
+        when c with i then "c" <> conv.int(i)
+    end
+let showMany(o: Many): String = case o when w then "w" when x then "x" when y then "y" when z then "z" end
+
+(* 1: through a var parameter *)
+let rec setBig(var to: Big v: Small n: Int): Ok = if n > 0 then setBig(@to v n - 1) else to := v end
+let rec setNamed(var to: Named v: Counted n: Int): Ok = if n > 0 then setNamed(@to v n - 1) else to := v end
+let rec setMany(var to: Many v: Few n: Int): Ok = if n > 0 then setMany(@to v n - 1) else to := v end
+let rec setPair(var to: Pair v: WidePair n: Int): Ok = if n > 0 then setPair(@to v n - 1) else to := v end
+let small: Small = variant a of Small with 7 end
+let counted: Counted = record count = 3 name = "counted" extra = 9 end
+let few: Few = option y of Few end
+let wide: WidePair = tuple let r = counted let n = 5 let m = 6 end
+let var big: Big = variant b of Big with 1 end
+let var named: Named = record name = "named" end
+let var many: Many = option w of Many end
+let var pair: Pair = tuple let r = named let n = 0 end
+setBig(@big small 2)
+setNamed(@named counted 2)
+setMany(@many few 2)
+setPair(@pair wide 2)
+say("1 " <> showBig(big) <> " " <> named.name <> " " <> showMany(many) <> " " <> pair.r.name <> conv.int(pair.n))
+
+(* 2: through an out parameter *)
+let rec outBig(out to: Big v: Small n: Int): Ok = if n > 0 then outBig(@to v n - 1) else to := v end
+let rec outNamed(out to: Named v: Counted n: Int): Ok = if n > 0 then outNamed(@to v n - 1) else to := v end
+let var big2: Big = variant c of Big with 2 end
+let var named2: Named = record name = "x" end
+outBig(@big2 small 2)
+outNamed(@named2 counted 2)
+say("2 " <> showBig(big2) <> " " <> named2.name)
+
+(* 3: into an array's element, a tuple's var component, a record's var field *)
+let bigs = array of big2 end
+bigs[0] := small
+let holder =
+    tuple
+        let var v: Big = variant b of Big with 0 end
+        let var r: Named = record name = "h" end
+        let var o: Many = option z of Many end
+    end
+holder.v := small
+holder.r := counted
+holder.o := few
+Def Holder = Record var v: Big var r: Named end
+let rec2: Holder = record var v = variant b of Big with 0 end var r = record name = "q" end end
+rec2.v := small
+rec2.r := counted
+say("3 " <> showBig(bigs[0]) <> " " <> showBig(holder.v) <> " " <> holder.r.name <> " " <> showMany(holder.o) <> " "
+    <> showBig(rec2.v) <> " " <> rec2.r.name)
+
+(* 4: an element and a component passed by address *)
+setBig(@bigs[0] variant a of Small with 8 end 2)
+setBig(@holder.v variant a of Small with 9 end 2)
+setNamed(@holder.r record count = 1 name = "again" extra = 2 end 2)
+say("4 " <> showBig(bigs[0]) <> " " <> showBig(holder.v) <> " " <> holder.r.name)
+
+(* 5: a local var, and a returned and a joined value *)
+let pick(k: Int): Big = if k is 0 then small else variant c of Big with k end end
+let join(k: Int): Named = if k is 0 then counted else record name = "plain" end end
+let var local: Big = variant b of Big with 0 end
+local := small
+say("5 " <> showBig(local) <> " " <> showBig(pick(0)) <> " " <> showBig(pick(4)) <> " " <> join(0).name <> " "
+    <> join(1).name)

@@ -1,0 +1,71 @@
+(* Operators whose application must not capture names, operators equal by
+ * their bodies, operators of operators of operators, and bounds that name
+ * earlier parameters. (A recursive operator applied to another argument in
+ * its own definition, a nested datatype, is refused by the type checker.) *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+Def Rec List(X::TYPE) = Option nil cons with head: X tail: List(X) end end
+Def Opt(X::TYPE) = Option none some with value: X end end
+Def Box(X::TYPE) = Tuple item: X end
+Def Functor(F::ALL(A::TYPE) TYPE) = Record map: All(A::TYPE B::TYPE) All(f: All(x: A) B xs: F(A)) F(B) end
+
+(* 1: an operator's bound variable and a function's type parameter of one name *)
+Def K(A::TYPE) = Fun(B::TYPE) Tuple a: A b: B end
+Def Poly(A::TYPE) = All(B::TYPE) All(x: A y: B) Tuple a: A b: B end
+let keep(B::TYPE)(x: B): K(B)(Int) = tuple let a = x let b = 1 end
+let pairing(B::TYPE)(): Poly(B) = fun(C::TYPE)(x: B y: C): Tuple a: B b: C end tuple let a = x let b = y end
+let viaA(A::TYPE B::TYPE)(x: A y: B): K(B)(A) = tuple let a = y let b = x end
+let k1 = keep(:String)("kept")
+let p1 = pairing(:Real)()(:String)(2.5 "p")
+let v1 = viaA(:Int :Bool)(7 true)
+say("1 " <> k1.a <> conv.int(k1.b) <> " " <> conv.real(p1.a) <> p1.b <> " " <> conv.bool(v1.a) <> conv.int(v1.b))
+
+(* 2: operators equal by their bodies: one written out, one named, one applied in part *)
+Let ListAgain = Fun(X::TYPE) List(X)
+Let Pair = Fun(A::TYPE B::TYPE) Tuple first: A second: B end
+Let Flip = Fun(F::ALL(A::TYPE) ALL(B::TYPE) TYPE) Fun(A::TYPE B::TYPE) F(B A)
+let rec listMap(A::TYPE B::TYPE)(f: All(x: A) B xs: List(A)): List(B) =
+    case xs
+        when nil then option nil of List(B) end
+        when cons with c then option cons of List(B) with let head = f(c.head) let tail = listMap(f c.tail) end
+    end
+let listFunctor: Functor(List) = record map = listMap end
+let again: Functor(ListAgain) = listFunctor
+let back: Functor(List) = again
+let cells = array of listFunctor end
+cells[0] := again
+let flipped: Flip(Pair)(Int String) = tuple let first = "f" let second = 2 end
+let twiceFlipped: Flip(Flip(Pair))(Int String) = tuple let first = 3 let second = "g" end
+let asPair: Pair(String Int) = flipped
+let rec count(A::TYPE)(l: List(A)): Int = case l when nil then 0 when cons with c then 1 + count(c.tail) end
+let single(A::TYPE)(x: A): List(A) = option cons of List(A) with let head = x let tail = option nil of List(A) end end
+say("2 " <> conv.int(count(cells[0].map(:Int :Int)(fun(x: Int): Int x single(1)))) <> " " <> asPair.first
+    <> conv.int(asPair.second) <> " " <> conv.int(twiceFlipped.first) <> twiceFlipped.second)
+
+(* 3: an operator that takes an operator on operators *)
+Def AtList(T::ALL(F::ALL(A::TYPE) TYPE) TYPE) = T(List)
+Def Both(T::ALL(F::ALL(A::TYPE) TYPE) TYPE) = Tuple list: T(List) opt: T(Opt) end
+Def Sized(F::ALL(A::TYPE) TYPE) = All(A::TYPE) All(xs: F(A)) Int
+let lf: AtList(Functor) = listFunctor
+let sizes: Both(Sized) =
+    tuple
+        let list = count
+        let opt = fun(A::TYPE)(o: Opt(A)): Int case o when none then 0 when some then 1 end
+    end
+let measure(T::ALL(F::ALL(A::TYPE) TYPE) TYPE)(b: Both(T) use: All(F::ALL(A::TYPE) TYPE) All(t: T(F) n: Int) Int): Int =
+    use(:List)(b.list 10) + use(:Opt)(b.opt 100)
+let probe(F::ALL(A::TYPE) TYPE)(size: Sized(F) n: Int): Int = n
+say("3 " <> conv.int(count(lf.map(:Int :String)(conv.int single(5)))) <> " "
+    <> conv.int(sizes.list(:Real)(single(1.5)) + sizes.opt(:Int)(option none of Opt(Int) end)) <> " "
+    <> conv.int(measure(:Sized)(sizes probe)))
+
+(* 4: a bound that names an earlier parameter, in an operator and in a function *)
+Def Shape = Record area: Real end
+Def Circle = Record area: Real radius: Real end
+Def Narrowed(X::TYPE Y::POWER(X)) = Tuple wide: X narrow: Y end
+let widen(X::TYPE Y::POWER(X))(n: Narrowed(X Y)): Narrowed(X X) = tuple let wide = n.wide let narrow = n.narrow end
+let circle: Circle = record area = 3.0 radius = 1.0 end
+let n4: Narrowed(Shape Circle) = tuple let wide = circle let narrow = circle end
+let w4 = widen(:Shape :Circle)(n4)
+let pick(X::TYPE Y::POWER(X) Z::POWER(Y))(a: Z b: Y first: Bool): X = if first then a else b end
+say("4 " <> conv.real(w4.narrow.area) <> " " <> conv.real(n4.narrow.radius) <> " "
+    <> conv.real(pick(:Shape :Shape :Circle)(circle record area = 9.0 end false).area))

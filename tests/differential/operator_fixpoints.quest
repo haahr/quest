@@ -1,0 +1,110 @@
+(* Recursion through a type operator: the fixed point of a functor and its
+ * fold (as recursion schemes are written), operators applied to operators
+ * (Twice(F) is F after F, a type-level numeral), and heterogeneous lists
+ * built of nested pairs (as a variadic template's argument pack is) *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+
+Def Functor(F::ALL(A::TYPE) TYPE) = Record map: All(A::TYPE B::TYPE) All(f: All(x: A) B xs: F(A)) F(B) end
+
+(* Fix(F) is F(Fix(F)) in a tuple: bare, it is not contractive, since F may be
+ * the identity *)
+Def Rec Fix(F::ALL(A::TYPE) TYPE) = Tuple layer: F(Fix(F)) end
+let rec cata(F::ALL(A::TYPE) TYPE R::TYPE)(d: Functor(F) alg: All(x: F(R)) R t: Fix(F)): R =
+    alg(d.map(:Fix(F) :R)(fun(sub: Fix(F)): R cata(:F :R)(d alg sub) t.layer))
+
+(* An expression's one layer, and expressions as its fixed point *)
+Def ExprF(X::TYPE) = Option num with n: Int end add with l: X r: X end mul with l: X r: X end neg with e: X end end
+Let Expr = Fix(ExprF)
+let exprMap(A::TYPE B::TYPE)(f: All(x: A) B e: ExprF(A)): ExprF(B) =
+    case e
+        when num with x then option num of ExprF(B) with let n = x.n end
+        when add with x then option add of ExprF(B) with let l = f(x.l) let r = f(x.r) end
+        when mul with x then option mul of ExprF(B) with let l = f(x.l) let r = f(x.r) end
+        when neg with x then option neg of ExprF(B) with let e = f(x.e) end
+    end
+let exprFunctor: Functor(ExprF) = record map = exprMap end
+let num(n: Int): Expr = tuple let layer = option num of ExprF(Expr) with let n = n end end
+let add(l: Expr r: Expr): Expr = tuple let layer = option add of ExprF(Expr) with let l = l let r = r end end
+let mul(l: Expr r: Expr): Expr = tuple let layer = option mul of ExprF(Expr) with let l = l let r = r end end
+let neg(e: Expr): Expr = tuple let layer = option neg of ExprF(Expr) with let e = e end end
+let evalAlg(e: ExprF(Int)): Int =
+    case e
+        when num with x then x.n
+        when add with x then x.l + x.r
+        when mul with x then x.l * x.r
+        when neg with x then 0 - x.e
+    end
+let showAlg(e: ExprF(String)): String =
+    case e
+        when num with x then conv.int(x.n)
+        when add with x then "(" <> x.l <> " + " <> x.r <> ")"
+        when mul with x then x.l <> " * " <> x.r
+        when neg with x then "-" <> x.e
+    end
+let depthAlg(e: ExprF(Int)): Int =
+    case e
+        when num then 1
+        when add with x then 1 + if x.l > x.r then x.l else x.r end
+        when mul with x then 1 + if x.l > x.r then x.l else x.r end
+        when neg with x then 1 + x.e
+    end
+let e1 = mul(add(num(2) num(3)) neg(add(num(4) mul(num(5) num(6)))))
+say("1 " <> conv.int(cata(:ExprF :Int)(exprFunctor evalAlg e1)) <> " " <> cata(:ExprF :String)(exprFunctor showAlg e1)
+    <> " "
+    <> conv.int(cata(:ExprF :Int)(exprFunctor depthAlg e1)))
+
+(* Lists as a fixed point too: one layer holds an element and the rest *)
+Def ListF(E::TYPE X::TYPE) = Option nil cons with head: E tail: X end end
+let listFunctor(E::TYPE)(): Functor(ListF(E)) =
+    record
+        map = fun(A::TYPE B::TYPE)(f: All(x: A) B l: ListF(E A)): ListF(E B)
+            case l
+                when nil then option nil of ListF(E B) end
+                when cons with c then option cons of ListF(E B) with let head = c.head let tail = f(c.tail) end
+            end
+    end
+let rec upTo(n: Int): Fix(ListF(Real)) =
+    if n is 0 then
+        tuple let layer = option nil of ListF(Real Fix(ListF(Real))) end end
+    else
+        tuple
+            let layer =
+                option cons of ListF(Real Fix(ListF(Real))) with let head = real.int(n) let tail = upTo(n - 1) end
+        end
+    end
+let sumAlg(l: ListF(Real Real)): Real = case l when nil then 0.0 when cons with c then c.head ++ c.tail end
+let lengthAlg(l: ListF(Real Int)): Int = case l when nil then 0 when cons with c then 1 + c.tail end
+say("2 " <> conv.real(cata(:ListF(Real) :Real)(listFunctor(:Real)() sumAlg upTo(4))) <> " "
+    <> conv.int(cata(:ListF(Real) :Int)(listFunctor(:Real)() lengthAlg upTo(6))))
+
+(* Operators on operators: numerals at the level of types *)
+Def Twice(F::ALL(A::TYPE) TYPE)(X::TYPE) = F(F(X))
+Def Thrice(F::ALL(A::TYPE) TYPE)(X::TYPE) = F(F(F(X)))
+Def Box(X::TYPE) = Tuple item: X end
+Def Opt(X::TYPE) = Option none some with value: X end end
+let box(A::TYPE)(x: A): Box(A) = tuple let item = x end
+let b6: Twice(Thrice(Box))(Int) = box(box(box(box(box(box(7))))))
+let same6: Thrice(Twice(Box))(Int) = b6
+let b4: Twice(Twice(Box))(String) = box(box(box(box("deep"))))
+let unbox2(F::ALL(A::TYPE) TYPE A::TYPE)(get: All(x: F(A)) A get2: All(x: F(F(A))) F(A) x: Twice(F)(A)): A =
+    get(get2(x))
+let item(A::TYPE)(b: Box(A)): A = b.item
+say("3 " <> conv.int(same6.item.item.item.item.item.item) <> " " <> b4.item.item.item.item <> " "
+    <> conv.int(unbox2(:Box :Int)(item(:Int) item(:Box(Int)) box(box(9)))) <> " "
+    <> unbox2(:Twice(Box) :String)(fun(x: Box(Box(String))): String x.item.item
+            fun(x: Twice(Twice(Box))(String)): Twice(Box)(String) x.item.item b4))
+
+(* A heterogeneous list of nested pairs, its length and its types known
+ * statically, taken apart by functions generic in the rest *)
+Def HCons(H::TYPE T::TYPE) = Tuple head: H tail: T end
+Def HNil = Tuple end
+let hcons(H::TYPE T::TYPE)(h: H t: T): HCons(H T) = tuple let head = h let tail = t end
+let hnil: HNil = tuple end
+let h3: HCons(Int HCons(String HCons(Real HNil))) = hcons(1 hcons("two" hcons(3.5 hnil)))
+let second(A::TYPE B::TYPE R::TYPE)(l: HCons(A HCons(B R))): B = l.tail.head
+let third(A::TYPE B::TYPE C::TYPE R::TYPE)(l: HCons(A HCons(B HCons(C R)))): C = l.tail.tail.head
+let rotated(A::TYPE B::TYPE C::TYPE)(l: HCons(A HCons(B HCons(C HNil)))): HCons(B HCons(C HCons(A HNil))) =
+    hcons(l.tail.head hcons(l.tail.tail.head hcons(l.head hnil)))
+let r3 = rotated(rotated(h3))
+say("4 " <> second(h3) <> " " <> conv.real(third(h3)) <> " " <> conv.real(r3.head) <> " " <> conv.int(second(r3)) <> " "
+    <> third(r3))

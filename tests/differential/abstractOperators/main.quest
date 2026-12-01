@@ -1,0 +1,71 @@
+(* A module's abstract type operators used by code generic in an operator,
+ * here and in the module, and their values held in the program's own data *)
+import hk : Hk
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let b(x: Bool): String = if x then "T" else "F" end
+Def Rec List(X::TYPE) = Option nil cons with head: X tail: List(X) end end
+let rec listMap(A::TYPE B::TYPE)(f: All(x: A) B xs: List(A)): List(B) =
+    case xs
+        when nil then option nil of List(B) end
+        when cons with c then option cons of List(B) with let head = f(c.head) let tail = listMap(f c.tail) end
+    end
+let listFunctor: hk.Functor(List) = record map = listMap end
+let rec twice(F::ALL(A::TYPE) TYPE)(d: hk.Functor(F) xs: F(Real) n: Int): F(Real) =
+    if n > 0 then twice(d xs n - 1) else d.map(:Real :Real)(fun(x: Real): Real x ++ x xs) end
+let rec shown(F::ALL(A::TYPE) TYPE)(d: hk.Functor(F) xs: F(Real) n: Int): F(String) =
+    if n > 0 then shown(d xs n - 1) else d.map(:Real :String)(conv.real xs) end
+
+(* 1: each abstract operator through the program's generic code *)
+let w = twice(:hk.Wrap)(hk.wrapFunctor hk.wrap(1.5) 2)
+let t = twice(:hk.Two)(hk.twoFunctor hk.two(1.25 2.5) 2)
+let p = twice(:hk.Perhaps)(hk.perhapsFunctor hk.some(4.5) 2)
+let n = twice(:hk.Perhaps)(hk.perhapsFunctor hk.none(:Real) 2)
+let l = twice(:hk.Later)(hk.laterFunctor hk.later(fun(): Real 0.75) 2)
+say("1 " <> conv.real(hk.unwrap(w)) <> " " <> conv.real(hk.left(t)) <> conv.real(hk.right(t)) <> " "
+    <> conv.real(hk.orElse(p 0.0)) <> conv.real(hk.orElse(n ~1.0)) <> " " <> conv.real(hk.force(l)))
+say("2 " <> hk.unwrap(shown(:hk.Wrap)(hk.wrapFunctor w 2)) <> " " <> hk.right(shown(:hk.Two)(hk.twoFunctor t 2)) <> " "
+    <> hk.orElse(shown(:hk.Perhaps)(hk.perhapsFunctor n 2) "none") <> " "
+    <> hk.force(shown(:hk.Later)(hk.laterFunctor l 2)))
+
+(* 2: the module's generic code at the program's operator and at its own *)
+let reals: List(Real) =
+    option cons of List(Real) with
+        let head = 1.5
+        let tail = option cons of List(Real) with let head = 2.5 let tail = option nil of List(Real) end end
+    end
+let rec sum(xs: List(Real)): Real = case xs when nil then 0.0 when cons with c then c.head ++ sum(c.tail) end
+let rec sumWrapped(xs: List(hk.Wrap(Real))): Real =
+    case xs when nil then 0.0 when cons with c then hk.unwrap(c.head) ++ sumWrapped(c.tail) end
+say("3 " <> conv.real(sum(hk.doubled(:List)(listFunctor reals))) <> " "
+    <> conv.real(sumWrapped(hk.wrapped(:List)(listFunctor reals))) <> " "
+    <> conv.real(hk.unwrap(hk.doubled(:hk.Wrap)(hk.wrapFunctor hk.wrap(3.0)))) <> " "
+    <> conv.real(hk.unwrap(hk.unwrap(hk.wrapped(:hk.Wrap)(hk.wrapFunctor hk.wrap(3.0))))) <> " "
+    <> conv.real(hk.unwrap(hk.left(hk.wrapped(:hk.Two)(hk.twoFunctor t)))))
+
+(* 3: abstract values in the program's arrays, tuples and var parameters *)
+let rec swap(T::TYPE)(var x: T var y: T k: Int): Ok =
+    if k > 0 then
+        swap(@x @y k - 1)
+    else
+        let held = x
+        x := y
+        y := held
+    end
+let ws = array of hk.wrap(1.0) hk.wrap(2.0) hk.wrap(3.0) end
+swap(@ws[0] @ws[2] 2)
+let cell = tuple let var v = hk.wrap(true) let var u = hk.two('a' 'b') end
+let var loose = hk.wrap(false)
+swap(@cell.v @loose 2)
+let var otherTwo = hk.two('c' 'd')
+swap(@cell.u @otherTwo 2)
+say("4 " <> conv.real(hk.unwrap(ws[0])) <> conv.real(hk.unwrap(ws[2])) <> " " <> b(hk.unwrap(cell.v))
+    <> b(hk.unwrap(loose)) <> " " <> string.new(1 hk.left(cell.u)) <> string.new(1 hk.right(otherTwo)) <> " "
+    <> b(ws[1] is ws[1]))
+
+(* 4: abstract operators nested in each other and in the program's *)
+let deep: hk.Two(hk.Perhaps(hk.Wrap(Int))) = hk.two(hk.some(hk.wrap(7)) hk.none(:hk.Wrap(Int)))
+let lists: List(hk.Two(Real)) =
+    option cons of List(hk.Two(Real)) with let head = t let tail = option nil of List(hk.Two(Real)) end end
+let firsts = listMap(:hk.Two(Real) :Real)(hk.left(:Real) lists)
+say("5 " <> conv.int(hk.unwrap(hk.orElse(hk.left(deep) hk.wrap(0))))
+    <> conv.int(hk.unwrap(hk.orElse(hk.right(deep) hk.wrap(9)))) <> " " <> conv.real(sum(firsts)))

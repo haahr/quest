@@ -1,0 +1,33 @@
+module hk : Hk
+export
+    Let Wrap = Fun(A::TYPE) A
+    Let Two = Fun(A::TYPE) Tuple a: A b: A end
+    Let Perhaps = Fun(A::TYPE) Option none some with value: A end end
+    Let Later = Fun(A::TYPE) All() A
+    let wrap(A::TYPE)(x: A): Wrap(A) = x
+    let unwrap(A::TYPE)(w: Wrap(A)): A = w
+    let two(A::TYPE)(x: A y: A): Two(A) = tuple let a = x let b = y end
+    let left(A::TYPE)(t: Two(A)): A = t.a
+    let right(A::TYPE)(t: Two(A)): A = t.b
+    let some(A::TYPE)(x: A): Perhaps(A) = option some of Perhaps(A) with let value = x end
+    let none(A::TYPE): Perhaps(A) = option none of Perhaps(A) end
+    let orElse(A::TYPE)(p: Perhaps(A) d: A): A = case p when none then d when some with s then s.value end
+    let later(A::TYPE)(f: All() A): Later(A) = f
+    let force(A::TYPE)(l: Later(A)): A = l()
+    let wrapFunctor: Functor(Wrap) = record map = fun(A::TYPE B::TYPE)(f: All(x: A) B xs: Wrap(A)): Wrap(B) f(xs) end
+    let twoFunctor: Functor(Two) =
+        record
+            map = fun(A::TYPE B::TYPE)(f: All(x: A) B xs: Two(A)): Two(B) tuple let a = f(xs.a) let b = f(xs.b) end
+        end
+    let perhapsFunctor: Functor(Perhaps) =
+        record
+            map = fun(A::TYPE B::TYPE)(f: All(x: A) B xs: Perhaps(A)): Perhaps(B)
+                case xs when none then none(:B) when some with s then some(f(s.value)) end
+        end
+    let laterFunctor: Functor(Later) =
+        record map = fun(A::TYPE B::TYPE)(f: All(x: A) B xs: Later(A)): Later(B) fun(): B f(xs()) end
+    let doubled(F::ALL(A::TYPE) TYPE)(d: Functor(F) xs: F(Real)): F(Real) =
+        d.map(:Real :Real)(fun(x: Real): Real x ** 2.0 xs)
+    let wrapped(F::ALL(A::TYPE) TYPE)(d: Functor(F) xs: F(Real)): F(Wrap(Real)) =
+        d.map(:Real :Wrap(Real))(fun(x: Real): Wrap(Real) x ++ 0.5 xs)
+end

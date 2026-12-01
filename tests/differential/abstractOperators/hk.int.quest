@@ -1,0 +1,28 @@
+(* Abstract type operators, each held another way inside the module: Wrap(A)
+ * is A itself, Two(A) a tuple of two, Perhaps(A) an option, and Later(A) a
+ * function *)
+interface Hk
+export
+    Def Functor(F::ALL(A::TYPE) TYPE) = Record map: All(A::TYPE B::TYPE) All(f: All(x: A) B xs: F(A)) F(B) end
+    Wrap::ALL(A::TYPE) TYPE
+    Two::ALL(A::TYPE) TYPE
+    Perhaps::ALL(A::TYPE) TYPE
+    Later::ALL(A::TYPE) TYPE
+    wrap(A::TYPE)(x: A): Wrap(A)
+    unwrap(A::TYPE)(w: Wrap(A)): A
+    two(A::TYPE)(x: A y: A): Two(A)
+    left(A::TYPE)(t: Two(A)): A
+    right(A::TYPE)(t: Two(A)): A
+    some(A::TYPE)(x: A): Perhaps(A)
+    none: All(A::TYPE) Perhaps(A)
+    orElse(A::TYPE)(p: Perhaps(A) d: A): A
+    later(A::TYPE)(f: All() A): Later(A)
+    force(A::TYPE)(l: Later(A)): A
+    wrapFunctor: Functor(Wrap)
+    twoFunctor: Functor(Two)
+    perhapsFunctor: Functor(Perhaps)
+    laterFunctor: Functor(Later)
+    (* The module's own use of a caller's functor, at its own operators *)
+    doubled(F::ALL(A::TYPE) TYPE)(d: Functor(F) xs: F(Real)): F(Real)
+    wrapped(F::ALL(A::TYPE) TYPE)(d: Functor(F) xs: F(Real)): F(Wrap(Real))
+end

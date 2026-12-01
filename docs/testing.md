@@ -652,6 +652,45 @@ let bump: All(A <: P x: A) Int = {array of bump0 end}[0];
 `var_arguments_in_slots`, `view_proxies`, `proxied_type_arguments`, and `bounded_abstract_type_arguments` call their
 generic functions so; their `ssa` goldens show the calls generic.
 
+### 2.11. Every Mode Against Every Other (`tools/differential`)
+
+A golden test holds one mode to a file. A mistake that every compiled mode shares passes once its output is the
+golden, and has: a `var` read after a later operand assigned it printed the same wrong line under the JIT, arm64, C,
+and WebAssembly, and only the interpreters differed. `tools/differential` runs each program of `tests/differential/`
+in every mode and compares the modes with one another:
+
+```bash
+tools/differential                      # every program, in every mode
+tools/differential -k order -v          # the programs named so, with each group's output
+tools/differential --modes interp,jit   # only these modes
+tools/differential draft.quest          # another program, such as one being written
+tools/differential --list-modes
+```
+
+- **Modes:** `interp` (`quest --no-jit`), `boot` (`questboot`), `ir-core` and `ir` (the IR interpreter, on the IR as
+  lowered and as the backends take it), `jit`, `arm64`, `c`, `ssac`, `wasm`, and `whole` (`--whole-program`); and
+  `repl` and `repl-interp`, which give the program to `quest -i` as its input, so that each phrase is a unit of its
+  own. The REPL's output has prompts and the phrases' values, so its two modes are compared with each other alone.
+- **Programs:** a `.quest` file, or a directory with a `main.quest` and the modules it imports, which also runs in
+  mixed builds: the program, and each module in turn, compiled by C and by ssac where the rest is arm64. A module's
+  directory is part of its path, so its name is letters alone.
+- **Nothing is the reference.** A program's modes are grouped by what they print; more than one group is a
+  disagreement, reported with the groups and the first line they differ at. Which side erred is for the reader: the
+  interpreters have been wrong where every backend was right.
+- **A program ends its own errors.** An uncaught exception is reported differently by each mode, so a program that
+  expects one catches it (`try ... else "raised" end`) and prints what it caught. It also keeps clear of what the
+  language leaves open, such as whether two string literals of one text are one string.
+- **Known disagreements** are listed in `tests/differential/known.txt`, each with its reason. A listed program that
+  disagrees is reported as known and does not fail the run; one that agrees fails it, so its line goes when its
+  bug is fixed.
+
+It is not among `tools/check`'s suites: a whole run takes a few minutes, and the programs listed as known still
+disagree. Its own unit test is `tests/python/test_differential.py`. A new program is worth adding when it is written
+against a suspicion, about the order of effects, a boundary between units, or a value seen at another type, and
+its lines of output each say what they test.
+
+---
+
 ## 3. Diagnostic & Error Testing Framework (`tests/errors/`)
 
 ### 3.1. Design Motivation

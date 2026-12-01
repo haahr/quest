@@ -1,0 +1,27 @@
+(* Identity and ordering of Reals at the zeros; Int division at its limits; identity in generic code *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let b(x: Bool): String = if x then "T" else "F" end
+let rec idR(x: Real n: Int): Real = if n > 0 then idR(x n - 1) else x end
+let rec idI(x: Int n: Int): Int = if n > 0 then idI(x n - 1) else x end
+let rec same(T::TYPE)(x: T y: T n: Int): Bool = if n > 0 then same(x y n - 1) else x is y end
+let zero = idR(0.0 2)
+let negZero = zero ** idR(~1.0 2)
+say(b(zero is negZero) <> b(negZero is negZero) <> b(real.smaller(negZero zero)) <> b(real.greaterEq(negZero zero))
+    <> b(same(zero negZero 2)) <> b(same(1.5 idR(1.5 2) 2)) <> " " <> conv.real(negZero) <> " "
+    <> conv.real(zero ++ negZero))
+let arr = array of zero negZero end
+let t = tuple let x = negZero end
+say(b(arr[0] is arr[1]) <> b(t.x is zero) <> b(t.x is negZero))
+let minInt = idI(~9223372036854775807 2) - 1
+let m1 = idI(~1 2)
+say(conv.int(minInt / m1) <> " " <> conv.int(minInt % m1) <> " " <> conv.int(minInt * m1) <> " " <> conv.int(0 - minInt)
+    <> " " <> conv.int(idI(~7 2) / 2) <> " " <> conv.int(idI(~7 2) % 2) <> " " <> conv.int(7 % idI(~2 2)) <> " "
+    <> conv.int(idI(~7 2) / idI(~2 2)))
+say(b(same(minInt minInt 2)) <> b(same(1000000 idI(1000000 2) 2)) <> b(same('c' 'c' 1))
+    <> b(same(true true 1)) <> b(same(ok ok 1)))
+let r = try conv.int(real.round(idR(1.0e300 2))) else "raised" end
+let r2 = try conv.int(real.trunc(idR(9.3e18 2))) else "raised" end
+let r3 = try conv.int(real.floor(idR(~9.2233720368547758e18 2))) else "raised" end
+say(r <> " " <> r2 <> " " <> r3)
+let d = try conv.real(1.0 // negZero) else "raised" end
+say(d)

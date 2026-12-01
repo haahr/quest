@@ -1,0 +1,65 @@
+(* Data as polymorphic functions: numerals, booleans, pairs and lists, each a
+ * value of an All type that is passed, returned, stored, and instantiated at
+ * All types themselves (a numeral at the type of numerals) *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+
+Def Nat = All(A::TYPE) All(s: All(x: A) A z: A) A
+let zero: Nat = fun(A::TYPE)(s: All(x: A) A z: A): A z
+let succ(n: Nat): Nat = fun(A::TYPE)(s: All(x: A) A z: A): A s(n(:A)(s z))
+let add(m: Nat n: Nat): Nat = fun(A::TYPE)(s: All(x: A) A z: A): A m(:A)(s n(:A)(s z))
+(* m at the type of numerals: n added m times to zero *)
+let mul(m: Nat n: Nat): Nat = m(:Nat)(fun(x: Nat): Nat add(n x) zero)
+let power(m: Nat n: Nat): Nat = n(:Nat)(fun(x: Nat): Nat mul(m x) succ(zero))
+let toInt(n: Nat): Int = n(:Int)(fun(x: Int): Int x + 1 0)
+let toReal(n: Nat): Real = n(:Real)(fun(x: Real): Real x ++ 0.5 0.0)
+let stars(n: Nat): String = n(:String)(fun(x: String): String x <> "*" "")
+let one = succ(zero)
+let two = succ(one)
+let three = add(one two)
+say("1 " <> conv.int(toInt(mul(three add(two three)))) <> " " <> conv.int(toInt(power(two mul(two three)))) <> " "
+    <> conv.real(toReal(three)) <> " " <> stars(power(two two)))
+
+(* Booleans choose; pairs take a chooser *)
+Def CBool = All(A::TYPE) All(t: A f: A) A
+let yes: CBool = fun(A::TYPE)(t: A f: A): A t
+let no: CBool = fun(A::TYPE)(t: A f: A): A f
+let both(a: CBool b: CBool): CBool = a(:CBool)(b no)
+let isZero(n: Nat): CBool = n(:CBool)(fun(x: CBool): CBool no yes)
+let show(b: CBool): String = b(:String)("yes" "no")
+Def CPair(A::TYPE B::TYPE) = All(R::TYPE) All(k: All(a: A b: B) R) R
+let pair(A::TYPE B::TYPE)(a: A b: B): CPair(A B) = fun(R::TYPE)(k: All(a: A b: B) R): R k(a b)
+let first(A::TYPE B::TYPE)(p: CPair(A B)): A = p(:A)(fun(a: A b: B): A a)
+let second(A::TYPE B::TYPE)(p: CPair(A B)): B = p(:B)(fun(a: A b: B): B b)
+(* The predecessor, by pairs of numerals *)
+let pred(n: Nat): Nat =
+    first(:Nat :Nat)(n(:CPair(Nat Nat))(fun(p: CPair(Nat Nat)): CPair(Nat Nat)
+        pair(:Nat :Nat)(second(:Nat :Nat)(p) succ(second(:Nat :Nat)(p))) pair(:Nat :Nat)(zero zero)))
+say("2 " <> show(isZero(zero)) <> " " <> show(isZero(three)) <> " " <> show(both(isZero(zero) isZero(pred(one)))) <> " "
+    <> conv.int(toInt(pred(mul(three three)))) <> " " <> conv.int(toInt(pred(zero))))
+
+(* Lists by their folds, of numerals and of polymorphic functions *)
+Def CList(E::TYPE) = All(R::TYPE) All(cons: All(h: E t: R) R nil: R) R
+let nil(E::TYPE)(): CList(E) = fun(R::TYPE)(cons: All(h: E t: R) R nil: R): R nil
+let cons(E::TYPE)(h: E t: CList(E)): CList(E) = fun(R::TYPE)(c: All(h: E t: R) R n: R): R c(h t(:R)(c n))
+let mapped(A::TYPE B::TYPE)(f: All(x: A) B l: CList(A)): CList(B) =
+        fun(R::TYPE)(c: All(h: B t: R) R n: R): R l(:R)(fun(h: A t: R): R c(f(h) t) n)
+let nats = cons(:Nat)(one cons(:Nat)(two cons(:Nat)(three nil(:Nat)())))
+let total(l: CList(Nat)): Nat = l(:Nat)(add zero)
+let lengthOf(E::TYPE)(l: CList(E)): Int = l(:Int)(fun(h: E t: Int): Int t + 1 0)
+let squares = mapped(:Nat :Nat)(fun(n: Nat): Nat mul(n n) nats)
+let texts = mapped(:Nat :String)(stars nats)
+say("3 " <> conv.int(toInt(total(nats))) <> " " <> conv.int(toInt(total(squares))) <> " " <> conv.int(lengthOf(squares))
+    <> " " <> texts(:String)(fun(h: String t: String): String h <> "|" <> t ""))
+(* A list of the booleans themselves, and of functions on numerals *)
+let bools = cons(:CBool)(yes cons(:CBool)(no cons(:CBool)(yes nil(:CBool)())))
+let ops =
+    cons(:All(n: Nat) Nat)(succ
+            cons(:All(n: Nat) Nat)(pred cons(:All(n: Nat) Nat)(fun(n: Nat): Nat mul(n two) nil(:All(n: Nat) Nat)())))
+say("4 " <> bools(:String)(fun(h: CBool t: String): String show(h) <> " " <> t "")
+    <> conv.int(toInt(ops(:Nat)(fun(f: All(n: Nat) Nat acc: Nat): Nat f(acc) three))))
+(* Numerals held in data, and made in a loop *)
+let table = array of(5 zero)
+for i = 1 upto 4 do table[i] := succ(table[i - 1]) end
+let var acc = one
+for i = 1 upto 4 do acc := mul(acc succ(table[i])) end
+say("5 " <> conv.int(toInt(table[4])) <> " " <> conv.int(toInt(acc)))

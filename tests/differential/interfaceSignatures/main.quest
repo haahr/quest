@@ -1,0 +1,42 @@
+import shapes : Shapes
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let thing: shapes.Thing = record name = "thing" end
+let sized: shapes.Sized = record name = "sized" size = 3 end
+let s = shapes.small("small")
+say("1 " <> shapes.describe(thing) <> shapes.describe(sized) <> shapes.describe(s) <> " " <> s.name)
+let p = shapes.pair(:shapes.Thing :shapes.Sized)(thing sized)
+let q = shapes.pair(:shapes.Thing :shapes.Small)(sized s)
+say("2 " <> p.wide.name <> conv.int(p.narrow.size) <> " " <> q.wide.name <> q.narrow.name)
+let sizes = shapes.total(:shapes.Bag)(shapes.bagDict shapes.bag(sized record name = "other" size = 40 end))
+let tree: shapes.Tree(shapes.Sized) =
+    option node of shapes.Tree(shapes.Sized) with
+        let left = option leaf of shapes.Tree(shapes.Sized) with let value = sized end
+        let right = option leaf of shapes.Tree(shapes.Sized) with let value = record name = "r" size = 500 end end
+    end
+let rec sum(t: shapes.Tree(Int)): Int =
+    case t when leaf with l then l.value when node with n then sum(n.left) + sum(n.right) end
+say("3 " <> conv.int(shapes.first(sizes 0) + shapes.count(sizes)) <> " "
+    <> conv.int(sum(shapes.total(:shapes.Tree)(shapes.treeDict tree)))
+    <> " " <> conv.int(shapes.count(shapes.emptyBag(:Real))) <> " "
+    <> conv.real(shapes.first(shapes.emptyBag(:Real) 2.5)))
+let var slot = 1.5
+shapes.fill(@slot 4.5)
+let var named = s
+let old = shapes.bump(@named shapes.small("newer"))
+let var flag = false
+shapes.fill(@flag true)
+say("4 " <> conv.real(slot) <> " " <> old.name <> named.name <> " " <> conv.bool(flag))
+let i: Int = shapes.same(5)
+let r: Real = shapes.same(2.5)
+let e = shapes.key(sized 9.5)
+let e2 = shapes.key(s "text")
+say("5 " <> conv.int(i) <> conv.real(r) <> " " <> conv.real(shapes.valueOf(e)) <> shapes.nameOf(e) <> " "
+    <> shapes.valueOf(e2)
+    <> shapes.nameOf(e2))
+let doubled = shapes.twice(:shapes.Bag)(shapes.bagDict)(:Real)(fun(x: Real): Real x ** 3.0 shapes.bag(1.0 2.0))
+let grown =
+    shapes.twice(:shapes.Tree)(shapes.treeDict)(:Int)(fun(x: Int): Int
+        x + 1 shapes.total(:shapes.Tree)(shapes.treeDict tree))
+say("6 " <> conv.real(shapes.first(doubled 0.0)) <> " " <> conv.int(sum(grown)) <> " "
+    <> shapes.choose(:String)(true)("x" "y") <> conv.real(shapes.choose(:Real)(false)(1.0 2.0)) <> " "
+    <> shapes.handlers[0](sized) <> shapes.handlers[1](s))

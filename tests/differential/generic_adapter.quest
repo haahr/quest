@@ -1,0 +1,22 @@
+(* A function converted inside a generic function, by a view that mentions its type parameter *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let rec call(T::TYPE)(h: All(r: Record a: T b: Int c: Int end) Int v: T n: Int): Int =
+    if n > 0 then call(h v n - 1) else h(record a = v b = 20 c = 300 end) end
+let f(T::TYPE)(g: All(r: Record a: T b: Int end) Int v: T): Int =
+    begin
+        let h: All(r: Record a: T b: Int c: Int end) Int = g
+        call(h v 2)
+    end
+let rec getB(T::TYPE)(r: Record a: T b: Int end): Int = r.b
+let m(T::TYPE)(v: T): Int = f(fun(r: Record a: T b: Int end): Int r.b + 1 v)
+say(conv.int(m(1.5)) <> " " <> conv.int(m("s")) <> " " <> conv.int(f(getB(:Bool) true)))
+
+(* The same with a result *)
+let rec callR(T::TYPE)(h: All(v: T) Record a: T end v: T n: Int): T = if n > 0 then callR(h v n - 1) else h(v).a end
+let fr(T::TYPE)(g: All(v: T) Record a: T b: Int end v: T): T =
+    begin
+        let h: All(v: T) Record a: T end = g
+        callR(h v 2)
+    end
+let mk(T::TYPE)(v: T): Record a: T b: Int end = record a = v b = 2 end
+say(conv.real(fr(mk(:Real) 2.5)) <> " " <> fr(mk(:String) "str"))

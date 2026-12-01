@@ -1,0 +1,134 @@
+(* Aliasing across calls in loops *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let rec bump(var c: Int n: Int): Ok = if n > 0 then begin c := c + 1 bump(@c n - 1) end end
+let fs = array of bump end
+
+(* 1: a local var passed by address in a loop *)
+let local(): Int =
+    begin
+        let var x = 0
+        let var total = 0
+        for i = 1 upto 4 do
+            fs[0](@x i)
+            total := total + x
+        end
+        total
+    end
+say("1 " <> conv.int(local()))
+
+(* 2: an array element passed by address in a loop *)
+let element(a: Array(Int)): Int =
+    begin
+        let var total = 0
+        for i = 1 upto 4 do
+            fs[0](@a[0] i)
+            total := total + a[0]
+        end
+        total
+    end
+say("2 " <> conv.int(element(array of 0 0 end)))
+
+(* 3: a tuple's var component changed by a callee through the tuple *)
+Let Cell = Tuple var n: Int end
+let rec grow(c: Cell k: Int): Ok = if k > 0 then begin c.n := c.n + 1 grow(c k - 1) end end
+let gs = array of grow end
+let component(c: Cell): Int =
+    begin
+        let var total = 0
+        for i = 1 upto 4 do
+            let before = c.n
+            gs[0](c i)
+            total := total + c.n - before
+        end
+        total * 1000 + c.n
+    end
+say("3 " <> conv.int(component(tuple let var n = 0 end)))
+
+(* 4: a module-level cell changed in a loop by a call, and by the loop *)
+let cell: Cell = tuple let var n = 0 end
+let viaCall(): Int =
+    begin
+        let var total = 0
+        for i = 1 upto 4 do
+            gs[0](cell 1)
+            cell.n := cell.n + 10
+            total := total + cell.n
+        end
+        total
+    end
+say("4 " <> conv.int(viaCall()) <> " " <> conv.int(cell.n))
+
+(* 5: the same cell through two names *)
+let twoNames(a: Cell b: Cell): Int =
+    begin
+        let var total = 0
+        for i = 1 upto 4 do
+            a.n := a.n + 1
+            total := total + b.n
+            b.n := b.n * 2
+            total := total + a.n
+        end
+        total
+    end
+let shared: Cell = tuple let var n = 1 end
+say("5 " <> conv.int(twoNames(shared shared)))
+
+(* 6: a top-level var passed by address in a top-level loop *)
+let var count = 0
+for i = 1 upto 3 do
+    fs[0](@count 1)
+    say("6 " <> conv.int(count))
+end
+let var sum = 0
+for i = 1 upto 3 do
+    bump(@count i)
+    sum := sum + count
+end
+say("6 " <> conv.int(sum))
+
+(* 7: an array var reassigned in a loop: extent and bounds follow it *)
+let reassign(): Int =
+    begin
+        let var a = array of 1 2 3 4 5 6 end
+        let var total = 0
+        let var i = 0
+        while i < extent a do
+            total := total + a[i]
+            if i is 2 then a := array of 10 20 30 40 end end
+            i := i + 1
+        end
+        total
+    end
+say("7 " <> conv.int(reassign()))
+
+(* 8: an out-of-bounds read after the array shrinks *)
+let shrink(): Int =
+    try
+        begin
+            let var a = array of 1 2 3 4 5 6 end
+            let n = extent a
+            let var total = 0
+            for i = 0 upto n - 1 do
+                total := total + a[i]
+                if i is 2 then a := array of 10 20 30 40 end end
+            end
+            total
+        end
+    else
+        ~1
+    end
+say("8 " <> conv.int(shrink()))
+
+(* 9: a string changed through another name while it is read *)
+let mutate(s: String t: String): Int =
+    begin
+        let var total = 0
+        for i = 0 upto string.length(s) - 1 do
+            total := total + ascii.val(string.getChar(s i))
+            string.setChar(t i ascii.char(65 + i))
+        end
+        for i = 0 upto string.length(s) - 1 do total := total + ascii.val(string.getChar(s i)) end
+        total
+    end
+let text = string.new(4 ascii.char(97))
+say("9 " <> conv.int(mutate(text text)) <> " " <> text)

@@ -1,0 +1,94 @@
+(* Bounds on operators' parameters, bounds that name the bounded type, and
+ * packages whose type component is an operator *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+
+(* 1: a bound that names the bounded type (T <: Ord(T)) is not Quest's: the
+ * parameter is not in scope in its own bound. The ordering is passed as a
+ * view of T instead, an operator applied to the parameter *)
+Def Ord(T::TYPE) = Record less: All(other: T) Bool end
+Def Rec Money = Record cents: Int less: All(other: Money) Bool end
+Def Rec Name = Record text: String less: All(other: Name) Bool rank: Int end
+let rec money(c: Int): Money = record cents = c less = fun(other: Money): Bool c < other.cents end
+let rec name(t: String r: Int): Name = record text = t less = fun(other: Name): Bool r < other.rank rank = r end
+let largest(T::TYPE)(ord: All(x: T) Ord(T) a: T b: T): T = if ord(a).less(b) then b else a end
+let rec largestOf(T::TYPE)(ord: All(x: T) Ord(T) xs: Array(T) i: Int best: T): T =
+    if i >= extent xs then best else largestOf(ord xs i + 1 largest(ord best xs[i])) end
+let moneyOrd(m: Money): Ord(Money) = m
+let nameOrd(n: Name): Ord(Name) = n
+say("1 " <> conv.int(largest(moneyOrd money(5) money(9)).cents) <> " " <> largest(nameOrd name("b" 2) name("a" 1)).text
+    <> " " <> conv.int(largestOf(moneyOrd array of money(3) money(8) money(1) end 0 money(0)).cents))
+
+(* 2: an operator whose parameter is bounded, and one with none passed for it *)
+Def Shape = Record area: Real end
+Def Circle = Record area: Real radius: Real end
+Def Square = Record area: Real side: Real end
+Def Pair(X::TYPE) = Tuple a: X b: X end
+Def Shapes(S::POWER(Shape)) = Array(S)
+let total(F::ALL(S::POWER(Shape)) TYPE S::POWER(Shape))(fold: All(xs: F(S) f: All(x: S) Real) Real xs: F(S)): Real =
+    fold(xs fun(s: S): Real s.area)
+let foldPair(X::TYPE)(p: Pair(X) f: All(x: X) Real): Real = f(p.a) ++ f(p.b)
+let foldArray(S::POWER(Shape))(xs: Shapes(S) f: All(x: S) Real): Real =
+    begin
+        let var sum = 0.0
+        for i = 0 upto extent xs - 1 do sum := sum ++ f(xs[i]) end
+        sum
+    end
+let circle(r: Real): Circle = record area = r ** r ** 3.0 radius = r end
+let square(s: Real): Square = record area = s ** s side = s end
+let circles: Pair(Circle) = tuple let a = circle(1.0) let b = circle(2.0) end
+say("2 " <> conv.real(total(:Pair :Circle)(foldPair(:Circle) circles)) <> " "
+    <> conv.real(total(:Shapes :Square)(foldArray(:Square) array of square(1.0) square(3.0) end)) <> " "
+    <> conv.real(total(:Shapes :Shape)(foldArray(:Shape) array of circle(1.0) square(2.0) end)))
+
+(* 3: a package of an operator and its operations, two of them, chosen at run time *)
+Def Rec List(X::TYPE) = Option nil cons with head: X tail: List(X) end end
+Def Collection =
+    Tuple
+        C::ALL(A::TYPE) TYPE
+        empty: All(A::TYPE) C(A)
+        add: All(A::TYPE) All(c: C(A) x: A) C(A)
+        count: All(A::TYPE) All(c: C(A)) Int
+        fold: All(A::TYPE R::TYPE) All(c: C(A) f: All(x: A acc: R) R z: R) R
+    end
+let rec listCount(A::TYPE)(l: List(A)): Int = case l when nil then 0 when cons with c then 1 + listCount(c.tail) end
+let rec listFold(A::TYPE R::TYPE)(l: List(A) f: All(x: A acc: R) R z: R): R =
+    case l when nil then z when cons with c then f(c.head listFold(c.tail f z)) end
+let asList: Collection =
+    tuple
+        Let C::ALL(A::TYPE) TYPE = List
+        let empty = fun(A::TYPE): List(A) option nil of List(A) end
+        let add = fun(A::TYPE)(c: List(A) x: A): List(A) option cons of List(A) with let head = x let tail = c end
+        let count = listCount
+        let fold = listFold
+    end
+Def Stack(X::TYPE) = Tuple items: Array(X) used: Int end
+let asStack: Collection =
+    tuple
+        Let C::ALL(A::TYPE) TYPE = Stack
+        let empty = fun(A::TYPE): Stack(A) tuple let items = array of :A end let used = 0 end
+        let add = fun(A::TYPE)(c: Stack(A) x: A): Stack(A)
+            begin
+                let items = array of(c.used + 1 x)
+                for i = 0 upto c.used - 1 do items[i] := c.items[i] end
+                tuple let items = items let used = c.used + 1 end
+            end
+        let count = fun(A::TYPE)(c: Stack(A)): Int c.used
+        let fold = fun(A::TYPE R::TYPE)(c: Stack(A) f: All(x: A acc: R) R z: R): R
+            begin
+                let var acc = z
+                for i = 0 upto c.used - 1 do acc := f(c.items[i] acc) end
+                acc
+            end
+    end
+let use(k: Collection): String =
+    begin
+        let ints: k.C(Int) = k.add(:Int)(k.add(:Int)(k.add(:Int)(k.empty(:Int) 1) 2) 3)
+        let texts: k.C(String) = k.add(:String)(k.add(:String)(k.empty(:String) "x") "y")
+        let nested: k.C(k.C(Int)) = k.add(:k.C(Int))(k.add(:k.C(Int))(k.empty(:k.C(Int)) ints) ints)
+        conv.int(k.count(:Int)(ints)) <> " "
+            <> conv.int(k.fold(:Int :Int)(ints fun(x: Int acc: Int): Int {acc * 10} + x 0))
+            <> " " <> k.fold(:String :String)(texts fun(x: String acc: String): String acc <> x "") <> " "
+            <> conv.int(k.fold(:k.C(Int) :Int)(nested fun(x: k.C(Int) acc: Int): Int acc + k.count(:Int)(x) 0))
+    end
+let rec pick(n: Int): Collection = if n > 2 then pick(n - 2) elsif n is 1 then asList else asStack end
+say("3 " <> use(pick(5)) <> " / " <> use(pick(4)))

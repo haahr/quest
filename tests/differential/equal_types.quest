@@ -1,0 +1,54 @@
+(* Equal types written differently, used where only an equal type will do *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+Def Rec L = Option nil cons with head: Int tail: L end end
+(* The same list, unfolded once, with its cases in the other order *)
+Def Rec M = Option cons with head: Int tail: Option nil cons with head: Int tail: M end end end nil end
+(* And by a group of two *)
+Def Rec A = Option nil cons with head: Int tail: B end end and B = Option cons with head: Int tail: A end nil end
+(* A type operator's application *)
+Def Rec List(X::TYPE) = Option nil cons with head: X tail: List(X) end end
+Let N = List(Int)
+
+let rec lenL(l: L): Int = case l when nil then 0 when cons with c then 1 + lenL(c.tail) end
+let rec lenM(l: M): Int = case l when nil then 0 when cons with c then 1 + lenM(c.tail) end
+let rec lenA(l: A): Int = case l when nil then 0 when cons with c then 1 + lenA(c.tail) end
+let rec lenN(l: N): Int = case l when nil then 0 when cons with c then 1 + lenN(c.tail) end
+let rec build(k: Int): L =
+    if k is 0 then option nil of L end else option cons of L with let head = k let tail = build(k - 1) end end
+let rec setL(var to: L v: L n: Int): Ok = if n > 0 then setL(@to v n - 1) else to := v end
+let rec setM(var to: M v: M n: Int): Ok = if n > 0 then setM(@to v n - 1) else to := v end
+let rec setA(var to: A v: A n: Int): Ok = if n > 0 then setA(@to v n - 1) else to := v end
+let rec setN(var to: N v: N n: Int): Ok = if n > 0 then setN(@to v n - 1) else to := v end
+
+let var l: L = build(3)
+let var m: M = build(4)
+let var a: A = build(5)
+let var n: N = build(6)
+(* Each var passed where an equal type's var is taken *)
+setM(@l m 2)
+setA(@m a 2)
+setN(@a n 2)
+setL(@n build(1) 2)
+say(conv.int(lenL(l)) <> " " <> conv.int(lenM(m)) <> " " <> conv.int(lenA(a)) <> " " <> conv.int(lenN(n)) <> " "
+    <> conv.int(lenM(l) + lenA(l) + lenN(l)))
+let arrL: Array(L) = array of l m a n end
+let arrM: Array(M) = arrL
+let arrA: Array(A) = arrM
+arrA[0] := build(9)
+say(conv.int(lenN(arrL[0])) <> " " <> conv.bool(arrL is arrA) <> " " <> conv.bool(l is m))
+(* Tuples holding them, which name their structs by their components' tags *)
+let t1: Tuple x: L y: Int end = tuple let x = l let y = 1 end
+let t2: Tuple x: M y: Int end = t1
+let t3: Tuple x: A y: Int end = t2
+let t4: Tuple x: N y: Int end = tuple let x = n let y = 2 end
+let ts: Array(Tuple x: L y: Int end) = array of t1 t2 t3 t4 end
+let fresh(k: Int): Tuple x: M y: Int end = tuple let x = build(k) let y = k end
+ts[1] := fresh(7)
+let fresh2(k: Int): Tuple x: A y: Int end = tuple let x = build(k) let y = k end
+ts[2] := fresh2(8)
+let fresh3(k: Int): Tuple x: N y: Int end = tuple let x = build(k) let y = k end
+ts[3] := fresh3(2)
+say(conv.int(lenL(ts[1].x) + ts[1].y) <> " " <> conv.int(lenL(ts[2].x) + ts[2].y) <> " " <> conv.int(lenL(ts[3].x)))
+(* Generic code at each *)
+let rec keep(T::TYPE)(x: T k: Int): T = if k > 0 then keep(x k - 1) else x end
+say(conv.int(lenL(keep(:M)(m 2))) <> " " <> conv.int(lenM(keep(:A)(a 2))) <> " " <> conv.int(lenA(keep(:N)(n 2))))

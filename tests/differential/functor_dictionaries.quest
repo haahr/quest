@@ -1,0 +1,142 @@
+(* Type classes as dictionaries over a type operator: functors and monads for
+ * a list, an optional value, an array, the identity, a composition of two,
+ * and a state transformer (a two-parameter operator applied to one), with
+ * code generic in the operator (as a template taking a template does) *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+
+Def Functor(F::ALL(A::TYPE) TYPE) = Record map: All(A::TYPE B::TYPE) All(f: All(x: A) B xs: F(A)) F(B) end
+Def Monad(M::ALL(A::TYPE) TYPE) =
+        Record
+            unit: All(A::TYPE) All(x: A) M(A)
+            bind: All(A::TYPE B::TYPE) All(m: M(A) f: All(x: A) M(B)) M(B)
+        end
+
+Def Rec List(X::TYPE) = Option nil cons with head: X tail: List(X) end end
+Def Opt(X::TYPE) = Option none some with value: X end end
+Def Id(X::TYPE) = X
+(* Array is no operator by itself: Functor(Arr) does not parse *)
+Def Arr(X::TYPE) = Array(X)
+Def Compose(F::ALL(A::TYPE) TYPE G::ALL(A::TYPE) TYPE)(X::TYPE) = F(G(X))
+Def State(S::TYPE X::TYPE) = All(s: S) Tuple value: X state: S end
+
+let rec listMap(A::TYPE B::TYPE)(f: All(x: A) B xs: List(A)): List(B) =
+    case xs
+        when nil then option nil of List(B) end
+        when cons with c then option cons of List(B) with let head = f(c.head) let tail = listMap(f c.tail) end
+    end
+let optMap(A::TYPE B::TYPE)(f: All(x: A) B xs: Opt(A)): Opt(B) =
+    case xs
+        when none then option none of Opt(B) end
+        when some with s then option some of Opt(B) with let value = f(s.value) end
+    end
+let arrayMap(A::TYPE B::TYPE)(f: All(x: A) B xs: Array(A)): Array(B) =
+    if extent xs is 0 then
+        array of :B end
+    else
+        let made = array of(extent xs f(xs[0]))
+        for i = 1 upto extent xs - 1 do made[i] := f(xs[i]) end
+        made
+    end
+let idMap(A::TYPE B::TYPE)(f: All(x: A) B x: Id(A)): Id(B) = f(x)
+
+let listFunctor: Functor(List) = record map = listMap end
+let optFunctor: Functor(Opt) = record map = optMap end
+let arrayFunctor: Functor(Arr) = record map = arrayMap end
+let idFunctor: Functor(Id) = record map = idMap end
+
+(* A functor for a composition, from its parts' *)
+let composed(F::ALL(A::TYPE) TYPE G::ALL(A::TYPE) TYPE)(f: Functor(F) g: Functor(G)): Functor(Compose(F G)) =
+    record
+        map = fun(A::TYPE B::TYPE)(h: All(x: A) B xs: F(G(A))): F(G(B))
+            f.map(:G(A) :G(B))(fun(inner: G(A)): G(B) g.map(:A :B)(h inner) xs)
+    end
+
+(* Code generic in the operator *)
+let rec twice(F::ALL(A::TYPE) TYPE)(d: Functor(F) xs: F(Int) n: Int): F(Int) =
+    if n > 0 then twice(d xs n - 1) else d.map(:Int :Int)(fun(x: Int): Int x * 2 xs) end
+let shown(F::ALL(A::TYPE) TYPE)(d: Functor(F) xs: F(Real)): F(String) = d.map(:Real :String)(conv.real xs)
+
+let rec fromTo(a: Int b: Int): List(Int) =
+    if a > b then option nil of List(Int) end
+    else option cons of List(Int) with let head = a let tail = fromTo(a + 1 b) end
+    end
+let rec sum(xs: List(Int)): Int = case xs when nil then 0 when cons with c then c.head + sum(c.tail) end
+let rec joined(xs: List(String)): String =
+    case xs when nil then "" when cons with c then c.head <> " " <> joined(c.tail) end
+let optInt(o: Opt(Int)): Int = case o when none then ~1 when some with s then s.value end
+
+say("1 " <> conv.int(sum(twice(:List)(listFunctor fromTo(1 4) 2))) <> " "
+    <> conv.int(optInt(twice(:Opt)(optFunctor option some of Opt(Int) with let value = 21 end 2))) <> " "
+    <> conv.int(optInt(twice(:Opt)(optFunctor option none of Opt(Int) end 2))) <> " "
+    <> conv.int(twice(:Arr)(arrayFunctor array of 1 2 3 end 2)[2]) <> " "
+    <> conv.int(twice(:Id)(idFunctor 5 2)))
+let reals: List(Real) =
+    option cons of List(Real) with
+        let head = 1.5
+        let tail = option cons of List(Real) with let head = 2.25 let tail = option nil of List(Real) end end
+    end
+say("2 " <> joined(shown(:List)(listFunctor reals)) <> shown(:Arr)(arrayFunctor array of 0.5 end)[0] <> " "
+    <> shown(:Id)(idFunctor 3.5))
+
+(* A list of optional values, and an array of lists, mapped through both *)
+let listOfOpt = composed(:List :Opt)(listFunctor optFunctor)
+let lo: List(Opt(Int)) =
+    option cons of List(Opt(Int)) with
+        let head = option some of Opt(Int) with let value = 4 end
+        let tail =
+            option cons of List(Opt(Int)) with
+                let head = option none of Opt(Int) end
+                let tail = option nil of List(Opt(Int)) end
+            end
+    end
+let doubled = twice(:Compose(List Opt))(listOfOpt lo 1)
+let rec sumOpts(xs: List(Opt(Int))): Int =
+    case xs when nil then 0 when cons with c then optInt(c.head) + sumOpts(c.tail) end
+let arrayOfList = composed(:Arr :List)(arrayFunctor listFunctor)
+let al = twice(:Compose(Arr List))(arrayOfList array of fromTo(1 3) fromTo(4 5) end 1)
+say("3 " <> conv.int(sumOpts(doubled)) <> " " <> conv.int(sum(al[0])) <> " " <> conv.int(sum(al[1])))
+
+(* Monads, and code generic in one *)
+let rec append(A::TYPE)(xs: List(A) ys: List(A)): List(A) =
+    case xs
+        when nil then ys
+        when cons with c then option cons of List(A) with let head = c.head let tail = append(c.tail ys) end
+    end
+let rec listBind(A::TYPE B::TYPE)(m: List(A) f: All(x: A) List(B)): List(B) =
+    case m when nil then option nil of List(B) end when cons with c then append(f(c.head) listBind(c.tail f)) end
+let listMonad: Monad(List) =
+    record
+        unit =
+                fun(A::TYPE)(x: A): List(A)
+                    option cons of List(A) with let head = x let tail = option nil of List(A) end end
+        bind = listBind
+    end
+let optMonad: Monad(Opt) =
+    record
+        unit = fun(A::TYPE)(x: A): Opt(A) option some of Opt(A) with let value = x end
+        bind = fun(A::TYPE B::TYPE)(m: Opt(A) f: All(x: A) Opt(B)): Opt(B)
+            case m when none then option none of Opt(B) end when some with s then f(s.value) end
+    end
+let stateMonad(S::TYPE)(): Monad(State(S)) =
+    record
+        unit =
+                fun(A::TYPE)(x: A): State(S A)
+                    fun(s: S): Tuple value: A state: S end tuple let value = x let state = s end
+        bind = fun(A::TYPE B::TYPE)(m: State(S A) f: All(x: A) State(S B)): State(S B)
+            fun(s: S): Tuple value: B state: S end
+                begin
+                    let r = m(s)
+                    f(r.value)(r.state)
+                end
+    end
+(* x, then x + 1 and x * 10 of it, in any monad *)
+let pairs(M::ALL(A::TYPE) TYPE)(d: Monad(M) m: M(Int)): M(String) =
+    d.bind(:Int :String)(m fun(x: Int): M(String)
+        d.bind(:Int :String)(d.unit(:Int)(x + 1) fun(y: Int): M(String)
+            d.unit(:String)(conv.int(x) <> "," <> conv.int(y * 10))))
+let optString(o: Opt(String)): String = case o when none then "none" when some with s then s.value end
+let counter: State(Int Int) = fun(s: Int): Tuple value: Int state: Int end tuple let value = s let state = s + 1 end
+let ran = pairs(:State(Int))(stateMonad(:Int)() counter)(7)
+say("4 " <> joined(pairs(:List)(listMonad fromTo(1 3)))
+    <> optString(pairs(:Opt)(optMonad option some of Opt(Int) with let value = 5 end)) <> " "
+    <> optString(pairs(:Opt)(optMonad option none of Opt(Int) end)) <> " " <> ran.value <> " " <> conv.int(ran.state))

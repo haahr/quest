@@ -1,0 +1,38 @@
+(* Signatures an importer reads from the compiled interface, where the
+ * interpreters read this file: kinds of every form, bounds that name earlier
+ * parameters, operators defined here, var and out parameters, functions of
+ * functions, and polymorphic values that are no functions *)
+interface Shapes
+export
+    DEF Named = POWER(Record name: String end)
+    DEF Container = ALL(A::TYPE) TYPE
+    DEF Narrowing = ALL(B::TYPE) POWER(B)
+    Def Thing = Record name: String end
+    Def Sized = Record name: String size: Int end
+    Def Pair(A::TYPE B::POWER(A)) = Tuple wide: A narrow: B end
+    Def Dict(F::Container) = Record map: All(A::TYPE B::TYPE) All(f: All(x: A) B xs: F(A)) F(B) end
+    Def Rec Tree(A::TYPE) = Option leaf with value: A end node with left: Tree(A) right: Tree(A) end end
+    Bag::Container
+    Small::Named
+    Same::Narrowing
+    Key::ALL(K::Named) ALL(V::TYPE) TYPE
+    small(name: String): Small
+    describe(N::Named)(x: N): String
+    pair(A::TYPE B::POWER(A))(w: A n: B): Pair(A B)
+    bag(A::TYPE)(x: A y: A): Bag(A)
+    bagDict: Dict(Bag)
+    treeDict: Dict(Tree)
+    emptyBag: All(A::TYPE) Bag(A)
+    total(F::Container)(d: Dict(F) xs: F(Sized)): F(Int)
+    fill(A::TYPE)(out slot: A x: A): Ok
+    bump(N::Named)(var slot: N x: N): N
+    same(A::TYPE)(x: A): Same(A)
+    key(K::Named V::TYPE)(k: K v: V): Key(K V)
+    valueOf(K::Named V::TYPE)(e: Key(K V)): V
+    nameOf(K::Named V::TYPE)(e: Key(K)(V)): String
+    twice: All(F::Container) All(d: Dict(F)) All(A::TYPE) All(f: All(x: A) A xs: F(A)) F(A)
+    count(A::TYPE)(b: Bag(A)): Int
+    first(A::TYPE)(b: Bag(A) d: A): A
+    choose: All(A::TYPE) All(first: Bool) All(x: A y: A) A
+    handlers: Array(All(N::Named) All(x: N) String)
+end

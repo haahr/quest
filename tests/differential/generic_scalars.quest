@@ -1,0 +1,93 @@
+(* Generic code at reals, bools and records; closures; subtyping *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+
+(* 1: a generic function applying a function, at each scalar *)
+let rec apply(A::TYPE B::TYPE f: All(a: A) B a: A n: Int): B = if n > 0 then apply(:A :B f a n - 1) else f(a) end
+say("1 " <> conv.real(apply(:Real :Real fun(r: Real): Real r ++ 0.5 1.25 2))
+    <> " " <> conv.bool(apply(:Int :Bool fun(i: Int): Bool i > 3 4 2))
+    <> " " <> conv.int(apply(:Bool :Int fun(b: Bool): Int if b then 7 else 8 end false 2))
+    <> " " <> conv.char(apply(:Char :Char fun(c: Char): Char c 'q' 2))
+    <> " " <> conv.real(apply(:Int :Real fun(i: Int): Real real.int(i) 3 2)))
+
+(* 2: a generic container of functions, read back and called *)
+Let Box = Fun(A::TYPE) Tuple var item: A end
+let rec stored(A::TYPE b: Box(A) n: Int): A = if n > 0 then stored(:A b n - 1) else b.item end
+let realBox: Box(All(r: Real) Real) = tuple let var item = fun(r: Real): Real r ** 2.0 end
+say("2 " <> conv.real(stored(:All(r: Real) Real realBox 2)(4.5)))
+realBox.item := fun(r: Real): Real r -- 1.0
+say("2 " <> conv.real(stored(:All(r: Real) Real realBox 2)(4.5)))
+
+(* 3: a generic pair, swapped; components of different classes *)
+let rec swap(A::TYPE B::TYPE p: Tuple a: A b: B end n: Int): Tuple a: B b: A end =
+    if n > 0 then swap(:A :B p n - 1) else tuple let a = p.b let b = p.a end end
+let s1 = swap(:Real :Bool tuple let a = 2.5 let b = true end 2)
+let s2 = swap(:Int :String tuple let a = 9 let b = "nine" end 2)
+say("3 " <> conv.bool(s1.a) <> " " <> conv.real(s1.b) <> " " <> s2.a <> " " <> conv.int(s2.b))
+
+(* 4: records: a wider record seen at a narrower type, written through *)
+Def Named = Record name: String end
+Def Counted = Record name: String var count: Int extra: Real end
+let c: Counted = record name = "c" var count = 1 extra = 2.5 end
+let rec nameOf(r: Named n: Int): String = if n > 0 then nameOf(r n - 1) else r.name end
+let rec same(A::TYPE x: A n: Int): A = if n > 0 then same(:A x n - 1) else x end
+c.count := c.count + 41
+let back = same(:Counted c 2)
+say("4 " <> nameOf(c 2) <> " " <> conv.int(back.count) <> " " <> conv.real(back.extra) <> " " <> conv.bool(back is c))
+
+(* 5: an array of records at a generic type, an element replaced *)
+let rec first(A::TYPE a: Array(A) n: Int): A = if n > 0 then first(:A a n - 1) else a[0] end
+let rec put(A::TYPE a: Array(A) x: A n: Int): Ok = if n > 0 then put(:A a x n - 1) else a[0] := x end
+let cs = array of c end
+put(:Counted cs record name = "d" var count = 5 extra = 0.5 end 2)
+say("5 " <> first(:Counted cs 2).name <> " " <> conv.int(cs[0].count) <> " " <> conv.real(first(:Counted cs 2).extra))
+
+(* 6: closures capturing each class, made in a loop *)
+let makers = array of(3 fun(): Real 0.0)
+for i = 0 upto 2 do
+    let r = real.int(i) ++ 0.5
+    let flag = i is 1
+    makers[i] := fun(): Real if flag then r ** 10.0 else r end
+end
+say("6 " <> conv.real(makers[0]()) <> " " <> conv.real(makers[1]()) <> " " <> conv.real(makers[2]()))
+
+(* 7: a function returning a function, each over reals and bools *)
+let adder(x: Real): All(y: Real) Real = fun(y: Real): Real x ++ y
+let both(p: All(i: Int) Bool q: All(i: Int) Bool): All(i: Int) Bool = fun(i: Int): Bool p(i) andif q(i)
+let positive = fun(i: Int): Bool i > 0
+let small = fun(i: Int): Bool i < 10
+say("7 " <> conv.real(adder(1.5)(2.25)) <> " " <> conv.bool(both(positive small)(5)) <> " "
+    <> conv.bool(both(positive small)(50)))
+
+(* 8: variants and options through generic code *)
+Def Num = Variant int: Int real: Real end
+let show(n: Num): String = case n when int with i then conv.int(i) when real with r then conv.real(r) end
+let nums = array of variant int of Num with 3 end variant real of Num with 1.5 end end
+say("8 " <> show(first(:Num nums 2)) <> " " <> show(same(:Num nums[1] 2)) <> " "
+    <> conv.bool(same(:Num nums[0] 2) is nums[0]))
+Def Opt = Option none some with v: Real flag: Bool end end
+let o = same(:Opt option some of Opt with let v = 0.25 let flag = true end 2)
+say("8 " <> conv.bool(o?some) <> " " <> conv.real(o!some.v) <> " " <> conv.bool(o!some.flag))
+
+(* 9: a var parameter of each class through generic code *)
+let rec assign(A::TYPE var to: A x: A n: Int): Ok = if n > 0 then assign(:A @to x n - 1) else to := x end
+let var vb = false
+let var vr = 0.0
+let var vc = 'a'
+let var vi = 0
+assign(:Bool @vb true 2)
+assign(:Real @vr 6.5 2)
+assign(:Char @vc 'z' 2)
+assign(:Int @vi 77 2)
+say("9 " <> conv.bool(vb) <> " " <> conv.real(vr) <> " " <> conv.char(vc) <> " " <> conv.int(vi))
+
+(* 10: a function over records passed where a narrower one's is expected *)
+let describe(f: All(r: Counted) String): String = f(c)
+say("10 " <> describe(fun(r: Named): String r.name <> "!"))
+
+(* 11: a predicate and a real function held in a generic tuple *)
+Let Pair = Fun(A::TYPE) Tuple test: All(a: A) Bool map: All(a: A) A end
+let rec use(A::TYPE p: Pair(A) x: A n: Int): A =
+    if n > 0 then use(:A p x n - 1) elsif p.test(x) then p.map(x) else x end
+let realPair: Pair(Real) =
+    tuple let test = fun(r: Real): Bool real.greater(r 1.0) let map = fun(r: Real): Real r ** 3.0 end
+say("11 " <> conv.real(use(:Real realPair 2.0 2)) <> " " <> conv.real(use(:Real realPair 0.5 2)))

@@ -1,0 +1,107 @@
+(* Functions of many parameters converted between types (nine and twelve,
+ * past what one adapter of WebAssembly's takes), auto values inspected at
+ * each kind of type, and exceptions raised through tail calls and handlers *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let b(x: Bool): String = if x then "T" else "F" end
+
+(* 1: nine and twelve parameters, called at a type parameter's instance *)
+let rec call9(T::TYPE)(f: All(a: T b: T c: T d: T e: T f: T g: T h: T i: T) T x: T y: T n: Int): T =
+    if n > 0 then call9(f x y n - 1) else f(x y x y x y x y x) end
+let rec call12(T::TYPE U::TYPE)(f: All(a: T b: U c: T d: U e: T f: U g: T h: U i: T j: U k: T l: U) U x: T y: U
+        n: Int): U =
+    if n > 0 then call12(f x y n - 1) else f(x y x y x y x y x y x y) end
+let sum9(a: Real b: Real c: Real d: Real e: Real f: Real g: Real h: Real i: Real): Real =
+    a ++ b ++ c ++ d ++ e ++ f ++ g ++ h ++ i
+let pick9(a: Bool b: Bool c: Bool d: Bool e: Bool f: Bool g: Bool h: Bool i: Bool): Bool = a /\ {not(b)} /\ i
+let mix12(a: Int b: Real c: Int d: Real e: Int f: Real g: Int h: Real i: Int j: Real k: Int l: Real): Real =
+    real.int(a + c + e + g + i + k) ++ b ++ d ++ f ++ h ++ j ++ l
+let text12(a: Char b: String c: Char d: String e: Char f: String g: Char h: String i: Char j: String k: Char
+        l: String): String = string.new(1 a) <> b <> string.new(1 k) <> l
+say("1 " <> conv.real(call9(sum9 1.0 0.5 2)) <> " " <> b(call9(pick9 true false 2)) <> " "
+    <> conv.real(call12(mix12 2 0.25 2))
+    <> " " <> call12(text12 'x' "y" 2))
+
+(* 2: var and out parameters among many *)
+let rec callRefs(T::TYPE)(f: All(a: T var b: T c: T out d: T e: T f: T g: T h: T var i: T) Ok x: T y: T
+        n: Int): Tuple b: T
+            d: T
+            i: T
+        end =
+    if n > 0 then
+        callRefs(f x y n - 1)
+    else
+        let var p = x
+        let var q = x
+        let var r = y
+        f(x @p y @q x y x y @r)
+        tuple let b = p let d = q let i = r end
+    end
+let refs(a: Real var bb: Real c: Real out d: Real e: Real f: Real g: Real h: Real var i: Real): Ok =
+    begin
+        d := bb ++ c
+        bb := i ++ 100.0
+        i := a ++ 1000.0
+    end
+let rr = callRefs(refs 1.0 2.0 2)
+say("2 " <> conv.real(rr.b) <> " " <> conv.real(rr.d) <> " " <> conv.real(rr.i))
+
+(* 3: auto values, inspected *)
+Def Shape = Record area: Real end
+Def Circle = Record area: Real radius: Real end
+Def Any = Auto T::TYPE with value: T end
+Def Shown = Auto T::TYPE with value: T show: All(x: T) String end
+Def SomeShape = Auto S::POWER(Shape) with shape: S end
+let kind(a: Any): String =
+    inspect a
+        when Int with x then "int " <> conv.int(x.value)
+        when Real with x then "real " <> conv.real(x.value)
+        when Bool with x then "bool " <> b(x.value)
+        when String with x then "string " <> x.value
+        when Array(Int) with x then "ints " <> conv.int(extent x.value)
+        when Circle with x then "circle " <> conv.real(x.value.radius)
+        when Shape with x then "shape " <> conv.real(x.value.area)
+        when All(n: Int) Int with x then "fun " <> conv.int(x.value(1))
+        else "other"
+    end
+let circle: Circle = record area = 3.0 radius = 1.0 end
+let anys(): Array(Any) =
+    array of
+        auto :Int with let value = 1 end
+        auto :Real with let value = 1.5 end
+        auto :Bool with let value = true end
+        auto :String with let value = "s" end
+        auto :Array(Int) with let value = array of 1 2 end end
+        auto :Circle with let value = circle end
+        auto :Shape with let value = circle end
+        auto :All(n: Int) Int with let value = fun(n: Int): Int n + 41 end
+        auto :Char with let value = 'c' end
+    end
+let var kinds = ""
+let held = anys()
+for i = 0 upto extent held - 1 do kinds := kinds <> kind(held[i]) <> "; " end
+say("3 " <> kinds)
+let shown: Array(Shown) =
+    array of
+        auto :Real with let value = 2.5 let show = conv.real end
+        auto :Int with let value = 7 let show = conv.int end
+        auto :Circle with let value = circle let show = fun(c: Circle): String "r" <> conv.real(c.radius) end
+    end
+let showOne(s: Shown): String =
+    inspect s when Real with x then "R" <> x.show(x.value) when Int with x then "I" <> x.show(x.value) else "?" end
+let var texts = ""
+for i = 0 upto extent shown - 1 do texts := texts <> showOne(shown[i]) <> " " end
+say("4 " <> texts)
+
+(* 4: exceptions through tail calls *)
+let failed: Exception(Int) = exception failed: Int end
+let rec down(n: Int acc: Int): Int = if n is 0 then raise failed with acc end else down(n - 1 acc + n) end
+let rec outer(n: Int): Int =
+    try down(n 0) when failed with total then if n > 3 then outer(n - 1) + total else total end end
+let mutual(k: Int): Int =
+    begin
+        let rec mutualA(n: Int): Int = if n is 0 then raise failed with ~1 end else mutualB(n - 1) end
+        and mutualB(n: Int): Int = try mutualA(n) when failed with v then v - 1 end
+        mutualA(k)
+    end
+say("5 " <> conv.int(outer(6)) <> " " <> conv.int(mutual(5)) <> " "
+    <> conv.int(try down(100000 0) when failed with v then v end))

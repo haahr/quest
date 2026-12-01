@@ -1,0 +1,76 @@
+(* Adapters: closures made only to be converted, known functions, references *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let rec apply(T::TYPE)(f: All(x: T) T v: T n: Int): T = if n > 0 then apply(f v n - 1) else f(v) end
+let rec applyVar(T::TYPE)(f: All(var x: T) Ok var v: T n: Int): Ok = if n > 0 then applyVar(f @v n - 1) else f(@v) end
+let rec applyOut(T::TYPE)(f: All(out x: T) Ok out v: T n: Int): Ok = if n > 0 then applyOut(f @v n - 1) else f(@v) end
+let rec twice(T::TYPE)(f: All(x: T) T): All(x: T) T = fun(x: T): T f(f(x))
+let half(x: Real): Real = x // 2.0
+let flip(b: Bool): Bool = not(b)
+let next(c: Char): Char = ascii.char(ascii.val(c) + 1)
+let bumpR(var x: Real): Ok = x := x ++ 1.5
+let setR(out x: Real): Ok = x := 9.25
+let setB(out x: Bool): Ok = x := true
+let setS(out x: String): Ok = x := "set"
+let noSet(out x: String): Ok = ok
+let id(T::TYPE)(x: T): T = x
+
+let g(n: Int r: Real): String =
+    begin
+        (* 1: a recursive local function with a capture, made to be converted *)
+        let rec fact(k: Int): Int = if k < 1 then n else k * fact(k - 1) end
+        let a = apply(fact 3 2)
+        (* 2: a closure with captures made in place *)
+        let b = apply(fun(x: Real): Real x ++ r 1.0 2)
+        (* 3: the same closure used twice, once converted *)
+        let add = fun(x: Real): Real x ** r
+        let c = apply(add 2.0 2) ++ add(1.0)
+        (* 4: a closure of a closure *)
+        let d = twice(fun(x: Real): Real x ++ r)(1.0)
+        (* 5: returns in branches of a converted closure *)
+        let e =
+            apply(fun(x: Real): Real if real.smaller(x r) then x ++ 100.0 else begin let y = x ** 2.0 y end end 1.0 2)
+        conv.int(a) <> " " <> conv.real(b) <> " " <> conv.real(c) <> " " <> conv.real(d) <> " " <> conv.real(e)
+    end
+say("1 " <> g(2 2.5))
+
+(* Known functions converted, at top level and in functions *)
+let h(): String =
+    conv.real(apply(half 3.0 2)) <> " " <> conv.bool(apply(flip true 2)) <> " " <> string.new(1 apply(next 'a' 2))
+say("2 " <> h() <> " " <> conv.real(apply(half 5.0 2)) <> " " <> conv.real(twice(half)(8.0)))
+
+(* References through adapters *)
+let var r = 1.0
+applyVar(bumpR @r 2)
+let var r2 = 0.0
+applyOut(setR @r2 2)
+let var b2 = false
+applyOut(setB @b2 2)
+let var s = "unset"
+applyOut(setS @s 2)
+let var s2 = "kept"
+applyOut(noSet @s2 2)
+say("3 " <> conv.real(r) <> " " <> conv.real(r2) <> " " <> conv.bool(b2) <> " " <> s <> " " <> s2)
+
+(* Type applications as values *)
+let idR: All(x: Real) Real = id(:Real)
+let idB = id(:Bool)
+let idC: All(x: Char) Char = id(:Char)
+say("4 " <> conv.real(idR(1.5)) <> " " <> conv.bool(idB(true)) <> " " <> string.new(1 idC('q')) <> " "
+    <> conv.real(apply(idR 2.5 2)) <> " " <> conv.real(twice(id(:Real))(3.5)))
+
+(* A converted closure in a loop, its capture changing with each pass *)
+let loopy(): String =
+    begin
+        let var total = 0.0
+        for i = 1 upto 3 do
+            let k = real.int(i)
+            total := total ++ apply(fun(x: Real): Real x ** k 2.0 1)
+        end
+        let fs = array of(3 half)
+        for i = 0 upto 2 do
+            let k = real.int(i)
+            fs[i] := fun(x: Real): Real x ++ k
+        end
+        conv.real(total) <> " " <> conv.real(fs[0](1.0) ++ fs[1](1.0) ++ fs[2](1.0))
+    end
+say("5 " <> loopy())

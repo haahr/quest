@@ -1,0 +1,43 @@
+(* Calls of functions held in vars, whose closures are known where they are bound *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let one(n: Int): Int = n + 1
+let rec set(var f: All(n: Int) Int g: All(n: Int) Int k: Int): Ok = if k > 0 then set(@f g k - 1) else f := g end
+let run(k: Int): String =
+    begin
+        let var g = fun(n: Int): Int n + k
+        let h = g
+        g := fun(n: Int): Int n + 1000
+        let a = g(5)
+        let b = h(5)
+        let var p = one
+        let q = p
+        p := fun(n: Int): Int n * k
+        let c = p(5)
+        set(@p one 2)
+        let d = p(5)
+        let var r = one
+        let apply = fun(n: Int): Int r(n)
+        r := fun(n: Int): Int n + 7
+        let e = apply(1)
+        let var s = if k > 0 then one else fun(n: Int): Int n end
+        for i = 1 upto 3 do
+            let prev = s
+            s := fun(n: Int): Int prev(n) + i
+        end
+        conv.int(a) <> " " <> conv.int(b) <> " " <> conv.int(c) <> " " <> conv.int(d) <> " " <> conv.int(q(5)) <> " "
+            <> conv.int(e) <> " " <> conv.int(s(0))
+    end
+say(run(3))
+let var g = one
+let h = g
+g := fun(n: Int): Int n + 1000
+say(conv.int(g(5)) <> " " <> conv.int(h(5)))
+set(@g fun(n: Int): Int n + 50 2)
+say(conv.int(g(5)) <> " " <> conv.int(h(5)))
+let cell = tuple let var f = one end
+let viaCell(n: Int): Int = cell.f(n)
+cell.f := fun(n: Int): Int n + 9
+say(conv.int(viaCell(1)) <> " " <> conv.int(cell.f(1)))
+let fs = array of one one end
+fs[1] := fun(n: Int): Int n + 70
+say(conv.int(fs[0](1)) <> " " <> conv.int(fs[1](1)))

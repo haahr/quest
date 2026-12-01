@@ -1,0 +1,37 @@
+import vars : Vars
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let showShade(x: vars.Shade): String =
+    case x when light then "light" when dark with d then "dark" <> conv.int(d.depth) end
+let show(): String =
+    conv.real(vars.r) <> " " <> conv.bool(vars.b) <> " " <> string.new(1 vars.c) <> " " <> vars.s <> " "
+        <> conv.int(vars.small.a) <> " " <> showShade(vars.shade) <> " " <> conv.int(extent vars.xs) <> " "
+        <> conv.int(vars.xs[0])
+say("1 " <> show() <> " " <> conv.int(vars.last))
+let rec bumpR(var x: Real n: Int): Ok = if n > 0 then bumpR(@x n - 1) else x := x ++ 10.0 end
+let rec flip(var x: Bool n: Int): Ok = if n > 0 then flip(@x n - 1) else x := not(x) end
+let rec setC(out x: Char n: Int): Ok = if n > 0 then setC(@x n - 1) else x := 'z' end
+let rec setRec(var x: vars.Small n: Int): Ok = if n > 0 then setRec(@x n - 1) else x := record a = 42 end end
+let rec setShade(out x: vars.Shade n: Int): Ok =
+    if n > 0 then setShade(@x n - 1) else x := option dark of vars.Shade with let depth = 3 end end
+bumpR(@vars.r 2)
+flip(@vars.b 2)
+setC(@vars.c 2)
+vars.s := vars.s <> "+"
+setRec(@vars.small 2)
+setShade(@vars.shade 2)
+vars.xs := array of 7 8 9 10 end
+vars.xs[0] := 70
+say("2 " <> show())
+(* A wider record stored into the var, and read back *)
+vars.small := record a = 5 b = "wide" end
+say("3 " <> conv.int(vars.small.a))
+(* Calls of the function vars *)
+say("4 " <> conv.int(vars.f(1)) <> " " <> conv.int(vars.poly(:Int)(4)) <> " " <> vars.poly(:String)("p"))
+vars.f := fun(x: Int): Int x + 100
+vars.poly := fun(T::TYPE)(x: T): T begin say("called") x end
+say("5 " <> conv.int(vars.f(1)) <> " " <> conv.int(vars.poly(:Int)(4)) <> " " <> vars.poly(:String)("p"))
+let inFunction(): String = conv.real(vars.r) <> " " <> conv.int(vars.f(2)) <> " " <> vars.report()
+say("6 " <> inFunction())
+let m = vars
+m.r := 0.25
+say("7 " <> conv.real(vars.r) <> " " <> conv.real(m.r))

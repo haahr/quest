@@ -1,0 +1,121 @@
+(* Arithmetic, branches, switches and recursion at their edges *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let rec id(x: Int n: Int): Int = if n > 0 then id(x n - 1) else x end
+let guard(f: All() Int): String = try conv.int(f()) else "raised" end
+let least = ~9223372036854775807 - 1
+
+(* 1: division and remainder by each sign, and the least Int by ~1 *)
+let divs(a: Int b: Int): String = guard(fun(): Int a / b) <> "," <> guard(fun(): Int a % b)
+say("1 " <> divs(id(7 2) id(2 2)) <> " " <> divs(id(~7 2) id(2 2)) <> " " <> divs(id(7 2) id(~2 2)) <> " "
+    <> divs(id(~7 2) id(~2 2)) <> " " <> divs(id(least 2) id(~1 2)) <> " " <> divs(id(5 2) id(0 2)))
+
+(* 2: wrapping *)
+let most = 9223372036854775807
+say("2 " <> conv.int(id(most 2) + 1) <> " " <> conv.int(id(least 2) - 1) <> " " <> conv.int(id(most 2) * 2) <> " "
+    <> conv.int(0 - id(least 2)))
+
+(* 3: comparisons with constants of every size, either side *)
+let cmp(x: Int): String =
+    begin
+        let b = fun(v: Bool): String if v then "1" else "0" end
+        b(x < 4095) <> b(x < 4096) <> b(x < 4097) <> b(x > ~4096) <> b(x > ~4097) <> b(x <= 8192) <> b(x >= ~8192)
+            <> b(x is 16773120) <> b(x isnot ~16773120) <> b(5000 < x) <> b(~5000 > x) <> b(x < 1000000000000)
+            <> b(x > ~1000000000000) <> b(x is 0) <> b(x < 0)
+    end
+say("3 " <> cmp(id(4095 2)) <> " " <> cmp(id(4096 2)) <> " " <> cmp(id(~4096 2)) <> " " <> cmp(id(~4097 2)) <> " "
+    <> cmp(id(16773120 2)) <> " " <> cmp(id(~16773120 2)) <> " " <> cmp(id(0 2)) <> " " <> cmp(id(least 2)))
+
+(* 4: additions and subtractions of constants of every size *)
+let adds(x: Int): String =
+    conv.int(x + 4095) <> " " <> conv.int(x + 4096) <> " " <> conv.int(x + 4097) <> " " <> conv.int(x - 4096) <> " "
+        <> conv.int(x - 8192) <> " " <> conv.int(x + ~8192) <> " " <> conv.int(x - ~8192) <> " "
+        <> conv.int(x + 16773120) <> " " <> conv.int(x + 16777216) <> " " <> conv.int(8192 - x) <> " "
+        <> conv.int(x + 1000000000000) <> " " <> conv.int(x - 5000)
+say("4 " <> adds(id(1 2)))
+
+(* 5: bit tests and words *)
+let bits(n: Int): String =
+    begin
+        let w = word.fromInt(n)
+        let b = fun(v: Bool): String if v then "1" else "0" end
+        let one = word.fromInt(1)
+        let test = fun(k: Int): Bool word.toInt(word.andBits(w word.shift(one k))) isnot 0
+        b(test(0)) <> b(test(1)) <> b(test(31)) <> b(test(32)) <> b(test(63))
+            <> b(word.toInt(word.andBits(w word.fromInt(6))) is 0)
+            <> b(word.lt(w word.fromInt(3))) <> b(word.gt(w word.fromInt(~1)))
+            <> b(word.le(w word.fromInt(n))) <> " " <> conv.int(word.toInt(word.shift(w 3))) <> " "
+            <> conv.int(word.toInt(word.shift(w ~3))) <> " " <> conv.int(word.toInt(word.shift(w id(64 2)))) <> " "
+            <> conv.int(word.toInt(word.rotate(w 8))) <> " " <> conv.int(word.toInt(word.shift(w id(~1 2))))
+    end
+say("5 " <> bits(id(5 2)) <> " | " <> bits(id(~2 2)) <> " | " <> bits(id(least 2)))
+
+(* 6: carries: a sum compared with an operand *)
+let carry(a: Int b: Int): Int =
+    begin
+        let s = word.add(word.fromInt(a) word.fromInt(b))
+        let c = if word.lt(s word.fromInt(a)) then 1 else 0 end
+        c * {10 + {word.toInt(s) % 7}}
+    end
+say("6 " <> conv.int(carry(id(~1 2) id(1 2))) <> " " <> conv.int(carry(id(~1 2) id(~1 2))) <> " "
+    <> conv.int(carry(id(5 2) id(6 2))))
+
+(* 7: switches: dense, sparse, negative, and with gaps *)
+Def Color = Option red orange yellow green blue indigo violet black white grey end
+let rank(c: Color): Int =
+    case c
+        when red then 1 when orange then 20 when yellow then 300 when green then 4 when blue then 50
+        when indigo then 600 when violet then 7 when black then 80 when white then 900 when grey then 10
+    end
+let var ranks = 0
+for i = 0 upto 9 do ranks := ranks + rank(option ordinal(i) of Color end) end
+let sparse(n: Int): Int =
+    if n is ~1000000 then 1
+    elsif n is ~5 then 2
+    elsif n is 0 then 3
+    elsif n is 7 then 4
+    elsif n is 4096 then 5
+    elsif n is 100000 then 6
+    elsif n is 9223372036854775807 then 7
+    else 0
+    end
+say("7 " <> conv.int(ranks) <> " " <> conv.int(sparse(id(~1000000 2))) <> conv.int(sparse(id(~5 2)))
+    <> conv.int(sparse(id(0 2))) <> conv.int(sparse(id(7 2))) <> conv.int(sparse(id(4096 2)))
+    <> conv.int(sparse(id(100000 2))) <> conv.int(sparse(id(most 2))) <> conv.int(sparse(id(8 2))))
+
+(* 9: recursion that sums, with an effect before each call *)
+Let Log = Tuple var text: String end
+let log: Log = tuple let var text = "" end
+let rec sum(n: Int): Int = if n is 0 then 0 else begin log.text := log.text <> conv.int(n) n + sum(n - 1) end end
+let rec product(n: Int): Int = if n <= 1 then 1 else product(n - 1) * n end
+let rec fib(n: Int): Int = if n < 2 then n else fib(n - 1) + fib(n - 2) end
+say("9 " <> conv.int(sum(5)) <> " " <> log.text <> " " <> conv.int(product(10)) <> " " <> conv.int(fib(15)))
+
+(* 10: mutual tail calls with many arguments, some reals *)
+let rec even(n: Int a: Real b: Int c: Real d: Int e: Real f: Int g: Real h: Int i: Real): Real =
+    if n is 0 then {a ++ c} ++ {e ++ {g ++ i}} else odd(n - 1 i b a d c f e h g) end
+and odd(n: Int a: Real b: Int c: Real d: Int e: Real f: Int g: Real h: Int i: Real): Real =
+    if n is 0 then real.int({b + d} + {f + h}) else even(n - 1 c b e d g f i h a) end
+say("10 " <> conv.real(even(1000001 1.0 2 3.0 4 5.0 6 7.0 8 9.0)) <> " "
+    <> conv.real(even(4 1.5 2 3.5 4 5.5 6 7.5 8 9.5)))
+
+(* 11: a deep recursion that is not a tail call, and a deep one that is *)
+let rec depth(n: Int): Int = if n is 0 then 0 else 1 + depth(n - 1) end
+let rec spin(n: Int acc: Int): Int = if n is 0 then acc else spin(n - 1 acc + n) end
+say("11 " <> conv.int(depth(500)) <> " " <> conv.int(spin(3000000 0)))
+
+(* 12: conjunctions and disjunctions of comparisons *)
+let within(x: Int lo: Int hi: Int): Bool = {x >= lo} andif {x <= hi}
+let outside(x: Int lo: Int hi: Int): Bool = {x < lo} orif {x > hi}
+let both(x: Int y: Int): Int = if {x > 3} /\ {y < 31} then 1 elsif {x is 0} \/ {y is 0} then 2 else 3 end
+say("12 " <> conv.bool(within(id(5 2) 1 9)) <> conv.bool(within(id(0 2) 1 9)) <> conv.bool(outside(id(10 2) 1 9))
+    <> " " <> conv.int(both(id(4 2) id(30 2))) <> conv.int(both(id(4 2) id(31 2))) <> conv.int(both(id(0 2) id(40 2)))
+    <> conv.int(both(id(1 2) id(40 2))))
+
+(* 13: reals: comparisons at zero and signs, and conversions *)
+let rec rid(x: Real n: Int): Real = if n > 0 then rid(x n - 1) else x end
+let zero = rid(0.0 2)
+let neg = 0.0 -- rid(0.0 2)
+say("13 " <> conv.bool(zero is neg) <> " " <> conv.bool(real.smaller(neg zero)) <> " " <> conv.real(real.int(~3)) <> " "
+    <> conv.real(rid(1.0 2) // rid(3.0 2)) <> " " <> conv.real(rid(1.0e308 2) ** 10.0))
+say("13 " <> try conv.real(rid(1.0 2) // zero) else "raised" end <> " "
+    <> try conv.real({rid(1.0e308 2) ** 10.0} -- {rid(1.0e308 2) ** 10.0}) else "raised" end)
