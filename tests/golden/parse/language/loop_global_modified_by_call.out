@@ -1,0 +1,325 @@
+(Program
+  :phrases (
+    (ImportPhrase
+      :items (
+        (ImportItem ('conv') 'Conv')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('writer') 'Writer')
+      )
+    )
+    (LetValueBinding
+      :name 'say'
+      :value (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'writer')
+          :field 'putString'
+        )
+        :args (
+          (ExprSelect
+            :target (ExprId 'writer')
+            :field 'output'
+          )
+          (ExprInfix
+            :left (ExprId 's')
+            :op '<>'
+            :right (ExprString '\n' '"\\n"')
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 's'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Ok'))
+    )
+    (LetValueBinding
+      :name 'bump'
+      :value (ExprIf
+        :cond (ExprInfix
+          :left (ExprId 'n')
+          :op '>'
+          :right (ExprInt 0 '0')
+        )
+        :then_branch (ExprBlock
+          :bindings (
+            (ExprStmt
+              :expr (ExprInfix
+                :left (ExprId 'c')
+                :op ':='
+                :right (ExprInfix
+                  :left (ExprId 'c')
+                  :op '+'
+                  :right (ExprInt 1 '1')
+                )
+              )
+            )
+            (ExprStmt
+              :expr (ExprApp
+                :func (ExprId 'bump')
+                :args (
+                  (ExprDerefCell
+                    :target (ExprId 'c')
+                  )
+                  (ExprInfix
+                    :left (ExprId 'n')
+                    :op '-'
+                    :right (ExprInt 1 '1')
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'c'
+          :type_annot (TypePath ('Int'))
+          :mode VAR
+        )
+        (FormalParam
+          :name 'n'
+          :type_annot (TypePath ('Int'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Ok'))
+      :is_rec True
+    )
+    (LetValueBinding
+      :name 'fs'
+      :value (ExprArray
+        :elements (
+          (ExprId 'bump')
+        )
+      )
+    )
+    (LetValueBinding
+      :name 'count'
+      :value (ExprInt 0 '0')
+      :is_var True
+    )
+    (ExprStmt
+      :expr (ExprFor
+        :var_name 'i'
+        :start (ExprInt 1 '1')
+        :stop (ExprInt 3 '3')
+        :body (ExprBlock
+          :bindings (
+            (ExprStmt
+              :expr (ExprApp
+                :func (ExprIndex
+                  :target (ExprId 'fs')
+                  :index (ExprInt 0 '0')
+                )
+                :args (
+                  (ExprDerefCell
+                    :target (ExprId 'count')
+                  )
+                  (ExprInt 1 '1')
+                )
+              )
+            )
+            (ExprStmt
+              :expr (ExprApp
+                :func (ExprId 'say')
+                :args (
+                  (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'conv')
+                      :field 'int'
+                    )
+                    :args (
+                      (ExprId 'count')
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (LetValueBinding
+      :name 'limit'
+      :value (ExprInt 0 '0')
+      :is_var True
+    )
+    (LetValueBinding
+      :name 'step'
+      :value (ExprInfix
+        :left (ExprId 'x')
+        :op ':='
+        :right (ExprInfix
+          :left (ExprId 'x')
+          :op '+'
+          :right (ExprInt 1 '1')
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'x'
+          :type_annot (TypePath ('Int'))
+          :mode VAR
+        )
+      )
+      :type_annot (TypePath ('Ok'))
+    )
+    (LetValueBinding
+      :name 'steps'
+      :value (ExprArray
+        :elements (
+          (ExprId 'step')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprWhile
+        :cond (ExprInfix
+          :left (ExprId 'limit')
+          :op '<'
+          :right (ExprInt 3 '3')
+        )
+        :body (ExprBlock
+          :bindings (
+            (ExprStmt
+              :expr (ExprApp
+                :func (ExprIndex
+                  :target (ExprId 'steps')
+                  :index (ExprInt 0 '0')
+                )
+                :args (
+                  (ExprDerefCell
+                    :target (ExprId 'limit')
+                  )
+                )
+              )
+            )
+            (ExprStmt
+              :expr (ExprApp
+                :func (ExprId 'say')
+                :args (
+                  (ExprInfix
+                    :left (ExprString 'w:' '"w:"')
+                    :op '<>'
+                    :right (ExprApp
+                      :func (ExprSelect
+                        :target (ExprId 'conv')
+                        :field 'int'
+                      )
+                      :args (
+                        (ExprId 'limit')
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (LetValueBinding
+      :name 'items'
+      :value (ExprArray
+        :elements (
+          (ExprInt 10 '10')
+        )
+      )
+      :is_var True
+    )
+    (LetValueBinding
+      :name 'swapItems'
+      :value (ExprInfix
+        :left (ExprId 'xs')
+        :op ':='
+        :right (ExprArray
+          :elements (
+            (ExprId 'n')
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'xs'
+          :type_annot (TypeArray
+            :element_type (TypePath ('Int'))
+          )
+          :mode VAR
+        )
+        (FormalParam
+          :name 'n'
+          :type_annot (TypePath ('Int'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Ok'))
+    )
+    (LetValueBinding
+      :name 'swappers'
+      :value (ExprArray
+        :elements (
+          (ExprId 'swapItems')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprFor
+        :var_name 'i'
+        :start (ExprInt 1 '1')
+        :stop (ExprInt 3 '3')
+        :body (ExprBlock
+          :bindings (
+            (ExprStmt
+              :expr (ExprApp
+                :func (ExprIndex
+                  :target (ExprId 'swappers')
+                  :index (ExprInt 0 '0')
+                )
+                :args (
+                  (ExprDerefCell
+                    :target (ExprId 'items')
+                  )
+                  (ExprInfix
+                    :left (ExprId 'i')
+                    :op '*'
+                    :right (ExprInt 100 '100')
+                  )
+                )
+              )
+            )
+            (ExprStmt
+              :expr (ExprApp
+                :func (ExprId 'say')
+                :args (
+                  (ExprInfix
+                    :left (ExprString 'a:' '"a:"')
+                    :op '<>'
+                    :right (ExprApp
+                      :func (ExprSelect
+                        :target (ExprId 'conv')
+                        :field 'int'
+                      )
+                      :args (
+                        (ExprIndex
+                          :target (ExprId 'items')
+                          :index (ExprInt 0 '0')
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+)

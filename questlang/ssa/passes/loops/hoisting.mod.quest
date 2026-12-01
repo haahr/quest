@@ -270,6 +270,22 @@ export
             written
         end
 
+    (* Whether the loop calls anything that may write memory *)
+    let writingCallsIn(f: Function inside: Array(Bool)): Bool =
+        begin
+            let var writes = false
+            for b = 0 upto {extent inside - 1} do
+                if inside[b] then
+                    let blk = ssa.block(f b)
+                    for k = 0 upto {vector.length(blk.insts) - 1} do
+                        let i = vector.get(blk.insts k)
+                        if ssa.isCall(i) andif runtimeFunctions.callWrites(i) then writes := true end
+                    end
+                end
+            end
+            writes
+        end
+
     (* Whether the loop calls anything *)
     let callsIn(f: Function inside: Array(Bool)): Bool =
         begin
@@ -298,6 +314,7 @@ export
         preParams: Array(Int)
         defs: Array(maybe.T(ssa.Inst))
         written: vector.T(String)
+        hasWritingCalls: Bool
         moved: Array(Bool)
     end
 
@@ -330,15 +347,19 @@ export
                 let preParams = preParams
                 let defs = defs
                 let written = storedGlobals(f defs x.inside)
+                let hasWritingCalls = writingCallsIn(f x.inside)
                 let moved = array of(vector.length(f.types) false)
             end
         end
 
     (* Whether i is a load that reads the same on every pass: an invariant
-     * load, or one of a global the loop does not store to *)
+     * load, or one of a global when the loop neither stores to it nor makes
+     * a call that could write memory (a callee may write a module var
+     * directly or through a var parameter's address) *)
     let steady(l: Loop i: ssa.Inst): Bool =
         if not(ssa.isOp(i ssa.opLoad)) then false
         elsif i.invariant then true
+        elsif l.hasWritingCalls then false
         elsif {i.args[0] >= extent l.defs} orif maybe.isNone(l.defs[i.args[0]]) then false
         else
             let d = maybe.unwrap(l.defs[i.args[0]])

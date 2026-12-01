@@ -1,0 +1,183 @@
+(TypedProgram
+  :phrases (
+    (TypedImport
+      :items (
+        (TypedImportItem ('conv') : 'Conv')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('writer') : 'Writer')
+      ))
+    (TypedLetValue 'say' :type Fun(s: String): Ok
+      :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+            :target (TypedVar 'writer' :type Module 'writer'))
+          :args (
+            (TypedSelect 'output' :type writer.T
+              :target (TypedVar 'writer' :type Module 'writer'))
+            (TypedInfix '<>' :type String
+              :left (TypedVar 's' :type String)
+              :right (TypedString '\n' :type String))
+          ))))
+    (TypedLetValue 'bump' :rec :type Fun(var c: Int n: Int): Ok
+      :value (TypedFun :params (('c' : Int) ('n' : Int)) :type Fun(var c: Int n: Int): Ok
+        :body (TypedIf :type Ok
+          :cond (TypedInfix '>' :type Bool
+            :left (TypedVar 'n' :type Int)
+            :right (TypedInt 0 :type Int))
+          :then (TypedBlock :type Ok
+            :bindings (
+              (TypedExprStmt
+                :expr (TypedBlock :type Ok
+                  :bindings (
+                    (TypedExprStmt
+                      :expr (TypedAssign
+                        :target (TypedVar 'c' :type Var(Int))
+                        :value (TypedInfix '+' :type Int
+                          :left (TypedDerefCell :type Int
+                            :target (TypedVar 'c' :type Var(Int)))
+                          :right (TypedInt 1 :type Int))))
+                  )
+                  :result (TypedApp :type Ok
+                    :func (TypedVar 'bump' :type Fun(var c: Int n: Int): Ok)
+                    :args (
+                      (TypedVar 'c' :type Var(Int))
+                      (TypedInfix '-' :type Int
+                        :left (TypedVar 'n' :type Int)
+                        :right (TypedInt 1 :type Int))
+                    ))))
+            )
+            :result (TypedOk))
+          :else (TypedOk))))
+    (TypedLetValue 'fs' :type Array(Fun(var c: Int n: Int): Ok)
+      :value (TypedArray :type Array(Fun(var c: Int n: Int): Ok)
+        :elements (
+          (TypedVar 'bump' :type Fun(var c: Int n: Int): Ok)
+        )))
+    (TypedLetValue 'count' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedExprStmt
+      :expr (TypedFor 'i' :upto
+        :start (TypedInt 1 :type Int)
+        :stop (TypedInt 3 :type Int)
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedIndex :type Fun(var c: Int n: Int): Ok
+                  :target (TypedVar 'fs' :type Array(Fun(var c: Int n: Int): Ok))
+                  :index (TypedInt 0 :type Int))
+                :args (
+                  (TypedVar 'count' :type Var(Int))
+                  (TypedInt 1 :type Int)
+                )))
+          )
+          :result (TypedApp :type Ok
+            :func (TypedVar 'say' :type Fun(s: String): Ok)
+            :args (
+              (TypedApp :type String
+                :func (TypedSelect 'int' :type Fun(n: Int): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedDerefCell :type Int
+                    :target (TypedVar 'count' :type Var(Int)))
+                ))
+            )))))
+    (TypedLetValue 'limit' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedLetValue 'step' :type Fun(var x: Int): Ok
+      :value (TypedFun :params (('x' : Int)) :type Fun(var x: Int): Ok
+        :body (TypedAssign
+          :target (TypedVar 'x' :type Var(Int))
+          :value (TypedInfix '+' :type Int
+            :left (TypedDerefCell :type Int
+              :target (TypedVar 'x' :type Var(Int)))
+            :right (TypedInt 1 :type Int)))))
+    (TypedLetValue 'steps' :type Array(Fun(var x: Int): Ok)
+      :value (TypedArray :type Array(Fun(var x: Int): Ok)
+        :elements (
+          (TypedVar 'step' :type Fun(var x: Int): Ok)
+        )))
+    (TypedExprStmt
+      :expr (TypedWhile
+        :cond (TypedInfix '<' :type Bool
+          :left (TypedDerefCell :type Int
+            :target (TypedVar 'limit' :type Var(Int)))
+          :right (TypedInt 3 :type Int))
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedIndex :type Fun(var x: Int): Ok
+                  :target (TypedVar 'steps' :type Array(Fun(var x: Int): Ok))
+                  :index (TypedInt 0 :type Int))
+                :args (
+                  (TypedVar 'limit' :type Var(Int))
+                )))
+          )
+          :result (TypedApp :type Ok
+            :func (TypedVar 'say' :type Fun(s: String): Ok)
+            :args (
+              (TypedInfix '<>' :type String
+                :left (TypedString 'w:' :type String)
+                :right (TypedApp :type String
+                  :func (TypedSelect 'int' :type Fun(n: Int): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedDerefCell :type Int
+                      :target (TypedVar 'limit' :type Var(Int)))
+                  )))
+            )))))
+    (TypedLetValue 'items' :type Array(Int)
+      :value (TypedArray :type Array(Int)
+        :elements (
+          (TypedInt 10 :type Int)
+        )))
+    (TypedLetValue 'swapItems' :type Fun(var xs: Array(Int) n: Int): Ok
+      :value (TypedFun :params (('xs' : Array(Int)) ('n' : Int)) :type Fun(var xs: Array(Int) n: Int): Ok
+        :body (TypedAssign
+          :target (TypedVar 'xs' :type Var(Array(Int)))
+          :value (TypedArray :type Array(Int)
+            :elements (
+              (TypedVar 'n' :type Int)
+            )))))
+    (TypedLetValue 'swappers' :type Array(Fun(var xs: Array(Int) n: Int): Ok)
+      :value (TypedArray :type Array(Fun(var xs: Array(Int) n: Int): Ok)
+        :elements (
+          (TypedVar 'swapItems' :type Fun(var xs: Array(Int) n: Int): Ok)
+        )))
+    (TypedExprStmt
+      :expr (TypedFor 'i' :upto
+        :start (TypedInt 1 :type Int)
+        :stop (TypedInt 3 :type Int)
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedIndex :type Fun(var xs: Array(Int) n: Int): Ok
+                  :target (TypedVar 'swappers' :type Array(Fun(var xs: Array(Int) n: Int): Ok))
+                  :index (TypedInt 0 :type Int))
+                :args (
+                  (TypedVar 'items' :type Var(Array(Int)))
+                  (TypedInfix '*' :type Int
+                    :left (TypedVar 'i' :type Int)
+                    :right (TypedInt 100 :type Int))
+                )))
+          )
+          :result (TypedApp :type Ok
+            :func (TypedVar 'say' :type Fun(s: String): Ok)
+            :args (
+              (TypedInfix '<>' :type String
+                :left (TypedString 'a:' :type String)
+                :right (TypedApp :type String
+                  :func (TypedSelect 'int' :type Fun(n: Int): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedIndex :type Int
+                      :target (TypedDerefCell :type Array(Int)
+                        :target (TypedVar 'items' :type Var(Array(Int))))
+                      :index (TypedInt 0 :type Int))
+                  )))
+            )))))
+  ))
