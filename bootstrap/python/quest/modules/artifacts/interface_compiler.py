@@ -226,6 +226,8 @@ def format_type_for_qi(
             # A::<: B
             quants_str = " ".join(f"{q.name}::{format_kind_for_qi(q.bound)}" for q in t.quantifiers)
             if isinstance(t.body, QFunType):
+                if not t.body.params:
+                    return f"All({quants_str}) All() {format_type_for_qi(t.body.result_type, visited)}"
                 params_str = " ".join(format_param(p) for p in t.body.params)
                 return f"All({quants_str} {params_str}) {format_type_for_qi(t.body.result_type, visited)}"
             return f"All({quants_str}) {format_type_for_qi(t.body, visited)}"

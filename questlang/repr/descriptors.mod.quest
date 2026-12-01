@@ -163,7 +163,19 @@ export
                  * many. The quantifiers are renamed $k with reserved ids so
                  * that their names do not matter either. *)
                 when typeAll with x then
-                    let quants = x.quantifiers
+                    let qv = vector.fromArray(x.quantifiers)
+                    let var rawBody = x.body
+                    let var more = true
+                    while more do
+                        let inner = shapes.shape(rawBody).structure
+                        case inner.form
+                            when typeAll with y then
+                                for i = 0 upto {extent y.quantifiers - 1} do vector.append(qv y.quantifiers[i]) end
+                                rawBody := y.body
+                            else more := false
+                        end
+                    end
+                    let quants = vector.toArray(qv)
                     let n = extent quants
                     let newQuants = array of(n tuple let name = "" let symbolId = 0 let bound = model.typeKind end)
                     for k = 0 upto {n - 1} do
@@ -184,7 +196,7 @@ export
                         hashMap.insert(placeholders quants[k].symbolId
                                 boundVar({n - 1} - k maybe.some(newQuants[k].bound)))
                     end
-                    let body0 = model.substitute(shiftType(x.body n) placeholders)
+                    let body0 = model.substitute(shiftType(rawBody n) placeholders)
                     let body = if body0.form?typeFun then canonicalFunType(body0) else body0 end
                     model.allType(newQuants body)
                 else t

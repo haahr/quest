@@ -144,7 +144,12 @@ def canonical_fun_type(t: QType) -> QType:
         )
     if not isinstance(t, QAllType):
         return t
-    quants = t.quantifiers
+    quants_list = list(t.quantifiers)
+    raw_body = t.body
+    while isinstance((inner := shape(raw_body).structure), QAllType):
+        quants_list.extend(inner.quantifiers)
+        raw_body = inner.body
+    quants = tuple(quants_list)
     n = len(quants)
     new_quants: list[QQuantifier] = []
     placeholders: list[QTypeVar] = []
@@ -154,7 +159,7 @@ def canonical_fun_type(t: QType) -> QType:
         bound = bound.substitute_types(subst)
         quant_id = reserved_symbol_id(ReservedSymbolUse.CANONICAL_QUANTIFIER, k)
         new_quants.append(QQuantifier(name=f"${c_int(k)}", symbol_id=quant_id, bound=bound))
-    body = _shift_bound_vars(t.body, n)
+    body = _shift_bound_vars(raw_body, n)
     for k, q in enumerate(quants):
         placeholders.append(bound_var(n - 1 - k, new_quants[k].bound))
     body = body.substitute({q.symbol_id: placeholders[k] for k, q in enumerate(quants)})

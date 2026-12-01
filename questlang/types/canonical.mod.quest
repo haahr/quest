@@ -124,7 +124,7 @@ export
     (* t with aliases, solved metavariables, type operator applications, and
      * recursive types whose unfoldings are graph nodes reduced down to its
      * outer constructor *)
-    let canonicalStructure(t0: Type): Type =
+    let rec canonicalStructure(t0: Type): Type =
         begin
             let var t = t0
             let var result = maybe.none(:Type)
@@ -150,7 +150,34 @@ export
                     end
                 end
             end
-            maybe.unwrapOr(result t)
+            flattenAllStructure(maybe.unwrapOr(result t))
+        end
+
+    (* Flattens nested All types at the head so All(A::K1) All(B::K2) T and
+     * All(A::K1 B::K2) T share one canonical form *)
+    and flattenAllStructure(t: Type): Type =
+        case t.form
+            when typeAll with x then
+                begin
+                    let quants = vector.fromArray(x.quantifiers)
+                    let var body = x.body
+                    let var changed = false
+                    let var more = true
+                    while more do
+                        let inner = canonicalStructure(body)
+                        case inner.form
+                            when typeAll with y then
+                                for i = 0 upto {extent y.quantifiers - 1} do
+                                    vector.append(quants y.quantifiers[i])
+                                end
+                                body := y.body
+                                changed := true
+                            else more := false
+                        end
+                    end
+                    if changed then model.allType(vector.toArray(quants) body) else t end
+                end
+            else t
         end
 
     (* A node's shape: its constructor and labels *)

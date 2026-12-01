@@ -112,6 +112,25 @@ def _check_canonical() -> bool:
     return os.environ.get("QUEST_CHECK_CANONICAL") == "1"
 
 
+def _flatten_all_structure(t: QType) -> QType:
+    """Flattens nested All types at the head so All(A::K1) All(B::K2) T and
+    All(A::K1 B::K2) T share one canonical form (§2.9)."""
+    if not isinstance(t, QAllType):
+        return t
+    quants = list(t.quantifiers)
+    body = t.body
+    changed = False
+    while True:
+        inner = _canonical_structure(body)
+        if isinstance(inner, QAllType):
+            quants.extend(inner.quantifiers)
+            body = inner.body
+            changed = True
+        else:
+            break
+    return QAllType(quantifiers=tuple(quants), body=body) if changed else t
+
+
 def _canonical_structure(t: QType) -> QType:
     """t with aliases, solved metavariables, type operator applications, and
     recursive types whose unfoldings are graph nodes reduced down to its outer
@@ -119,9 +138,9 @@ def _canonical_structure(t: QType) -> QType:
     for _ in range(MAX_BETA_STEPS):
         t = strip_aliases(pruned(t))
         if not isinstance(t, (QRecType, QRecGroupType, QTypeApp)):
-            return t
+            return _flatten_all_structure(t)
         if (unfolded := unfold_recursive(t, _GRAPH_NODES)) is not None:
-            return unfolded
+            return _flatten_all_structure(unfolded)
         if isinstance(t, QTypeApp):
             reduced = beta_reduce_head(t)
             if not isinstance(reduced, (QTypeApp, QRecType, QRecGroupType)):
