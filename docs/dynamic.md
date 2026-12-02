@@ -270,8 +270,8 @@ the interpreter and compiled code.
 The JSON text itself is `util/json`'s ([libraries.md](libraries.md) §1.13) in the self-hosted interpreter, Python's
 `json` in the bootstrap's, and the runtimes' own in compiled code (`runtime/quest_serialization.c`, and
 `runtime/wasm/dynamic` on WebAssembly). All write the same bytes for the same document, which
-`tests/source/stdlib/json_dynamic.quest` checks; moving compiled code onto `util/json` is a possibility for later,
-[dynamic-in-quest.md](dynamic-in-quest.md).
+`tests/source/stdlib/json_dynamic.quest` checks. A plan not yet started replaces compiled code's C with a
+serializer in Quest, and shares the type table with the interpreter: [dynamic-in-quest.md](dynamic-in-quest.md).
 
 ### 3.1. Writing
 
