@@ -23,10 +23,10 @@ the third row.
 
 ### 1.1. What Is Wrong with the C
 
-- **It reads files anyone may have written, in C.** [questlang-review.md](questlang-review.md) §2.24 found it
-  reading `1-2` as 1 and `012` as 12, and ending the program with `runtime.stackOverflow` on a table whose abstract
-  type is its own representation, where the self-hosted interpreter raises `dynamic.error` for each. §2.25 found it
-  writing 2^-1017 with a digit more than `conv.real`.
+- **It reads files anyone may have written, in C.** A review found it reading `1-2` as 1 and `012` as 12, ending
+  the program with `runtime.stackOverflow` on a table whose abstract type is its own representation, where the
+  self-hosted interpreter raises `dynamic.error` for each, and writing 2^-1017 with a digit more than `conv.real`.
+  Step 0 fixed those; that they were there is the point.
 - **It does a type's work at every value.** At each record it reads the descriptor again for the field count, each
   field's type, its label, and its offset, and escapes each label again.
 - **Its tables don't scale.**
@@ -47,9 +47,9 @@ the third row.
 ### 1.2. What No Test Checks
 
 `tests/source/stdlib/json_dynamic.quest` and the twelve `dynamic_*` tests beside it hold the four implementations
-to the same text for the values they write. No test reads a document that no writer made, which is where §1.1's
-first item was found. WebAssembly's `readNumber` is written to take the prefix `strtoll` would, so it probably
-sides with the C (not run here).
+to the same text for the values they write. Before step 0 no test read a document that no writer made, which is
+where §1.1's first item was found; WebAssembly's `readNumber` had the same fault, written to take the prefix
+`strtoll` would.
 
 ## 2. The Design
 
@@ -67,14 +67,21 @@ A *plan* is data made from a descriptor the first time it is met:
 | A variant or option | an array by tag: the case's name escaped, whether it is bare, and its payload's plan or plans |
 | An array | its element's plan |
 | An auto type | its components' entries and offsets; the witness's plan is found for each value |
+| An auto type's parameter | a leaf holding its depth: the plan is that of the witness that many auto values out, which the walk keeps on a stack of its own |
 | An abstract type, a stored type | its representation's plan, with the conversion to make first |
 
-A walk is one loop over a plan's entries, with a branch on the child's kind. No descriptor is read while a value
-is walked, with two exceptions the representation makes ([c-representation.md](c-representation.md) §5):
+A walk is one loop over a plan's entries, with a branch on the child's kind. No descriptor is read while a value is
+walked, with three exceptions the representation makes ([c-representation.md](c-representation.md) §5):
 
-- **a record's field** is at the payload plus the entry of the value's own dictionary, since a record may be a
-  subtype's seen at this type. That is one load more a field, and no call;
-- **an auto value's witness** is in the value, and its plan is looked up (§2.2).
+- **a record's field** is at the payload plus the entry of the value's own dictionary, since a record may be a subtype's
+  seen at this type. That is one load more a field, and no call;
+- **an auto value's witness** is in the value, and its plan is looked up (§2.2). The walk pushes it on its witness
+  stack, where a parameter's leaf finds it. The stack is the walk's own, and not the C's global one, so a raise leaves
+  nothing to reset;
+- **a tuple or an option may be a proxy,** a tagged pointer to a view of another object (`quest_is_proxy`), whose
+  components are converted as they are read. The walk tests the tag bit, which is one instruction, and reads a proxy's
+  tag and components through the runtime (`quest_option_tag`, `quest_tuple_element`, `quest_option_element`) and not at
+  the plan's offsets. Proxies are rare, and `intern` makes none.
 
 A recursive type's plan is cyclic: the plan is entered in the cache before its entries are filled.
 
@@ -89,19 +96,30 @@ Plans are data, and not closures or generated code:
 Plans last for the process, across calls of `extern` and of `intern`. They are not saved between runs: they hold
 offsets and pointers, and making one costs about what writing one value of the type does.
 
-- **By descriptor.** The cache is from a descriptor's address to its plan. Equal types with different descriptors
-  (two instantiations of one polymorphic type) have a plan each, which is harmless.
-- **Descriptors made at run time must not be kept alive by it.** `intern` and instantiation make descriptors on
-  the heap, and the runtime has no weak references. A map from every descriptor ever seen would hold each of them,
-  and its plan, for good. So a descriptor made at run time carries its plan in a word of its own and dies with it,
-  and only the compiler's static descriptors, which never die, go in the map. That word is a change to
-  `QTypeDescriptor`.
-- **Tables by witness, on writing.** For a value with no auto value inside it, the canonical table's text depends
-  on the witness alone, and is kept with the witness's plan. `extern` of a second value of the type builds no
-  graph.
+- **By descriptor.** The cache is from a descriptor's address to its plan. Equal types with different descriptors (two
+  instantiations of one polymorphic type) have a plan each, which is harmless.
+- **The cache is bounded, and holds its keys.** `intern` and instantiation make descriptors on the heap, and the runtime
+  has no weak references, so a map from every descriptor ever seen would hold each of them, and its plan, for good. The
+  cache has a fixed number of entries (4,096 to begin with) and evicts when it is full. An entry refers to its
+  descriptor, so the descriptor is alive, and its address not given to another, for as long as the entry is there. A
+  plan refers to its children's plans directly, so evicting one breaks nothing, and a type met again after eviction gets
+  a second plan.
+- **`QTypeDescriptor` does not change.** An earlier form of this plan put a plan's word in each descriptor made at run
+  time. The compiler's descriptors are `static const` (`__DATA,__const` from the arm64 backend), so the word would have
+  added 8 bytes to every one of them for nothing, the runtime would have had to tell the two kinds apart before every
+  write or fault, `quest_layout_descriptor` would have had to trace the word, and step 6 would have bumped the ABI. The
+  bounded cache needs none of that.
+- **`intern`'s own descriptors stay out of it.** A document's descriptors are made with their plans, an array of each by
+  node, kept with the table (below). Putting them in the cache would evict the program's types once for every document
+  read.
+- **Tables by witness, on writing.** Where a witness's type has no auto type in it, which its plan says, the canonical
+  table's text depends on the witness alone, and is kept with the witness's plan. `extern` of a second value of the type
+  builds no graph. A table names an abstract type's representation, which a module registers when it is initialized; in
+  a session a module may be loaded after a value of its type was read, so both table caches are emptied whenever an
+  abstract type is registered.
 - **Tables by text, on reading.** `intern` keeps the last few documents' `"types"` texts with the descriptors made
   from each, so that reading many documents of one type makes its descriptors and plans once. It is a small cache
-  with eviction, for the same reason as above.
+  with eviction, for the same reason as above, and holds a table's descriptors and plans together.
 
 ### 2.3. The Unsound Kernel
 
@@ -109,8 +127,9 @@ Plans hold offsets, so the walks need words and allocation, and not an interface
 
 | Group | Operations | Where |
 |---|---|---|
-| Words | `fetch`, `store` | `os/value`, which exists; `quest_value_store` already ends with the barrier |
-| Objects | an object of a descriptor's layout, zeroed; an array of n elements; a record's box | new externals over `quest_alloc_sized`, `quest_alloc_array`, `quest_record_box` |
+| Words | `fetch`, `store`, and a `storeScalar` with no barrier | `os/value`; the first two exist, as calls (below) |
+| Objects | a record of a descriptor (its payload zeroed, its header's descriptor and its dictionary set, boxed); a tuple; an option of a case; a variant's box; an auto value of a witness; an array of n elements | new externals over `quest_alloc_sized`, `quest_alloc_array`, `quest_record_dict`, `quest_record_box`, `quest_variant_box`, `quest_auto_new` |
+| Proxies | whether a word is one; a proxy's tag and components; the object it views | new externals over `quest_option_tag`, `quest_tuple_element`, `quest_option_element`, `quest_unproxy`; the test in line |
 | Descriptors, read | kind, name, the parts' count, each part's type, label, offset, and flags; an auto type's bound; an abstract type's representation; a stored type's storage; a record's dictionary at a type | new externals, reads of `QTypeDescriptor` and its `extra` |
 | Descriptors, made | a descriptor of each kind from its parts, reserved first and filled after, so that a recursive type's can be cyclic; an abstract type found by name | new externals over what `quest_read_type_table`'s `quest_fill_*_desc` functions do now |
 | Types | `isSubtype`, `convert` | new externals over `quest_types.c`'s |
@@ -119,8 +138,23 @@ They would be one unsound interface, `os/descriptor`, beside `os/value` and `os/
 ([libraries.md](libraries.md) §4.4), with its C in `runtime/`. Making descriptors stays C: laying out a record or a
 tuple is the runtime's business, and the same code serves instantiation.
 
-Descriptors are read only while a plan is made, and made only while a table is read. If `fetch` and `store` compile
-in line, as the library's word operations do, a walk makes no call into C.
+Descriptors are read only while a plan is made, and made only while a table is read.
+
+**`fetch` and `store` must compile in line, and they don't.** Today each is a call into `quest_code.c`:
+`quest_value_fetch` checks the address for null and for alignment and loads; `quest_value_store` does the same, stores,
+and calls `quest_barrier_slot`, whatever the word is. A million records of four fields would be four million calls for
+`extern` and as many, each with a barrier, for `intern`, where the C's loads and stores are in line, and step 4's bar is
+the C's time. So step 3 makes them instructions on every native backend:
+
+- `fetch` is a load. The checks go: the walks' addresses come from plans and from objects the walk just tested, and the
+  module is unsound already;
+- `store` is a store and the barrier's inline test, for a word that may be a pointer;
+- `storeScalar` is a store alone, for an `Int`, a `Real`, a `Bool`, a `Char`, or a tag, which a plan's leaf knows it is
+  writing.
+
+The objects `intern` makes are allocated with `quest_layout_words`, as the C's are now: every word may be a pointer, and
+the collector looks at each ambiguously. A descriptor made from a document has no layout of its own, and this is what
+makes a half-filled object safe (§2.7).
 
 ### 2.4. Text
 
@@ -128,21 +162,31 @@ No tree is built in either direction.
 
 - **Writing** appends to one buffer of bytes, which is written when the document is whole, so a value that can't be
   written still writes nothing. A label is copied from the plan, already escaped.
-- **Reading** first takes the document from the reader into a buffer, by a scan that only balances brackets and
-  strings: `intern` must leave the reader just after the document, so it can't read ahead. The four members'
-  extents are found in that buffer, `"types"` is read (below), and `"value"` is read by a tokenizer that the plan
-  drives.
-- **A record's fields.** Writers put them in name order, so the reader compares the bytes that come next with the
-  entry's label. A document in another order falls back to finding each field's extent first.
+- **Reading** first takes the document from the reader into a text, by a scan that only balances brackets and
+  strings: `intern` must leave the reader just after the document, so it can't read ahead. `util/json`'s `read`
+  begins with that scan already. The four members' extents are found in the text, `"types"` is read (below), and
+  `"value"` is read token by token, the plan saying which token comes next.
+- **A record's fields.** Writers put `@id` first and the fields in name order, so the reader compares the bytes that
+  come next with `"@id":` and then with each entry's label. A document in another order falls back to finding each
+  member's extent first; an `@id` among them is entered in the table of ids before any field is read, since a field
+  before it in the text may hold an `@ref` to it.
+- **An array's length** is needed before its elements, since the array is allocated, and entered under its `@id`, before
+  they are read. The reader counts first: a scan of the array's extent that skips strings and counts commas outside
+  nested brackets, with no allocation. Arrays nested d deep are scanned d times more. An array with no `@id` could
+  instead be read into a buffer and copied; that is tried only if step 5's numbers ask for it.
 - **Strictness.** A key twice, a number not consumed whole, a leading zero, and an unknown escape are refused, as
   `util/json` with `parsingDynamic` refuses them.
 - **Numbers.** An integer of 18 digits or fewer is read and written by a loop. A real is written by
   `util/realconv`'s shortest digits, and read by an exact fast path where its digits and exponent are small, and
   by the general one otherwise.
 
-The serializer has its own tokenizer, then, and compiled code has two JSON readers in Quest: this and `util/json`.
-The string escapes and the number rules should be `util/json`'s own functions, exported, so that there is one of
-each. `"types"`, which is small, is parsed by `util/json` into a tree.
+The serializer has no tokenizer of its own. `util/json` has a `Scanner` over a text with a position, and
+`skipSpace`, `scanString`, `scanNumber`, `expectWord`, and `scanValue` on it, which its parser is written with and
+doesn't export. Exported, with the scan that takes one value from a reader, they are everything below "which token
+comes next", which is the only part a plan decides. The scan that takes the document from the reader is that
+module's too, the one the interpreter's `intern` runs, so the two can't disagree about where a document ends; and
+everything after it reads the text taken and never the reader. One addition: numbers scanned to an `Int` or a `Real`
+directly, since `scanNumber` makes a `Value` for each. `"types"`, which is small, is `scanValue`'s tree.
 
 ### 2.5. The Type Table
 
@@ -195,9 +239,11 @@ imported by it.
 
 - each entry is an object of one known kind, or an abstract node of `abstract`, `rep`, and perhaps `args`;
 - each ref is a built-in type's name or an index within the table;
-- labelled lists are lists of pairs, a case's payload is a ref or null, a param's depth is a non-negative integer;
-- a record's, tuple's, or auto type's names are distinct once `var ` is taken off;
-- an abstract node's `rep`, followed through abstract nodes, reaches a node that is not one.
+- labelled lists are lists of pairs, a case's payload is a ref or null, a param's depth is a non-negative integer.
+
+It adds no check the interpreter lacks. Step 0 found two it might have: the interpreter accepts a tuple that names a
+component twice, and refuses an abstract type that is its own representation only where a type is made from it or a
+value read at it, so a table with such a node that nothing uses is read (§3.1).
 
 What depends on the reader's types stays with the reader: whether an abstract type's name is registered and its
 arguments fit, whether a param's depth has an auto type that far out, bounds, and subtyping.
@@ -212,16 +258,27 @@ search `quest_tg_ref` makes is a lookup.
   views share, and a tuple by its original and not a proxy, as now ([dynamic.md](dynamic.md) §2.5).
 - **Reading** needs no hash. Writers number ids from 1 in order, so an array by id serves; a document that numbers
   them otherwise falls back to a map.
-- **Depth.** A walk recurses into every field but the last and loops on the last, so a list of a million cells
-  doesn't end the stack. A value nested deeper another way ends with `runtime.stackOverflow`, which the stack
-  guard raises and a program can catch.
+- **Depth.** No implementation reads or writes a list of a million cells today: each recurses a cell. The walks here
+  loop on a value's last part where they can, which is more than "recurse into every field but the last" says:
+  - the scan for sharing loops on the last part, and has nothing to come back for;
+  - `extern` has the closing brackets to write after the last part. It keeps them on a stack of bytes on the heap,
+    pushes a value's closers when it loops into the last part, and pops and writes them when a part ends;
+  - `intern` has the last part to store and the closers to read. It reads *into a place*, an object and an offset, and
+    not to a result, so the last part's read is given the parent's slot and nothing is left to do in the parent but
+    check its closers, which go on the same kind of stack;
+  - a part that is converted after it is read (an abstract type's, a stored type's) is not in a last position, and
+    recurses.
+  A value nested deeper another way ends with `runtime.stackOverflow`, which the stack guard raises and a program can
+  catch. This is new behaviour and not a repair; if the place and the stack of closers cost the common case time in step
+  4 or 5, they are left out and depth stays as it is.
 
 ### 2.7. The Collector
 
 There is no hold. This is the design's largest change to how the runtime behaves, and what its checks are for:
 
 - **An object is allocated zeroed and filled through `store`,** so a collection in the middle of `intern` finds
-  objects that are valid and partly filled. An object with an `@id` is made before its parts are read, as now.
+  objects that are valid and partly filled: their layout is `quest_layout_words` (§2.3), under which a zero and a
+  scalar are both passed over. An object with an `@id` is made before its parts are read, as now.
 - **A descriptor is reserved and then filled,** and one half-filled may be reached by a collection. It must be
   valid to the collector from the moment it is reserved.
 - **Plans, tables, and the buffer** are ordinary Quest data.
@@ -237,7 +294,8 @@ There is no hold. This is the design's largest change to how the runtime behaves
 | `util/dynamicTypes` | yes | §2.5 |
 | `os/descriptor` | no | §2.3's externals |
 | `dynamic/plans` | no | plans from descriptors, the cache, nodes from descriptors |
-| `dynamic/text` | yes | the buffer, the tokenizer, numbers and strings |
+| `util/json` | yes | its scanner exported (§2.4) |
+| `dynamic/text` | yes | the output buffer, and numbers and strings written into it |
 | `dynamic/writer` | no | the scan for sharing, `extern` |
 | `dynamic/reader` | no | descriptors from nodes, `intern` |
 | `lib/dynamic` | no | `new`, `be`, `copy`, `error`; `extern` and `intern` from the two above |
@@ -292,22 +350,26 @@ tests.
    - **Done when** the fixed point holds, no `.qi` golden changed, and a clean build of the compiler is no slower
      by more than 1%.
 3. **`os/descriptor`.** The externals of §2.3, in both compilers' tables and on every native backend, with the ABI
-   bumped. Its tests read the descriptors of known types and make each kind, a recursive one among them, and
-   compare what `dynamic.be` then accepts. Run under `QUEST_GC_CHECK=layouts,stress`.
+   bumped; and `os/value`'s `fetch`, `store`, and `storeScalar` in line on each (§2.3), checked by reading the
+   instructions of a loop over a tuple's words. Step 4's measurement means nothing before this. Its tests read the
+   descriptors of known types and make each kind, a recursive one among them, and compare what `dynamic.be` then
+   accepts. Run under `QUEST_GC_CHECK=layouts,stress`.
 4. **Plans and `extern`.** `dynamic/plans`, `dynamic/text`'s writing half, and `dynamic/writer`.
    - Its tests call it beside the C on every value in the dynamic tests and compare the bytes, and on values a
      generator makes: types and values at random, with views, proxies, stored types, sharing, and cycles.
-   - Run step 1's benchmark, and review the numbers with the user whichever way they fall. **This is the place to
-     stop:** if the first two come out more than 1.5 times the C's time with nothing left to try, the plan ends
-     here, with steps 0 and 2 kept and the reason written into
+   - Run step 1's benchmark, and review the numbers with the user whichever way they fall. The plans' cache is part of
+     this step; the tables by witness are step 6's, so the small values and the many types are reported here and judged
+     there. **This is the place to stop:** if the first two come out more than 1.5 times the C's time with nothing left
+     to try, the plan ends here, with steps 0 and 2 kept and the reason written into
      [optimization-experiments.md](optimization-experiments.md).
-5. **`intern`.** `dynamic/text`'s tokenizer and `dynamic/reader`, with no hold.
+5. **`intern`.** `util/json`'s scanner exported (a library change, released first) and `dynamic/reader`, with no
+   hold.
    - Tests: every document the tests have, step 0's malformed ones, and step 4's generator's values written and
      read back; each read also under `QUEST_GC_CHECK=stress,barriers,incremental,sites`, which is what finds a
      half-filled object or a store without its barrier.
    - A raise in the middle of a read (a malformed document a megabyte in) leaves nothing but garbage.
-6. **The caches** of §2.2: the plan's word in a run-time descriptor (an ABI bump), the table by witness, the
-   tables by text. Measured by the benchmark's small values; a cache that doesn't show there is left out.
+6. **The tables' caches** of §2.2: the table by witness and the tables by text, with no change to the runtime. Measured
+   by the benchmark's small values; a cache that doesn't show there is left out.
 7. **The switch.** `lib/dynamic`'s `extern` and `intern` become the Quest ones.
    - `quest_serialization.c` loses its JSON, its graph, its tables, and both walks, about 1,700 of its 2,174 lines;
      what `os/descriptor` and `dynamic.copy` stand on stays.
@@ -324,29 +386,54 @@ tests.
    for reading, and loses its own canonical table and JSON (about 480 lines). Then §5 of this document goes to
    [optimization-experiments.md](optimization-experiments.md), and this file is deleted.
 
-Steps 3, 6, and 7 change the runtime or the ABI. None before step 9 changes WebAssembly: it has its own variant of
+Steps 3 and 7 change the runtime or the ABI. None before step 9 changes WebAssembly: it has its own variant of
 `lib/dynamic`, and the new modules are never compiled for it.
 
 ### 3.1. Where It Stands
 
 | Step | State |
 |---|---|
-| 0 | not started |
+| 0 | written 2026-12-01 (below); pushed once `tools/check` passes |
 | 1 | not started |
 | 2 to 9 | not started |
+
+**Step 0.** `tests/source/stdlib/dynamic_malformed.quest` (22 documents from standard input) and
+`tests/differential/dynamic_malformed.quest` (30 documents and 9 reals, each from a file of its own) agree in all twelve
+modes, WebAssembly among them, so `tests/differential/known.txt` has no line for either. What was fixed:
+
+- **The C** takes a document's text whole from the reader before it parses any (`quest_json_take`, the scan
+  `util/json`'s `read` makes), so a document refused for any reason leaves the reader just after it. It had left it
+  in the middle after `-01.5`, and every later read from that reader was out of step. A number must be one JSON
+  number whole. An abstract type that is its own representation is refused where a value is read at it. A witness
+  that is a param node is the enclosing auto value's witness, not its own. Reals are written by
+  `quest_format_real`, `conv.real`'s.
+- **WebAssembly's `readNumber`** refuses what is not one number, once the document has been read to its end. It
+  read the same seven documents the C did, as 1, 12, 1, 1.5, 1.0, 1.0, and -1.5.
+
+**One difference is left.** A table whose array's element is an abstract type that is its own representation, with the
+value `[]`, is refused by the interpreters, which make the array's type, and read by compiled code and WebAssembly,
+which never read a value at the element. The document is not in the tests. Step 5's reader
+is to refuse it, by following each abstract node a root reaches when it makes the descriptors.
+
+Three things every reader does alike were found, and left, for the user to decide
+([questlang-review.md](questlang-review.md) §2.24): an integer past an `Int`'s range is read as the nearest `Int`; a
+tuple type may name a component twice; and a document nested deep enough ends a compiled program with
+`runtime.stackOverflow`. §2's reader has to do something with each, so they need an answer before step 5.
 
 ## 4. Risks
 
 - **Speed is a guess.** The design removes work the C does, but Quest's loops over words may not match C's. Step 1
   sets the bar and step 4 is early enough to stop.
 - **Collections in the middle of `intern`** have never happened. §2.7 and step 5's checks are for that.
-- **The kernel is unsound,** and a wrong offset in a plan is a wild store. It is about twenty operations where the
-  port's interface (§5.1) had fifty, and the walks touch two of them; but it is new unsound Quest where there was
-  C that had been read.
+- **The compiler trusts types that unsound code can get wrong.** Unsound Quest is no worse in kind than C, and
+  there is less of it: the walks use two unsound operations where the C is unsound in every line. But a C frame is
+  scanned ambiguously whatever the C takes a word for, and a Quest frame's map says which words are pointers. A
+  word of unknown kind given a pointer's type is followed by the collector as one. So such a word stays a
+  `value.T` until a plan says what it is, and step 5's collector checks are run over the walks.
+- **It is new code** replacing code that has been read and has run for a long time.
 - **Every program that imports `dynamic` grows,** and under the JIT compiles more at its start. Step 7 measures
   it.
 - **The bootstrap** has to compile unsound modules with new externals, on its C backend alone.
-- **A second tokenizer** for JSON, beside `util/json`'s (§2.4).
 
 ## 5. Alternatives Not Chosen
 
