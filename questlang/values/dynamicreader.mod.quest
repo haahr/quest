@@ -75,12 +75,9 @@ export
             when jNumber with x then
                 if not(x.isInteger) then fail(:Ok) end
                 let n = strutil.tryToInt(x.text)
-                (* Saturate integers outside Int's range, matching C's strtoll;
-                 * json.parse has already checked the numeric syntax *)
-                if maybe.isSome(n) then maybe.unwrap(n)
-                elsif strutil.startsWith(x.text "-") then {0 - 9223372036854775807} - 1
-                else 9223372036854775807
-                end
+                (* json.parse has already checked the numeric syntax, so what
+                 * is not an Int is past its range *)
+                if maybe.isSome(n) then maybe.unwrap(n) else fail() end
             else fail()
         end
     (* Reader decodes a document's value by its type using the document's type

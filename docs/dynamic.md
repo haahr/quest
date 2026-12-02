@@ -261,8 +261,11 @@ value itself.
 - **A number is one JSON number, whole:** `1-2`, `012`, `1.`, and `1.5.2` are malformed, though a C library's
   `strtoll` or `strtod` would read the start of each. Every reader refuses them
   (`tests/source/stdlib/dynamic_malformed.quest`).
-- **An integer past an `Int`'s range is read as the nearest `Int`** by every reader, the bootstrap's among them.
-  That is not the exact reading §2.4 asks for; whether to refuse such a document instead is undecided.
+- **An integer past an `Int`'s range is refused** where an `Int` is read, and as an `@id` or an `@ref`: §2.4 asks
+  that integers be read exactly, and such a one can't be. It is still a `word.T`'s value up to 2^64 - 1, and a
+  `Real`'s, rounded to the nearest. Readers once took the nearest `Int` (user, 2026-12-02).
+- **A tuple type or an auto type that names a component twice is refused,** `var` or not, as the language refuses the
+  type. Components with no name are as many as there are.
 
 ### 2.7. Formatting
 

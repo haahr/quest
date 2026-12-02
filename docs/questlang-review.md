@@ -203,19 +203,17 @@ doesn't).
 its own representation, a parameter as its own witness) are fixed, with
 its reals' digits (once §2.25), and
 `tests/source/stdlib/dynamic_malformed.quest` and
-`tests/differential/dynamic_malformed.quest` hold every mode to one answer. Three things all the readers agree on are left, found while
-writing those tests:
+`tests/differential/dynamic_malformed.quest` hold every mode to one answer.
+Three things all the readers agreed on were found while writing those tests,
+and decided (user, 2026-12-02):
 
-- **An integer past an `Int`'s range is the nearest `Int`.**
-  `9223372036854775808` and twenty nines both read as 9223372036854775807,
-  in the bootstrap too. docs/dynamic.md section 2.4 asks that integers be
-  read exactly; refusing one that can't be would be exact.
-- **A tuple type may name a component twice.**
-  `{"tuple":[["var a","Int"],["a","Int"]]}` is read, and written back, by
-  every reader. The language refuses the type.
-- **Depth.** The compiled reader recurses once for each `[`, so a document
-  nested deep enough ends with `runtime.stackOverflow` and not
-  `dynamic.error`.
+- **An integer past an `Int`'s range** was the nearest `Int`, and is now
+  refused by every reader (docs/dynamic.md section 2.6).
+- **A tuple type that names a component twice** was read, and is now
+  refused by every reader, as an auto type that does so is.
+- **Depth** stays as it is: the compiled reader recurses once for each `[`,
+  so a document nested deep enough ends with `runtime.stackOverflow`, which
+  a program can catch, and not `dynamic.error`.
 
 ## 3. Fragile code
 

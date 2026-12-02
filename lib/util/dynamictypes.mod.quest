@@ -260,7 +260,8 @@ export
             else fail()
         end
     (* A list of [label, ref] pairs: the labels into labels and the refs
-     * into refs, from offset *)
+     * into refs, from offset. A name is one component's, var or not; the
+     * components with no name are as many as there are. *)
     let readPairs(size: Int v: json.Value labels: Array(String) refs: Array(Ref) offset: Int): Ok =
         begin
             let ps = items(v)
@@ -268,6 +269,12 @@ export
                 let p = items(vector.get(ps i))
                 if vector.length(p) isnot 2 then fail(:Ok) end
                 labels[i] := text(vector.get(p 0))
+                let name = fieldName(labels[i])
+                if stringOp.length(name) > 0 then
+                    for j = 0 upto {i - 1} do
+                        if stringOp.equal(fieldName(labels[j]) name) then fail(:Ok) end
+                    end
+                end
                 refs[offset + i] := readRef(size vector.get(p 1))
             end
         end

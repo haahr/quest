@@ -177,6 +177,7 @@ class _Reader:
                 isinstance(c, list) and len(c) == 2 and isinstance(c[0], str) for c in body
             ):
                 raise _fail()
+            _check_names(body)
             for _, ref in body:
                 self._check_ref(ref)
         elif kind in ("array", "exception"):
@@ -197,6 +198,7 @@ class _Reader:
                 isinstance(c, list) and len(c) == 2 and isinstance(c[0], str) for c in components
             ):
                 raise _fail()
+            _check_names(components)
             for _, ref in components:
                 self._check_ref(ref)
         elif kind == "fun":
@@ -365,6 +367,8 @@ class _Reader:
             obj_id = data["@id"]
             if not isinstance(obj_id, int) or isinstance(obj_id, bool) or obj_id in self.objects:
                 raise _fail()
+            if not -(1 << 63) <= obj_id < (1 << 63):
+                raise _fail()  # an id is an Int
             if kind == "record":
                 return None, obj_id, {k: v for k, v in data.items() if k != "@id"}
             if set(data) != {"@id", "@items"}:
@@ -466,8 +470,9 @@ class _Reader:
 
     def _builtin_value(self, data: Any, ref: str) -> QValue:
         if ref == "Int" and isinstance(data, int) and not isinstance(data, bool):
-            # saturated, not wrapped, past an Int's range, as C's strtoll
-            return QInt(max(-(1 << 63), min(data, (1 << 63) - 1)))
+            if not -(1 << 63) <= data < (1 << 63):
+                raise _fail()  # past an Int's range
+            return QInt(data)
         if ref == "Real":
             if isinstance(data, (int, float)) and not isinstance(data, bool):
                 return QReal(float(data))
@@ -491,6 +496,14 @@ class _Reader:
     def dynamic(self, ref: TypeRef, data: Any) -> QAutoVal:
         value = self.value(data, ref)
         return QAutoVal(QTuple((value,), labels=("a",)), self.type_of(ref))
+
+
+def _check_names(pairs: list[Any]) -> None:
+    """Raises dynamic.error if two of a tuple's or an auto type's components
+    have one name, var or not."""
+    named = [name for name in (_field_name(label) for label, _ in pairs) if name]
+    if len(named) != len(set(named)):
+        raise _fail()
 
 
 def _reject_json_constant(name: str) -> Any:

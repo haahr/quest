@@ -820,6 +820,7 @@ export
     parse(text: String): Value
     parseWith(text: String options: ParseOptions): Value
     read(rd: reader.T options: ParseOptions): Value
+    take(rd: reader.T): String
     dump(v: Value): String
     dumpWith(v: Value options: PrintOptions): String
     write(wr: writer.T v: Value options: PrintOptions): Ok
@@ -833,6 +834,16 @@ export
     toObject(v: Value): Object
     member(v: Value name: String): Value
     optional(v: Value name: String): maybe.T(Value)
+
+    Def Scanner = Tuple text: String var pos: Int unique: Bool utf8: Bool end
+    scanner(text: String options: ParseOptions): Scanner
+    skipSpace(s: Scanner): Ok
+    expectWord(s: Scanner word: String): Ok
+    scanString(s: Scanner): String
+    scanNumber(s: Scanner): Value
+    scanInt(s: Scanner): Int
+    scanReal(s: Scanner): Real
+    scanValue(s: Scanner): Value
 
     Emitter::TYPE
     emitter(wr: writer.T options: PrintOptions): Emitter
@@ -851,6 +862,12 @@ export
     finish(e: Emitter): Ok
 end
 ```
+
+**The scanner** is the parser's own steps over a text, exported for a reader that knows what comes next and builds no
+tree, which is `lib/dynamic`'s ([dynamic-in-quest.md](dynamic-in-quest.md) §2.4): each takes one token or value at
+`pos` and leaves `pos` after it. `scanInt` and `scanReal` give a number with no `Value` made, and `scanInt` raises
+`error` for an integer past an `Int`'s range. `take` is the scan `read` begins with, the text of one value from a
+reader and no more. `tests/source/stdlib/json_scanner.quest` tests them.
 
 ### 1.14. `util/iter : util/Iter`
 
@@ -1560,7 +1577,8 @@ interpreter's `values/dynamicJson` for [dynamic-in-quest.md](dynamic-in-quest.md
   the nodes spell them: a recursive type unrolled once or twice, or entered at another point. `number[i]` is node i's
   index in the table, or ~1 for a node no root reaches.
 - **`readTable(types)`** makes nodes from a document's `"types"`, entry i as node i, and raises `error` unless every
-  entry has one of the format's forms and every ref is a built-in type's name or an index in the table. What depends on
+  entry has one of the format's forms, every ref is a built-in type's name or an index in the table, and no tuple or
+  auto type names a component twice. What depends on
   a reader's own types is left to it: whether an abstract type is known, whether a param has an auto type that far out,
   and whether an abstract type's representation is ever reached.
 

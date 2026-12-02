@@ -1123,6 +1123,7 @@ typedef enum QJsonKind {
     QJSON_NULL,
     QJSON_BOOL,
     QJSON_INT,
+    QJSON_BIGINT,  /* an integer past an Int's range: a word's value or a real's, by its text */
     QJSON_REAL,
     QJSON_STRING,
     QJSON_ARRAY,
@@ -1335,8 +1336,8 @@ static bool quest_json_is_number(const char *s) {
 
 /* A number: the characters a number may hold are gathered, and must be one
  * JSON number whole (strtoll and strtod would read a prefix of 1-2, 012, or
- * 1.5.2, and did). An integer past an Int's range is the nearest Int, as
- * every reader has it */
+ * 1.5.2, and did). An integer past an Int's range is a kind of its own, which
+ * is refused wherever an Int is wanted */
 static QJsonValue *quest_parse_json_number(QJsonReader *jr) {
     char buf[128];
     size_t len = 0;
@@ -1364,8 +1365,9 @@ static QJsonValue *quest_parse_json_number(QJsonReader *jr) {
         val->kind = QJSON_REAL;
         val->u.r = strtod(buf, &endptr);
     } else {
-        val->kind = QJSON_INT;
+        errno = 0;
         val->u.i = (int64_t)strtoll(buf, &endptr, 10);
+        val->kind = errno == ERANGE ? QJSON_BIGINT : QJSON_INT;
         char *text = (char *)quest_alloc_bytes(len + 1);
         memcpy(text, buf, len + 1);
         quest_barrier(val);
@@ -1612,6 +1614,10 @@ static void quest_fill_tuple_desc(const QTypeTable *t, QTypeDescriptor *desc, QJ
         }
         bool is_var;
         const char *name = quest_label_name(pair->u.a.items[0]->u.s.str, &is_var);
+        /* A component's name is one component's, var or not */
+        for (size_t j = 0; j < i && name[0]; ++j) {
+            if (elems[j].name != NULL && strcmp(elems[j].name, name) == 0) quest_raise_dynamic_error();
+        }
         elems[i].name = name[0] ? name : NULL;
         elems[i].is_var = is_var;
         elems[i].type = quest_table_ref(t, pair->u.a.items[1]);
@@ -1767,6 +1773,9 @@ static void quest_fill_auto_desc(const QTypeTable *t, QTypeDescriptor *desc, QJs
         }
         QAutoComponentDescriptor *comp = (QAutoComponentDescriptor *)&meta->components[i];
         comp->name = quest_label_name(c->u.a.items[0]->u.s.str, &comp->is_var);
+        for (size_t j = 0; j < i && comp->name[0]; ++j) {
+            if (strcmp(meta->components[j].name, comp->name) == 0) quest_raise_dynamic_error();
+        }
         comp->type = quest_table_ref(t, c->u.a.items[1]);
         comp->offset = sizeof(QVal) * i;
     }
@@ -1999,7 +2008,9 @@ static QVal quest_read_value(QReadContext *cx, QJsonValue *node, const QTypeDesc
 
         case QTYPE_KIND_OPAQUE: {
             if (desc == &quest_type_Word || quest_is_word_type(desc)) {
-                if (node->kind != QJSON_INT || node->text == NULL || node->text[0] == '-') quest_raise_dynamic_error();
+                if ((node->kind != QJSON_INT && node->kind != QJSON_BIGINT) || node->text == NULL || node->text[0] == '-') {
+                    quest_raise_dynamic_error();
+                }
                 char *end = NULL;
                 errno = 0;
                 unsigned long long u = strtoull(node->text, &end, 10);
@@ -2027,6 +2038,7 @@ static QVal quest_read_value(QReadContext *cx, QJsonValue *node, const QTypeDesc
         case QTYPE_KIND_REAL:
             if (node->kind == QJSON_REAL) return (QVal){ .r = node->u.r };
             if (node->kind == QJSON_INT) return (QVal){ .r = (double)node->u.i };
+            if (node->kind == QJSON_BIGINT) return (QVal){ .r = strtod(node->text, NULL) };
             if (node->kind == QJSON_STRING) {
                 if (strcmp(node->u.s.str, "Infinity") == 0) return (QVal){ .r = INFINITY };
                 if (strcmp(node->u.s.str, "-Infinity") == 0) return (QVal){ .r = -INFINITY };

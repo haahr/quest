@@ -139,10 +139,40 @@ export
      * cannot put one back); raises error at end of stream *)
     read(rd: reader.T options: ParseOptions): Value
 
+    (* The text of one value from rd, read as read reads it and not parsed:
+     * an object or an array to the bracket that closes it, a string to its
+     * closing quote, anything else to whitespace, a comma, or a closing
+     * bracket. Raises error at end of stream. *)
+    take(rd: reader.T): String
+
     (* compact *)
     dump(v: Value): String
     dumpWith(v: Value options: PrintOptions): String
     write(wr: writer.T v: Value options: PrintOptions): Ok
+
+    (* =========================================================================
+     * Scanning
+     *
+     * The parser's own steps over a text, for a reader that knows what comes
+     * next and builds no tree (lib/dynamic's): each takes one token or value
+     * at pos and leaves pos after it, raising error if it is not there. None
+     * but scanValue skips whitespace first.
+     * ====================================================================== *)
+
+    Def Scanner = Tuple text: String var pos: Int unique: Bool utf8: Bool end
+    scanner(text: String options: ParseOptions): Scanner
+    skipSpace(s: Scanner): Ok
+    (* The literal word, such as true or null *)
+    expectWord(s: Scanner word: String): Ok
+    (* A string, whose opening quote is at pos *)
+    scanString(s: Scanner): String
+    scanNumber(s: Scanner): Value
+    (* A number that is an integer in an Int's range, as the Int *)
+    scanInt(s: Scanner): Int
+    (* Any number, rounded to the nearest real *)
+    scanReal(s: Scanner): Real
+    (* Any value, after whitespace *)
+    scanValue(s: Scanner): Value
 
     (* =========================================================================
      * Reading a Tree

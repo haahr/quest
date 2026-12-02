@@ -1,0 +1,107 @@
+(* util/json's scanner, used as a reader that knows what comes next uses it:
+ * a token at a time over a text, with no tree; the integers at the ends of
+ * an Int's range and past them; and take, which reads one value's text from
+ * a reader and no more. *)
+
+import
+    conv : Conv
+    reader : Reader
+    writer : Writer
+
+    util/json : util/JSON
+
+let attempt(label: String action: All() String): Ok =
+    writer.putString(writer.output label <> ": " <> try action()
+    when json.error with f then "error, " <> f.message
+    end <> "\n")
+
+(* {"n": Int, "x": Real, "s": String, "on": Bool, "items": [Int, ...]},
+ * its members in that order *)
+let members(text: String): String =
+    begin
+        let s = json.scanner(text json.parsingDynamic)
+        let member(name: String): Ok =
+            begin
+                json.skipSpace(s)
+                json.expectWord(s "\"" <> name <> "\"")
+                json.skipSpace(s)
+                json.expectWord(s ":")
+                json.skipSpace(s)
+            end
+        let comma(): Ok = begin json.skipSpace(s) json.expectWord(s ",") end
+        json.skipSpace(s)
+        json.expectWord(s "{")
+        member("n")
+        let n = json.scanInt(s)
+        comma()
+        member("x")
+        let x = json.scanReal(s)
+        comma()
+        member("s")
+        let str = json.scanString(s)
+        comma()
+        member("on")
+        json.expectWord(s "true")
+        comma()
+        member("items")
+        let items = json.scanValue(s)
+        json.skipSpace(s)
+        json.expectWord(s "}")
+        conv.int(n) <> " " <> conv.real(x) <> " " <> str <> " " <> json.dump(items) <> " at "
+            <> conv.int(s.pos)
+    end
+
+let int(text: String): Ok =
+    attempt(text fun(): String
+        begin
+            let s = json.scanner(text json.parsing)
+            let n = json.scanInt(s)
+            conv.int(n) <> " to " <> conv.int(s.pos)
+        end)
+
+let real(text: String): Ok =
+    attempt(text fun(): String
+        begin
+            let s = json.scanner(text json.parsing)
+            let r = json.scanReal(s)
+            conv.real(r) <> " to " <> conv.int(s.pos)
+        end)
+
+attempt("record" fun(): String
+    members("{\"n\": -12, \"x\": 2.5e3, \"s\": \"a\\u0041\\n\", \"on\": true, \"items\": [1, [2], {}]}"))
+attempt("compact" fun(): String members("{\"n\":7,\"x\":1,\"s\":\"\",\"on\":true,\"items\":[]}"))
+attempt("wrong member" fun(): String members("{\"m\":7}"))
+attempt("wrong kind" fun(): String members("{\"n\":\"7\"}"))
+
+int("0")
+int("-0")
+int("41,")
+int("123456789012345678")
+int("-123456789012345678")
+int("1234567890123456789")
+int("9223372036854775807")
+int("9223372036854775808")
+int("-9223372036854775808")
+int("-9223372036854775809")
+int("99999999999999999999")
+int("012")
+int("1.0")
+int("1e2")
+int("-")
+int("")
+real("0")
+real("-1.5]")
+real("1e400")
+real("100000000000000000000")
+real("4.9e-324")
+real("1.")
+real(".5")
+
+(* take leaves the reader at the next value *)
+let w = writer.file("scanned.json")
+writer.putString(w " {\"a\":\"}\\\"]\",\"b\":[1,{}]} [1,2]\"x y\" 12 true")
+writer.close(w)
+let rd = reader.file("scanned.json")
+for i = 1 upto 5 do attempt("take" fun(): String "<" <> json.take(rd) <> ">") end
+attempt("take at the end" fun(): String json.take(rd))
+reader.close(rd)

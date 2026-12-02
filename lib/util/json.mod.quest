@@ -183,7 +183,8 @@ export
     let parsingDynamic: ParseOptions = record unique = true utf8 = false end
     let parsingUtf8: ParseOptions = record unique = false utf8 = true end
 
-    Let Scanner = Tuple text: String var pos: Int unique: Bool utf8: Bool end
+    let scanner(text: String options: ParseOptions): Scanner =
+        tuple let text = text let var pos = 0 let unique = options.unique let utf8 = options.utf8 end
 
     let atEnd(s: Scanner): Bool = s.pos >= stringOp.length(s.text)
     let peek(s: Scanner): Char = if atEnd(s) then '\x00' else stringOp.getChar(s.text s.pos) end
@@ -214,10 +215,10 @@ export
         end
 
     (* An optional minus, 0 or digits not starting with 0, an optional
-     * fraction, and an optional exponent *)
-    let scanNumber(s: Scanner): Value =
+     * fraction, and an optional exponent: whether it is an integer, the
+     * scanner left after it *)
+    let numberExtent(s: Scanner): Bool =
         begin
-            let start = s.pos
             if peek(s) is '-' then advance(s) end
             if atEnd(s) orif not(isDigit(peek(s))) then fail(:Ok s "expected a digit") end
             if peek(s) is '0' then advance(s) else begin digits(s) ok end end
@@ -233,7 +234,41 @@ export
                 if digits(s) is 0 then fail(:Ok s "expected a digit") end
                 isInteger := false
             end
+            isInteger
+        end
+
+    let scanNumber(s: Scanner): Value =
+        begin
+            let start = s.pos
+            let isInteger = numberExtent(s)
             numberOf(stringOp.getSub(s.text start {s.pos - start}) isInteger)
+        end
+
+    (* Up to 18 digits are an Int whatever they are, and are read here *)
+    let scanInt(s: Scanner): Int =
+        begin
+            let start = s.pos
+            if not(numberExtent(s)) then failAt(:Ok "expected an integer" start) end
+            let n = s.pos - start
+            if n <= 18 then
+                let negative = stringOp.getChar(s.text start) is '-'
+                let var v = 0
+                for i = if negative then start + 1 else start end upto {s.pos - 1} do
+                    v := {v * 10} + {ascii.val(stringOp.getChar(s.text i)) - ascii.val('0')}
+                end
+                if negative then 0 - v else v end
+            else
+                let v = strutil.tryToInt(stringOp.getSub(s.text start n))
+                if maybe.isNone(v) then failAt(:Ok "an integer past an Int's range" start) end
+                maybe.unwrap(v)
+            end
+        end
+
+    let scanReal(s: Scanner): Real =
+        begin
+            let start = s.pos
+            numberExtent(s)
+            strutil.toReal(stringOp.getSub(s.text start {s.pos - start}))
         end
 
     let hexValue(s: Scanner c: Char): Int =
@@ -412,8 +447,7 @@ export
 
     let parseWith(text: String options: ParseOptions): Value =
         begin
-            let s: Scanner =
-                tuple let text = text let var pos = 0 let unique = options.unique let utf8 = options.utf8 end
+            let s = scanner(text options)
             let v = scanValue(s)
             skipSpace(s)
             if not(atEnd(s)) then fail(:Ok s "text after the value") end
@@ -435,8 +469,8 @@ export
      * an object or array to the bracket that closes it, counting the
      * brackets it nests and ignoring those in strings; a string to its
      * closing quote; anything else (a number, true, ...) to whitespace, a
-     * comma, or a closing bracket, which is read too. Then parsed as text *)
-    let read(rd: reader.T options: ParseOptions): Value =
+     * comma, or a closing bracket, which is read too *)
+    let take(rd: reader.T): String =
         begin
             let b = sb.new()
             let next(): Char =
@@ -488,8 +522,10 @@ export
                     end
                 end
             end
-            parseWith(sb.toString(b) options)
+            sb.toString(b)
         end
+
+    let read(rd: reader.T options: ParseOptions): Value = parseWith(take(rd) options)
 
     (* ======================================================================
      * 3. Printing

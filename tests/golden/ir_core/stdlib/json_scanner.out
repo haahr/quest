@@ -1,0 +1,215 @@
+import conv = "conv" : Conv
+import reader = "reader" : Reader
+import writer = "writer" : Writer
+import json = "util/json" : util/JSON
+main {
+  funs {
+    fun attempt(label: String, action: Fun(): String): Ok {
+      let %1: writer.T = member writer.output @14:22
+      join k1(r: String) {
+        let %2: String = prim <>(r, "\n") @14:53
+        let %3: String = prim <>(": ", %2) @14:45
+        let %4: String = prim <>(label, %3) @14:36
+        let %5: Ok = call writer.putString(%1, %4) @14:5
+        return %5
+      } in {
+        let %6: Exception(Failure) = member json.error @15:10
+        try catching (%6) {
+          let %7: String = call action() @14:57
+          jump k1(%7) @14:53
+        } handle (e: Exception) {
+          let %8: Bool = prim is(e, %6) @14:53
+          if %8 { @14:53
+            let f: Failure = exception_payload(e) @14:53
+            let %9: String = tuple_field(f, 0) @15:46
+            let %10: String = prim <>("error, ", %9) @15:33
+            jump k1(%10) @14:53
+          } else {
+            reraise e @14:53
+          }
+        }
+      }
+    }
+  }
+  funs {
+    fun members(text: String): String {
+      let %11: ParseOptions = member json.parsingDynamic @22:35
+      let s: Scanner = call json.scanner(text, %11) @22:17
+      funs {
+        fun member(name: String): Ok {
+          do call json.skipSpace(s) @25:17
+          let %12: String = prim <>(name, "\"") @26:43
+          let %13: String = prim <>("\"", %12) @26:35
+          do call json.expectWord(s, %13) @26:17
+          do call json.skipSpace(s) @27:17
+          do call json.expectWord(s, ":") @28:17
+          let %14: Ok = call json.skipSpace(s) @29:17
+          return %14
+        }
+      }
+      funs {
+        fun comma(): Ok {
+          do call json.skipSpace(s) @31:33
+          let %15: Ok = call json.expectWord(s, ",") @31:51
+          return %15
+        }
+      }
+      do call json.skipSpace(s) @32:9
+      do call json.expectWord(s, "{") @33:9
+      do call member("n") @34:9
+      let n: Int = call json.scanInt(s) @35:17
+      do call comma() @36:9
+      do call member("x") @37:9
+      let x: Real = call json.scanReal(s) @38:17
+      do call comma() @39:9
+      do call member("s") @40:9
+      let str: String = call json.scanString(s) @41:19
+      do call comma() @42:9
+      do call member("on") @43:9
+      do call json.expectWord(s, "true") @44:9
+      do call comma() @45:9
+      do call member("items") @46:9
+      let items: Value = call json.scanValue(s) @47:21
+      do call json.skipSpace(s) @48:9
+      do call json.expectWord(s, "}") @49:9
+      let %16: String = call conv.int(n) @50:9
+      let %17: String = call conv.real(x) @50:31
+      let %18: String = call json.dump(items) @50:68
+      let %19: Int = tuple_field(s, 1) @51:25
+      let %20: String = call conv.int(%19) @51:16
+      let %21: String = prim <>(" at ", %20) @50:88
+      let %22: String = prim <>(%18, %21) @50:68
+      let %23: String = prim <>(" ", %22) @50:61
+      let %24: String = prim <>(str, %23) @50:54
+      let %25: String = prim <>(" ", %24) @50:47
+      let %26: String = prim <>(%17, %25) @50:31
+      let %27: String = prim <>(" ", %26) @50:24
+      let %28: String = prim <>(%16, %27) @50:9
+      return %28
+    }
+  }
+  funs {
+    fun int(text.1: String): Ok {
+      funs {
+        fun f.1(): String {
+          let %29: ParseOptions = member json.parsing @57:39
+          let s.1: Scanner = call json.scanner(text.1, %29) @57:21
+          let n.1: Int = call json.scanInt(s.1) @58:21
+          let %30: String = call conv.int(n.1) @59:13
+          let %31: Int = tuple_field(s.1, 1) @59:47
+          let %32: String = call conv.int(%31) @59:38
+          let %33: String = prim <>(" to ", %32) @59:28
+          let %34: String = prim <>(%30, %33) @59:13
+          return %34
+        }
+      }
+      let %35: Ok = call attempt(text.1, f.1) @55:5
+      return %35
+    }
+  }
+  funs {
+    fun real(text.2: String): Ok {
+      funs {
+        fun f.2(): String {
+          let %36: ParseOptions = member json.parsing @65:39
+          let s.2: Scanner = call json.scanner(text.2, %36) @65:21
+          let r.1: Real = call json.scanReal(s.2) @66:21
+          let %37: String = call conv.real(r.1) @67:13
+          let %38: Int = tuple_field(s.2, 1) @67:48
+          let %39: String = call conv.int(%38) @67:39
+          let %40: String = prim <>(" to ", %39) @67:29
+          let %41: String = prim <>(%37, %40) @67:13
+          return %41
+        }
+      }
+      let %42: Ok = call attempt(text.2, f.2) @63:5
+      return %42
+    }
+  }
+  funs {
+    fun f.3(): String {
+      let %43: String = call members("{\"n\": -12, \"x\": 2.5e3, \"s\": \"a\\u0041\\n\", \"on\": true, \"items\": [1, [2], {}]}") @71:5
+      return %43
+    }
+  }
+  do call attempt("record", f.3) @70:1
+  funs {
+    fun f.4(): String {
+      let %44: String = call members("{\"n\":7,\"x\":1,\"s\":\"\",\"on\":true,\"items\":[]}") @72:33
+      return %44
+    }
+  }
+  do call attempt("compact", f.4) @72:1
+  funs {
+    fun f.5(): String {
+      let %45: String = call members("{\"m\":7}") @73:38
+      return %45
+    }
+  }
+  do call attempt("wrong member", f.5) @73:1
+  funs {
+    fun f.6(): String {
+      let %46: String = call members("{\"n\":\"7\"}") @74:36
+      return %46
+    }
+  }
+  do call attempt("wrong kind", f.6) @74:1
+  do call int("0") @76:1
+  do call int("-0") @77:1
+  do call int("41,") @78:1
+  do call int("123456789012345678") @79:1
+  do call int("-123456789012345678") @80:1
+  do call int("1234567890123456789") @81:1
+  do call int("9223372036854775807") @82:1
+  do call int("9223372036854775808") @83:1
+  do call int("-9223372036854775808") @84:1
+  do call int("-9223372036854775809") @85:1
+  do call int("99999999999999999999") @86:1
+  do call int("012") @87:1
+  do call int("1.0") @88:1
+  do call int("1e2") @89:1
+  do call int("-") @90:1
+  do call int("") @91:1
+  do call real("0") @92:1
+  do call real("-1.5]") @93:1
+  do call real("1e400") @94:1
+  do call real("100000000000000000000") @95:1
+  do call real("4.9e-324") @96:1
+  do call real("1.") @97:1
+  do call real(".5") @98:1
+  let w: writer.T = call writer.file("scanned.json") @101:9
+  do call writer.putString(w, " {\"a\":\"}\\\"]\",\"b\":[1,{}]} [1,2]\"x y\" 12 true") @102:1
+  do call writer.close(w) @103:1
+  let rd: reader.T = call reader.file("scanned.json") @104:10
+  var i: Int = 1 @105:1
+  let %47: Bool = prim <=(i, 5) @105:1
+  if %47 { @105:1
+    loop L1 {
+      let i.1: Int = i @105:1
+      funs {
+        fun f.7(): String {
+          let %48: String = call json.take(rd) @105:57
+          let %49: String = prim <>(%48, ">") @105:57
+          let %50: String = prim <>("<", %49) @105:50
+          return %50
+        }
+      }
+      do call attempt("take", f.7) @105:21
+      let %51: Bool = prim is(i, 5) @105:1
+      if %51 { @105:1
+        break L1 @105:1
+      }
+      let %52: Int = prim +(i, 1) @105:1
+      i := %52 @105:1
+    }
+  }
+  funs {
+    fun f.8(): String {
+      let %53: String = call json.take(rd) @106:41
+      return %53
+    }
+  }
+  do call attempt("take at the end", f.8) @106:1
+  do call reader.close(rd) @107:1
+}
+
