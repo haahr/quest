@@ -455,6 +455,120 @@ class TestRuntimeDescriptors(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("OK", proc.stdout)
 
+    def test_operator_and_app_descriptors(self) -> None:
+        """Instantiating operator applications evaluates F(A), partial
+        applications, nested operators with outer holes, and opaque apps."""
+        c_code = """
+        #include <stdio.h>
+        #include <assert.h>
+        #include "quest_runtime.h"
+
+        static const QTypeDescriptor hole0 = {
+            QTYPE_KIND_HOLE, "?0", sizeof(QVal), sizeof(void *), quest_is_subtype,
+            &(const QHoleDescriptor){ .index = 0, .storage = NULL } };
+        static const QTypeDescriptor hole1 = {
+            QTYPE_KIND_HOLE, "?1", sizeof(QVal), sizeof(void *), quest_is_subtype,
+            &(const QHoleDescriptor){ .index = 1, .storage = NULL } };
+
+        static const QTypeDescriptor op_id = {
+            QTYPE_KIND_OPERATOR, "Id", sizeof(QVal), sizeof(void *), quest_is_subtype,
+            &(const QOperatorTypeDescriptor){ .arity = 1, .outer = 0, .rep = &hole0 } };
+
+        static const struct { size_t n; QVariantCaseDescriptor c[1]; } pair_meta = {
+            1, { { "fst", &hole0, 0, false } } };
+        static const QTypeDescriptor pair_rep = {
+            QTYPE_KIND_VARIANT, "Variant fst: ?0 end", sizeof(QVariantVal), sizeof(void *),
+            quest_is_subtype, &pair_meta };
+        static const QTypeDescriptor op_wrap = {
+            QTYPE_KIND_OPERATOR, "Wrap", sizeof(QVal), sizeof(void *), quest_is_subtype,
+            &(const QOperatorTypeDescriptor){ .arity = 1, .outer = 0, .rep = &pair_rep } };
+
+        static const struct { size_t nc; const void *c; size_t n; QTupleElementDescriptor e[2]; } nested_meta = {
+            0, NULL, 2, { { "a", &hole0, 0, false }, { "b", &hole1, sizeof(QVal), false } } };
+        static const QTypeDescriptor nested_rep = {
+            QTYPE_KIND_TUPLE, "Tuple a: ?0 b: ?1 end", 2 * sizeof(QVal), sizeof(void *),
+            quest_is_subtype, &nested_meta };
+        static const QTypeDescriptor op_two = {
+            QTYPE_KIND_OPERATOR, "Two", sizeof(QVal), sizeof(void *), quest_is_subtype,
+            &(const QOperatorTypeDescriptor){ .arity = 2, .outer = 0, .rep = &nested_rep } };
+        static const QTypeDescriptor op_nested = {
+            QTYPE_KIND_OPERATOR, "Nested", sizeof(QVal), sizeof(void *), quest_is_subtype,
+            &(const QOperatorTypeDescriptor){ .arity = 1, .outer = 1, .rep = &nested_rep } };
+
+        static const QTypeDescriptor *const f_of_a_args[1] = { &hole1 };
+        static const QTypeDescriptor f_of_a = {
+            QTYPE_KIND_APP, "?0(?1)", sizeof(QVal), sizeof(void *), quest_is_subtype,
+            &(const QAppTypeDescriptor){ .ctor = &hole0, .arg_count = 1, .args = f_of_a_args, .storage = NULL } };
+
+        static const QTypeDescriptor *const two_app_args[2] = { &hole0, &quest_type_Int };
+        static const QTypeDescriptor app_partial = {
+            QTYPE_KIND_APP, "Two(?0 Int)", sizeof(QVal), sizeof(void *), quest_is_subtype,
+            &(const QAppTypeDescriptor){ .ctor = &op_two, .arg_count = 1, .args = two_app_args, .storage = NULL } };
+
+        static const QTypeDescriptor op_abs = {
+            QTYPE_KIND_OPAQUE, "mod.T", sizeof(QVal), sizeof(void *), quest_is_subtype, NULL };
+
+        int main(void) {
+            quest_gc_init();
+
+            const QTypeDescriptor *id_args[2] = { &op_id, &quest_type_Real };
+            const QTypeDescriptor *id_real = quest_instantiate_descriptor(&f_of_a, 2, id_args);
+            assert(quest_is_subtype(id_real, &quest_type_Real));
+            assert(quest_is_subtype(&quest_type_Real, id_real));
+
+            const QTypeDescriptor *wrap_args[2] = { &op_wrap, &quest_type_Real };
+            const QTypeDescriptor *wrap_real = quest_instantiate_descriptor(&f_of_a, 2, wrap_args);
+            assert(wrap_real->kind == QTYPE_KIND_VARIANT);
+            QVariantVal v1 = { 0, { .r = 0.0 } };
+            QVariantVal v2 = { 0, { .r = -0.0 } };
+            assert(quest_val_is(wrap_real, (QVal){ .p = &v1 }, (QVal){ .p = &v2 }));
+
+            /* Partial application produces a 1-arg operator with first arg bound */
+            const QTypeDescriptor *part_args[1] = { &quest_type_Real };
+            const QTypeDescriptor *two_real = quest_instantiate_descriptor(&app_partial, 1, part_args);
+            assert(two_real->kind == QTYPE_KIND_OPERATOR);
+            const QOperatorTypeDescriptor *tm = (const QOperatorTypeDescriptor *)two_real->extra;
+            assert(tm->arity == 1 && tm->outer == 0);
+            const QTypeDescriptor *fin_args[1] = { &quest_type_Int };
+            const QTypeDescriptor *two_real_int = quest_instantiate_descriptor(tm->rep, 1, fin_args);
+            assert(two_real_int->kind == QTYPE_KIND_TUPLE);
+            const QTupleTypeDescriptor *tmeta = (const QTupleTypeDescriptor *)two_real_int->extra;
+            assert(quest_stored_type(tmeta->elements[0].type) == &quest_type_Real);
+            assert(quest_stored_type(tmeta->elements[1].type) == &quest_type_Int);
+
+            /* Outer operator instantiation closes outer holes while shifting inner holes */
+            const QTypeDescriptor *closed_nested = quest_instantiate_descriptor(&op_nested, 1, part_args);
+            assert(closed_nested->kind == QTYPE_KIND_OPERATOR);
+            const QOperatorTypeDescriptor *nm = (const QOperatorTypeDescriptor *)closed_nested->extra;
+            assert(nm->arity == 1 && nm->outer == 0);
+            const QTypeDescriptor *nested_app_args[2] = { closed_nested, &quest_type_Bool };
+            const QTypeDescriptor *nested_inst = quest_instantiate_descriptor(&f_of_a, 2, nested_app_args);
+            assert(nested_inst->kind == QTYPE_KIND_TUPLE);
+            const QTupleTypeDescriptor *nmeta = (const QTupleTypeDescriptor *)nested_inst->extra;
+            assert(quest_stored_type(nmeta->elements[0].type) == &quest_type_Real);
+            assert(quest_stored_type(nmeta->elements[1].type) == &quest_type_Bool);
+
+            /* Abstract module operator builds QTYPE_KIND_OPAQUE with instantiated args */
+            static const QTypeDescriptor *const mod_t_int_args[1] = { &quest_type_Int };
+            static const QOpaqueTypeDescriptor mod_t_int_meta = {
+                .arg_count = 1, .args = mod_t_int_args, .rep = NULL };
+            static const QTypeDescriptor mod_t_int = {
+                QTYPE_KIND_OPAQUE, "mod.T", sizeof(QVal), sizeof(void *), quest_is_subtype, &mod_t_int_meta };
+            const QTypeDescriptor *abs_args[2] = { &op_abs, &quest_type_Int };
+            const QTypeDescriptor *abs_inst = quest_instantiate_descriptor(&f_of_a, 2, abs_args);
+            assert(abs_inst->kind == QTYPE_KIND_OPAQUE);
+            const QOpaqueTypeDescriptor *om = (const QOpaqueTypeDescriptor *)abs_inst->extra;
+            assert(om != NULL && om->arg_count == 1 && quest_stored_type(om->args[0]) == &quest_type_Int);
+            assert(quest_is_subtype(abs_inst, &mod_t_int) && quest_is_subtype(&mod_t_int, abs_inst));
+
+            printf("OK\\n");
+            return 0;
+        }
+        """
+        proc = self.compile_and_run_c(c_code)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("OK", proc.stdout)
+
 if __name__ == "__main__":
     unittest.main()
 

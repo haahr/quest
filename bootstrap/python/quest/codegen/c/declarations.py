@@ -30,7 +30,7 @@ from quest.codegen.c.types import (
     shape_slot_to_qval,
     RecordNamingContext,
 )
-from quest.repr.descriptors import fun_descriptor_tag
+from quest.repr.descriptors import fun_descriptor_tag, operator_template
 from quest.repr.layout import (
     location_representation,
     option_struct_name,
@@ -625,6 +625,14 @@ class CDeclarationEmitter:
             elif form.kind == "opaque" and isinstance(dt, QTypeApp):
                 for a in dt.arguments:
                     visit(a)
+            elif form.kind == "operator":
+                _, _, rep = operator_template(dt)
+                visit(rep)
+            elif form.kind == "app":
+                visit(dt.constructor)
+                for a in dt.arguments:
+                    visit(a)
+                visit(applied_power_bound(dt))
             elif form.kind == "auto":
                 if isinstance(dt.kind_bound, QPowerKind):
                     visit(dt.kind_bound.bound)
@@ -796,6 +804,37 @@ class CDeclarationEmitter:
                 f"{{ .index = {form.name}, .storage = {storage} }};"
             )
             lines.extend(type_descriptor(form.tag, "QTYPE_KIND_HOLE", f"?{form.name}", size, f"&qhole_desc_{form.tag}"))
+            lines.append("")
+
+        for form in forms.get("operator", []):
+            arity, outer, rep = operator_template(form.type)
+            lines.append(
+                f"static const QOperatorTypeDescriptor qop_desc_{form.tag} Q_UNUSED = "
+                f"{{ .arity = {c_int(arity)}, .outer = {c_int(outer)}, .rep = {desc_fn(rep)} }};"
+            )
+            lines.extend(
+                type_descriptor(form.tag, "QTYPE_KIND_OPERATOR", form.name, "sizeof(QVal)", f"&qop_desc_{form.tag}")
+            )
+            lines.append("")
+
+        for form in forms.get("app", []):
+            app_t = form.type
+            args = [desc_fn(a) for a in app_t.arguments]
+            bound = applied_power_bound(app_t)
+            storage = desc_fn(bound) if bound is not None else "NULL"
+            size = f"sizeof({self.c_type(app_t)})" if bound is not None else "sizeof(QVal)"
+            lines.append(
+                f"static const QTypeDescriptor *const qapp_args_{form.tag}[{c_int(max(1, len(args)))}] Q_UNUSED = "
+                f"{{ {comma(args or ['NULL'])} }};"
+            )
+            lines.append(
+                f"static const QAppTypeDescriptor qapp_desc_{form.tag} Q_UNUSED = "
+                f"{{ .ctor = {desc_fn(app_t.constructor)}, .arg_count = {c_int(len(args))}, "
+                f".args = qapp_args_{form.tag}, .storage = {storage} }};"
+            )
+            lines.extend(
+                type_descriptor(form.tag, "QTYPE_KIND_APP", form.name, size, f"&qapp_desc_{form.tag}")
+            )
             lines.append("")
 
         for form in forms.get("fun", []):

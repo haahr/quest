@@ -76,6 +76,48 @@ export
             else maybe.none()
         end
 
+    let maxHoleIndex(t: Type): Int =
+        begin
+            let var found = 0
+            let seen = maps.newIntSet()
+            let rec visit(p: model.Part): Ok =
+                case p
+                    when partType with x then
+                        if not(hashSet.contains(seen x.t.id)) then
+                            hashSet.insert(seen x.t.id)
+                            let idx = holeIndex(x.t)
+                            if maybe.isSome(idx) andif {{maybe.unwrap(idx) + 1} > found} then
+                                found := maybe.unwrap(idx) + 1
+                            end
+                            vector.forEach(model.typeParts(x.t) visit)
+                        end
+                    when partKind with x then
+                        if not(hashSet.contains(seen x.k.id)) then
+                            hashSet.insert(seen x.k.id)
+                            vector.forEach(model.kindParts(x.k) visit)
+                        end
+                end
+            visit(option partType of model.Part with let t = t end)
+            found
+        end
+
+    let operatorTemplate(t: Type): Tuple arity: Int outer: Int rep: model.Type end =
+        case t.form
+            when typeOperator with op then
+                let outer = maxHoleIndex(op.body)
+                let subst = model.newSubst()
+                for i = 0 upto {extent op.params - 1} do
+                    hashMap.insert(subst op.params[i].symbolId
+                            holeVar(outer + i maybe.some(op.params[i].bound)))
+                end
+                tuple
+                    let arity = extent op.params
+                    let outer = outer
+                    let rep = model.substitute(op.body subst)
+                end
+            else tuple let arity = 0 let outer = 0 let rep = t end
+        end
+
     (* The bound type parameter placeholders occurring in a type or a kind *)
     let boundVarsIn(start: model.Part): vector.T(Type) =
         begin

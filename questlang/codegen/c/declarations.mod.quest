@@ -695,6 +695,22 @@ export
                     add(lines "static const QHoleDescriptor qhole_desc_" <> tag <> " Q_UNUSED = "
                         <> "{ .index = " <> d.form.name <> ", .storage = " <> x.storage.expr <> " };")
                     plain("&qhole_desc_" <> tag)
+                when payloadOperator with x then
+                    add(lines "static const QOperatorTypeDescriptor qop_desc_" <> tag <> " Q_UNUSED = "
+                        <> "{ .arity = " <> cInt(x.arity) <> ", .outer = " <> cInt(x.outer)
+                        <> ", .rep = " <> x.rep.expr <> " };")
+                    plain("&qop_desc_" <> tag)
+                when payloadApp with x then
+                    let args = vector.new(:String)
+                    for j = 0 upto {extent x.args - 1} do add(args x.args[j].expr) end
+                    let shown = if vector.empty(args) then items(array of "NULL" end) else args end
+                    let count = if extent x.args > 1 then extent x.args else 1 end
+                    add(lines "static const QTypeDescriptor *const qapp_args_" <> tag <> "[" <> cInt(count)
+                        <> "] Q_UNUSED = { " <> syntax.comma(shown) <> " };")
+                    add(lines "static const QAppTypeDescriptor qapp_desc_" <> tag <> " Q_UNUSED = "
+                        <> "{ .ctor = " <> x.ctor.expr <> ", .arg_count = " <> cInt(extent x.args)
+                        <> ", .args = qapp_args_" <> tag <> ", .storage = " <> x.storage.expr <> " };")
+                    plain("&qapp_desc_" <> tag)
                 when payloadFun with x then
                     let var bounds = "NULL"
                     if extent x.bounds > 0 then

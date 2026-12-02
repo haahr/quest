@@ -17,6 +17,7 @@ from quest.repr.descriptors import (
     canonical_fun_type,
     hole_index,
     module_abstract_type_name,
+    operator_template,
 )
 from quest.repr.layout import is_boxed_in_slots, shape_location_representation, shape_slot_representation, option_struct_name, representation, resolved_shape, shape_representation, tuple_struct_name, type_tag
 from quest.repr.digests import PRINTED_TEXT_LIMIT, printed, text_digest, type_digest
@@ -137,11 +138,22 @@ def descriptor_form(t: QType, ctx: Optional["RecordNamingContext"] = None) -> De
         # module in the representation of its bound, viewed at the bound (a
         # stored descriptor, `viewed`)
         return DescriptorForm("stored", tag=f"stored_{text_digest(global_name)}", name=global_name, type=t)
-    if isinstance(t, QTypeApp) and applied_power_bound(t) is not None:
-        # An application of a module's bounded abstract type operator
-        # (T::ALL(A::TYPE) POWER(...)): opaque with its arguments, held outside
-        # the module in the representation of its substituted bound
-        return DescriptorForm("stored", tag=f"stored_{type_digest(t)}", name=_opaque_name(t.constructor), type=t)
+    if (
+        isinstance(t, QTypeApp)
+        and (isinstance(t.constructor, QPathType) or module_abstract_type_name(t.constructor) is not None)
+    ):
+        if applied_power_bound(t) is not None:
+            # An application of a module's bounded abstract type operator
+            # (T::ALL(A::TYPE) POWER(...)): opaque with its arguments, held outside
+            # the module in the representation of its substituted bound
+            return DescriptorForm("stored", tag=f"stored_{type_digest(t)}", name=_opaque_name(t.constructor), type=t)
+        # An application of an abstract type operator (list.T(Int)): opaque,
+        # compared by the operator's name and the arguments
+        return DescriptorForm("opaque", tag=f"opaque_{type_digest(t)}", name=_opaque_name(t.constructor), type=t)
+    if isinstance(t, QTypeApp):
+        # An application of a type operator parameter or operator in a template:
+        # evaluated at instantiation time
+        return DescriptorForm("app", tag=f"app_{type_digest(t)}", name=_opaque_name(t), type=t)
     # A type variable bounded by a record, variant, or option type is described
     # by its bound
     held = resolved_shape(s)
@@ -162,11 +174,20 @@ def descriptor_form(t: QType, ctx: Optional["RecordNamingContext"] = None) -> De
             struct=option_struct_name(opt_t),
         )
     match t:
-        case QTypeApp():
-            # An application of an abstract type operator (list.T(Int)): opaque,
-            # compared by the operator's name and the arguments
-            name = _opaque_name(t.constructor)
-            return DescriptorForm("opaque", tag=f"opaque_{type_digest(t)}", name=name, type=t)
+        case QTypeFun():
+            # A type operator: template of its body over its own parameters
+            arity, outer, rep = operator_template(t)
+            try:
+                descriptor_form(rep, ctx)
+            except MissingDescriptorError:
+                name = _opaque_name(t)
+                return DescriptorForm("opaque", tag=f"opaque_{text_digest(name)}", name=name)
+            return DescriptorForm(
+                "operator",
+                tag=f"op_{c_int(arity)}_{c_int(outer)}_{type_digest(rep)}",
+                name=_opaque_name(t),
+                type=t,
+            )
         case QArrayType():
             return DescriptorForm("array", tag=f"array_{type_digest(t)}", type=t)
         case QExceptionType():
@@ -192,11 +213,6 @@ def descriptor_form(t: QType, ctx: Optional["RecordNamingContext"] = None) -> De
         case QVarType() | QOutType():
             # The type of a var or out parameter: described by its element type
             return descriptor_form(t.element_type, ctx)
-        case QTypeFun():
-            # A type operator, passed for a higher-kinded type parameter:
-            # opaque, compared by name
-            name = _opaque_name(t)
-            return DescriptorForm("opaque", tag=f"opaque_{text_digest(name)}", name=name)
         case _:
             raise MissingDescriptorError(f"no runtime type descriptor for type '{t}'")
 

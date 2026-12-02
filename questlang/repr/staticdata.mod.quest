@@ -45,6 +45,8 @@ export
             when formOpaque then "opaque"
             when formStored then "stored"
             when formHole then "hole"
+            when formOperator then "operator"
+            when formApp then "app"
         end
 
     let kindConstant(k: FormKind): String =
@@ -61,6 +63,8 @@ export
             when formOpaque then "QTYPE_KIND_OPAQUE"
             when formStored then "QTYPE_KIND_STORED"
             when formHole then "QTYPE_KIND_HOLE"
+            when formOperator then "QTYPE_KIND_OPERATOR"
+            when formApp then "QTYPE_KIND_APP"
         end
 
     (* A descriptor of the runtime's, element index of the array symbol *)
@@ -215,6 +219,12 @@ export
      * tag and digest. Remaining types are classified by form: arrays,
      * exceptions, functions, and auto types are described structurally, and
      * everything else is compared by name (opaque). *)
+    let isAbstractAppConstructor(ctor: Type): Bool =
+        case ctor.form
+            when typePath then true
+            else maybe.isSome(descriptors.moduleAbstractTypeName(ctor))
+        end
+
     let rec descriptorForm(t0: Type ctx: maybe.T(RecordNaming)): DescriptorForm =
         begin
             let s = shapes.opaqueShape(t0)
@@ -256,7 +266,11 @@ export
                      * viewed at the bound (a stored descriptor) *)
                     let g = maybe.unwrap(abstractName)
                     described(option formStored of FormKind end "stored_" <> digests.textDigest(g) maybe.some(t) g)
-                elsif {case t.form when typeApp then maybe.isSome(model.powerBoundOf(t)) else false end} then
+                elsif {case t.form
+                    when typeApp with x then
+                        isAbstractAppConstructor(x.constructor) andif maybe.isSome(model.powerBoundOf(t))
+                    else false
+                end} then
                     (* An application of a module's bounded abstract type
                      * operator (T::ALL(A::TYPE) POWER(...)): opaque with its
                      * arguments, held outside the module at its substituted
@@ -268,6 +282,17 @@ export
                         else described(option formStored of FormKind end "stored_" <> digests.typeDigest(t)
                                 maybe.some(t) dump.shortTypeName(t))
                     end
+                elsif {case t.form when typeApp with x then isAbstractAppConstructor(x.constructor) else false end} then
+                    case t.form
+                        when typeApp with x then
+                            described(option formOpaque of FormKind end "opaque_" <> digests.typeDigest(t) maybe.some(t)
+                                    opaqueName(x.constructor))
+                        else described(option formOpaque of FormKind end "opaque_" <> digests.typeDigest(t)
+                                maybe.some(t) dump.shortTypeName(t))
+                    end
+                elsif t.form?typeApp then
+                    described(option formApp of FormKind end "app_" <> digests.typeDigest(t) maybe.some(t)
+                            opaqueName(t))
                 elsif shapes.kindIs(held shapes.shapeRecord) then
                     (* A type variable bounded by a record, variant, or option
                      * type is described by its bound *)
@@ -337,11 +362,26 @@ export
                                     when typeVar with x then descriptorForm(x.element ctx)
                                     when typeOut with x then descriptorForm(x.element ctx)
                                     when typeOperator then
-                                        (* A type operator, passed for a
-                                         * higher-kinded type parameter:
-                                         * opaque, compared by name *)
-                                        let name = opaqueName(t)
-                                        opaque("opaque_" <> digests.textDigest(name) name)
+                                        (* A type operator: template of its body
+                                         * over its own parameters *)
+                                        let op = descriptors.operatorTemplate(t)
+                                        let okRep =
+                                            try
+                                                begin
+                                                    let unused = descriptorForm(op.rep ctx)
+                                                    true
+                                                end
+                                            when missingDescriptor then false
+                                            end
+                                        if okRep then
+                                            described(option formOperator of FormKind end
+                                                    "op_" <> syntax.cInt(op.arity) <> "_" <> syntax.cInt(op.outer)
+                                                <> "_" <> digests.typeDigest(op.rep)
+                                                    maybe.some(t) opaqueName(t))
+                                        else
+                                            let name = opaqueName(t)
+                                            opaque("opaque_" <> digests.textDigest(name) name)
+                                        end
                                     else
                                         raise missingDescriptor with
                                             "no runtime type descriptor for type '" <> model.show(t) <> "'"
@@ -517,6 +557,7 @@ export
 
     let descriptorKinds = array of
         option formOpaque of FormKind end option formStored of FormKind end option formHole of FormKind end
+        option formOperator of FormKind end option formApp of FormKind end
         option formFun of FormKind end option formAuto of FormKind end option formException of FormKind end
         option formArray of FormKind end option formRecord of FormKind end option formTuple of FormKind end
         option formVariant of FormKind end option formOption of FormKind end
@@ -602,6 +643,16 @@ export
                         case typeOf(f).form
                             when typeApp with x then
                                 for i = 0 upto {extent x.arguments - 1} do visit(x.arguments[i]) end
+                            else ok
+                        end
+                    elsif kind?formOperator then
+                        visit(descriptors.operatorTemplate(typeOf(f)).rep)
+                    elsif kind?formApp then
+                        case typeOf(f).form
+                            when typeApp with x then
+                                visit(x.constructor)
+                                for i = 0 upto {extent x.arguments - 1} do visit(x.arguments[i]) end
+                                visitMaybe(model.powerBoundOf(typeOf(f)))
                             else ok
                         end
                     elsif kind?formAuto then
@@ -735,6 +786,32 @@ export
                     let index = maybe.unwrapOr(descriptors.holeIndex(t) 0)
                     let storage = refMaybe(bound)
                 end)
+            elsif kind?formOperator then
+                let op = descriptors.operatorTemplate(t)
+                made(f.name pointerSize("sizeof(QVal)") option payloadOperator of Payload with
+                    let arity = op.arity
+                    let outer = op.outer
+                    let rep = refType(op.rep)
+                end)
+            elsif kind?formApp then
+                let bound = model.powerBoundOf(t)
+                let bounded = maybe.isSome(bound)
+                let sz =
+                    if bounded then size("sizeof(" <> layout.cType(t) <> ")" layout.representationBytes(t))
+                    else pointerSize("sizeof(QVal)")
+                    end
+                case t.form
+                    when typeApp with x then
+                        let args = array of(extent x.arguments nullRef)
+                        for j = 0 upto {extent x.arguments - 1} do args[j] := refType(x.arguments[j]) end
+                        made(f.name sz option payloadApp of Payload with
+                            let ctor = refType(x.constructor)
+                            let args = args
+                            let storage = refMaybe(bound)
+                        end)
+                    else
+                        made(f.name sz option payloadNone of Payload end)
+                end
             elsif kind?formFun then
                 let sig = funShapeSignature(t)
                 let params = array of(vector.length(sig.params)

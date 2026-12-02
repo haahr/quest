@@ -959,6 +959,8 @@ export
             when formAuto then 16
             when formHole then 18
             when formStored then 19
+            when formOperator then 20
+            when formApp then 21
             when formBase then fail(:Int "the kind of a base descriptor, which the runtime defines")
         end
     (* The C runtime's descriptors, which staticdata names by symbol, and
@@ -1147,15 +1149,28 @@ export
                     let ps = array of(extent x.args part(maybe.none() staticdata.nullRef))
                     for j = 0 upto extent x.args - 1 do ps[j] := part(maybe.none() x.args[j]) end
                     ps
+                when payloadOperator with x then array of part(maybe.none() x.rep) end
+                when payloadApp with x then
+                    let ps = array of(2 + extent x.args part(maybe.none() staticdata.nullRef))
+                    ps[0] := part(maybe.none() x.ctor)
+                    ps[1] := part(maybe.none() x.storage)
+                    for j = 0 upto extent x.args - 1 do ps[2 + j] := part(maybe.none() x.args[j]) end
+                    ps
                 else array of :Part end
             end
         end
 
     (* A tuple descriptor's texts for its type components, each with its
-     * position; none for any other descriptor *)
+     * position; and for an operator descriptor, its arity and outer hole
+     * count; none for any other descriptor *)
     let textsOf(d: staticdata.Descriptor): Array(staticdata.TypeComponentText) =
         case d.payload
             when payloadTuple with x then x.typeComponents
+            when payloadOperator with x then
+                array of
+                    tuple let position = x.arity let text = "" end
+                    tuple let position = x.outer let text = "" end
+                end
             else array of :staticdata.TypeComponentText end
         end
 

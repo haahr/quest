@@ -542,6 +542,30 @@ static bool quest_subtype_in(const QTypeDescriptor *sub, const QSubtypeScope *ss
             break;
         }
 
+        case QTYPE_KIND_OPERATOR: {
+            if (sub->kind != QTYPE_KIND_OPERATOR) { result = false; break; }
+            const QOperatorTypeDescriptor *s = (const QOperatorTypeDescriptor *)sub->extra;
+            const QOperatorTypeDescriptor *t = (const QOperatorTypeDescriptor *)super_type->extra;
+            if (s == NULL || t == NULL) { result = (s == t); break; }
+            result = s->arity == t->arity && s->outer == t->outer &&
+                     quest_subtype_in(s->rep, ss, t->rep, ts) && quest_subtype_in(t->rep, ts, s->rep, ss);
+            break;
+        }
+
+        case QTYPE_KIND_APP: {
+            if (sub->kind != QTYPE_KIND_APP) { result = false; break; }
+            const QAppTypeDescriptor *s = (const QAppTypeDescriptor *)sub->extra;
+            const QAppTypeDescriptor *t = (const QAppTypeDescriptor *)super_type->extra;
+            if (s == NULL || t == NULL) { result = (s == t); break; }
+            result = s->arg_count == t->arg_count && quest_subtype_in(s->ctor, ss, t->ctor, ts) &&
+                     quest_subtype_in(t->ctor, ts, s->ctor, ss);
+            for (size_t i = 0; result && i < t->arg_count; ++i) {
+                result = quest_subtype_in(s->args[i], ss, t->args[i], ts) &&
+                         quest_subtype_in(t->args[i], ts, s->args[i], ss);
+            }
+            break;
+        }
+
         default:
             result = (sub == super_type);
             break;

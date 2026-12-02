@@ -180,6 +180,25 @@ export
                     put(ws 0 s "index" int(x.index))
                     put(ws 0 s "storage" refWord(x.storage))
                     extra("qhole_desc_" <> tag ws)
+                when payloadOperator with x then
+                    let s = "QOperatorTypeDescriptor"
+                    let ws = struct(s)
+                    put(ws 0 s "arity" int(x.arity))
+                    put(ws 0 s "outer" int(x.outer))
+                    put(ws 0 s "rep" refWord(x.rep))
+                    extra("qop_desc_" <> tag ws)
+                when payloadApp with x then
+                    let args = vector.new(:ssa.Word)
+                    for j = 0 upto {extent x.args - 1} do add(args refWord(x.args[j])) end
+                    padTo(args 8)
+                    vector.append(res datum("qapp_args_" <> tag args))
+                    let s = "QAppTypeDescriptor"
+                    let ws = struct(s)
+                    put(ws 0 s "ctor" refWord(x.ctor))
+                    put(ws 0 s "arg_count" int(extent x.args))
+                    put(ws 0 s "args" address("qapp_args_" <> tag))
+                    put(ws 0 s "storage" refWord(x.storage))
+                    extra("qapp_desc_" <> tag ws)
                 when payloadFun with x then
                     if extent x.bounds > 0 then
                         let bs = vector.new(:ssa.Word)

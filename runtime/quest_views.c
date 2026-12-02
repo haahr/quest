@@ -367,6 +367,7 @@ static bool quest_view_sensitive_rec(const QTypeDescriptor *d, const QTypeDescri
         case QTYPE_KIND_STORED:
         case QTYPE_KIND_BOUND_VAR:
         case QTYPE_KIND_HOLE:
+        case QTYPE_KIND_APP:
             return true;
         case QTYPE_KIND_TUPLE:
         case QTYPE_KIND_OPTION:
@@ -628,9 +629,12 @@ void quest_layout_conversion_error(const QTypeDescriptor *from, const QTypeDescr
  * (in its QVal form, or in the representation of a bounded parameter's bound,
  * at its own view), or for a module's abstract type, viewed at its bound */
 static const QTypeDescriptor *quest_stored_representation(const QTypeDescriptor *d) {
-    if (d == NULL || d->kind != QTYPE_KIND_STORED) return d;
-    const QStoredDescriptor *st = (const QStoredDescriptor *)d->extra;
-    return st->storage != NULL && st->viewed ? st->storage : st->type;
+    while (d != NULL && d->kind == QTYPE_KIND_STORED) {
+        const QStoredDescriptor *st = (const QStoredDescriptor *)d->extra;
+        if (st->storage != NULL && st->viewed) return st->storage;
+        d = st->type;
+    }
+    return d;
 }
 
 /* A module's abstract type is held, as a QVal or as its bound, as its
@@ -918,6 +922,7 @@ typedef struct QInstNode {
     const QTypeDescriptor *tmpl;
     QTypeDescriptor       *inst;
     bool                   has_hole;
+    uint8_t                state;
 } QInstNode;
 
 typedef struct QInstWork {
@@ -986,6 +991,18 @@ static void quest_desc_children(const QTypeDescriptor *d, void (*f)(void *cx, co
             f(cx, ((const QStoredDescriptor *)d->extra)->type);
             f(cx, ((const QStoredDescriptor *)d->extra)->storage);
             break;
+        case QTYPE_KIND_OPERATOR: {
+            const QOperatorTypeDescriptor *m = (const QOperatorTypeDescriptor *)d->extra;
+            if (m != NULL && m->outer > 0) f(cx, m->rep);
+            break;
+        }
+        case QTYPE_KIND_APP: {
+            const QAppTypeDescriptor *m = (const QAppTypeDescriptor *)d->extra;
+            f(cx, m->ctor);
+            for (size_t i = 0; i < m->arg_count; ++i) f(cx, m->args[i]);
+            f(cx, m->storage);
+            break;
+        }
         default:
             break;
     }
@@ -1002,7 +1019,7 @@ static void quest_inst_collect(void *cx, const QTypeDescriptor *d) {
         w->capacity = capacity;
     }
     quest_barrier_slot(&w->nodes[w->count]);
-    w->nodes[w->count++] = (QInstNode){ d, NULL, d->kind == QTYPE_KIND_HOLE };
+    w->nodes[w->count++] = (QInstNode){ d, NULL, d->kind == QTYPE_KIND_HOLE || d->kind == QTYPE_KIND_APP, 0 };
     quest_desc_children(d, quest_inst_collect, cx);
 }
 
@@ -1067,11 +1084,147 @@ static const char *quest_inst_name(const QInstContext *cx, const char *name) {
     return out;
 }
 
+static void quest_inst_fill(const QInstContext *cx, QInstNode *n);
+
+static const QTypeDescriptor *quest_make_operator_descriptor(
+    const char *name, size_t arity, size_t outer, const QTypeDescriptor *rep
+) {
+    QOperatorTypeDescriptor *meta =
+        (QOperatorTypeDescriptor *)quest_alloc(sizeof(QOperatorTypeDescriptor), &quest_layout_operator_descriptor);
+    meta->arity = arity;
+    meta->outer = outer;
+    meta->rep = rep;
+    QTypeDescriptor *desc = (QTypeDescriptor *)quest_alloc(sizeof(QTypeDescriptor), &quest_layout_descriptor);
+    desc->kind = QTYPE_KIND_OPERATOR;
+    desc->name = name;
+    desc->size = sizeof(QVal);
+    desc->alignment = sizeof(void *);
+    desc->is_subtype = quest_is_subtype;
+    quest_barrier(desc);
+    desc->extra = meta;
+    return desc;
+}
+
+static const QTypeDescriptor *quest_make_app_descriptor(
+    const QTypeDescriptor *ctor, size_t arg_count, const QTypeDescriptor *const *args, const QTypeDescriptor *storage
+) {
+    const QTypeDescriptor **own_args =
+        (const QTypeDescriptor **)quest_alloc_sized(sizeof(QTypeDescriptor *) * (arg_count > 0 ? arg_count : 1),
+                                                    &quest_layout_pointers);
+    for (size_t i = 0; i < arg_count; ++i) own_args[i] = args[i];
+    QAppTypeDescriptor *meta =
+        (QAppTypeDescriptor *)quest_alloc(sizeof(QAppTypeDescriptor), &quest_layout_app_descriptor);
+    meta->ctor = ctor;
+    meta->arg_count = arg_count;
+    meta->args = own_args;
+    meta->storage = storage;
+    QTypeDescriptor *desc = (QTypeDescriptor *)quest_alloc(sizeof(QTypeDescriptor), &quest_layout_descriptor);
+    desc->kind = QTYPE_KIND_APP;
+    desc->name = ctor != NULL && ctor->name != NULL ? ctor->name : "?";
+    desc->size = storage != NULL ? storage->size : sizeof(QVal);
+    desc->alignment = sizeof(void *);
+    desc->is_subtype = quest_is_subtype;
+    quest_barrier(desc);
+    desc->extra = meta;
+    return desc;
+}
+
+static const QTypeDescriptor *quest_eval_type_app(
+    const QTypeDescriptor *ctor, size_t arg_count, const QTypeDescriptor *const *args
+) {
+    const QTypeDescriptor *head = quest_stored_type(ctor);
+    if (head == NULL) return NULL;
+    if (head->kind == QTYPE_KIND_OPERATOR) {
+        const QOperatorTypeDescriptor *op = (const QOperatorTypeDescriptor *)head->extra;
+        if (op != NULL && op->outer == 0) {
+            if (arg_count == op->arity) {
+                return quest_instantiate_descriptor(op->rep, arg_count, args);
+            }
+            if (arg_count < op->arity) {
+                const QTypeDescriptor *partial = quest_instantiate_descriptor(op->rep, arg_count, args);
+                return quest_make_operator_descriptor(head->name, op->arity - arg_count, 0, partial);
+            }
+            const QTypeDescriptor *mid = quest_instantiate_descriptor(op->rep, op->arity, args);
+            return quest_eval_type_app(mid, arg_count - op->arity, args + op->arity);
+        }
+    }
+    if (head->kind == QTYPE_KIND_OPAQUE) {
+        const QOpaqueTypeDescriptor *prev = (const QOpaqueTypeDescriptor *)head->extra;
+        size_t prev_count = prev != NULL ? prev->arg_count : 0;
+        size_t total = prev_count + arg_count;
+        const QTypeDescriptor **all_args =
+            (const QTypeDescriptor **)quest_alloc_sized(sizeof(QTypeDescriptor *) * (total > 0 ? total : 1),
+                                                        &quest_layout_pointers);
+        for (size_t i = 0; i < prev_count; ++i) all_args[i] = prev->args[i];
+        for (size_t i = 0; i < arg_count; ++i) all_args[prev_count + i] = args[i];
+        QOpaqueTypeDescriptor *meta =
+            (QOpaqueTypeDescriptor *)quest_alloc(sizeof(QOpaqueTypeDescriptor), &quest_layout_opaque_descriptor);
+        meta->arg_count = total;
+        meta->args = all_args;
+        meta->rep = NULL;
+        QTypeDescriptor *desc = (QTypeDescriptor *)quest_alloc(sizeof(QTypeDescriptor), &quest_layout_descriptor);
+        desc->kind = QTYPE_KIND_OPAQUE;
+        desc->name = head->name;
+        desc->size = sizeof(QVal);
+        desc->alignment = sizeof(void *);
+        desc->is_subtype = quest_is_subtype;
+        quest_barrier(desc);
+        desc->extra = meta;
+        return desc;
+    }
+    return quest_make_app_descriptor(ctor, arg_count, args, NULL);
+}
+
 /* The instance of template node d */
 static const QTypeDescriptor *quest_inst_of(const QInstContext *cx, const QTypeDescriptor *d) {
     if (d == NULL) return NULL;
     QInstNode *n = quest_inst_find(cx->w, d);
-    return n != NULL && n->has_hole ? n->inst : d;
+    if (n == NULL || !n->has_hole) return d;
+    if (n->tmpl->kind == QTYPE_KIND_OPERATOR) {
+        if (n->state == 0) {
+            n->state = 1;
+            quest_inst_fill(cx, n);
+            n->state = 2;
+        }
+        return n->inst;
+    }
+    if (n->tmpl->kind != QTYPE_KIND_APP) return n->inst;
+    if (n->state == 2) return n->inst;
+    if (n->state == 1) quest_raise_dynamic_error();
+    n->state = 1;
+    const QAppTypeDescriptor *m = (const QAppTypeDescriptor *)n->tmpl->extra;
+    const QTypeDescriptor *ctor = quest_inst_of(cx, m->ctor);
+    const QTypeDescriptor **eval_args =
+        (const QTypeDescriptor **)quest_alloc_sized(sizeof(QTypeDescriptor *) * (m->arg_count > 0 ? m->arg_count : 1),
+                                                    &quest_layout_pointers);
+    for (size_t i = 0; i < m->arg_count; ++i) eval_args[i] = quest_inst_of(cx, m->args[i]);
+    const QTypeDescriptor *res = quest_eval_type_app(ctor, m->arg_count, eval_args);
+    if (m->storage != NULL && res != NULL) {
+        const QTypeDescriptor *storage = quest_inst_of(cx, m->storage);
+        if (res->kind == QTYPE_KIND_APP) {
+            const QAppTypeDescriptor *am = (const QAppTypeDescriptor *)res->extra;
+            res = quest_make_app_descriptor(am->ctor, am->arg_count, am->args, storage);
+        } else if (res->kind != QTYPE_KIND_HOLE) {
+            QStoredDescriptor *st =
+                (QStoredDescriptor *)quest_alloc(sizeof(QStoredDescriptor), &quest_layout_stored_descriptor);
+            st->type = res;
+            st->storage = storage;
+            st->viewed = false;
+            QTypeDescriptor *wrapped = (QTypeDescriptor *)quest_alloc(sizeof(QTypeDescriptor), &quest_layout_descriptor);
+            wrapped->kind = QTYPE_KIND_STORED;
+            wrapped->name = res->name;
+            wrapped->size = storage != NULL ? storage->size : sizeof(QVal);
+            wrapped->alignment = sizeof(void *);
+            wrapped->is_subtype = quest_is_subtype;
+            quest_barrier(wrapped);
+            wrapped->extra = st;
+            res = wrapped;
+        }
+    }
+    quest_barrier_slot(&n->inst);
+    n->inst = (QTypeDescriptor *)res;
+    n->state = 2;
+    return res;
 }
 
 static void *quest_copy_block(const void *src, size_t size) {
@@ -1085,11 +1238,10 @@ static void *quest_copy_block(const void *src, size_t size) {
 static void quest_inst_fill(const QInstContext *cx, QInstNode *n) {
     const QTypeDescriptor *d = n->tmpl;
     QTypeDescriptor *out = n->inst;
+    const char *name = out->name;
     quest_barrier(out);
     *out = *d;
-    /* An opaque descriptor is compared by its name, an abstract type operator's
-     * (its arguments are filled below) */
-    if (d->kind != QTYPE_KIND_OPAQUE) out->name = quest_inst_name(cx, d->name);
+    out->name = name;
     switch (d->kind) {
         case QTYPE_KIND_TUPLE: {
             const QTupleTypeDescriptor *m = (const QTupleTypeDescriptor *)d->extra;
@@ -1188,6 +1340,31 @@ static void quest_inst_fill(const QInstContext *cx, QInstNode *n) {
         }
         case QTYPE_KIND_HOLE: {
             const QHoleDescriptor *h = (const QHoleDescriptor *)d->extra;
+            if (h->index >= cx->arg_count) {
+                QHoleDescriptor *c =
+                    (QHoleDescriptor *)quest_alloc(sizeof(QHoleDescriptor), &quest_layout_hole_descriptor);
+                c->index = h->index - cx->arg_count;
+                c->storage = quest_inst_of(cx, h->storage);
+                quest_barrier(out);
+                out->kind = QTYPE_KIND_HOLE;
+                out->size = d->size;
+                out->extra = c;
+                break;
+            }
+            if (h->storage == NULL && cx->args[h->index] != NULL && cx->args[h->index]->kind == QTYPE_KIND_HOLE) {
+                const QTypeDescriptor *arg = cx->args[h->index];
+                const QHoleDescriptor *ah = (const QHoleDescriptor *)arg->extra;
+                QHoleDescriptor *c =
+                    (QHoleDescriptor *)quest_alloc(sizeof(QHoleDescriptor), &quest_layout_hole_descriptor);
+                c->index = ah->index;
+                c->storage = ah->storage;
+                quest_barrier(out);
+                out->kind = QTYPE_KIND_HOLE;
+                out->name = arg->name;
+                out->size = arg->size;
+                out->extra = c;
+                break;
+            }
             QStoredDescriptor *c = (QStoredDescriptor *)quest_alloc(sizeof(QStoredDescriptor), &quest_layout_stored_descriptor);
             c->type = cx->args[h->index];
             c->storage = quest_inst_of(cx, h->storage);
@@ -1196,6 +1373,17 @@ static void quest_inst_fill(const QInstContext *cx, QInstNode *n) {
             out->kind = QTYPE_KIND_STORED;
             out->name = c->type != NULL ? c->type->name : d->name;
             out->size = sizeof(QVal);
+            quest_barrier(out);
+            out->extra = c;
+            break;
+        }
+        case QTYPE_KIND_OPERATOR: {
+            const QOperatorTypeDescriptor *m = (const QOperatorTypeDescriptor *)d->extra;
+            QOperatorTypeDescriptor *c =
+                (QOperatorTypeDescriptor *)quest_alloc(sizeof(QOperatorTypeDescriptor), &quest_layout_operator_descriptor);
+            c->arity = m->arity;
+            c->outer = m->outer > cx->arg_count ? m->outer - cx->arg_count : 0;
+            c->rep = quest_inst_of(cx, m->rep);
             quest_barrier(out);
             out->extra = c;
             break;
@@ -1412,15 +1600,52 @@ const QTypeDescriptor *quest_instantiate_descriptor(
             }
         }
     }
+    QInstContext cx = { &w, args, arg_count };
     for (size_t i = 0; i < w.count; ++i) {
-        if (!w.nodes[i].has_hole) continue;
+        if (!w.nodes[i].has_hole || w.nodes[i].tmpl->kind == QTYPE_KIND_APP) continue;
+        const QTypeDescriptor *d = w.nodes[i].tmpl;
         QTypeDescriptor *inst = (QTypeDescriptor *)quest_alloc(sizeof(QTypeDescriptor), &quest_layout_descriptor);
+        *inst = *d;
+        inst->extra = NULL;
+        if (d->kind == QTYPE_KIND_HOLE) {
+            const QHoleDescriptor *h = (const QHoleDescriptor *)d->extra;
+            if (h->index < arg_count) {
+                inst->name = args[h->index] != NULL && args[h->index]->name != NULL ? args[h->index]->name : d->name;
+            } else {
+                char buf[32];
+                int len = snprintf(buf, sizeof buf, "?%zu", h->index - arg_count);
+                size_t n = len > 0 ? (size_t)len : 0;
+                char *s = (char *)quest_alloc_bytes(n + 1);
+                if (n > 0) memcpy(s, buf, n);
+                s[n] = '\0';
+                inst->name = s;
+            }
+        } else if (d->kind != QTYPE_KIND_OPAQUE) {
+            inst->name = quest_inst_name(&cx, d->name);
+        }
         quest_barrier_slot(&w.nodes[i].inst);    /* the table may be old by now: the allocations may have collected */
         w.nodes[i].inst = inst;
     }
-    QInstContext cx = { &w, args, arg_count };
     for (size_t i = 0; i < w.count; ++i) {
-        if (w.nodes[i].has_hole) quest_inst_fill(&cx, &w.nodes[i]);
+        if (w.nodes[i].has_hole && w.nodes[i].tmpl->kind == QTYPE_KIND_HOLE) {
+            quest_inst_fill(&cx, &w.nodes[i]);
+        }
+    }
+    for (size_t i = 0; i < w.count; ++i) {
+        if (w.nodes[i].has_hole && w.nodes[i].tmpl->kind == QTYPE_KIND_OPERATOR && w.nodes[i].state == 0) {
+            w.nodes[i].state = 1;
+            quest_inst_fill(&cx, &w.nodes[i]);
+            w.nodes[i].state = 2;
+        }
+    }
+    for (size_t i = 0; i < w.count; ++i) {
+        if (!w.nodes[i].has_hole) continue;
+        QTypeKind k = w.nodes[i].tmpl->kind;
+        if (k == QTYPE_KIND_APP) {
+            quest_inst_of(&cx, w.nodes[i].tmpl);
+        } else if (k != QTYPE_KIND_HOLE && k != QTYPE_KIND_OPERATOR) {
+            quest_inst_fill(&cx, &w.nodes[i]);
+        }
     }
     const QTypeDescriptor *inst = quest_inst_of(&cx, template_desc);
 

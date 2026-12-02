@@ -856,7 +856,10 @@ Q_INLINE QVal quest_view_option_component(const void *opt, const QViewMap *m, si
 
 /* A descriptor's type, looking through QTYPE_KIND_STORED */
 Q_INLINE const QTypeDescriptor *quest_stored_type(const QTypeDescriptor *d) {
-    return (d != NULL && d->kind == QTYPE_KIND_STORED) ? ((const QStoredDescriptor *)d->extra)->type : d;
+    while (d != NULL && d->kind == QTYPE_KIND_STORED) {
+        d = ((const QStoredDescriptor *)d->extra)->type;
+    }
+    return d;
 }
 
 /* Exits with a fatal error: a value must be converted between layouts but holds mutable data */

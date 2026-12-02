@@ -435,7 +435,9 @@ static void quest_put_value(QVal v, const QTypeDescriptor *t, const QWitnesses *
             quest_put_value(quest_convert(v, t, quest_stored_type(t)), quest_stored_type(t), witness);
             return;
         case QTYPE_KIND_HOLE:
-            /* Only in descriptor templates, which no value has */
+        case QTYPE_KIND_OPERATOR:
+        case QTYPE_KIND_APP:
+            /* Only in descriptor templates or operator positions, which no value has */
             fputs("<hidden>", stdout);
             return;
         case QTYPE_KIND_OPAQUE:

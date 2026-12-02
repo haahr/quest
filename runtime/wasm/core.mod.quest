@@ -44,13 +44,15 @@ export
     let kindBoundVar = 17
     let kindHole = 18
     let kindStored = 19
-    let kindCount = 20
+    let kindOperator = 20
+    let kindApp = 21
+    let kindCount = 22
 
     (* The base descriptors' names, by kind: a type's as written, and
      * "Tuple end" for the empty tuple *)
     let names = array of
         "" "Int" "Real" "Bool" "Char" "String" "Ok" "Word.T" "fun" "Tuple end" "record" "option" "variant" "array"
-        "exception" "opaque" "auto" "?" "?" "stored"
+        "exception" "opaque" "auto" "?" "?" "stored" "operator" "app"
     end
 
     let plain(kind: Int): Desc =
@@ -145,14 +147,27 @@ export
      * view maps) in progress: one a stack overflow cut short leaves it
      * above zero (updating) *)
     Def Instance = Tuple template: Desc args: Array(Desc) result: Desc end
+    Def InstWork = Tuple
+        var copied: Array(Desc)
+        var copies: Array(Desc)
+        var ncopied: Int
+    end
     let instances = tuple
         let var items = array of :Instance end
         let var count = 0
-        let var copied = array of :Desc end
-        let var copies = array of :Desc end
-        let var ncopied = 0
         let var updating = 0
     end
+
+    let convInt(n: Int): String = external "wasm.convInt"
+
+    (* A stored type's descriptor stands for its part, where it has one: an
+     * opaque descriptor of a bounded abstract type, held at its storage *)
+    let storedType(d0: Desc): Desc =
+        begin
+            let var d = d0
+            while {d.kind is kindStored} andif {extent d.parts > 0} do d := d.parts[0] end
+            d
+        end
 
     let updating(): Int = instances.updating
 
@@ -219,37 +234,135 @@ export
      * instantiation, recorded in instances.copied before its parts are
      * copied, so that a part that leads back to it gets the copy and a
      * cyclic template gives a cyclic instance *)
-    let rec copy(d: Desc args: Array(Desc)): Desc =
+    let rec copy(d: Desc args: Array(Desc) w: InstWork): Desc =
         if d.kind is kindHole then
             let k = holeIndex(d)
-            if k < extent args then args[k] else d end
+            if k < extent args then
+                args[k]
+            else
+                let c = newDesc(kindHole "?" <> convInt(k - extent args) extent d.parts 0)
+                for i = 0 upto extent d.parts - 1 do
+                    setPart(c i copy(d.parts[i] args w) d.labels[i])
+                    c.flags[i] := d.flags[i]
+                end
+                c
+            end
+        elsif d.kind is kindOperator then
+            let outer = d.positions[1]
+            if outer is 0 then
+                d
+            else
+                let arity = d.positions[0]
+                let newOuter = if outer > extent args then outer - extent args else 0 end
+                let c = newDesc(kindOperator d.name 1 2)
+                setText(c 0 arity "")
+                setText(c 1 newOuter "")
+                setPart(c 0 copy(d.parts[0] args w) "")
+                c
+            end
+        elsif d.kind is kindApp then
+            let ctor = copy(d.parts[0] args w)
+            let stor = copy(d.parts[1] args w)
+            let n = extent d.parts - 2
+            let evArgs = array of(n bases[kindNone])
+            for i = 0 upto n - 1 do evArgs[i] := copy(d.parts[2 + i] args w) end
+            let res = evalApp(ctor evArgs)
+            if stor.kind isnot kindNone then
+                if res.kind is kindApp then
+                    let c = newDesc(kindApp res.name extent res.parts 0)
+                    for i = 0 upto extent res.parts - 1 do
+                        setPart(c i if i is 1 then stor else res.parts[i] end res.labels[i])
+                    end
+                    c
+                elsif res.kind isnot kindHole then
+                    let c = newDesc(kindStored res.name 2 0)
+                    setPart(c 0 res "type")
+                    setPart(c 1 stor "storage")
+                    c
+                else
+                    res
+                end
+            else
+                res
+            end
         elsif extent d.parts is 0 then
             d
         else
             let var found = ~1
-            for i = 0 upto instances.ncopied - 1 do if instances.copied[i] is d then found := i end end
+            for i = 0 upto w.ncopied - 1 do if w.copied[i] is d then found := i end end
             if found >= 0 then
-                instances.copies[found]
+                w.copies[found]
             else
                 let c = newDesc(d.kind instName(d.name args) extent d.parts extent d.texts)
-                if instances.ncopied >= extent instances.copied then
-                    let more = array of({2 * instances.ncopied} + 4 d)
-                    let moreCopies = array of({2 * instances.ncopied} + 4 d)
-                    for i = 0 upto instances.ncopied - 1 do
-                        more[i] := instances.copied[i]
-                        moreCopies[i] := instances.copies[i]
+                if w.ncopied >= extent w.copied then
+                    let more = array of({2 * w.ncopied} + 4 d)
+                    let moreCopies = array of({2 * w.ncopied} + 4 d)
+                    for i = 0 upto w.ncopied - 1 do
+                        more[i] := w.copied[i]
+                        moreCopies[i] := w.copies[i]
                     end
-                    instances.copied := more
-                    instances.copies := moreCopies
+                    w.copied := more
+                    w.copies := moreCopies
                 end
-                instances.copied[instances.ncopied] := d
-                instances.copies[instances.ncopied] := c
-                instances.ncopied := instances.ncopied + 1
+                w.copied[w.ncopied] := d
+                w.copies[w.ncopied] := c
+                w.ncopied := w.ncopied + 1
                 for i = 0 upto extent d.texts - 1 do setText(c i d.positions[i] d.texts[i]) end
                 for i = 0 upto extent d.parts - 1 do
-                    setPart(c i copy(d.parts[i] args) d.labels[i])
+                    setPart(c i copy(d.parts[i] args w) d.labels[i])
                     c.flags[i] := d.flags[i]
                 end
+                c
+            end
+        end
+
+    and evalApp(ctor: Desc args: Array(Desc)): Desc =
+        begin
+            let head = storedType(ctor)
+            let n = extent args
+            if head.kind is kindOperator then
+                let arity = head.positions[0]
+                let outer = head.positions[1]
+                let rep = head.parts[0]
+                if outer is 0 then
+                    if n is arity then
+                        instantiate(rep args)
+                    elsif n < arity then
+                        let partial = instantiate(rep args)
+                        let c = newDesc(kindOperator head.name 1 2)
+                        setText(c 0 arity - n "")
+                        setText(c 1 0 "")
+                        setPart(c 0 partial "")
+                        c
+                    else
+                        let prefix = array of(arity bases[kindNone])
+                        for i = 0 upto arity - 1 do prefix[i] := args[i] end
+                        let mid = instantiate(rep prefix)
+                        let rest = array of(n - arity bases[kindNone])
+                        for i = 0 upto {n - arity} - 1 do rest[i] := args[arity + i] end
+                        evalApp(mid rest)
+                    end
+                else
+                    let c = newDesc(kindApp ctor.name 2 + n 0)
+                    setPart(c 0 ctor "")
+                    setPart(c 1 bases[kindNone] "")
+                    for i = 0 upto n - 1 do setPart(c 2 + i args[i] "") end
+                    c
+                end
+            elsif head.kind is kindOpaque then
+                let prev = extent head.parts
+                let c = newDesc(kindOpaque head.name prev + n 0)
+                for i = 0 upto prev - 1 do
+                    setPart(c i head.parts[i] head.labels[i])
+                    c.flags[i] := head.flags[i]
+                end
+                for i = 0 upto n - 1 do setPart(c prev + i args[i] "") end
+                c
+            else
+                let c = newDesc(kindApp ctor.name 2 + n 0)
+                setPart(c 0 ctor "")
+                setPart(c 1 bases[kindNone] "")
+                for i = 0 upto n - 1 do setPart(c 2 + i args[i] "") end
                 c
             end
         end
@@ -257,7 +370,7 @@ export
     (* t with its holes filled by args, made once for each template and
      * arguments, compared by identity: one instance is one descriptor, which
      * subtyping and the record tables can then compare by identity *)
-    let instantiate(t: Desc args: Array(Desc)): Desc =
+    and instantiate(t: Desc args: Array(Desc)): Desc =
         begin
             let var found = ~1
             for i = 0 upto instances.count - 1 do
@@ -272,8 +385,12 @@ export
                 instances.items[found].result
             else
                 instances.updating := instances.updating + 1
-                instances.ncopied := 0
-                let result = copy(t args)
+                let w = tuple
+                    let var copied = array of :Desc end
+                    let var copies = array of :Desc end
+                    let var ncopied = 0
+                end
+                let result = copy(t args w)
                 let made = tuple let template = t let args = args let result = result end
                 if instances.count >= extent instances.items then
                     let more = array of({2 * instances.count} + 4 made)
@@ -405,9 +522,6 @@ export
     let newAuto(d: Any payload: Any): Any = external "wasm.newAuto"
     let autoWitness(x: Any): Desc = anyDesc(autoDescAny(x))
 
-    (* A stored type's descriptor stands for its part, where it has one: an
-     * opaque descriptor of a bounded abstract type, held at its storage *)
-    let storedType(d: Desc): Desc = if {d.kind is kindStored} andif {extent d.parts > 0} then d.parts[0] else d end
     let storage(d: Desc): Desc =
         if {d.kind is kindStored} andif {extent d.parts > 1} then d.parts[1] else bases[kindNone] end
     (* How a value of type d is held: a stored type's at its storage, viewed
@@ -743,6 +857,20 @@ export
                     end
                     match
                 end
+            elsif k is kindOperator then
+                {
+                sub.kind is k} andif {sub.positions[0] is sup.positions[0]} andif {sub.positions[1] is sup.positions[1]}
+                    andif both(sub.parts[0] sup.parts[0])
+            elsif k is kindApp then
+                if {sub.kind isnot k} orif {extent sub.parts isnot extent sup.parts} then
+                    false
+                else
+                    let var match = both(sub.parts[0] sup.parts[0])
+                    for i = 2 upto extent sup.parts - 1 do
+                        if match andif not(both(sub.parts[i] sup.parts[i])) then match := false end
+                    end
+                    match
+                end
             else
                 (* the base types (and the rest): the same descriptor, in
                  * whatever scopes, as quest_subtype_in's default *)
@@ -920,7 +1048,7 @@ export
         begin
             let k = d.kind
             if {k is kindRecord} orif {k is kindVariant} orif {k is kindAuto} orif {k is kindStored}
-                    orif {k is kindBoundVar} orif {k is kindHole} then true
+                    orif {k is kindBoundVar} orif {k is kindHole} orif {k is kindApp} then true
             elsif {k is kindTuple} orif {k is kindOption} then mayBeProxiedIn(d w)
             elsif k is kindFun then
                 (* one with quantifiers, or a parameter or result that is *)
@@ -1656,7 +1784,6 @@ export
     let optionTag(x: Any): Int = external "wasm.optionTag"
     let tupleSlot(x: Any i: Int): Any = external "wasm.tupleSlot"
     let decimal(n: Int): String = external "wasm.decimal"
-    let convInt(n: Int): String = external "wasm.convInt"
     let charString(c: Char): String = external "wasm.charString"
 
     let stringError(): Ok = raise stringOp.error end

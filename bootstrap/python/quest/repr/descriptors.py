@@ -21,6 +21,7 @@ from quest.types import (
     QQuantifier,
     QRecordField,
     QType,
+    QTypeFun,
     QTypeVar,
     reserved_symbol_id,
     reserved_symbol_index,
@@ -96,6 +97,39 @@ def hole_index(t: QType) -> Optional[int]:
     if isinstance(t, QTypeVar):
         return reserved_symbol_index(t.symbol_id, ReservedSymbolUse.HOLE)
     return None
+
+
+def max_hole_index(t: QType) -> int:
+    """One past the largest template hole index in `t`, or 0 if none occur."""
+    found = 0
+    seen: set[int] = set()
+
+    def visit(node: Any) -> None:
+        nonlocal found
+        if id(node) in seen:
+            return
+        seen.add(id(node))
+        if isinstance(node, QTypeVar):
+            idx = hole_index(node)
+            if idx is not None and idx + 1 > found:
+                found = idx + 1
+        if isinstance(node, (tuple, list)):
+            for item in node:
+                visit(item)
+        else:
+            for part in type_fields(node) or ():
+                visit(part)
+
+    visit(t)
+    return found
+
+
+def operator_template(t: QTypeFun) -> tuple[int, int, QType]:
+    """(arity, outer, rep) for type operator `t`: substitutes `hole_var(outer + i)`
+    for `t`'s i-th parameter so enclosing template holes `0..outer-1` stay disjoint."""
+    outer = max_hole_index(t.body)
+    subst = {p.symbol_id: hole_var(outer + i, p.bound) for i, p in enumerate(t.params)}
+    return len(t.params), outer, t.body.substitute(subst)
 
 
 def _bound_vars_in(t: Any) -> list[QTypeVar]:

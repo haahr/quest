@@ -37,7 +37,9 @@ typedef enum QTypeKind {
     QTYPE_KIND_OPAQUE,
     QTYPE_KIND_BOUND_VAR,  /* A type parameter of an enclosing polymorphic function type (see quest_type_bound_vars) */
     QTYPE_KIND_HOLE,       /* A type parameter of generic code in a descriptor template (QHoleDescriptor) */
-    QTYPE_KIND_STORED      /* A type stored as generic code stores a type parameter (QStoredDescriptor) */
+    QTYPE_KIND_STORED,     /* A type stored as generic code stores a type parameter (QStoredDescriptor) */
+    QTYPE_KIND_OPERATOR,   /* A type operator template (QOperatorTypeDescriptor) */
+    QTYPE_KIND_APP         /* An unreduced type operator application in a template (QAppTypeDescriptor) */
 } QTypeKind;
 
 typedef struct QTypeDescriptor QTypeDescriptor;
@@ -201,6 +203,23 @@ typedef struct QOpaqueTypeDescriptor {
     const QTypeDescriptor *const *args;
     const QTypeDescriptor        *rep;
 } QOpaqueTypeDescriptor;
+
+/* A type operator (Fun(X::K) B): `arity` parameters (`outer` .. `outer + arity - 1`), preceded
+ * by `outer` holes from enclosing templates, and body descriptor template `rep`. */
+typedef struct QOperatorTypeDescriptor {
+    size_t                 arity;
+    size_t                 outer;
+    const QTypeDescriptor *rep;
+} QOperatorTypeDescriptor;
+
+/* An application of a type operator in a descriptor template (F(A) where F is a template hole
+ * or nested application): evaluated when instantiated, wrapped at `storage` if non-NULL. */
+typedef struct QAppTypeDescriptor {
+    const QTypeDescriptor        *ctor;
+    size_t                        arg_count;
+    const QTypeDescriptor *const *args;
+    const QTypeDescriptor        *storage;
+} QAppTypeDescriptor;
 
 /* Exception types: Exception(T) */
 typedef struct QExceptionTypeDescriptor {
