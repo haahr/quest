@@ -349,6 +349,7 @@
     (local $e.2 eqref)
     (local $i i64)
     (local $i.1 i64)
+    (local $v.34 i64)
     call $wasm/core.init
     call $descriptors
     call $writer.init
@@ -836,6 +837,8 @@
                   loop $L1
                     local.get $i
                     local.set $i.1
+                    local.get $x
+                    local.set $v.34
                     block $k7.after
                       block $k7 (result i64)
                         block
@@ -901,7 +904,7 @@
                         br $k7.after
                       end
                       local.set $i.1
-                      local.get $x
+                      local.get $v.34
                       local.get $i.1
                       i64.add
                       local.set $i.1
@@ -928,6 +931,8 @@
                 end
               else
               end
+              local.get $x
+              local.set $x
               global.get $noClosure
               local.get $x
               call $conv.int

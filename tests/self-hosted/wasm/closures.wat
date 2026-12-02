@@ -250,6 +250,7 @@
     (local $n.1 i64)
     (local $v.2 i32)
     (local $t eqref)
+    (local $v.14 i64)
     call $wasm/core.init
     call $writer.init
     call $conv.init
@@ -462,6 +463,8 @@
           loop $L1_1
             local.get $x.1
             local.set $n.1
+            local.get $x
+            local.set $v.14
             local.get $n.1
             local.get $f
             ref.cast (ref $array)
@@ -502,7 +505,7 @@
             struct.get $string $length
             i64.extend_i32_u
             local.set $n.1
-            local.get $x
+            local.get $v.14
             local.get $n.1
             i64.add
             local.set $n.1
@@ -837,6 +840,8 @@
             loop $L2_4
               local.get $x.1
               local.set $n.1
+              local.get $x
+              local.set $v.14
               local.get $n.1
               local.get $v
               ref.cast (ref $array)
@@ -880,7 +885,7 @@
               if (result i64)
                 local.get $v.1
                 ref.cast (ref $clos)
-                local.get $x
+                local.get $v.14
                 local.get $n.1
                 local.get $v.1
                 ref.cast (ref 67)
@@ -889,7 +894,7 @@
               else
                 local.get $v.1
                 ref.cast (ref $clos)
-                local.get $x
+                local.get $v.14
                 call $boxInt.1
                 local.get $n.1
                 call $boxInt.1
@@ -966,6 +971,8 @@
             loop $L2_5
               local.get $x.1
               local.set $n.1
+              local.get $x
+              local.set $v.14
               local.get $n.1
               local.get $v.1
               ref.cast (ref $array)
@@ -1009,7 +1016,7 @@
               if (result i64)
                 local.get $f.2
                 ref.cast (ref $clos)
-                local.get $x
+                local.get $v.14
                 local.get $n.1
                 local.get $f.2
                 ref.cast (ref 67)
@@ -1018,7 +1025,7 @@
               else
                 local.get $f.2
                 ref.cast (ref $clos)
-                local.get $x
+                local.get $v.14
                 call $boxInt.1
                 local.get $n.1
                 call $boxInt.1
