@@ -186,6 +186,27 @@ export
             maybe.isNone(a) andif maybe.isNone(b)
         end
 
+    let noForbid: maps.IntSet = maps.newIntSet()
+
+    let withForbid(forbid: maps.IntSet sid: Int): maps.IntSet =
+        begin
+            let copy = maps.newIntSet()
+            hashSet.forEach(forbid fun(k: Int): Ok begin hashSet.insert(copy k) ok end)
+            hashSet.insert(copy sid)
+            copy
+        end
+
+    let mentionsForbidden(t: Type forbid: maps.IntSet): Bool =
+        if hashSet.empty(forbid) then
+            false
+        else
+            let resolved = if t.hasMeta then model.resolveMetas(t) else t end
+            let fv = resolved.fv
+            let var hit = false
+            for i = 0 upto {extent fv - 1} do if hashSet.contains(forbid fv[i]) then hit := true end end
+            hit
+        end
+
     let solve(meta: Type t: Type): Ok =
         case meta.form when typeMeta with x then x.meta.instance := maybe.some(t) else ok end
 
@@ -214,7 +235,7 @@ export
             tuple let quantifiers = vector.toArray(all) let body = body end
         end
 
-    let rec prove(sub: Type sup: Type env: MaybeLookup trail: Trail fuel: Int): Bool =
+    let rec prove(sub: Type sup: Type env: MaybeLookup trail: Trail fuel: Int forbid: maps.IntSet): Bool =
         if model.same(sub sup) then
             true
         else
@@ -223,15 +244,15 @@ export
             if maybe.isSome(cached) then
                 maybe.unwrap(cached)
             else
-                let result = step(sub sup env trail fuel)
+                let result = step(sub sup env trail fuel forbid)
                 if cacheable then
                     vector.append(trail.results tuple let sub = sub let sup = sup let result = result end)
                 end
                 result
             end
         end
-    and both(a: Type b: Type env: MaybeLookup trail: Trail fuel: Int): Bool =
-        prove(a b env trail fuel) andif prove(b a env trail fuel)
+    and both(a: Type b: Type env: MaybeLookup trail: Trail fuel: Int forbid: maps.IntSet): Bool =
+        prove(a b env trail fuel forbid) andif prove(b a env trail fuel forbid)
     (* Decides one goal, sub <: sup, by the structure of the two types.
      *
      * The basic rule is structural. Once evaluate has exposed each type's
@@ -275,7 +296,7 @@ export
      * bounded polymorphic types is undecidable, so a goal posed with no fuel
      * left raises a fatal diagnostic rather than looping; quantified, when
      * it cannot pay its cost, instead fails the comparison. *)
-    and step(sub0: Type sup0: Type env: MaybeLookup trail: Trail fuel0: Int): Bool =
+    and step(sub0: Type sup0: Type env: MaybeLookup trail: Trail fuel0: Int forbid: maps.IntSet): Bool =
         begin
             if fuel0 <= 0 then
                 let err = diagnostics.fatalAt("Fatal compiler error: Subtyping proof exceeded step limit of "
@@ -315,14 +336,18 @@ export
                          *    synthPolymorphicApp checks it. *)
                         let p = model.prune(sub)
                         if not(model.same(p sub)) then
-                            prove(p sup env trail fuel)
+                            prove(p sup env trail fuel forbid)
+                        elsif mentionsForbidden(sup forbid) then
+                            false
                         else
                             begin solve(sub sup) true end
                         end
                     elsif supMeta then
                         let p = model.prune(sup)
                         if not(model.same(p sup)) then
-                            prove(sub p env trail fuel)
+                            prove(sub p env trail fuel forbid)
+                        elsif mentionsForbidden(sub forbid) then
+                            false
                         else
                             begin solve(sup sub) true end
                         end
@@ -344,10 +369,10 @@ export
                              *    proof may leave solutions, which only the
                              *    error that follows it reports. *)
                             let bound = model.powerBoundOf(sub)
-                            if maybe.isSome(bound) andif prove(maybe.unwrap(bound) sup env trail fuel) then
+                            if maybe.isSome(bound) andif prove(maybe.unwrap(bound) sup env trail fuel forbid) then
                                 true
                             else
-                                structural(sub sup env trail fuel)
+                                structural(sub sup env trail fuel forbid)
                             end
                         end
                     end
@@ -355,10 +380,10 @@ export
             end
         end
     (* 6. The rules for pairs of type constructors *)
-    and structural(sub: Type sup: Type env: MaybeLookup trail: Trail fuel: Int): Bool =
+    and structural(sub: Type sup: Type env: MaybeLookup trail: Trail fuel: Int forbid: maps.IntSet): Bool =
         case sub.form
             when typeTuple with s then
-                case sup.form when typeTuple with t then tuples(s.fields t.fields env trail fuel) else false end
+                case sup.form when typeTuple with t then tuples(s.fields t.fields env trail fuel forbid) else false end
             when typeRecord with s then
                 case sup.form
                     when typeRecord with t then
@@ -375,10 +400,11 @@ export
                                         let subField = maybe.unwrap(found)
                                         if supField.isVar then
                                             if not(subField.isVar)
-                                                    orif not(both(subField.type supField.type env trail fuel)) then
+                                                    orif not(both(subField.type supField.type env trail fuel
+                                                            forbid)) then
                                                 good := false
                                             end
-                                        elsif not(prove(subField.type supField.type env trail fuel)) then
+                                        elsif not(prove(subField.type supField.type env trail fuel forbid)) then
                                             good := false
                                         end
                                     end
@@ -411,11 +437,11 @@ export
                                                 let b = maybe.unwrap(supVar.type)
                                                 let holds =
                                                     if supVar.isVar then
-                                                        subVar.isVar andif both(a b env trail fuel)
+                                                        subVar.isVar andif both(a b env trail fuel forbid)
                                                     elsif subVar.isVar then
-                                                        both(a b env trail fuel)
+                                                        both(a b env trail fuel forbid)
                                                     else
-                                                        prove(a b env trail fuel)
+                                                        prove(a b env trail fuel forbid)
                                                     end
                                                 if not(holds) then good := false end
                                             end
@@ -447,7 +473,7 @@ export
                                             if maybe.isNone(supOpt.payload) then
                                                 good := false
                                             elsif not(prove(subPayload maybe.unwrap(supOpt.payload)
-                                                    env trail fuel)) then
+                                                    env trail fuel forbid)) then
                                                 good := false
                                             end
                                         elsif maybe.isSome(supOpt.payload) then
@@ -474,52 +500,53 @@ export
                                     let sp = s.params[i]
                                     let tp = t.params[i]
                                     if sp.isVar orif tp.isVar then
-                                        if {sp.isVar isnot tp.isVar} orif not(both(tp.type sp.type env trail fuel)) then
+                                        if {sp.isVar isnot tp.isVar}
+                                                orif not(both(tp.type sp.type env trail fuel forbid)) then
                                             good := false
                                         end
                                     elsif sp.isOut orif tp.isOut then
                                         if {sp.isOut isnot tp.isOut}
-                                                orif not(prove(sp.type tp.type env trail fuel)) then
+                                                orif not(prove(sp.type tp.type env trail fuel forbid)) then
                                             good := false
                                         end
-                                    elsif not(prove(tp.type sp.type env trail fuel)) then
+                                    elsif not(prove(tp.type sp.type env trail fuel forbid)) then
                                         good := false
                                     end
                                 end
                             end
-                            good andif prove(s.result t.result env trail fuel)
+                            good andif prove(s.result t.result env trail fuel forbid)
                         end
                     else false
                 end
             when typeVar with s then
                 case sup.form
                     when typeVar with t then
-                        model.same(s.element t.element) orif both(s.element t.element env trail fuel)
+                        model.same(s.element t.element) orif both(s.element t.element env trail fuel forbid)
                     else false
                 end
             when typeArray with s then
                 case sup.form
                     when typeArray with t then
-                        model.same(s.element t.element) orif both(s.element t.element env trail fuel)
+                        model.same(s.element t.element) orif both(s.element t.element env trail fuel forbid)
                     else false
                 end
             when typeOut with s then
                 case sup.form
                     when typeOut with t then
-                        model.same(s.element t.element) orif prove(t.element s.element env trail fuel)
+                        model.same(s.element t.element) orif prove(t.element s.element env trail fuel forbid)
                     else false
                 end
             when typeException with s then
                 case sup.form
                     when typeException with t then
-                        model.same(s.payload t.payload) orif both(s.payload t.payload env trail fuel)
+                        model.same(s.payload t.payload) orif both(s.payload t.payload env trail fuel forbid)
                     else false
                 end
             when typeAll with s then
                 case sup.form
                     when typeAll with t then
                         quantified(flattenAll(s.quantifiers s.body env) flattenAll(t.quantifiers t.body env) env trail
-                                fuel)
+                                fuel forbid)
                     else false
                 end
             when typeAuto with s then
@@ -529,11 +556,12 @@ export
                          * prefix match with matching names, covariant immutable
                          * and invariant mutable components *)
                         if {extent s.signature < extent t.signature}
-                                orif not(isSubkindIn(s.kindBound t.kindBound env trail fuel)) then
+                                orif not(isSubkindIn(s.kindBound t.kindBound env trail fuel forbid)) then
                             false
                         else
                             let subst = model.singleSubst(t.symbolId
                                     model.typeVariable(s.typeParam s.symbolId maybe.some(s.kindBound)))
+                            let innerForbid = withForbid(forbid s.symbolId)
                             let var good = true
                             for i = 0 upto {extent t.signature - 1} do
                                 if good then
@@ -543,9 +571,9 @@ export
                                         good := false
                                     else
                                         let tType = model.substitute(tf.type subst)
-                                        if not(prove(sf.type tType env trail fuel)) then
+                                        if not(prove(sf.type tType env trail fuel innerForbid)) then
                                             good := false
-                                        elsif tf.isVar andif not(prove(tType sf.type env trail fuel)) then
+                                        elsif tf.isVar andif not(prove(tType sf.type env trail fuel innerForbid)) then
                                             good := false
                                         end
                                     end
@@ -564,6 +592,7 @@ export
                             false
                         else
                             let subst = model.newSubst()
+                            let var innerForbid = forbid
                             for i = 0 upto {extent s.params - 1} do
                                 let sp = s.params[i]
                                 hashMap.insert(subst t.params[i].symbolId
@@ -572,12 +601,13 @@ export
                             let var good = true
                             for i = 0 upto {extent s.params - 1} do
                                 let renamed = model.substituteInKind(t.params[i].bound subst)
-                                if good andif not(isSubkindIn(s.params[i].bound renamed env trail fuel)
-                                        andif isSubkindIn(renamed s.params[i].bound env trail fuel)) then
+                                if good andif not(isSubkindIn(s.params[i].bound renamed env trail fuel innerForbid)
+                                        andif isSubkindIn(renamed s.params[i].bound env trail fuel innerForbid)) then
                                     good := false
                                 end
+                                innerForbid := withForbid(innerForbid s.params[i].symbolId)
                             end
-                            good andif prove(s.body model.substitute(t.body subst) env trail fuel)
+                            good andif prove(s.body model.substitute(t.body subst) env trail fuel innerForbid)
                         end
                     else false
                 end
@@ -586,14 +616,14 @@ export
                     when typeApp with t then
                         if {extent s.arguments isnot extent t.arguments}
                                 orif not(model.same(s.constructor t.constructor)
-                                        orif both(s.constructor t.constructor env trail fuel)) then
+                                        orif both(s.constructor t.constructor env trail fuel forbid)) then
                             false
                         else
                             let var good = true
                             for i = 0 upto {extent s.arguments - 1} do
                                 let a = s.arguments[i]
                                 let b = t.arguments[i]
-                                if good andif not(model.same(a b)) andif not(both(a b env trail fuel)) then
+                                if good andif not(model.same(a b)) andif not(both(a b env trail fuel forbid)) then
                                     good := false
                                 end
                             end
@@ -615,7 +645,7 @@ export
      * substituted into sup's later components (rename). *)
     and tuples(
             subFields: Array(model.TupleComponent) supFields0: Array(model.TupleComponent) env: MaybeLookup trail: Trail
-            fuel: Int
+            fuel: Int forbid: maps.IntSet
             ): Bool =
         if extent subFields < extent supFields0 then
             false
@@ -626,6 +656,7 @@ export
                     vector.set(supFields j
                             model.substituteComponent(vector.get(supFields j) subst))
                 end
+            let var innerForbid = forbid
             let var good = true
             for i = 0 upto {vector.length(supFields) - 1} do
                 if good then
@@ -636,11 +667,14 @@ export
                             case tf
                                 when tupleTypeFormal with t then
                                     if not(stringOp.equal(s.name t.name))
-                                            orif not(isSubkindIn(s.bound t.bound env trail fuel)) then
+                                            orif not(isSubkindIn(s.bound t.bound env trail fuel innerForbid)) then
                                         good := false
-                                    elsif t.symbolId isnot s.symbolId then
-                                        rename({i + 1} model.singleSubst(t.symbolId
-                                                model.typeVariable(s.name s.symbolId maybe.some(s.bound))))
+                                    else
+                                        if t.symbolId isnot s.symbolId then
+                                            rename({i + 1} model.singleSubst(t.symbolId
+                                                    model.typeVariable(s.name s.symbolId maybe.some(s.bound))))
+                                        end
+                                        innerForbid := withForbid(innerForbid s.symbolId)
                                     end
                                 else good := false
                             end
@@ -650,11 +684,12 @@ export
                                     if not(stringOp.equal(s.name t.name)) then
                                         good := false
                                     elsif model.isPower(t.bound)
-                                            andif not(prove(s.type model.powerBound(t.bound) env trail fuel)) then
+                                            andif not(prove(s.type model.powerBound(t.bound) env trail fuel
+                                                    innerForbid)) then
                                         good := false
                                     elsif not(model.isPower(t.bound))
                                             andif not(isSubkindIn(maybe.unwrapOr(s.bound model.typeKind) t.bound env
-                                                    trail fuel)) then
+                                                    trail fuel innerForbid)) then
                                         (* The definition must have the
                                          * formal's kind: against POWER(B) it
                                          * is a subtype of B, and against any
@@ -667,7 +702,7 @@ export
                                     end
                                 when tupleTypeBinding with t then
                                     if not(stringOp.equal(s.name t.name))
-                                            orif not(prove(s.type t.type env trail fuel)) then
+                                            orif not(prove(s.type t.type env trail fuel innerForbid)) then
                                         good := false
                                     end
                                 else good := false
@@ -678,10 +713,10 @@ export
                                     if maybe.isSome(t.name) andif not(sameName(s.name t.name)) then
                                         good := false
                                     elsif t.isVar then
-                                        if not(s.isVar) orif not(both(s.type t.type env trail fuel)) then
+                                        if not(s.isVar) orif not(both(s.type t.type env trail fuel innerForbid)) then
                                             good := false
                                         end
-                                    elsif not(prove(s.type t.type env trail fuel)) then
+                                    elsif not(prove(s.type t.type env trail fuel innerForbid)) then
                                         good := false
                                     end
                                 else good := false
@@ -696,7 +731,7 @@ export
      * F<:, this rule is undecidable, so fuel keeps it terminating. Each
      * comparison costs quantifierFuel and returns false (with no diagnostic)
      * when fuel0 cannot pay it. *)
-    and quantified(s: Quantified t: Quantified env: MaybeLookup trail: Trail fuel0: Int): Bool =
+    and quantified(s: Quantified t: Quantified env: MaybeLookup trail: Trail fuel0: Int forbid: maps.IntSet): Bool =
         if extent s.quantifiers isnot extent t.quantifiers then
             false
         elsif fuel0 <= quantifierFuel then
@@ -707,31 +742,35 @@ export
              * supertype's bounds *)
             let subSubst = model.newSubst()
             let supSubst = model.newSubst()
+            let var innerForbid = forbid
             let var good = true
             for i = 0 upto {extent s.quantifiers - 1} do
                 if good then
                     let sq = s.quantifiers[i]
                     let tq = t.quantifiers[i]
                     let freshBound = model.substituteInKind(tq.bound supSubst)
-                    let fresh = model.typeVariable(tq.name symbols.allocateSymbolId() maybe.some(freshBound))
+                    let freshId = symbols.allocateSymbolId()
+                    let fresh = model.typeVariable(tq.name freshId maybe.some(freshBound))
                     let sBound = model.substituteInKind(sq.bound subSubst)
-                    if isSubkindIn(freshBound sBound env trail fuel) then
+                    if isSubkindIn(freshBound sBound env trail fuel innerForbid) then
                         hashMap.insert(subSubst sq.symbolId fresh)
                         hashMap.insert(supSubst tq.symbolId fresh)
+                        innerForbid := withForbid(innerForbid freshId)
                         ok
                     else
                         good := false
                     end
                 end
             end
-            good andif prove(model.substitute(s.body subSubst) model.substitute(t.body supSubst) env trail fuel)
+            good andif prove(model.substitute(s.body subSubst) model.substitute(t.body supSubst) env trail fuel
+                    innerForbid)
         end
     and isSubtype(sub: Type sup: Type env: MaybeLookup): Bool =
         if model.same(sub sup) then
             true
         else
             let trail = newTrail()
-            let result = prove(sub sup env trail maxSubtypeFuel)
+            let result = prove(sub sup env trail maxSubtypeFuel noForbid)
             commitProof(trail result env)
             result
         end
@@ -740,7 +779,8 @@ export
             true
         else
             let trail = newTrail()
-            let result = prove(a b env trail maxSubtypeFuel) andif prove(b a env trail maxSubtypeFuel)
+            let result = prove(a b env trail maxSubtypeFuel noForbid)
+                andif prove(b a env trail maxSubtypeFuel noForbid)
             commitProof(trail result env)
             result
         end
@@ -750,7 +790,7 @@ export
             true
         else
             let trail = newTrail()
-            let result = isSubkindIn(sub sup env trail maxSubtypeFuel)
+            let result = isSubkindIn(sub sup env trail maxSubtypeFuel noForbid)
             commitProof(trail result env)
             result
         end
@@ -759,7 +799,7 @@ export
      * comparing recursive types (an auto type's bound, Auto A <: T1 with ...
      * end, inside T1) finds the goals already assumed, and a search diverging
      * through bounds still runs out of fuel *)
-    and isSubkindIn(sub0: Kind sup0: Kind env: MaybeLookup trail: Trail fuel: Int): Bool =
+    and isSubkindIn(sub0: Kind sup0: Kind env: MaybeLookup trail: Trail fuel: Int forbid: maps.IntSet): Bool =
         begin
             let sub = model.evaluateKindLazily(sub0 lookupOf(env))
             let sup = model.evaluateKindLazily(sup0 lookupOf(env))
@@ -770,7 +810,7 @@ export
                     when kindPower with s then
                         case sup.form
                             when kindType then true
-                            when kindPower with t then prove(s.bound t.bound env trail fuel)
+                            when kindPower with t then prove(s.bound t.bound env trail fuel forbid)
                             else false
                         end
                     when kindAll with s then
@@ -778,13 +818,14 @@ export
                             when kindAll with t then
                                 (* ALL(X :: K1) K2 <= ALL(Y :: K1') K2' iff K1'
                                  * <= K1 and K2 <= K2'[Y -> X] *)
-                                if not(isSubkindIn(t.paramKind s.paramKind env trail fuel)) then
+                                if not(isSubkindIn(t.paramKind s.paramKind env trail fuel forbid)) then
                                     false
                                 else
                                     let renamedParam = model.typeVariable(s.paramName s.paramId maybe.none())
                                     let renamedTypes = model.substituteInKind(t.resultKind
                                             model.singleSubst(t.paramId renamedParam))
-                                    isSubkindIn(s.resultKind renamedTypes env trail fuel)
+                                    isSubkindIn(s.resultKind renamedTypes env trail fuel
+                                            withForbid(forbid s.paramId))
                                 end
                             else false
                         end

@@ -31,6 +31,7 @@ from quest.types import (
     is_subtype,
     is_type_equal,
     resolve_metas,
+    unsolved_metas,
 )
 from quest.types.reduce import collect_fun_quantifiers
 from quest.types.env import (
@@ -380,6 +381,7 @@ class BindingMixin(Checker):
                 f"{len(expected_lazy.quantifiers)}",
                 offset=expr.offset,
             )
+        outer_metas = unsolved_metas(expected_type)
         with env.scoped("poly_fun"):
             meta_map: dict[int, QType] = {}
             quants: list[QQuantifier] = []
@@ -430,6 +432,18 @@ class BindingMixin(Checker):
                         offset=expr.return_type.offset,
                     )
             inner_typed = self.check_expr(inner_expr, body_exp, env, loop_depth)
+            bound_by_id = {q.symbol_id: q for q in quants}
+            for outer_meta in outer_metas:
+                resolved = resolve_metas(outer_meta)
+                leaked = resolved._fv & bound_by_id.keys()
+                if leaked:
+                    first = min(leaked)
+                    q = bound_by_id[first]
+                    raise TypeError(
+                        f"Inferred type '{resolved}' cannot mention type parameter '{q.name}' "
+                        "bound inside the function",
+                        offset=expr.offset,
+                    )
             # The function's value parameters: those it writes, or, for a
             # function written with type parameters only, those of a body that
             # is itself a function, fun(A::TYPE) fun() e, as a curried

@@ -328,6 +328,7 @@ export
                 case expectedLazy.form
                     when typeAll with all then
                         begin
+                            let outerMetas = model.unsolvedMetas(expectedType)
                             let written = x.typeParams
                             let nWritten = vector.length(written)
                             if {nWritten > 0} andif {nWritten isnot extent all.quantifiers} then
@@ -416,6 +417,21 @@ export
                                     end
                                     let innerTyped = checker.checkExpr(c innerExpr bodyExp)
                                     let quantArray = vector.toArray(quants)
+                                    for i = 0 upto {extent outerMetas - 1} do
+                                        let resolved = model.resolveMetas(outerMetas[i])
+                                        let fv = resolved.fv
+                                        for j = 0 upto {extent quantArray - 1} do
+                                            let q = quantArray[j]
+                                            for k = 0 upto {extent fv - 1} do
+                                                if fv[k] is q.symbolId then
+                                                    diagnostics.fail(:Ok "Inferred type '" <> model.show(resolved)
+                                                        <> "' cannot mention type parameter '" <> q.name
+                                                        <> "' bound inside the function"
+                                                            expr.span.startOffset)
+                                                end
+                                            end
+                                        end
+                                    end
                                     (* Keep the value parameters the function
                                      * writes, or for a type-only function
                                      * whose body is a monomorphic function

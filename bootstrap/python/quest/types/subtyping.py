@@ -169,6 +169,16 @@ def _commit_proof(trail: SubtypeTrail, result: bool, env: Optional[Any]) -> None
                 _subtype_cache_store(sub, sup, env, False)
 
 
+_EMPTY_FORBID: frozenset[int] = frozenset()
+
+
+def _mentions_forbidden(t: QType, forbid: frozenset[int]) -> bool:
+    if not forbid:
+        return False
+    resolved = t.substitute({}) if t._has_meta else t
+    return bool(resolved._fv & forbid)
+
+
 def is_type_equal(t1: QType, t2: QType, env: Optional[Any] = None) -> bool:
     """Checks equi-recursive type equivalence (t1 <: t2 and t2 <: t1).
 
@@ -179,8 +189,8 @@ def is_type_equal(t1: QType, t2: QType, env: Optional[Any] = None) -> bool:
     if t1 is t2:
         return True
     trail = SubtypeTrail()
-    result = (_prove_subtype(t1, t2, env, trail, MAX_SUBTYPE_FUEL)
-              and _prove_subtype(t2, t1, env, trail, MAX_SUBTYPE_FUEL))
+    result = (_prove_subtype(t1, t2, env, trail, MAX_SUBTYPE_FUEL, _EMPTY_FORBID)
+              and _prove_subtype(t2, t1, env, trail, MAX_SUBTYPE_FUEL, _EMPTY_FORBID))
     _commit_proof(trail, result, env)
     return result
 
@@ -246,6 +256,7 @@ def is_subtype(
     env: Optional[Any] = None,
     trail: Optional[SubtypeTrail] = None,
     fuel: int = MAX_SUBTYPE_FUEL,
+    forbid: frozenset[int] = _EMPTY_FORBID,
 ) -> bool:
     """Checks if sub is a subtype of sup (sub <: sup) with coinductive cycle
     detection and fuel limit.
@@ -254,16 +265,23 @@ def is_subtype(
     subtype cache when it finishes (see _commit_proof).
     """
     if trail is not None:
-        return _prove_subtype(sub, sup, env, trail, fuel)
+        return _prove_subtype(sub, sup, env, trail, fuel, forbid)
     if sub is sup:
         return True
     trail = SubtypeTrail()
-    result = _prove_subtype(sub, sup, env, trail, fuel)
+    result = _prove_subtype(sub, sup, env, trail, fuel, forbid)
     _commit_proof(trail, result, env)
     return result
 
 
-def _prove_subtype(sub: QType, sup: QType, env: Optional[Any], trail: SubtypeTrail, fuel: int) -> bool:
+def _prove_subtype(
+    sub: QType,
+    sup: QType,
+    env: Optional[Any],
+    trail: SubtypeTrail,
+    fuel: int,
+    forbid: frozenset[int] = _EMPTY_FORBID,
+) -> bool:
     """One subtyping goal within a proof: consults the cache, then records the
     result on the trail."""
     if sub is sup:
@@ -273,7 +291,7 @@ def _prove_subtype(sub: QType, sup: QType, env: Optional[Any], trail: SubtypeTra
         cached = _subtype_cache_lookup(sub, sup, env)
         if cached is not None:
             return cached
-    result = _prove_subtype_step(sub, sup, env, trail, fuel)
+    result = _prove_subtype_step(sub, sup, env, trail, fuel, forbid)
     if cacheable:
         trail.results.append((sub, sup, result))
     return result
@@ -295,7 +313,14 @@ def _flattened_all(t: QAllType, env: Optional[Any]) -> tuple[tuple[QQuantifier, 
     return quantifiers, body
 
 
-def _prove_subtype_step(sub: QType, sup: QType, env: Optional[Any], trail: SubtypeTrail, fuel: int) -> bool:
+def _prove_subtype_step(
+    sub: QType,
+    sup: QType,
+    env: Optional[Any],
+    trail: SubtypeTrail,
+    fuel: int,
+    forbid: frozenset[int] = _EMPTY_FORBID,
+) -> bool:
     """Decides one goal, sub <: sup, by the structure of the two types.
 
     The basic rule is structural. Once evaluate_lazily has exposed each type's
@@ -376,13 +401,17 @@ def _prove_subtype_step(sub: QType, sup: QType, env: Optional[Any], trail: Subty
     if isinstance(sub_lazy, QTypeMeta):
         pruned = sub_lazy.prune()
         if pruned is not sub_lazy:
-            return _prove_subtype(pruned, sup_lazy, env, trail, fuel)
+            return _prove_subtype(pruned, sup_lazy, env, trail, fuel, forbid)
+        if _mentions_forbidden(sup_lazy, forbid):
+            return False
         sub_lazy.instance = sup_lazy
         return True
     if isinstance(sup_lazy, QTypeMeta):
         pruned = sup_lazy.prune()
         if pruned is not sup_lazy:
-            return _prove_subtype(sub_lazy, pruned, env, trail, fuel)
+            return _prove_subtype(sub_lazy, pruned, env, trail, fuel, forbid)
+        if _mentions_forbidden(sub_lazy, forbid):
+            return False
         sup_lazy.instance = sub_lazy
         return True
 
@@ -403,11 +432,11 @@ def _prove_subtype_step(sub: QType, sup: QType, env: Optional[Any], trail: Subty
     #    that follows it reports
     if isinstance(sub_lazy, (QTypeVar, QAbstractType, QPathType)):
         if sub_lazy.bound and isinstance(sub_lazy.bound, QPowerKind):
-            if _prove_subtype(sub_lazy.bound.bound, sup_lazy, env, trail, fuel):
+            if _prove_subtype(sub_lazy.bound.bound, sup_lazy, env, trail, fuel, forbid):
                 return True
     elif isinstance(sub_lazy, QTypeApp):
         app_bound = applied_power_bound(sub_lazy)
-        if app_bound is not None and _prove_subtype(app_bound, sup_lazy, env, trail, fuel):
+        if app_bound is not None and _prove_subtype(app_bound, sup_lazy, env, trail, fuel, forbid):
             return True
 
     # 7. Pattern matching across type pairs
@@ -420,17 +449,19 @@ def _prove_subtype_step(sub: QType, sup: QType, env: Optional[Any], trail: Subty
             if len(sub_fields) < len(sup_fields):
                 return False
             curr_sup_fields = list(sup_fields)
+            inner_forbid = forbid
             for idx in range(len(curr_sup_fields)):
                 s_f = sub_fields[idx]
                 t_f = curr_sup_fields[idx]
                 match s_f, t_f:
                     case QTupleTypeFormal(), QTupleTypeFormal():
-                        if s_f.name != t_f.name or not _is_subkind_in(s_f.bound, t_f.bound, env, trail, fuel):
+                        if s_f.name != t_f.name or not _is_subkind_in(s_f.bound, t_f.bound, env, trail, fuel, inner_forbid):
                             return False
                         if t_f.symbol_id != s_f.symbol_id:
                             subst = {t_f.symbol_id: QTypeVar(s_f.name, s_f.symbol_id, s_f.bound)}
                             for rem_idx in range(idx + 1, len(curr_sup_fields)):
                                 curr_sup_fields[rem_idx] = curr_sup_fields[rem_idx].substitute(subst)
+                        inner_forbid = inner_forbid | {s_f.symbol_id}
                     case QTupleTypeBinding(), QTupleTypeFormal():
                         if s_f.name != t_f.name:
                             return False
@@ -439,9 +470,9 @@ def _prove_subtype_step(sub: QType, sup: QType, env: Optional[Any], trail: Subty
                         # kind the binding's own kind (TYPE when it has no
                         # bound) is a subkind of it
                         if isinstance(t_f.bound, QPowerKind):
-                            if not _prove_subtype(s_f.type_val, t_f.bound.bound, env, trail, fuel):
+                            if not _prove_subtype(s_f.type_val, t_f.bound.bound, env, trail, fuel, inner_forbid):
                                 return False
-                        elif not _is_subkind_in(s_f.bound or TYPE_KIND, t_f.bound, env, trail, fuel):
+                        elif not _is_subkind_in(s_f.bound or TYPE_KIND, t_f.bound, env, trail, fuel, inner_forbid):
                             return False
                         subst = {t_f.symbol_id: s_f.type_val}
                         for rem_idx in range(idx + 1, len(curr_sup_fields)):
@@ -452,14 +483,14 @@ def _prove_subtype_step(sub: QType, sup: QType, env: Optional[Any], trail: Subty
                         if t_f.is_var:
                             if not s_f.is_var:
                                 return False
-                            if not (_prove_subtype(s_f.type_val, t_f.type_val, env, trail, fuel)
-                                    and _prove_subtype(t_f.type_val, s_f.type_val, env, trail, fuel)):
+                            if not (_prove_subtype(s_f.type_val, t_f.type_val, env, trail, fuel, inner_forbid)
+                                    and _prove_subtype(t_f.type_val, s_f.type_val, env, trail, fuel, inner_forbid)):
                                 return False
                         else:
-                            if not _prove_subtype(s_f.type_val, t_f.type_val, env, trail, fuel):
+                            if not _prove_subtype(s_f.type_val, t_f.type_val, env, trail, fuel, inner_forbid):
                                 return False
                     case QTupleTypeBinding(), QTupleTypeBinding():
-                        if s_f.name != t_f.name or not _prove_subtype(s_f.type_val, t_f.type_val, env, trail, fuel):
+                        if s_f.name != t_f.name or not _prove_subtype(s_f.type_val, t_f.type_val, env, trail, fuel, inner_forbid):
                             return False
                     case _:
                         return False
@@ -474,11 +505,11 @@ def _prove_subtype_step(sub: QType, sup: QType, env: Optional[Any], trail: Subty
                 if sup_field.is_var:
                     if not sub_field.is_var:
                         return False
-                    if not (_prove_subtype(sub_field.type_val, sup_field.type_val, env, trail, fuel)
-                            and _prove_subtype(sup_field.type_val, sub_field.type_val, env, trail, fuel)):
+                    if not (_prove_subtype(sub_field.type_val, sup_field.type_val, env, trail, fuel, forbid)
+                            and _prove_subtype(sup_field.type_val, sub_field.type_val, env, trail, fuel, forbid)):
                         return False
                 else:
-                    if not _prove_subtype(sub_field.type_val, sup_field.type_val, env, trail, fuel):
+                    if not _prove_subtype(sub_field.type_val, sup_field.type_val, env, trail, fuel, forbid):
                         return False
             return True
 
@@ -493,18 +524,18 @@ def _prove_subtype_step(sub: QType, sup: QType, env: Optional[Any], trail: Subty
                         return False
                     if sup_var.is_var:
                         if not sub_var.is_var or not (
-                            _prove_subtype(sub_var.type_val, sup_var.type_val, env, trail, fuel)
-                            and _prove_subtype(sup_var.type_val, sub_var.type_val, env, trail, fuel)
+                            _prove_subtype(sub_var.type_val, sup_var.type_val, env, trail, fuel, forbid)
+                            and _prove_subtype(sup_var.type_val, sub_var.type_val, env, trail, fuel, forbid)
                         ):
                             return False
                     elif sub_var.is_var:
                         if not (
-                            _prove_subtype(sub_var.type_val, sup_var.type_val, env, trail, fuel)
-                            and _prove_subtype(sup_var.type_val, sub_var.type_val, env, trail, fuel)
+                            _prove_subtype(sub_var.type_val, sup_var.type_val, env, trail, fuel, forbid)
+                            and _prove_subtype(sup_var.type_val, sub_var.type_val, env, trail, fuel, forbid)
                         ):
                             return False
                     else:
-                        if not _prove_subtype(sub_var.type_val, sup_var.type_val, env, trail, fuel):
+                        if not _prove_subtype(sub_var.type_val, sup_var.type_val, env, trail, fuel, forbid):
                             return False
                 elif sup_var.type_val is not None:
                     return False
@@ -519,7 +550,7 @@ def _prove_subtype_step(sub: QType, sup: QType, env: Optional[Any], trail: Subty
                 if sub_opt.payload_type is not None:
                     if sup_opt.payload_type is None:
                         return False
-                    if not _prove_subtype(sub_opt.payload_type, sup_opt.payload_type, env, trail, fuel):
+                    if not _prove_subtype(sub_opt.payload_type, sup_opt.payload_type, env, trail, fuel, forbid):
                         return False
                 elif sup_opt.payload_type is not None:
                     return False
@@ -534,39 +565,39 @@ def _prove_subtype_step(sub: QType, sup: QType, env: Optional[Any], trail: Subty
                 if s_param.is_var or t_param.is_var:
                     if s_param.is_var != t_param.is_var:
                         return False
-                    if not (_prove_subtype(t_param.type_val, s_param.type_val, env, trail, fuel)
-                            and _prove_subtype(s_param.type_val, t_param.type_val, env, trail, fuel)):
+                    if not (_prove_subtype(t_param.type_val, s_param.type_val, env, trail, fuel, forbid)
+                            and _prove_subtype(s_param.type_val, t_param.type_val, env, trail, fuel, forbid)):
                         return False
                 elif s_param.is_out or t_param.is_out:
                     if s_param.is_out != t_param.is_out:
                         return False
-                    if not _prove_subtype(s_param.type_val, t_param.type_val, env, trail, fuel):
+                    if not _prove_subtype(s_param.type_val, t_param.type_val, env, trail, fuel, forbid):
                         return False
                 else:
-                    if not _prove_subtype(t_param.type_val, s_param.type_val, env, trail, fuel):
+                    if not _prove_subtype(t_param.type_val, s_param.type_val, env, trail, fuel, forbid):
                         return False
-            return _prove_subtype(sub_lazy.result_type, sup_lazy.result_type, env, trail, fuel)
+            return _prove_subtype(sub_lazy.result_type, sup_lazy.result_type, env, trail, fuel, forbid)
 
         # References (Var) & Arrays: invariant element type
         case (QVarType(element_type=s_elem), QVarType(element_type=t_elem)) | \
              (QArrayType(element_type=s_elem), QArrayType(element_type=t_elem)):
             if s_elem is t_elem:
                 return True
-            return (_prove_subtype(s_elem, t_elem, env, trail, fuel)
-                    and _prove_subtype(t_elem, s_elem, env, trail, fuel))
+            return (_prove_subtype(s_elem, t_elem, env, trail, fuel, forbid)
+                    and _prove_subtype(t_elem, s_elem, env, trail, fuel, forbid))
 
         # Out parameters: contravariant
         case (QOutType(element_type=s_elem), QOutType(element_type=t_elem)):
             if s_elem is t_elem:
                 return True
-            return _prove_subtype(t_elem, s_elem, env, trail, fuel)
+            return _prove_subtype(t_elem, s_elem, env, trail, fuel, forbid)
 
         # Exceptions: invariant payload type
         case (QExceptionType(payload_type=s_pay), QExceptionType(payload_type=t_pay)):
             if s_pay is t_pay:
                 return True
-            return (_prove_subtype(s_pay, t_pay, env, trail, fuel)
-                    and _prove_subtype(t_pay, s_pay, env, trail, fuel))
+            return (_prove_subtype(s_pay, t_pay, env, trail, fuel, forbid)
+                    and _prove_subtype(t_pay, s_pay, env, trail, fuel, forbid))
 
         # Universal Quantifiers ([TIncl Π], A Semantic Basis for Quest §2):
         # bounds contravariant, body covariant, compared under the supertype's
@@ -591,14 +622,23 @@ def _prove_subtype_step(sub: QType, sup: QType, env: Optional[Any], trail: Subty
             fuel -= _QUANTIFIER_FUEL
             sub_subst: dict[int, QType] = {}
             sup_subst: dict[int, QType] = {}
+            inner_forbid = set(forbid)
             for s_q, t_q in zip(sub_quants, sup_quants):
                 fresh = QTypeVar(t_q.name, allocate_symbol_id(), t_q.bound.substitute_types(sup_subst))
                 s_bound = s_q.bound.substitute_types(sub_subst)
-                if not _is_subkind_in(fresh.bound, s_bound, env, trail, fuel):
+                if not _is_subkind_in(fresh.bound, s_bound, env, trail, fuel, frozenset(inner_forbid)):
                     return False
                 sub_subst[s_q.symbol_id] = fresh
                 sup_subst[t_q.symbol_id] = fresh
-            return _prove_subtype(sub_body.substitute(sub_subst), sup_body.substitute(sup_subst), env, trail, fuel)
+                inner_forbid.add(fresh.symbol_id)
+            return _prove_subtype(
+                sub_body.substitute(sub_subst),
+                sup_body.substitute(sup_subst),
+                env,
+                trail,
+                fuel,
+                frozenset(inner_forbid),
+            )
 
         # Auto types (Cardelli §6.7): subkind for the type component; for the
         # signature, as for tuples, a prefix match with matching names,
@@ -606,18 +646,19 @@ def _prove_subtype_step(sub: QType, sup: QType, env: Optional[Any], trail: Subty
         case (QAutoType(), QAutoType()):
             if len(sub_lazy.signature) < len(sup_lazy.signature):
                 return False
-            if not _is_subkind_in(sub_lazy.kind_bound, sup_lazy.kind_bound, env, trail, fuel):
+            if not _is_subkind_in(sub_lazy.kind_bound, sup_lazy.kind_bound, env, trail, fuel, forbid):
                 return False
             subst = {
                 sup_lazy.symbol_id: QTypeVar(sub_lazy.type_param, sub_lazy.symbol_id, sub_lazy.kind_bound)
             }
+            inner_forbid = forbid | {sub_lazy.symbol_id}
             for s_f, t_f in zip(sub_lazy.signature, sup_lazy.signature):
                 if s_f.name != t_f.name or s_f.is_var != t_f.is_var:
                     return False
                 t_type = t_f.type_val.substitute(subst)
-                if not _prove_subtype(s_f.type_val, t_type, env, trail, fuel):
+                if not _prove_subtype(s_f.type_val, t_type, env, trail, fuel, inner_forbid):
                     return False
-                if t_f.is_var and not _prove_subtype(t_type, s_f.type_val, env, trail, fuel):
+                if t_f.is_var and not _prove_subtype(t_type, s_f.type_val, env, trail, fuel, inner_forbid):
                     return False
             return True
 
@@ -630,12 +671,17 @@ def _prove_subtype_step(sub: QType, sup: QType, env: Optional[Any], trail: Subty
                 t_p.symbol_id: QTypeVar(s_p.name, s_p.symbol_id, s_p.bound)
                 for s_p, t_p in zip(sub_lazy.params, sup_lazy.params)
             }
+            inner_forbid = set(forbid)
             for s_p, t_p in zip(sub_lazy.params, sup_lazy.params):
                 t_bound_renamed = t_p.bound.substitute_types(subst)
-                if not (_is_subkind_in(s_p.bound, t_bound_renamed, env, trail, fuel)
-                        and _is_subkind_in(t_bound_renamed, s_p.bound, env, trail, fuel)):
+                fset = frozenset(inner_forbid)
+                if not (_is_subkind_in(s_p.bound, t_bound_renamed, env, trail, fuel, fset)
+                        and _is_subkind_in(t_bound_renamed, s_p.bound, env, trail, fuel, fset)):
                     return False
-            return _prove_subtype(sub_lazy.body, sup_lazy.body.substitute(subst), env, trail, fuel)
+                inner_forbid.add(s_p.symbol_id)
+            return _prove_subtype(
+                sub_lazy.body, sup_lazy.body.substitute(subst), env, trail, fuel, frozenset(inner_forbid)
+            )
 
         # Type operator application (e.g. List.T(A))
         case (
@@ -644,13 +690,14 @@ def _prove_subtype_step(sub: QType, sup: QType, env: Optional[Any], trail: Subty
         ):
             if len(s_args) != len(t_args):
                 return False
-            if s_c is not t_c and not (_prove_subtype(s_c, t_c, env, trail, fuel)
-                                       and _prove_subtype(t_c, s_c, env, trail, fuel)):
+            if s_c is not t_c and not (_prove_subtype(s_c, t_c, env, trail, fuel, forbid)
+                                       and _prove_subtype(t_c, s_c, env, trail, fuel, forbid)):
                 return False
             for sa, ta in zip(s_args, t_args):
                 if sa is ta:
                     continue
-                if not (_prove_subtype(sa, ta, env, trail, fuel) and _prove_subtype(ta, sa, env, trail, fuel)):
+                if not (_prove_subtype(sa, ta, env, trail, fuel, forbid)
+                        and _prove_subtype(ta, sa, env, trail, fuel, forbid)):
                     return False
             return True
 
@@ -678,7 +725,14 @@ def is_subkind(sub: QKind, sup: QKind, env: Optional[Any] = None) -> bool:
     return result
 
 
-def _is_subkind_in(sub: QKind, sup: QKind, env: Optional[Any], trail: SubtypeTrail, fuel: int) -> bool:
+def _is_subkind_in(
+    sub: QKind,
+    sup: QKind,
+    env: Optional[Any],
+    trail: SubtypeTrail,
+    fuel: int,
+    forbid: frozenset[int] = _EMPTY_FORBID,
+) -> bool:
     """sub <= sup within a subtyping proof: the subtyping goals between bounds
     share its trail and fuel, so that a kind comparison met while comparing
     recursive types (an auto type's bound, Auto A <: T1 with ... end, inside
@@ -699,17 +753,19 @@ def _is_subkind_in(sub: QKind, sup: QKind, env: Optional[Any], trail: SubtypeTra
 
         # Power to Power: POWER(S) <= POWER(T) iff S <: T
         case (QPowerKind(bound=s_bound), QPowerKind(bound=t_bound)):
-            return _prove_subtype(s_bound, t_bound, env, trail, fuel)
+            return _prove_subtype(s_bound, t_bound, env, trail, fuel, forbid)
 
         # Higher-Order Operator Kinds (Full Subkinding on Kinds):
         # ALL(X::K1) K2 <= ALL(Y::K1') K2' iff K1' <= K1 and K2 <= K2'[Y -> X]
         case (QAllKind(), QAllKind()):
-            if not _is_subkind_in(sup_lazy.param_kind, sub_lazy.param_kind, env, trail, fuel):
+            if not _is_subkind_in(sup_lazy.param_kind, sub_lazy.param_kind, env, trail, fuel, forbid):
                 return False
             renamed_sup_res = sup_lazy.result_kind.substitute_types({
                 sup_lazy.param_id: QTypeVar(sub_lazy.param_name, sub_lazy.param_id)
             })
-            return _is_subkind_in(sub_lazy.result_kind, renamed_sup_res, env, trail, fuel)
+            return _is_subkind_in(
+                sub_lazy.result_kind, renamed_sup_res, env, trail, fuel, forbid | {sub_lazy.param_id}
+            )
 
         case _:
             return False
