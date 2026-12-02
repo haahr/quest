@@ -127,7 +127,7 @@ Plans hold offsets, so the walks need words and allocation, and not an interface
 
 | Group | Operations | Where |
 |---|---|---|
-| Words | `fetch`, `store`, and a `storeScalar` with no barrier | `os/value`; the first two exist, as calls (below) |
+| Words | `load`, `put`, and a `putScalar` with no barrier | `os/value`, beside its checked `fetch` and `store` (below) |
 | Objects | a record of a descriptor (its payload zeroed, its header's descriptor and its dictionary set, boxed); a tuple; an option of a case; a variant's box; an auto value of a witness; an array of n elements | new externals over `quest_alloc_sized`, `quest_alloc_array`, `quest_record_dict`, `quest_record_box`, `quest_variant_box`, `quest_auto_new` |
 | Proxies | whether a word is one; a proxy's tag and components; the object it views | new externals over `quest_option_tag`, `quest_tuple_element`, `quest_option_element`, `quest_unproxy`; the test in line |
 | Descriptors, read | kind, name, the parts' count, each part's type, label, offset, and flags; an auto type's bound; an abstract type's representation; a stored type's storage; a record's dictionary at a type | new externals, reads of `QTypeDescriptor` and its `extra` |
@@ -140,17 +140,20 @@ tuple is the runtime's business, and the same code serves instantiation.
 
 Descriptors are read only while a plan is made, and made only while a table is read.
 
-**`fetch` and `store` must compile in line, and they don't.** Today each is a call into `quest_code.c`:
+**The words must compile in line, and `fetch` and `store` don't.** Each is a call into `quest_code.c`:
 `quest_value_fetch` checks the address for null and for alignment and loads; `quest_value_store` does the same, stores,
 and calls `quest_barrier_slot`, whatever the word is. A million records of four fields would be four million calls for
 `extern` and as many, each with a barrier, for `intern`, where the C's loads and stores are in line, and step 4's bar is
-the C's time. So step 3 makes them instructions on every native backend:
+the C's time. `fetch` and `store` stay as they are, since their checks are documented and tested (`value.error`) and the
+JIT's own uses are few. Step 3 adds three beside them, each an instruction in the SSA on every native backend and an
+inline function in C:
 
-- `fetch` is a load. The checks go: the walks' addresses come from plans and from objects the walk just tested, and the
-  module is unsound already;
-- `store` is a store and the barrier's inline test, for a word that may be a pointer;
-- `storeScalar` is a store alone, for an `Int`, a `Real`, a `Bool`, a `Char`, or a tag, which a plan's leaf knows it is
-  writing.
+- `load` is a load. There are no checks: the walks' addresses come from plans and from objects the walk just tested,
+  and the module is unsound already;
+- `put` is a store and the barrier, for a word that may be a pointer. The barrier is a call of `quest_barrier_slot`,
+  as it is after every store of a pointer compiled code makes; the C backend's is the inline function;
+- `putScalar` is a store alone, for an `Int`, a `Real`, a `Bool`, a `Char`, or a tag, which a plan's leaf knows it is
+  writing. The SSA stores the word as an integer, so that the verifier of barriers doesn't ask for one.
 
 The objects `intern` makes are allocated with `quest_layout_words`, as the C's are now: every word may be a pointer, and
 the collector looks at each ambiguously. A descriptor made from a document has no layout of its own, and this is what
@@ -350,10 +353,14 @@ tests.
    - **Done when** the fixed point holds, no `.qi` golden changed, and a clean build of the compiler is no slower
      by more than 1%.
 3. **`os/descriptor`.** The externals of §2.3, in both compilers' tables and on every native backend, with the ABI
-   bumped; and `os/value`'s `fetch`, `store`, and `storeScalar` in line on each (§2.3), checked by reading the
-   instructions of a loop over a tuple's words. Step 4's measurement means nothing before this. Its tests read the
-   descriptors of known types and make each kind, a recursive one among them, and compare what `dynamic.be` then
-   accepts. Run under `QUEST_GC_CHECK=layouts,stress`.
+   bumped; and `os/value`'s `load`, `put`, and `putScalar` in line on each (§2.3), checked by reading the
+   instructions of a loop over an array's words. Step 4's measurement means nothing before this. Its tests read the
+   descriptors of known types and print values by them. Run under `QUEST_GC_CHECK=layouts,stress`.
+
+   The step has the half `extern` needs: descriptors read, proxies, `isSubtype`, `convert`, and a record's
+   dictionary. Descriptors made and the objects' constructors come with step 5, whose reader says what they must
+   be, with their tests (each kind made, a recursive one among them, compared by what `dynamic.be` then accepts)
+   and a second ABI bump.
 4. **Plans and `extern`.** `dynamic/plans`, `dynamic/text`'s writing half, and `dynamic/writer`.
    - Its tests call it beside the C on every value in the dynamic tests and compare the bytes, and on values a
      generator makes: types and values at random, with views, proxies, stored types, sharing, and cycles.
@@ -386,7 +393,7 @@ tests.
    for reading, and loses its own canonical table and JSON (about 480 lines). Then §5 of this document goes to
    [optimization-experiments.md](optimization-experiments.md), and this file is deleted.
 
-Steps 3 and 7 change the runtime or the ABI. None before step 9 changes WebAssembly: it has its own variant of
+Steps 3, 5, and 7 change the runtime or the ABI. None before step 9 changes WebAssembly: it has its own variant of
 `lib/dynamic`, and the new modules are never compiled for it.
 
 ### 3.1. Where It Stands
@@ -396,7 +403,8 @@ Steps 3 and 7 change the runtime or the ABI. None before step 9 changes WebAssem
 | 0 | done 2026-12-01 (below) |
 | 1 | measured 2026-12-01 at load, the seconds to be taken again ([benchmarks.md](benchmarks.md) §53) |
 | 2 | done 2026-12-02 (below) |
-| 3 to 9 | not started |
+| 3 | done 2026-12-02 (below), its making half moved to step 5 |
+| 4 to 9 | not started |
 
 **Step 0.** `tests/source/stdlib/dynamic_malformed.quest` (22 documents from standard input) and
 `tests/differential/dynamic_malformed.quest` (30 documents and 9 reals, each from a file of its own) agree in all twelve
@@ -435,6 +443,25 @@ on the way:
 - **The WebAssembly backend can't import a function a module exports as another module's** (`let isBuiltinName =
   dt.isBuiltinName`). The interpreter's six are functions that call the library's; the fault is in
   [tasklist.md](tasklist.md).
+
+**Step 3.** `os/descriptor` reads descriptors, proxies, and views (ABI 103), and `os/value` has `load`, `put`, and
+`putScalar`. `tests/source/stdlib/os_descriptor.quest` describes a type of every kind and prints values of each by their
+descriptors alone, on both compilers and every native backend, and under `QUEST_GC_CHECK=layouts,stress`. Three things
+were not as the plan had them:
+
+- **Nothing of `os/value` was in line in a module that imports it,** the new words no more than `fetch`: each call went
+  to the module's wrapper, and `new` and `be` to two more. An importer had a module's external type as that type by
+  its name, and as an opaque word in the types of the module's values, and a call with a word held so is never made
+  direct. The types of the values now have the external type too (the self-hosted compiler's
+  `createModuleExportScope`), which makes every library external on `process.T`, `code.Region`, and `raised.T` a
+  direct call as well; and the SSA makes `new` and `be` of a one-word value the word. A loop that sums an array's
+  words is then a load and an add on arm64, and one that fills it a store. The C backend calls `quest_value_load`
+  and `quest_value_put_scalar`, which are inline, and still reaches `new` and `be` through the wrappers: its numbers
+  in step 4 will carry two calls a word unless its printer learns the same.
+- **`fetch` and `store` keep their checks** (§2.3), and the unchecked words are new names.
+- **The two compilers describe a type parameter's argument differently** inside generic code: the bootstrap as stored
+  (in the parameter's bound, where it has one), the self-hosted compiler as the type itself where it knows it. Both are
+  right, and a walk reads the same value by either; a plan's maker must take both.
 
 Three things every reader does alike were found, and left, for the user to decide
 ([questlang-review.md](questlang-review.md) §2.24): an integer past an `Int`'s range is read as the nearest `Int`; a

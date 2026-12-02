@@ -1,0 +1,128 @@
+unsound interface Descriptor
+import os/value : os/Value
+export
+    (* =========================================================================
+     * Type Descriptors (Descriptor)
+     *
+     * The run-time description of a type, which compiled code passes as a
+     * type argument (docs/c-representation.md section 6.4), read part by
+     * part: lib/dynamic's serializer makes a plan from one, the offsets and
+     * kinds of a value's words, and walks values by the plan with os/value's
+     * words (docs/dynamic-in-quest.md section 2.3). Only an unsound module
+     * may import it, and neither interpreter runs a program that does:
+     *
+     *     let t = descriptor.ofType(:Tuple a: Int b: String end)
+     *     descriptor.partName(t 1)                         (* "b" *)
+     *     descriptor.kind(descriptor.partType(t 1))        (* kindString *)
+     *     descriptor.partOffset(t 1)                       (* 8 *)
+     * ====================================================================== *)
+
+    (* A descriptor, or null where a type has no such part *)
+    T::TYPE
+
+    (* The descriptor of a type; a word as one, and one as a word (an auto
+     * value's first word is its witness's) *)
+    ofType(A::TYPE): T
+    ofWord(w: value.T): T
+    word(d: T): value.T
+    isNull(d: T): Bool
+
+    (* Every operation below raises value.error for a null descriptor, and
+     * for one whose kind lacks what is asked *)
+
+    (* =========================================================================
+     * Kinds
+     * ====================================================================== *)
+
+    kind(d: T): Int
+    kindInt: Int
+    kindReal: Int
+    kindBool: Int
+    kindChar: Int
+    kindString: Int
+    kindOk: Int
+    kindTuple: Int
+    kindRecord: Int
+    kindVariant: Int
+    kindOption: Int
+    kindArray: Int
+    kindFun: Int
+    kindAuto: Int
+    kindException: Int
+    (* An abstract type, or an external one; isWord tells word.T, the one
+     * external type the dynamic format writes *)
+    kindOpaque: Int
+    (* A type parameter of an enclosing auto or polymorphic function type,
+     * which boundIndex counts outward from the reference *)
+    kindBoundVar: Int
+    (* A type stored as generic code stores a type parameter's value: inner
+     * is the type, and storage the bound in whose representation the value
+     * is (null for the word itself), which convert takes to the type's own *)
+    kindStored: Int
+
+    isWord(d: T): Bool
+    boundIndex(d: T): Int
+    storage(d: T): T
+    isViewed(d: T): Bool
+    (* A function type's type parameters: zero unless it is polymorphic *)
+    quantifiers(d: T): Int
+
+    (* The type as text, for display; an abstract type's global name *)
+    name(d: T): String
+    (* The bytes of the object a tuple, a record's payload, or an option is;
+     * a word's otherwise *)
+    size(d: T): Int
+
+    (* =========================================================================
+     * Parts
+     *
+     * A tuple's elements, a record's fields (in name order), a variant's or
+     * an option's cases (in tag order), a function type's parameters, an auto
+     * type's components, and the arguments of an abstract type operator's
+     * application. Every other kind has none.
+     * ====================================================================== *)
+
+    count(d: T): Int
+    (* Null for a case with no payload. An option's case's is the tuple type
+     * of its components. *)
+    partType(d: T i: Int): T
+    (* "" for an anonymous element, and for a parameter or an argument *)
+    partName(d: T i: Int): String
+    (* The bytes from the start of the object (a tuple, a record's payload
+     * laid out as this type, an auto value's payload) to the part's word; a
+     * case's tag *)
+    partOffset(d: T i: Int): Int
+    partIsVar(d: T i: Int): Bool
+    partIsOut(d: T i: Int): Bool
+
+    (* The one type inside: an array's element type, an exception's payload
+     * type, a function type's result, an auto type's bound (or null), a
+     * stored type's type, and an abstract type's representation as its
+     * module registered it (null if no linked module does) *)
+    inner(d: T): T
+
+    (* =========================================================================
+     * Types and Views
+     * ====================================================================== *)
+
+    isSubtype(sub: T sup: T): Bool
+    (* A value's word at type `from`, a subtype of `to`, as its word at `to` *)
+    convert(w: value.T from: T to: T): value.T
+    (* The offset table for viewing a payload laid out as record type layout
+     * at record type view: each of view's fields' offsets, in name order,
+     * then a pointer to the types the payload stores them at where they
+     * differ, or null. Null if the layout lacks a field. *)
+    recordDict(view: T layout: T): value.T
+
+    (* A tuple or an option upcast to a type at which its components change
+     * view is a proxy of the original (docs/c-representation.md section
+     * 5.8), a tagged pointer and not an object: its components are read
+     * through these, which serve a value that is not a proxy as well. t is
+     * the value's type. *)
+    isProxy(w: value.T): Bool
+    (* The object: a proxy's original, or the value itself *)
+    unproxy(w: value.T): value.T
+    tupleElement(tup: value.T t: T i: Int): value.T
+    optionTag(opt: value.T): Int
+    optionElement(opt: value.T t: T i: Int): value.T
+end

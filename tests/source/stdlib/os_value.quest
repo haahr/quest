@@ -14,6 +14,8 @@ export
     stored(): Int
     nullFetch(): String
     misaligned(): String
+    unchecked(t: Tuple var a: Int var b: String c: Int end): String
+    sumWords(a: Array(Int)): Int
 end
 
 unsound module words : Words
@@ -54,6 +56,24 @@ export
         try begin value.fetch(value.new(:Tuple a: Int end tuple let a = 1 end) 4) "fetched" end
         when value.error then "value.error"
         end
+    (* The unchecked words: a scalar and a pointer put into a tuple's
+     * components, and all three loaded *)
+    let unchecked(t: Tuple var a: Int var b: String c: Int end): String =
+        begin
+            let w = value.new(:Tuple var a: Int var b: String c: Int end t)
+            value.putScalar(w 0 value.new(:Int value.be(:Int value.load(w 0)) + value.be(:Int value.load(w 16))))
+            value.put(w 8 value.new(:String value.be(:String value.load(w 8)) <> "!"))
+            conv.int(t.a) <> " " <> t.b <> " " <> conv.int(value.be(:Int value.load(w 16)))
+        end
+    (* A displacement that is not a constant: an array's elements follow its
+     * length *)
+    let sumWords(a: Array(Int)): Int =
+        begin
+            let data = value.new(:Array(Int) a)
+            let var total = 0
+            for i = 0 upto extent a - 1 do total := total + value.be(:Int value.load(data 8 + {8 * i})) end
+            total
+        end
 end
 
 let print(s: String): Ok = begin writer.putString(writer.output s) writer.putString(writer.output "\n") end
@@ -63,4 +83,6 @@ print(words.roundTrip(~5 "same"))
 print(conv.int(words.stored()))
 print(words.nullFetch())
 print(words.misaligned())
+print(words.unchecked(tuple let var a = 40 let var b = "put" let c = 2 end))
+print(conv.int(words.sumWords(array of 1 2 3 4 5 end)))
 print(conv.int(4 + 4))

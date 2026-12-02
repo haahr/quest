@@ -1,0 +1,287 @@
+(* os/descriptor: a type's descriptor read part by part, and values walked by what it says, with os/value's words. Only
+   an unsound module may import it, and neither interpreter runs it (docs/jit.md section 3.11), so the program's module
+   describes types and prints values for it: a miniature of what lib/dynamic's serializer does
+   (docs/dynamic-in-quest.md section 2.3). *)
+(* @skip-phase: interpret, run_ir_core, run_ir_simplified, run_ir_specialized, run_ir_closed, run_ir_represented, run_ir_described *)
+
+import conv : Conv
+import dynamic : Dynamic
+import list : List
+import word : Word
+import writer : Writer
+
+interface Shapes
+export
+    (* A type, to a depth, since a recursive type's descriptor is cyclic *)
+    describe(A::TYPE depth: Int): String
+    (* A value, printed from its type's descriptor *)
+    show(A::TYPE a: A): String
+    (* The same, of a type generic code builds from its parameter *)
+    describePair(A::TYPE): String
+    showPair(A::TYPE a: A): String
+    (* A value of one whose parameter has a bound: the compilers describe
+     * the component differently (as stored in the bound, or as itself),
+     * and the value read is the same *)
+    showUnder(A <: Record name: String end a: A): String
+    subtype(A::TYPE B::TYPE): Bool
+    hasDict(A::TYPE B::TYPE): Bool
+    refusals(): String
+end
+
+unsound module shapes : Shapes
+import
+    conv : Conv
+
+    os/descriptor : os/Descriptor
+    os/value : os/Value
+export
+    let flags(d: descriptor.T i: Int): String =
+        if descriptor.partIsVar(d i) then "var " else "" end <> if descriptor.partIsOut(d i) then "out " else "" end
+    let rec text(d: descriptor.T depth: Int): String =
+        begin
+            let k = descriptor.kind(d)
+            let parts(open: String offsets: Bool): String =
+                begin
+                    let var s = open
+                    for i = 0 upto descriptor.count(d) - 1 do
+                        let t = descriptor.partType(d i)
+                        s := s <> if i > 0 then " " else "" end <> flags(d i) <> descriptor.partName(d i)
+                            <> if offsets then "@" <> conv.int(descriptor.partOffset(d i)) else "" end <> ":"
+                            <> if descriptor.isNull(t) then "-" else text(t depth - 1) end
+                    end
+                    s <> ")"
+                end
+            if depth is 0 then "..."
+            elsif k is descriptor.kindInt then "Int"
+            elsif k is descriptor.kindReal then "Real"
+            elsif k is descriptor.kindBool then "Bool"
+            elsif k is descriptor.kindChar then "Char"
+            elsif k is descriptor.kindString then "String"
+            elsif k is descriptor.kindOk then "Ok"
+            elsif k is descriptor.kindTuple then parts("Tuple" <> conv.int(descriptor.size(d)) <> "(" true)
+            elsif k is descriptor.kindRecord then parts("Record" <> conv.int(descriptor.size(d)) <> "(" true)
+            elsif k is descriptor.kindVariant then parts("Variant(" true)
+            elsif k is descriptor.kindOption then parts("Option(" true)
+            elsif k is descriptor.kindArray then "Array(" <> text(descriptor.inner(d) depth - 1) <> ")"
+            elsif k is descriptor.kindException then "Exception(" <> text(descriptor.inner(d) depth - 1) <> ")"
+            elsif k is descriptor.kindFun then
+                parts("Fun" <> conv.int(descriptor.quantifiers(d)) <> "(" false) <> text(descriptor.inner(d) depth - 1)
+            elsif k is descriptor.kindAuto then
+                begin
+                    let bound = descriptor.inner(d)
+                    parts("Auto(" true) <> if descriptor.isNull(bound) then "" else "<:" <> text(bound depth - 1) end
+                end
+            elsif k is descriptor.kindBoundVar then "#" <> conv.int(descriptor.boundIndex(d))
+            elsif k is descriptor.kindStored then
+                begin
+                    (* A type parameter's argument, held as its own word, is
+                     * described as stored or as itself, as the compiler
+                     * chose; only one held as its bound is told apart *)
+                    let storage = descriptor.storage(d)
+                    if descriptor.isNull(storage) then
+                        text(descriptor.inner(d) depth)
+                    else
+                        "Stored(" <> text(descriptor.inner(d) depth - 1) <> " in " <> text(storage depth - 1)
+                            <> if descriptor.isViewed(d) then " viewed" else "" end <> ")"
+                    end
+                end
+            elsif descriptor.isWord(d) then "Word"
+            else
+                begin
+                    let rep = descriptor.inner(d)
+                    parts("Abstract " <> descriptor.name(d) <> "(" false)
+                        <> if descriptor.isNull(rep) then "" else "=" <> text(rep depth - 1) end
+                end
+            end
+        end
+    let describe(A::TYPE depth: Int): String = text(descriptor.ofType(:A) depth)
+
+    let null(w: value.T): Bool = descriptor.isNull(descriptor.ofWord(w))
+    let int(w: value.T): Int = value.be(:Int w)
+    (* A value's word at type d; witness is the innermost auto value's *)
+    let rec walk(d: descriptor.T w: value.T witness: descriptor.T): String =
+        begin
+            let k = descriptor.kind(d)
+            if k is descriptor.kindInt then conv.int(int(w))
+            elsif k is descriptor.kindReal then conv.real(value.be(:Real w))
+            elsif k is descriptor.kindBool then conv.bool(value.be(:Bool w))
+            elsif k is descriptor.kindChar then conv.char(value.be(:Char w))
+            elsif k is descriptor.kindString then conv.string(value.be(:String w))
+            elsif k is descriptor.kindOk then "ok"
+            elsif k is descriptor.kindStored then
+                begin
+                    let storage = descriptor.storage(d)
+                    let t = descriptor.inner(d)
+                    walk(t if descriptor.isNull(storage) then w else descriptor.convert(w storage t) end witness)
+                end
+            elsif k is descriptor.kindBoundVar then walk(witness w witness)
+            elsif k is descriptor.kindTuple then
+                begin
+                    (* Through a proxy or not; a tuple that is its own object
+                     * has each element at its offset as well *)
+                    let var s = if descriptor.isProxy(w) then "proxy[" else "[" end
+                    for i = 0 upto descriptor.count(d) - 1 do
+                        let e = descriptor.tupleElement(w d i)
+                        let same = descriptor.isProxy(w) orif {int(value.load(w descriptor.partOffset(d i))) is int(e)}
+                        s := s <> if i > 0 then " " else "" end <> if same then "" else "?" end
+                            <> walk(descriptor.partType(d i) e witness)
+                    end
+                    s <> "]"
+                end
+            elsif k is descriptor.kindRecord then
+                begin
+                    (* A box of the payload and the view's offset table,
+                     * which ends with the types the payload stores the
+                     * fields at where those differ from the view's *)
+                    let payload = value.load(w 0)
+                    let table = value.load(w 8)
+                    let n = descriptor.count(d)
+                    let stored = value.load(table 8 * if n > 0 then n else 1 end)
+                    let var s = "{"
+                    for i = 0 upto n - 1 do
+                        let t = descriptor.partType(d i)
+                        let field = value.load(payload int(value.load(table 8 * i)))
+                        let at = if null(stored) then stored else value.load(stored 8 * i) end
+                        let viewed = if null(at) then field else descriptor.convert(field descriptor.ofWord(at) t) end
+                        s := s <> if i > 0 then " " else "" end <> descriptor.partName(d i) <> "="
+                            <> if null(at) then "" else "~" end <> walk(t viewed witness)
+                    end
+                    s <> "}"
+                end
+            elsif k is descriptor.kindVariant then
+                begin
+                    let tag = int(value.load(w 0))
+                    let t = descriptor.partType(d tag)
+                    descriptor.partName(d tag)
+                        <> if descriptor.isNull(t) then "" else "(" <> walk(t value.load(w 8) witness) <> ")" end
+                end
+            elsif k is descriptor.kindOption then
+                begin
+                    let tag = descriptor.optionTag(w)
+                    let t = descriptor.partType(d tag)
+                    let var s = descriptor.partName(d tag)
+                    if not(descriptor.isNull(t)) then
+                        for i = 0 upto descriptor.count(t) - 1 do
+                            s := s <> if i > 0 then " " else "(" end
+                                <> walk(descriptor.partType(t i) descriptor.optionElement(w d i) witness)
+                        end
+                        s := s <> ")"
+                    end
+                    s
+                end
+            elsif k is descriptor.kindArray then
+                begin
+                    let var s = "<"
+                    for i = 0 upto int(value.load(w 0)) - 1 do
+                        s := s <> if i > 0 then " " else "" end
+                            <> walk(descriptor.inner(d) value.load(w 8 + {8 * i}) witness)
+                    end
+                    s <> ">"
+                end
+            elsif k is descriptor.kindAuto then
+                begin
+                    (* The witness's descriptor, then the components *)
+                    let inside = descriptor.ofWord(value.load(w 0))
+                    let payload = value.load(w 8)
+                    let var s = "auto " <> text(inside 2) <> " ("
+                    for i = 0 upto descriptor.count(d) - 1 do
+                        s := s <> if i > 0 then " " else "" end
+                            <> walk(descriptor.partType(d i) value.load(payload descriptor.partOffset(d i)) inside)
+                    end
+                    s <> ")"
+                end
+            elsif {k is descriptor.kindOpaque} andif not(descriptor.isWord(d))
+                    andif not(descriptor.isNull(descriptor.inner(d))) then
+                "abstract " <> walk(descriptor.inner(d) w witness)
+            else "?"
+            end
+        end
+    let show(A::TYPE a: A): String =
+        begin
+            let d = descriptor.ofType(:A)
+            walk(d value.new(:A a) d)
+        end
+
+    Let Pair(A::TYPE) = Tuple fst: A snd: Int end
+    let describePair(A::TYPE): String = text(descriptor.ofType(:Pair(A)) 3)
+    let showPair(A::TYPE a: A): String = show(:Pair(A) tuple let fst = a let snd = 1 end)
+    let showUnder(A <: Record name: String end a: A): String = show(:Tuple held: A end tuple let held = a end)
+
+    let subtype(A::TYPE B::TYPE): Bool = descriptor.isSubtype(descriptor.ofType(:A) descriptor.ofType(:B))
+    let hasDict(A::TYPE B::TYPE): Bool =
+        not(null(descriptor.recordDict(descriptor.ofType(:A) descriptor.ofType(:B))))
+
+    let refused(f: All() Ok): String = try begin f() "allowed" end when value.error then "error" end
+    let refusals(): String =
+        begin
+            let t = descriptor.ofType(:Tuple a: Int end)
+            let none = descriptor.ofWord(value.new(:Int 0))
+            refused(fun(): Ok begin descriptor.partType(t 1) ok end) <> " "
+                <> refused(fun(): Ok begin descriptor.partName(t ~1) ok end) <> " "
+                <> refused(fun(): Ok begin descriptor.inner(t) ok end) <> " "
+                <> refused(fun(): Ok begin descriptor.storage(t) ok end) <> " "
+                <> refused(fun(): Ok begin descriptor.boundIndex(t) ok end) <> " "
+                <> refused(fun(): Ok begin descriptor.kind(none) ok end) <> " "
+                <> refused(fun(): Ok begin descriptor.partOffset(descriptor.ofType(:All(x: Int) Int) 0) ok end) <> " "
+                <> refused(fun(): Ok begin descriptor.count(descriptor.ofType(:Int)) ok end)
+        end
+end
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+
+Let Point = Record x: Int y: Real end
+Let Named = Record name: String end
+Let Person = Record age: Int name: String end
+Let Status = Variant success: Ok error: Int end
+Let Rec List = Option nil cons with head: Int tail: List end end
+Let Cell = Tuple :Int var count: Int label: String end
+Let Packed = Auto A::TYPE with a: A var b: A n: Int end
+Let Bounded = Auto A <: Named with x: A end
+
+(* 1. Types *)
+print(shapes.describe(:Int 1) <> " " <> shapes.describe(:Real 1) <> " " <> shapes.describe(:Bool 1) <> " "
+    <> shapes.describe(:Char 1) <> " " <> shapes.describe(:String 1) <> " " <> shapes.describe(:Ok 1))
+print(shapes.describe(:Cell 2))
+print(shapes.describe(:Tuple end 2))
+print(shapes.describe(:Point 2))
+print(shapes.describe(:Status 2))
+print(shapes.describe(:List 4))
+print(shapes.describe(:Array(Point) 3))
+print(shapes.describe(:All(x: Int var y: String out z: Bool) Real 2))
+print(shapes.describe(:All(A::TYPE x: A) A 2))
+print(shapes.describe(:Exception(Int) 2))
+print(shapes.describe(:Dynamic.T 2))
+print(shapes.describe(:Packed 2))
+print(shapes.describe(:Bounded 3))
+print(shapes.describe(:word.T 2))
+print(shapes.describe(:list.T(Int) 3))
+print(shapes.describePair(:String))
+print(shapes.describePair(:Point))
+
+(* 2. Values *)
+let rec ints(n: Int): List =
+    if n is 0 then option nil of List end else option cons of List with let head = n let tail = ints(n - 1) end end
+let person = record age = 40 name = "p" end
+print(shapes.show(:Cell tuple 7 let var count = 2 let label = "c" end))
+print(shapes.show(:Point record x = 3 y = 2.5 end))
+print(shapes.show(:Named person))
+print(shapes.show(:Tuple who: Named n: Int end tuple let who = person let n = 1 end))
+let wide: Tuple who: Person n: Int end = tuple let who = person let n = 2 end
+let narrow: Tuple who: Named end = wide
+print(shapes.show(:Tuple who: Named end narrow))
+print(shapes.show(:Status variant error of Status with 404 end) <> " "
+    <> shapes.show(:Status variant success of Status with ok end))
+print(shapes.show(:List ints(3)))
+print(shapes.show(:Array(Point) array of record x = 1 y = 0.5 end record x = 2 y = 1.5 end end))
+print(shapes.show(:Array(Int) array of :Int end))
+print(shapes.show(:Dynamic.T dynamic.new(:Cell tuple 1 let var count = 2 let label = "d" end)))
+print(shapes.show(:Packed auto :String with let a = "a" let var b = "b" let n = 3 end))
+print(shapes.show(:Bounded auto :Person with person end))
+print(shapes.show(:list.T(Int) list.cons(:Int)(4 list.cons(:Int)(5 list.nil(:Int)))))
+print(shapes.showPair(:String "s") <> " " <> shapes.showPair(:Point record x = 9 y = 0.25 end))
+print(shapes.showUnder(:Person person))
+
+(* 3. Subtypes, offset tables, and what is refused *)
+print(conv.bool(shapes.subtype(:Person :Named)) <> " " <> conv.bool(shapes.subtype(:Named :Person)) <> " "
+    <> conv.bool(shapes.hasDict(:Named :Person)) <> " " <> conv.bool(shapes.hasDict(:Person :Named)))
+print(shapes.refusals())

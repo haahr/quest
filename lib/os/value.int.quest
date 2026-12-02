@@ -36,4 +36,23 @@ export
 
     (* Store a word at addr + displ bytes. Unsound! *)
     store(addr: T displ: Int w: T): Ok
+
+    (* =========================================================================
+     * Unchecked
+     *
+     * The same words with no check of the address, for code that walks
+     * objects whose layout it already knows (lib/dynamic's serializer): each
+     * compiles to the instruction it is, where fetch and store are calls.
+     * A null or misaligned address is a fault, and not error. Unsound!
+     * ====================================================================== *)
+
+    (* The word at addr + displ bytes *)
+    load(addr: T displ: Int): T
+    (* Store a word that may be a pointer to an object, and tell the
+     * collector *)
+    put(addr: T displ: Int w: T): Ok
+    (* Store a word that is not a pointer to an object (an Int, a Real's
+     * bits, a Bool, a Char, a tag): the collector is not told, and would
+     * lose an object stored this way *)
+    putScalar(addr: T displ: Int w: T): Ok
 end

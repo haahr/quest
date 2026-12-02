@@ -1345,10 +1345,11 @@ def eval_program(program: TypedProgram, env: Optional[RuntimeEnvironment] = None
     return results[-1][1] if results else OK_VALUE
 
 
-# The library's modules that neither interpreter runs: the JIT's unsound
-# primitives, which read and write native memory (docs/jit.md §3.11). They are
-# refused by name, since the self-hosted interpreter has no builtins for them.
-UNINTERPRETED_MODULES = frozenset({"os/value", "os/code"})
+# The library's modules that neither interpreter runs: the unsound primitives,
+# which read and write native memory and the runtime's descriptors (docs/jit.md
+# §3.11). They are refused by name, since the self-hosted interpreter has no
+# builtins for them.
+UNINTERPRETED_MODULES = frozenset({"os/value", "os/code", "os/descriptor"})
 
 
 def load_module_for_interpreter(

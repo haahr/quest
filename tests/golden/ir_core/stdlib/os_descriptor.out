@@ -1,0 +1,1216 @@
+import conv = "conv" : Conv
+import dynamic = "dynamic" : Dynamic
+import list = "list" : List
+import word = "word" : Word
+import writer = "writer" : Writer
+import conv = "conv" : Conv
+import descriptor = "os/descriptor" : os/Descriptor
+import value = "os/value" : os/Value
+module shapes : Shapes {
+  funs {
+    fun flags(d: descriptor.T, i: Int): String {
+      join k1(r: String) {
+        join k2(r.1: String) {
+          let %1: String = prim <>(r, r.1) @39:9
+          return %1
+        } in {
+          let %2: Bool = call descriptor.partIsOut(d, i) @39:68
+          if %2 { @39:65
+            jump k2("out ") @39:65
+          } else {
+            jump k2("") @39:65
+          }
+        }
+      } in {
+        let %3: Bool = call descriptor.partIsVar(d, i) @39:12
+        if %3 { @39:9
+          jump k1("var ") @39:9
+        } else {
+          jump k1("") @39:9
+        }
+      }
+    }
+  }
+  funs rec {
+    fun text(d.1: descriptor.T, depth: Int): String {
+      let k: Int = call descriptor.kind(d.1) @42:21
+      funs {
+        fun parts(open: String, offsets: Bool): String {
+          var s: String = open @45:21
+          let %4: Int = call descriptor.count(d.1) @46:36
+          let %5: Int = prim -(%4, 1) @46:36
+          var i.1: Int = 0 @46:21
+          let %6: Bool = prim <=(i.1, %5) @46:21
+          if %6 { @46:21
+            loop L1 {
+              let i.2: Int = i.1 @46:21
+              let t: descriptor.T = call descriptor.partType(d.1, i.2) @47:33
+              let %7: String = s @48:30
+              join k3(r.2: String) {
+                let %8: String = call flags(d.1, i.2) @48:68
+                let %9: String = call descriptor.partName(d.1, i.2) @48:82
+                join k4(r.3: String) {
+                  join k5(r.4: String) {
+                    let %10: String = prim <>(":", r.4) @49:107
+                    let %11: String = prim <>(r.3, %10) @49:32
+                    let %12: String = prim <>(%9, %11) @48:82
+                    let %13: String = prim <>(%8, %12) @48:68
+                    let %14: String = prim <>(r.2, %13) @48:35
+                    let %15: String = prim <>(%7, %14) @48:30
+                    s := %15 @48:25
+                    let %16: Bool = prim is(i.1, %5) @46:21
+                    if %16 { @46:21
+                      break L1 @46:21
+                    }
+                    let %17: Int = prim +(i.1, 1) @46:21
+                    i.1 := %17 @46:21
+                  } in {
+                    let %18: Bool = call descriptor.isNull(t) @50:35
+                    if %18 { @50:32
+                      jump k5("-") @50:32
+                    } else {
+                      let %19: Int = prim -(depth, 1) @50:77
+                      let %20: String = call text(t, %19) @50:70
+                      jump k5(%20) @50:32
+                    }
+                  }
+                } in {
+                  if offsets { @49:32
+                    let %21: Int = call descriptor.partOffset(d.1, i.2) @49:64
+                    let %22: String = call conv.int(%21) @49:55
+                    let %23: String = prim <>("@", %22) @49:48
+                    jump k4(%23) @49:32
+                  } else {
+                    jump k4("") @49:32
+                  }
+                }
+              } in {
+                let %24: Bool = prim >(i.2, 0) @48:38
+                if %24 { @48:35
+                  jump k3(" ") @48:35
+                } else {
+                  jump k3("") @48:35
+                }
+              }
+            }
+          }
+          let %25: String = s @52:21
+          let %26: String = prim <>(%25, ")") @52:21
+          return %26
+        }
+      }
+      join k6(r.5: String) {
+        return r.5
+      } in {
+        let %27: Bool = prim is(depth, 0) @54:16
+        if %27 { @54:13
+          jump k6("...") @54:13
+        } else {
+          join k7(r.6: String) {
+            jump k6(r.6) @54:13
+          } in {
+            let %28: Int = member descriptor.kindInt @55:24
+            let %29: Bool = prim is(k, %28) @55:19
+            if %29 { @55:19
+              jump k7("Int") @55:19
+            } else {
+              join k8(r.7: String) {
+                jump k7(r.7) @55:19
+              } in {
+                let %30: Int = member descriptor.kindReal @56:24
+                let %31: Bool = prim is(k, %30) @56:19
+                if %31 { @56:19
+                  jump k8("Real") @56:19
+                } else {
+                  join k9(r.8: String) {
+                    jump k8(r.8) @56:19
+                  } in {
+                    let %32: Int = member descriptor.kindBool @57:24
+                    let %33: Bool = prim is(k, %32) @57:19
+                    if %33 { @57:19
+                      jump k9("Bool") @57:19
+                    } else {
+                      join k10(r.9: String) {
+                        jump k9(r.9) @57:19
+                      } in {
+                        let %34: Int = member descriptor.kindChar @58:24
+                        let %35: Bool = prim is(k, %34) @58:19
+                        if %35 { @58:19
+                          jump k10("Char") @58:19
+                        } else {
+                          join k11(r.10: String) {
+                            jump k10(r.10) @58:19
+                          } in {
+                            let %36: Int = member descriptor.kindString @59:24
+                            let %37: Bool = prim is(k, %36) @59:19
+                            if %37 { @59:19
+                              jump k11("String") @59:19
+                            } else {
+                              join k12(r.11: String) {
+                                jump k11(r.11) @59:19
+                              } in {
+                                let %38: Int = member descriptor.kindOk @60:24
+                                let %39: Bool = prim is(k, %38) @60:19
+                                if %39 { @60:19
+                                  jump k12("Ok") @60:19
+                                } else {
+                                  join k13(r.12: String) {
+                                    jump k12(r.12) @60:19
+                                  } in {
+                                    let %40: Int = member descriptor.kindTuple @61:24
+                                    let %41: Bool = prim is(k, %40) @61:19
+                                    if %41 { @61:19
+                                      let %42: Int = call descriptor.size(d.1) @61:76
+                                      let %43: String = call conv.int(%42) @61:67
+                                      let %44: String = prim <>(%43, "(") @61:67
+                                      let %45: String = prim <>("Tuple", %44) @61:56
+                                      let %46: String = call parts(%45, true) @61:50
+                                      jump k13(%46) @61:19
+                                    } else {
+                                      join k14(r.13: String) {
+                                        jump k13(r.13) @61:19
+                                      } in {
+                                        let %47: Int = member descriptor.kindRecord @62:24
+                                        let %48: Bool = prim is(k, %47) @62:19
+                                        if %48 { @62:19
+                                          let %49: Int = call descriptor.size(d.1) @62:78
+                                          let %50: String = call conv.int(%49) @62:69
+                                          let %51: String = prim <>(%50, "(") @62:69
+                                          let %52: String = prim <>("Record", %51) @62:57
+                                          let %53: String = call parts(%52, true) @62:51
+                                          jump k14(%53) @62:19
+                                        } else {
+                                          join k15(r.14: String) {
+                                            jump k14(r.14) @62:19
+                                          } in {
+                                            let %54: Int = member descriptor.kindVariant @63:24
+                                            let %55: Bool = prim is(k, %54) @63:19
+                                            if %55 { @63:19
+                                              let %56: String = call parts("Variant(", true) @63:52
+                                              jump k15(%56) @63:19
+                                            } else {
+                                              join k16(r.15: String) {
+                                                jump k15(r.15) @63:19
+                                              } in {
+                                                let %57: Int = member descriptor.kindOption @64:24
+                                                let %58: Bool = prim is(k, %57) @64:19
+                                                if %58 { @64:19
+                                                  let %59: String = call parts("Option(", true) @64:51
+                                                  jump k16(%59) @64:19
+                                                } else {
+                                                  join k17(r.16: String) {
+                                                    jump k16(r.16) @64:19
+                                                  } in {
+                                                    let %60: Int = member descriptor.kindArray @65:24
+                                                    let %61: Bool = prim is(k, %60) @65:19
+                                                    if %61 { @65:19
+                                                      let %62: descriptor.T = call descriptor.inner(d.1) @65:67
+                                                      let %63: Int = prim -(depth, 1) @65:87
+                                                      let %64: String = call text(%62, %63) @65:62
+                                                      let %65: String = prim <>(%64, ")") @65:62
+                                                      let %66: String = prim <>("Array(", %65) @65:50
+                                                      jump k17(%66) @65:19
+                                                    } else {
+                                                      join k18(r.17: String) {
+                                                        jump k17(r.17) @65:19
+                                                      } in {
+                                                        let %67: Int = member descriptor.kindException @66:24
+                                                        let %68: Bool = prim is(k, %67) @66:19
+                                                        if %68 { @66:19
+                                                          let %69: descriptor.T = call descriptor.inner(d.1) @66:75
+                                                          let %70: Int = prim -(depth, 1) @66:95
+                                                          let %71: String = call text(%69, %70) @66:70
+                                                          let %72: String = prim <>(%71, ")") @66:70
+                                                          let %73: String = prim <>("Exception(", %72) @66:54
+                                                          jump k18(%73) @66:19
+                                                        } else {
+                                                          join k19(r.18: String) {
+                                                            jump k18(r.18) @66:19
+                                                          } in {
+                                                            let %74: Int = member descriptor.kindFun @67:24
+                                                            let %75: Bool = prim is(k, %74) @67:19
+                                                            if %75 { @67:19
+                                                              let %76: Int = call descriptor.quantifiers(d.1) @68:41
+                                                              let %77: String = call conv.int(%76) @68:32
+                                                              let %78: String = prim <>(%77, "(") @68:32
+                                                              let %79: String = prim <>("Fun", %78) @68:23
+                                                              let %80: String = call parts(%79, false) @68:17
+                                                              let %81: descriptor.T = call descriptor.inner(d.1) @68:90
+                                                              let %82: Int = prim -(depth, 1) @68:110
+                                                              let %83: String = call text(%81, %82) @68:85
+                                                              let %84: String = prim <>(%80, %83) @68:17
+                                                              jump k19(%84) @67:19
+                                                            } else {
+                                                              join k20(r.19: String) {
+                                                                jump k19(r.19) @67:19
+                                                              } in {
+                                                                let %85: Int = member descriptor.kindAuto @69:24
+                                                                let %86: Bool = prim is(k, %85) @69:19
+                                                                if %86 { @69:19
+                                                                  let bound: descriptor.T = call descriptor.inner(d.1) @71:33
+                                                                  let %87: String = call parts("Auto(", true) @72:21
+                                                                  join k21(r.20: String) {
+                                                                    let %88: String = prim <>(%87, r.20) @72:21
+                                                                    jump k20(%88) @69:19
+                                                                  } in {
+                                                                    let %89: Bool = call descriptor.isNull(bound) @72:47
+                                                                    if %89 { @72:44
+                                                                      jump k21("") @72:44
+                                                                    } else {
+                                                                      let %90: Int = prim -(depth, 1) @72:104
+                                                                      let %91: String = call text(bound, %90) @72:93
+                                                                      let %92: String = prim <>("<:", %91) @72:85
+                                                                      jump k21(%92) @72:44
+                                                                    }
+                                                                  }
+                                                                } else {
+                                                                  join k22(r.21: String) {
+                                                                    jump k20(r.21) @69:19
+                                                                  } in {
+                                                                    let %93: Int = member descriptor.kindBoundVar @74:24
+                                                                    let %94: Bool = prim is(k, %93) @74:19
+                                                                    if %94 { @74:19
+                                                                      let %95: Int = call descriptor.boundIndex(d.1) @74:69
+                                                                      let %96: String = call conv.int(%95) @74:60
+                                                                      let %97: String = prim <>("#", %96) @74:53
+                                                                      jump k22(%97) @74:19
+                                                                    } else {
+                                                                      join k23(r.22: String) {
+                                                                        jump k22(r.22) @74:19
+                                                                      } in {
+                                                                        let %98: Int = member descriptor.kindStored @75:24
+                                                                        let %99: Bool = prim is(k, %98) @75:19
+                                                                        if %99 { @75:19
+                                                                          let storage: descriptor.T = call descriptor.storage(d.1) @80:35
+                                                                          join k24(r.23: String) {
+                                                                            jump k23(r.23) @75:19
+                                                                          } in {
+                                                                            let %100: Bool = call descriptor.isNull(storage) @81:24
+                                                                            if %100 { @81:21
+                                                                              let %101: descriptor.T = call descriptor.inner(d.1) @82:30
+                                                                              let %102: String = call text(%101, depth) @82:25
+                                                                              jump k24(%102) @81:21
+                                                                            } else {
+                                                                              let %103: descriptor.T = call descriptor.inner(d.1) @84:43
+                                                                              let %104: Int = prim -(depth, 1) @84:63
+                                                                              let %105: String = call text(%103, %104) @84:38
+                                                                              let %106: Int = prim -(depth, 1) @84:100
+                                                                              let %107: String = call text(storage, %106) @84:87
+                                                                              join k25(r.24: String) {
+                                                                                let %108: String = prim <>(r.24, ")") @85:32
+                                                                                let %109: String = prim <>(%107, %108) @84:87
+                                                                                let %110: String = prim <>(" in ", %109) @84:77
+                                                                                let %111: String = prim <>(%105, %110) @84:38
+                                                                                let %112: String = prim <>("Stored(", %111) @84:25
+                                                                                jump k24(%112) @81:21
+                                                                              } in {
+                                                                                let %113: Bool = call descriptor.isViewed(d.1) @85:35
+                                                                                if %113 { @85:32
+                                                                                  jump k25(" viewed") @85:32
+                                                                                } else {
+                                                                                  jump k25("") @85:32
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          }
+                                                                        } else {
+                                                                          join k26(r.25: String) {
+                                                                            jump k23(r.25) @75:19
+                                                                          } in {
+                                                                            let %114: Bool = call descriptor.isWord(d.1) @88:19
+                                                                            if %114 { @88:19
+                                                                              jump k26("Word") @88:19
+                                                                            } else {
+                                                                              let rep: descriptor.T = call descriptor.inner(d.1) @91:31
+                                                                              let %115: String = call descriptor.name(d.1) @92:42
+                                                                              let %116: String = prim <>(%115, "(") @92:42
+                                                                              let %117: String = prim <>("Abstract ", %116) @92:27
+                                                                              let %118: String = call parts(%117, false) @92:21
+                                                                              join k27(r.26: String) {
+                                                                                let %119: String = prim <>(%118, r.26) @92:21
+                                                                                jump k26(%119) @88:19
+                                                                              } in {
+                                                                                let %120: Bool = call descriptor.isNull(rep) @93:31
+                                                                                if %120 { @93:28
+                                                                                  jump k27("") @93:28
+                                                                                } else {
+                                                                                  let %121: Int = prim -(depth, 1) @93:83
+                                                                                  let %122: String = call text(rep, %121) @93:74
+                                                                                  let %123: String = prim <>("=", %122) @93:67
+                                                                                  jump k27(%123) @93:28
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          }
+                                                                        }
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  funs {
+    fun describe [A::TYPE](depth.1: Int): String {
+      let %124: descriptor.T = type_app descriptor.ofType [A] @97:53
+      let %125: String = call text(%124, depth.1) @97:48
+      return %125
+    }
+  }
+  funs {
+    fun null(w: value.T): Bool {
+      let %126: descriptor.T = call descriptor.ofWord(w) @99:52
+      let %127: Bool = call descriptor.isNull(%126) @99:34
+      return %127
+    }
+  }
+  funs {
+    fun int(w.1: value.T): Int {
+      let %128: Int = call value.be [Int](w.1) @100:32
+      return %128
+    }
+  }
+  funs rec {
+    fun walk(d.2: descriptor.T, w.2: value.T, witness: descriptor.T): String {
+      let k.1: Int = call descriptor.kind(d.2) @104:21
+      join k28(r.27: String) {
+        return r.27
+      } in {
+        let %129: Int = member descriptor.kindInt @105:21
+        let %130: Bool = prim is(k.1, %129) @105:16
+        if %130 { @105:13
+          let %131: Int = call int(w.2) @105:54
+          let %132: String = call conv.int(%131) @105:45
+          jump k28(%132) @105:13
+        } else {
+          join k29(r.28: String) {
+            jump k28(r.28) @105:13
+          } in {
+            let %133: Int = member descriptor.kindReal @106:24
+            let %134: Bool = prim is(k.1, %133) @106:19
+            if %134 { @106:19
+              let %135: Real = call value.be [Real](w.2) @106:59
+              let %136: String = call conv.real(%135) @106:49
+              jump k29(%136) @106:19
+            } else {
+              join k30(r.29: String) {
+                jump k29(r.29) @106:19
+              } in {
+                let %137: Int = member descriptor.kindBool @107:24
+                let %138: Bool = prim is(k.1, %137) @107:19
+                if %138 { @107:19
+                  let %139: Bool = call value.be [Bool](w.2) @107:59
+                  let %140: String = call conv.bool(%139) @107:49
+                  jump k30(%140) @107:19
+                } else {
+                  join k31(r.30: String) {
+                    jump k30(r.30) @107:19
+                  } in {
+                    let %141: Int = member descriptor.kindChar @108:24
+                    let %142: Bool = prim is(k.1, %141) @108:19
+                    if %142 { @108:19
+                      let %143: Char = call value.be [Char](w.2) @108:59
+                      let %144: String = call conv.char(%143) @108:49
+                      jump k31(%144) @108:19
+                    } else {
+                      join k32(r.31: String) {
+                        jump k31(r.31) @108:19
+                      } in {
+                        let %145: Int = member descriptor.kindString @109:24
+                        let %146: Bool = prim is(k.1, %145) @109:19
+                        if %146 { @109:19
+                          let %147: String = call value.be [String](w.2) @109:63
+                          let %148: String = call conv.string(%147) @109:51
+                          jump k32(%148) @109:19
+                        } else {
+                          join k33(r.32: String) {
+                            jump k32(r.32) @109:19
+                          } in {
+                            let %149: Int = member descriptor.kindOk @110:24
+                            let %150: Bool = prim is(k.1, %149) @110:19
+                            if %150 { @110:19
+                              jump k33("ok") @110:19
+                            } else {
+                              join k34(r.33: String) {
+                                jump k33(r.33) @110:19
+                              } in {
+                                let %151: Int = member descriptor.kindStored @111:24
+                                let %152: Bool = prim is(k.1, %151) @111:19
+                                if %152 { @111:19
+                                  let storage.1: descriptor.T = call descriptor.storage(d.2) @113:35
+                                  let t.1: descriptor.T = call descriptor.inner(d.2) @114:29
+                                  join k35(r.34: value.T) {
+                                    let %153: String = call walk(t.1, r.34, witness) @115:21
+                                    jump k34(%153) @111:19
+                                  } in {
+                                    let %154: Bool = call descriptor.isNull(storage.1) @115:31
+                                    if %154 { @115:28
+                                      jump k35(w.2) @115:28
+                                    } else {
+                                      let %155: value.T = call descriptor.convert(w.2, storage.1, t.1) @115:70
+                                      jump k35(%155) @115:28
+                                    }
+                                  }
+                                } else {
+                                  join k36(r.35: String) {
+                                    jump k34(r.35) @111:19
+                                  } in {
+                                    let %156: Int = member descriptor.kindBoundVar @117:24
+                                    let %157: Bool = prim is(k.1, %156) @117:19
+                                    if %157 { @117:19
+                                      let %158: String = call walk(witness, w.2, witness) @117:53
+                                      jump k36(%158) @117:19
+                                    } else {
+                                      join k37(r.36: String) {
+                                        jump k36(r.36) @117:19
+                                      } in {
+                                        let %159: Int = member descriptor.kindTuple @118:24
+                                        let %160: Bool = prim is(k.1, %159) @118:19
+                                        if %160 { @118:19
+                                          join k38(r.37: String) {
+                                            var s.1: String = r.37 @122:21
+                                            let %161: Int = call descriptor.count(d.2) @123:36
+                                            let %162: Int = prim -(%161, 1) @123:36
+                                            var i.3: Int = 0 @123:21
+                                            let %163: Bool = prim <=(i.3, %162) @123:21
+                                            if %163 { @123:21
+                                              loop L2 {
+                                                let i.4: Int = i.3 @123:21
+                                                let e: value.T = call descriptor.tupleElement(w.2, d.2, i.4) @124:33
+                                                join k39(same: Bool) {
+                                                  let %164: String = s.1 @126:30
+                                                  join k40(r.38: String) {
+                                                    join k41(r.39: String) {
+                                                      let %165: descriptor.T = call descriptor.partType(d.2, i.4) @127:37
+                                                      let %166: String = call walk(%165, e, witness) @127:32
+                                                      let %167: String = prim <>(r.39, %166) @126:68
+                                                      let %168: String = prim <>(r.38, %167) @126:35
+                                                      let %169: String = prim <>(%164, %168) @126:30
+                                                      s.1 := %169 @126:25
+                                                      let %170: Bool = prim is(i.3, %162) @123:21
+                                                      if %170 { @123:21
+                                                        break L2 @123:21
+                                                      }
+                                                      let %171: Int = prim +(i.3, 1) @123:21
+                                                      i.3 := %171 @123:21
+                                                    } in {
+                                                      if same { @126:68
+                                                        jump k41("") @126:68
+                                                      } else {
+                                                        jump k41("?") @126:68
+                                                      }
+                                                    }
+                                                  } in {
+                                                    let %172: Bool = prim >(i.4, 0) @126:38
+                                                    if %172 { @126:35
+                                                      jump k40(" ") @126:35
+                                                    } else {
+                                                      jump k40("") @126:35
+                                                    }
+                                                  }
+                                                } in {
+                                                  let %173: Bool = call descriptor.isProxy(w.2) @125:36
+                                                  if %173 { @125:36
+                                                    jump k39(true) @125:36
+                                                  } else {
+                                                    let %174: Int = call descriptor.partOffset(d.2, i.4) @125:81
+                                                    let %175: value.T = call value.load(w.2, %174) @125:68
+                                                    let %176: Int = call int(%175) @125:64
+                                                    let %177: Int = call int(e) @125:113
+                                                    let %178: Bool = prim is(%176, %177) @125:64
+                                                    jump k39(%178) @125:36
+                                                  }
+                                                }
+                                              }
+                                            }
+                                            let %179: String = s.1 @129:21
+                                            let %180: String = prim <>(%179, "]") @129:21
+                                            jump k37(%180) @118:19
+                                          } in {
+                                            let %181: Bool = call descriptor.isProxy(w.2) @122:36
+                                            if %181 { @122:33
+                                              jump k38("proxy[") @122:33
+                                            } else {
+                                              jump k38("[") @122:33
+                                            }
+                                          }
+                                        } else {
+                                          join k42(r.40: String) {
+                                            jump k37(r.40) @118:19
+                                          } in {
+                                            let %182: Int = member descriptor.kindRecord @131:24
+                                            let %183: Bool = prim is(k.1, %182) @131:19
+                                            if %183 { @131:19
+                                              let payload: value.T = call value.load(w.2, 0) @136:35
+                                              let table: value.T = call value.load(w.2, 8) @137:33
+                                              let n: Int = call descriptor.count(d.2) @138:29
+                                              join k43(r.41: Int) {
+                                                let %184: Int = prim *(8, r.41) @139:51
+                                                let stored: value.T = call value.load(table, %184) @139:34
+                                                var s.2: String = "{" @140:21
+                                                let %185: Int = prim -(n, 1) @141:36
+                                                var i.5: Int = 0 @141:21
+                                                let %186: Bool = prim <=(i.5, %185) @141:21
+                                                if %186 { @141:21
+                                                  loop L3 {
+                                                    let i.6: Int = i.5 @141:21
+                                                    let t.2: descriptor.T = call descriptor.partType(d.2, i.6) @142:33
+                                                    let %187: Int = prim *(8, i.6) @143:77
+                                                    let %188: value.T = call value.load(table, %187) @143:60
+                                                    let %189: Int = call int(%188) @143:56
+                                                    let field: value.T = call value.load(payload, %189) @143:37
+                                                    join k44(at: value.T) {
+                                                      join k45(viewed: value.T) {
+                                                        let %190: String = s.2 @146:30
+                                                        join k46(r.42: String) {
+                                                          let %191: String = call descriptor.partName(d.2, i.6) @146:68
+                                                          join k47(r.43: String) {
+                                                            let %192: String = call walk(t.2, viewed, witness) @147:68
+                                                            let %193: String = prim <>(r.43, %192) @147:32
+                                                            let %194: String = prim <>("=", %193) @146:96
+                                                            let %195: String = prim <>(%191, %194) @146:68
+                                                            let %196: String = prim <>(r.42, %195) @146:35
+                                                            let %197: String = prim <>(%190, %196) @146:30
+                                                            s.2 := %197 @146:25
+                                                            let %198: Bool = prim is(i.5, %185) @141:21
+                                                            if %198 { @141:21
+                                                              break L3 @141:21
+                                                            }
+                                                            let %199: Int = prim +(i.5, 1) @141:21
+                                                            i.5 := %199 @141:21
+                                                          } in {
+                                                            let %200: Bool = call null(at) @147:35
+                                                            if %200 { @147:32
+                                                              jump k47("") @147:32
+                                                            } else {
+                                                              jump k47("~") @147:32
+                                                            }
+                                                          }
+                                                        } in {
+                                                          let %201: Bool = prim >(i.6, 0) @146:38
+                                                          if %201 { @146:35
+                                                            jump k46(" ") @146:35
+                                                          } else {
+                                                            jump k46("") @146:35
+                                                          }
+                                                        }
+                                                      } in {
+                                                        let %202: Bool = call null(at) @145:41
+                                                        if %202 { @145:38
+                                                          jump k45(field) @145:38
+                                                        } else {
+                                                          let %203: descriptor.T = call descriptor.ofWord(at) @145:91
+                                                          let %204: value.T = call descriptor.convert(field, %203, t.2) @145:66
+                                                          jump k45(%204) @145:38
+                                                        }
+                                                      }
+                                                    } in {
+                                                      let %205: Bool = call null(stored) @144:37
+                                                      if %205 { @144:34
+                                                        jump k44(stored) @144:34
+                                                      } else {
+                                                        let %206: Int = prim *(8, i.6) @144:85
+                                                        let %207: value.T = call value.load(stored, %206) @144:67
+                                                        jump k44(%207) @144:34
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                                let %208: String = s.2 @149:21
+                                                let %209: String = prim <>(%208, "}") @149:21
+                                                jump k42(%209) @131:19
+                                              } in {
+                                                let %210: Bool = prim >(n, 0) @139:58
+                                                if %210 { @139:55
+                                                  jump k43(n) @139:55
+                                                } else {
+                                                  jump k43(1) @139:55
+                                                }
+                                              }
+                                            } else {
+                                              join k48(r.44: String) {
+                                                jump k42(r.44) @131:19
+                                              } in {
+                                                let %211: Int = member descriptor.kindVariant @151:24
+                                                let %212: Bool = prim is(k.1, %211) @151:19
+                                                if %212 { @151:19
+                                                  let %213: value.T = call value.load(w.2, 0) @153:35
+                                                  let tag: Int = call int(%213) @153:31
+                                                  let t.3: descriptor.T = call descriptor.partType(d.2, tag) @154:29
+                                                  let %214: String = call descriptor.partName(d.2, tag) @155:21
+                                                  join k49(r.45: String) {
+                                                    let %215: String = prim <>(%214, r.45) @155:21
+                                                    jump k48(%215) @151:19
+                                                  } in {
+                                                    let %216: Bool = call descriptor.isNull(t.3) @156:31
+                                                    if %216 { @156:28
+                                                      jump k49("") @156:28
+                                                    } else {
+                                                      let %217: value.T = call value.load(w.2, 8) @156:79
+                                                      let %218: String = call walk(t.3, %217, witness) @156:72
+                                                      let %219: String = prim <>(%218, ")") @156:72
+                                                      let %220: String = prim <>("(", %219) @156:65
+                                                      jump k49(%220) @156:28
+                                                    }
+                                                  }
+                                                } else {
+                                                  join k50(r.46: String) {
+                                                    jump k48(r.46) @151:19
+                                                  } in {
+                                                    let %221: Int = member descriptor.kindOption @158:24
+                                                    let %222: Bool = prim is(k.1, %221) @158:19
+                                                    if %222 { @158:19
+                                                      let tag.1: Int = call descriptor.optionTag(w.2) @160:31
+                                                      let t.4: descriptor.T = call descriptor.partType(d.2, tag.1) @161:29
+                                                      let %223: String = call descriptor.partName(d.2, tag.1) @162:33
+                                                      var s.3: String = %223 @162:21
+                                                      let %224: Bool = call descriptor.isNull(t.4) @163:28
+                                                      let %225: Bool = prim not(%224) @163:24
+                                                      if %225 { @163:21
+                                                        let %226: Int = call descriptor.count(t.4) @164:40
+                                                        let %227: Int = prim -(%226, 1) @164:40
+                                                        var i.7: Int = 0 @164:25
+                                                        let %228: Bool = prim <=(i.7, %227) @164:25
+                                                        if %228 { @164:25
+                                                          loop L4 {
+                                                            let i.8: Int = i.7 @164:25
+                                                            let %229: String = s.3 @165:34
+                                                            join k51(r.47: String) {
+                                                              let %230: descriptor.T = call descriptor.partType(t.4, i.8) @166:41
+                                                              let %231: value.T = call descriptor.optionElement(w.2, d.2, i.8) @166:66
+                                                              let %232: String = call walk(%230, %231, witness) @166:36
+                                                              let %233: String = prim <>(r.47, %232) @165:39
+                                                              let %234: String = prim <>(%229, %233) @165:34
+                                                              s.3 := %234 @165:29
+                                                              let %235: Bool = prim is(i.7, %227) @164:25
+                                                              if %235 { @164:25
+                                                                break L4 @164:25
+                                                              }
+                                                              let %236: Int = prim +(i.7, 1) @164:25
+                                                              i.7 := %236 @164:25
+                                                            } in {
+                                                              let %237: Bool = prim >(i.8, 0) @165:42
+                                                              if %237 { @165:39
+                                                                jump k51(" ") @165:39
+                                                              } else {
+                                                                jump k51("(") @165:39
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                        let %238: String = s.3 @168:30
+                                                        let %239: String = prim <>(%238, ")") @168:30
+                                                        s.3 := %239 @168:25
+                                                      }
+                                                      let %240: String = s.3 @170:21
+                                                      jump k50(%240) @158:19
+                                                    } else {
+                                                      join k52(r.48: String) {
+                                                        jump k50(r.48) @158:19
+                                                      } in {
+                                                        let %241: Int = member descriptor.kindArray @172:24
+                                                        let %242: Bool = prim is(k.1, %241) @172:19
+                                                        if %242 { @172:19
+                                                          var s.4: String = "<" @174:21
+                                                          let %243: value.T = call value.load(w.2, 0) @175:40
+                                                          let %244: Int = call int(%243) @175:36
+                                                          let %245: Int = prim -(%244, 1) @175:36
+                                                          var i.9: Int = 0 @175:21
+                                                          let %246: Bool = prim <=(i.9, %245) @175:21
+                                                          if %246 { @175:21
+                                                            loop L5 {
+                                                              let i.10: Int = i.9 @175:21
+                                                              let %247: String = s.4 @176:30
+                                                              join k53(r.49: String) {
+                                                                let %248: descriptor.T = call descriptor.inner(d.2) @177:37
+                                                                let %249: Int = prim *(8, i.10) @177:75
+                                                                let %250: Int = prim +(8, %249) @177:70
+                                                                let %251: value.T = call value.load(w.2, %250) @177:57
+                                                                let %252: String = call walk(%248, %251, witness) @177:32
+                                                                let %253: String = prim <>(r.49, %252) @176:35
+                                                                let %254: String = prim <>(%247, %253) @176:30
+                                                                s.4 := %254 @176:25
+                                                                let %255: Bool = prim is(i.9, %245) @175:21
+                                                                if %255 { @175:21
+                                                                  break L5 @175:21
+                                                                }
+                                                                let %256: Int = prim +(i.9, 1) @175:21
+                                                                i.9 := %256 @175:21
+                                                              } in {
+                                                                let %257: Bool = prim >(i.10, 0) @176:38
+                                                                if %257 { @176:35
+                                                                  jump k53(" ") @176:35
+                                                                } else {
+                                                                  jump k53("") @176:35
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                          let %258: String = s.4 @179:21
+                                                          let %259: String = prim <>(%258, ">") @179:21
+                                                          jump k52(%259) @172:19
+                                                        } else {
+                                                          join k54(r.50: String) {
+                                                            jump k52(r.50) @172:19
+                                                          } in {
+                                                            let %260: Int = member descriptor.kindAuto @181:24
+                                                            let %261: Bool = prim is(k.1, %260) @181:19
+                                                            if %261 { @181:19
+                                                              let %262: value.T = call value.load(w.2, 0) @184:52
+                                                              let inside: descriptor.T = call descriptor.ofWord(%262) @184:34
+                                                              let payload.1: value.T = call value.load(w.2, 8) @185:35
+                                                              let %263: String = call text(inside, 2) @186:44
+                                                              let %264: String = prim <>(%263, " (") @186:44
+                                                              let %265: String = prim <>("auto ", %264) @186:33
+                                                              var s.5: String = %265 @186:21
+                                                              let %266: Int = call descriptor.count(d.2) @187:36
+                                                              let %267: Int = prim -(%266, 1) @187:36
+                                                              var i.11: Int = 0 @187:21
+                                                              let %268: Bool = prim <=(i.11, %267) @187:21
+                                                              if %268 { @187:21
+                                                                loop L6 {
+                                                                  let i.12: Int = i.11 @187:21
+                                                                  let %269: String = s.5 @188:30
+                                                                  join k55(r.51: String) {
+                                                                    let %270: descriptor.T = call descriptor.partType(d.2, i.12) @189:37
+                                                                    let %271: Int = call descriptor.partOffset(d.2, i.12) @189:81
+                                                                    let %272: value.T = call value.load(payload.1, %271) @189:62
+                                                                    let %273: String = call walk(%270, %272, inside) @189:32
+                                                                    let %274: String = prim <>(r.51, %273) @188:35
+                                                                    let %275: String = prim <>(%269, %274) @188:30
+                                                                    s.5 := %275 @188:25
+                                                                    let %276: Bool = prim is(i.11, %267) @187:21
+                                                                    if %276 { @187:21
+                                                                      break L6 @187:21
+                                                                    }
+                                                                    let %277: Int = prim +(i.11, 1) @187:21
+                                                                    i.11 := %277 @187:21
+                                                                  } in {
+                                                                    let %278: Bool = prim >(i.12, 0) @188:38
+                                                                    if %278 { @188:35
+                                                                      jump k55(" ") @188:35
+                                                                    } else {
+                                                                      jump k55("") @188:35
+                                                                    }
+                                                                  }
+                                                                }
+                                                              }
+                                                              let %279: String = s.5 @191:21
+                                                              let %280: String = prim <>(%279, ")") @191:21
+                                                              jump k54(%280) @181:19
+                                                            } else {
+                                                              join k56(r.52: String) {
+                                                                jump k54(r.52) @181:19
+                                                              } in {
+                                                                join k57(r.53: Bool) {
+                                                                  if r.53 { @193:20
+                                                                    let %281: descriptor.T = call descriptor.inner(d.2) @195:37
+                                                                    let %282: String = call walk(%281, w.2, witness) @195:32
+                                                                    let %283: String = prim <>("abstract ", %282) @195:17
+                                                                    jump k56(%283) @193:20
+                                                                  } else {
+                                                                    jump k56("?") @193:20
+                                                                  }
+                                                                } in {
+                                                                  let %284: Int = member descriptor.kindOpaque @193:25
+                                                                  let %285: Bool = prim is(k.1, %284) @193:20
+                                                                  if %285 { @193:20
+                                                                    join k58(r.54: Bool) {
+                                                                      jump k57(r.54) @193:20
+                                                                    } in {
+                                                                      let %286: Bool = call descriptor.isWord(d.2) @193:58
+                                                                      let %287: Bool = prim not(%286) @193:54
+                                                                      if %287 { @193:54
+                                                                        let %288: descriptor.T = call descriptor.inner(d.2) @194:49
+                                                                        let %289: Bool = call descriptor.isNull(%288) @194:31
+                                                                        let %290: Bool = prim not(%289) @194:27
+                                                                        jump k58(%290) @193:54
+                                                                      } else {
+                                                                        jump k58(false) @193:54
+                                                                      }
+                                                                    }
+                                                                  } else {
+                                                                    jump k57(false) @193:20
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  funs {
+    fun show [A::TYPE](a: A): String {
+      let d.3: descriptor.T = type_app descriptor.ofType [A] @201:21
+      let %291: value.T = call value.new [A](a) @202:20
+      let %292: String = call walk(d.3, %291, d.3) @202:13
+      return %292
+    }
+  }
+  funs {
+    fun describePair [A::TYPE](): String {
+      let %293: descriptor.T = type_app descriptor.ofType [Pair(A)] @206:46
+      let %294: String = call text(%293, 3) @206:41
+      return %294
+    }
+  }
+  funs {
+    fun showPair [A::TYPE](a.1: A): String {
+      let fst: A = a.1 @207:72
+      let snd: Int = 1 @207:84
+      let %295: Tuple fst: A snd: Int end = tuple(fst, snd) @207:56
+      let %296: String = call show [Pair(A)](%295) @207:42
+      return %296
+    }
+  }
+  funs {
+    fun showUnder [A::<: Record name: String end](a.2: A): String {
+      let held: A = a.2 @208:105
+      let %297: Tuple held: A end = tuple(held) @208:88
+      let %298: String = call show [Tuple held: A end](%297) @208:64
+      return %298
+    }
+  }
+  funs {
+    fun subtype [A::TYPE B::TYPE](): Bool {
+      let %299: descriptor.T = type_app descriptor.ofType [A] @210:63
+      let %300: descriptor.T = type_app descriptor.ofType [B] @210:85
+      let %301: Bool = call descriptor.isSubtype(%299, %300) @210:42
+      return %301
+    }
+  }
+  funs {
+    fun hasDict [A::TYPE B::TYPE](): Bool {
+      let %302: descriptor.T = type_app descriptor.ofType [A] @212:40
+      let %303: descriptor.T = type_app descriptor.ofType [B] @212:62
+      let %304: value.T = call descriptor.recordDict(%302, %303) @212:18
+      let %305: Bool = call null(%304) @212:13
+      let %306: Bool = prim not(%305) @212:9
+      return %306
+    }
+  }
+  funs {
+    fun refused(f: Fun(): Ok): String {
+      join k59(r.55: String) {
+        return r.55
+      } in {
+        let %307: Exception = member value.error @214:73
+        try catching (%307) {
+          do call f() @214:50
+          jump k59("allowed") @214:40
+        } handle (e.1: Exception) {
+          let %308: Bool = prim is(e.1, %307) @214:40
+          if %308 { @214:40
+            jump k59("error") @214:40
+          } else {
+            reraise e.1 @214:40
+          }
+        }
+      }
+    }
+  }
+  funs {
+    fun refusals(): String {
+      let t.5: descriptor.T = type_app descriptor.ofType [Tuple a: Int end] @217:21
+      let %309: value.T = call value.new [Int](0) @218:42
+      let none: descriptor.T = call descriptor.ofWord(%309) @218:24
+      funs {
+        fun f.1(): Ok {
+          let %310: descriptor.T = call descriptor.partType(t.5, 1) @219:37
+          return ok
+        }
+      }
+      let %311: String = call refused(f.1) @219:13
+      funs {
+        fun f.2(): Ok {
+          let %312: String = call descriptor.partName(t.5, -1) @220:44
+          return ok
+        }
+      }
+      let %313: String = call refused(f.2) @220:20
+      funs {
+        fun f.3(): Ok {
+          let %314: descriptor.T = call descriptor.inner(t.5) @221:44
+          return ok
+        }
+      }
+      let %315: String = call refused(f.3) @221:20
+      funs {
+        fun f.4(): Ok {
+          let %316: descriptor.T = call descriptor.storage(t.5) @222:44
+          return ok
+        }
+      }
+      let %317: String = call refused(f.4) @222:20
+      funs {
+        fun f.5(): Ok {
+          let %318: Int = call descriptor.boundIndex(t.5) @223:44
+          return ok
+        }
+      }
+      let %319: String = call refused(f.5) @223:20
+      funs {
+        fun f.6(): Ok {
+          let %320: Int = call descriptor.kind(none) @224:44
+          return ok
+        }
+      }
+      let %321: String = call refused(f.6) @224:20
+      funs {
+        fun f.7(): Ok {
+          let %322: descriptor.T = type_app descriptor.ofType [Fun(x: Int): Int] @225:66
+          let %323: Int = call descriptor.partOffset(%322, 0) @225:44
+          return ok
+        }
+      }
+      let %324: String = call refused(f.7) @225:20
+      funs {
+        fun f.8(): Ok {
+          let %325: descriptor.T = type_app descriptor.ofType [Int] @226:61
+          let %326: Int = call descriptor.count(%325) @226:44
+          return ok
+        }
+      }
+      let %327: String = call refused(f.8) @226:20
+      let %328: String = prim <>(" ", %327) @225:116
+      let %329: String = prim <>(%324, %328) @225:20
+      let %330: String = prim <>(" ", %329) @224:77
+      let %331: String = prim <>(%321, %330) @224:20
+      let %332: String = prim <>(" ", %331) @223:80
+      let %333: String = prim <>(%319, %332) @223:20
+      let %334: String = prim <>(" ", %333) @222:77
+      let %335: String = prim <>(%317, %334) @222:20
+      let %336: String = prim <>(" ", %335) @221:75
+      let %337: String = prim <>(%315, %336) @221:20
+      let %338: String = prim <>(" ", %337) @220:81
+      let %339: String = prim <>(%313, %338) @220:20
+      let %340: String = prim <>(" ", %339) @219:73
+      let %341: String = prim <>(%311, %340) @219:13
+      return %341
+    }
+  }
+  let shapes_record: Record flags: Fun(d: descriptor.T i: Int): String text: Fun(d: descriptor.T depth: Int): String describe: All(A :: TYPE) Fun(depth: Int): String null: Fun(w: value.T): Bool int: Fun(w: value.T): Int walk: Fun(d: descriptor.T w: value.T witness: descriptor.T): String show: All(A :: TYPE) Fun(a: A): String describePair: All(A :: TYPE) String showPair: All(A :: TYPE) Fun(a: A): String showUnder: All(A <: Record name: String end) Fun(a: A): String subtype: All(A :: TYPE B :: TYPE) Bool hasDict: All(A :: TYPE B :: TYPE) Bool refused: Fun(f: Fun(): Ok): String refusals: Fun(): String end = record(flags = flags, text = text, describe = describe, null = null, int = int, walk = walk, show = show, describePair = describePair, showPair = showPair, showUnder = showUnder, subtype = subtype, hasDict = hasDict, refused = refused, refusals = refusals)
+  export flags = flags, text = text, describe = describe, null = null, int = int, walk = walk, show = show, describePair = describePair, showPair = showPair, showUnder = showUnder, subtype = subtype, hasDict = hasDict, refused = refused, refusals = refusals
+  record shapes_record
+}
+main {
+  funs {
+    fun print(s.6: String): Ok {
+      let %342: writer.T = member writer.output @230:45
+      let %343: String = prim <>(s.6, "\n") @230:59
+      let %344: Ok = call writer.putString(%342, %343) @230:28
+      return %344
+    }
+  }
+  let %345: String = call shapes.describe [Int](1) @242:7
+  let %346: String = call shapes.describe [Real](1) @242:41
+  let %347: String = call shapes.describe [Bool](1) @242:76
+  let %348: String = call shapes.describe [Char](1) @243:8
+  let %349: String = call shapes.describe [String](1) @243:43
+  let %350: String = call shapes.describe [Ok](1) @243:80
+  let %351: String = prim <>(" ", %350) @243:73
+  let %352: String = prim <>(%349, %351) @243:43
+  let %353: String = prim <>(" ", %352) @243:36
+  let %354: String = prim <>(%348, %353) @243:8
+  let %355: String = prim <>(" ", %354) @242:104
+  let %356: String = prim <>(%347, %355) @242:76
+  let %357: String = prim <>(" ", %356) @242:69
+  let %358: String = prim <>(%346, %357) @242:41
+  let %359: String = prim <>(" ", %358) @242:34
+  let %360: String = prim <>(%345, %359) @242:7
+  do call print(%360) @242:1
+  let %361: String = call shapes.describe [Cell](2) @244:7
+  do call print(%361) @244:1
+  let %362: String = call shapes.describe [Tuple end](2) @245:7
+  do call print(%362) @245:1
+  let %363: String = call shapes.describe [Point](2) @246:7
+  do call print(%363) @246:1
+  let %364: String = call shapes.describe [Status](2) @247:7
+  do call print(%364) @247:1
+  let %365: String = call shapes.describe [List](4) @248:7
+  do call print(%365) @248:1
+  let %366: String = call shapes.describe [Array(Point)](3) @249:7
+  do call print(%366) @249:1
+  let %367: String = call shapes.describe [Fun(x: Int var y: String out z: Bool): Real](2) @250:7
+  do call print(%367) @250:1
+  let %368: String = call shapes.describe [All(A :: TYPE) Fun(x: A): A](2) @251:7
+  do call print(%368) @251:1
+  let %369: String = call shapes.describe [Exception(Int)](2) @252:7
+  do call print(%369) @252:1
+  let %370: String = call shapes.describe [Dynamic.T](2) @253:7
+  do call print(%370) @253:1
+  let %371: String = call shapes.describe [Packed](2) @254:7
+  do call print(%371) @254:1
+  let %372: String = call shapes.describe [Bounded](3) @255:7
+  do call print(%372) @255:1
+  let %373: String = call shapes.describe [word.T](2) @256:7
+  do call print(%373) @256:1
+  let %374: String = call shapes.describe [list.T(Int)](3) @257:7
+  do call print(%374) @257:1
+  let %375: String = type_app shapes.describePair [String] @258:7
+  do call print(%375) @258:1
+  let %376: String = type_app shapes.describePair [Point] @259:7
+  do call print(%376) @259:1
+  funs rec {
+    fun ints(n.1: Int): List {
+      join k60(r.56: List) {
+        return r.56
+      } in {
+        let %377: Bool = prim is(n.1, 0) @263:8
+        if %377 { @263:5
+          let %378: List = option(nil) @263:20
+          jump k60(%378) @263:5
+        } else {
+          let head: Int = n.1 @263:84
+          let %379: Int = prim -(n.1, 1) @263:102
+          let tail: List = call ints(%379) @263:97
+          let %380: Tuple head: Int tail: List end = tuple(head, tail) @263:48
+          let %381: List = option(cons, %380) @263:48
+          jump k60(%381) @263:5
+        }
+      }
+    }
+  }
+  let person: Record age: Int name: String end = record(age = 40, name = "p") @264:14
+  let count: Int = 2 @265:49
+  let label: String = "c" @265:63
+  let %382: Tuple Int var count: Int label: String end = tuple(7, count, label) @265:25
+  let %383: String = call shapes.show [Cell](%382) @265:7
+  do call print(%383) @265:1
+  let %384: Record x: Int y: Real end = record(x = 3, y = 2.5) @266:26
+  let %385: String = call shapes.show [Point](%384) @266:7
+  do call print(%385) @266:1
+  let %386: String = call shapes.show [Named](person) @267:7
+  do call print(%386) @267:1
+  let who: Record age: Int name: String end = person @268:64
+  let n.2: Int = 1 @268:79
+  let %387: Tuple who: Named n: Int end = tuple(who, n.2) @268:48
+  let %388: String = call shapes.show [Tuple who: Named n: Int end](%387) @268:7
+  do call print(%388) @268:1
+  let who.1: Record age: Int name: String end = person @269:58
+  let n.3: Int = 2 @269:73
+  let wide: Tuple who: Person n: Int end = tuple(who.1, n.3) @269:42
+  let narrow: Tuple who: Named end = wide @270:36
+  let %389: String = call shapes.show [Tuple who: Named end](narrow) @271:7
+  do call print(%389) @271:1
+  let %390: Status = variant(error, 404) @272:27
+  let %391: String = call shapes.show [Status](%390) @272:7
+  let %392: Status = variant(success, ok) @273:28
+  let %393: String = call shapes.show [Status](%392) @273:8
+  let %394: String = prim <>(" ", %393) @272:68
+  let %395: String = prim <>(%391, %394) @272:7
+  do call print(%395) @272:1
+  let %396: List = call ints(3) @274:25
+  let %397: String = call shapes.show [List](%396) @274:7
+  do call print(%397) @274:1
+  let %398: Record x: Int y: Real end = record(x = 1, y = 0.5) @275:42
+  let %399: Record x: Int y: Real end = record(x = 2, y = 1.5) @275:67
+  let %400: Array(Point) = array(%398, %399) @275:33
+  let %401: String = call shapes.show [Array(Point)](%400) @275:7
+  do call print(%401) @275:1
+  let %402: Array(Int) = array() @276:31
+  let %403: String = call shapes.show [Array(Int)](%402) @276:7
+  do call print(%403) @276:1
+  let count.1: Int = 2 @277:72
+  let label.1: String = "d" @277:86
+  let %404: Tuple Int var count: Int label: String end = tuple(1, count.1, label.1) @277:48
+  let %405: T = call dynamic.new [Cell](%404) @277:30
+  let %406: String = call shapes.show [Dynamic.T](%405) @277:7
+  do call print(%406) @277:1
+  let a.3: String = "a" @278:53
+  let b: String = "b" @278:69
+  let n.4: Int = 3 @278:81
+  let %407: Tuple a: String var b: String n: Int end = tuple(a.3, b, n.4) @278:40
+  let %408: Packed = auto[String](%407) @278:27
+  let %409: String = call shapes.show [Packed](%408) @278:7
+  do call print(%409) @278:1
+  let x: Record age: Int name: String end = person @279:46
+  let %410: Tuple x: Person end = tuple(x) @279:41
+  let %411: Bounded = auto[Person](%410) @279:28
+  let %412: String = call shapes.show [Bounded](%411) @279:7
+  do call print(%412) @279:1
+  let %413: list.T(Int) = type_app list.nil [Int] @280:68
+  let %414: list.T(Int) = call list.cons [Int](5, %413) @280:50
+  let %415: list.T(Int) = call list.cons [Int](4, %414) @280:32
+  let %416: String = call shapes.show [list.T(Int)](%415) @280:7
+  do call print(%416) @280:1
+  let %417: String = call shapes.showPair [String]("s") @281:7
+  let %418: Record x: Int y: Real end = record(x = 9, y = 0.25) @281:69
+  let %419: String = call shapes.showPair [Point](%418) @281:46
+  let %420: String = prim <>(" ", %419) @281:39
+  let %421: String = prim <>(%417, %420) @281:7
+  do call print(%421) @281:1
+  let %422: String = call shapes.showUnder [Person](person) @282:7
+  do call print(%422) @282:1
+  let %423: Bool = type_app shapes.subtype [Person Named] @285:17
+  let %424: String = call conv.bool(%423) @285:7
+  let %425: Bool = type_app shapes.subtype [Named Person] @285:69
+  let %426: String = call conv.bool(%425) @285:59
+  let %427: Bool = type_app shapes.hasDict [Named Person] @286:18
+  let %428: String = call conv.bool(%427) @286:8
+  let %429: Bool = type_app shapes.hasDict [Person Named] @286:70
+  let %430: String = call conv.bool(%429) @286:60
+  let %431: String = prim <>(" ", %430) @286:53
+  let %432: String = prim <>(%428, %431) @286:8
+  let %433: String = prim <>(" ", %432) @285:104
+  let %434: String = prim <>(%426, %433) @285:59
+  let %435: String = prim <>(" ", %434) @285:52
+  let %436: String = prim <>(%424, %435) @285:7
+  do call print(%436) @285:1
+  let %437: String = call shapes.refusals() @287:7
+  do call print(%437) @287:1
+}
+

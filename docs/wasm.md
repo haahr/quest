@@ -542,9 +542,9 @@ imports `util/hash`, whose `identityHash` is the runtime's.
 `codegen`'s table, to an instruction sequence in place, a function of the base, or a function of a runtime unit in
 Quest; `tests/python/test_wasm_externals.py` checks that the table covers `lib/`. One with no counterpart fails
 when it is called, with a message naming it, not when it is compiled: `system.run` and `os/process` raise
-`system.error`, `os/code` and `os/value` raise `value.error` (except that `code.symbol` answers that there is no
-such symbol, as natively for a name the binary lacks, since `questlang/driver/interrupts` asks at its top level),
-and readline's functions raise `readline.error`, `quest_readline_editing` being 0. `rawStat`'s mode is `0o644` or
+`system.error`, `os/code`, `os/value`, and `os/descriptor` raise `value.error` (except that `code.symbol` answers
+that there is no such symbol, as natively for a name the binary lacks, since `questlang/driver/interrupts` asks at
+its top level), and readline's functions raise `readline.error`, `quest_readline_editing` being 0. `rawStat`'s mode is `0o644` or
 `0o755`, since WASI has no permission bits.
 
 **File output** is buffered and given to WASI 64 KB at a time, flushed when a writer is flushed or closed and at

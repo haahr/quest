@@ -151,7 +151,7 @@ export
      * concreteDefs defines as an external type is that type instead, and is
      * not recorded as abstract. A manifest type keeps its definition, under a
      * fresh symbol. The values' types are rewritten from the interface's
-     * abstract types to the opaque ones. *)
+     * abstract types to the opaque ones, and to the external types. *)
     let createModuleExportScope(
             moduleName: String canon: String interfaceScope: Scope e: env.T
             concreteDefs: maybe.T(maps.StringMap(Type))
@@ -184,7 +184,16 @@ export
                     let exportedKind = model.substituteInKind(ifaceSym.kind subst)
                     hashMap.insert(abstractSyms typeName symbols.newTypeSymbol(typeName exportId exportedKind extDef))
                     let opaque = model.typeVariable(moduleName <> "." <> typeName exportId maybe.some(exportedKind))
-                    hashMap.insert(subst ifaceSym.symbolId opaque)
+                    (* The values' types have the external type itself, as
+                     * the module's own code has: an importer then holds
+                     * such a value as the C type and not as a QVal, and
+                     * calls the library's externals on it directly
+                     * (ssa/build/calls' libraryExternal) *)
+                    hashMap.insert(subst ifaceSym.symbolId if maybe.isSome(extDef) then
+                        maybe.unwrap(extDef)
+                    else
+                        opaque
+                    end)
                     if maybe.isNone(extDef) then
                         abstractTypes.registerExportedAbstractType(canon <> "." <> typeName opaque)
                     end

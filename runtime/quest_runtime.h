@@ -1199,6 +1199,52 @@ void        *quest_value_new(const QTypeDescriptor *a, QVal x);
 QVal         quest_value_be(const QTypeDescriptor *a, void *v);
 void        *quest_value_fetch(void *addr, int64_t displ);
 void         quest_value_store(void *addr, int64_t displ, void *w);
+/* os/value's unchecked words (load, put, putScalar): in line here, and
+ * instructions in the SSA (ssa/build/calls' externalOperation), since
+ * lib/dynamic's serializer reads and writes every word of a value with them.
+ * put ends with the barrier, as every store of a pointer into an object that
+ * may be old does; put_scalar has none, for a word that is not a pointer */
+Q_INLINE void *quest_value_load(void *addr, int64_t displ) {
+    return *(void **)((char *)addr + displ);
+}
+Q_INLINE void quest_value_put(void *addr, int64_t displ, void *w) {
+    void **slot = (void **)((char *)addr + displ);
+    *slot = w;
+    quest_barrier_slot(slot);
+}
+Q_INLINE void quest_value_put_scalar(void *addr, int64_t displ, void *w) {
+    *(void **)((char *)addr + displ) = w;
+}
+/* lib/os/descriptor (quest_code.c; docs/dynamic-in-quest.md §2.3): a type
+ * descriptor read part by part, and tuples and options that may be proxies.
+ * Each raises value.error where the descriptor's kind has no such thing. */
+const QTypeDescriptor *quest_descriptor_of(const QTypeDescriptor *a);
+const QTypeDescriptor *quest_descriptor_of_word(void *w);
+void                  *quest_descriptor_word(const QTypeDescriptor *d);
+bool                   quest_descriptor_is_null(const QTypeDescriptor *d);
+int64_t                quest_descriptor_kind(const QTypeDescriptor *d);
+QString               *quest_descriptor_name(const QTypeDescriptor *d);
+int64_t                quest_descriptor_size(const QTypeDescriptor *d);
+int64_t                quest_descriptor_count(const QTypeDescriptor *d);
+const QTypeDescriptor *quest_descriptor_part_type(const QTypeDescriptor *d, int64_t i);
+QString               *quest_descriptor_part_name(const QTypeDescriptor *d, int64_t i);
+int64_t                quest_descriptor_part_offset(const QTypeDescriptor *d, int64_t i);
+bool                   quest_descriptor_part_is_var(const QTypeDescriptor *d, int64_t i);
+bool                   quest_descriptor_part_is_out(const QTypeDescriptor *d, int64_t i);
+const QTypeDescriptor *quest_descriptor_inner(const QTypeDescriptor *d);
+const QTypeDescriptor *quest_descriptor_storage(const QTypeDescriptor *d);
+bool                   quest_descriptor_is_viewed(const QTypeDescriptor *d);
+int64_t                quest_descriptor_quantifiers(const QTypeDescriptor *d);
+int64_t                quest_descriptor_bound_index(const QTypeDescriptor *d);
+bool                   quest_descriptor_is_word(const QTypeDescriptor *d);
+bool                   quest_descriptor_is_subtype(const QTypeDescriptor *sub, const QTypeDescriptor *super_type);
+void                  *quest_descriptor_convert(void *w, const QTypeDescriptor *from, const QTypeDescriptor *to);
+void                  *quest_descriptor_record_dict(const QTypeDescriptor *view, const QTypeDescriptor *layout);
+bool                   quest_descriptor_is_proxy(void *w);
+void                  *quest_descriptor_unproxy(void *w);
+void                  *quest_descriptor_tuple_element(void *tup, const QTypeDescriptor *t, int64_t i);
+int64_t                quest_descriptor_option_tag(void *opt);
+void                  *quest_descriptor_option_element(void *opt, const QTypeDescriptor *t, int64_t i);
 QCodeRegion *quest_code_reserve(int64_t size, bool executable);
 void        *quest_code_base(QCodeRegion *r);
 int64_t      quest_code_size(QCodeRegion *r);

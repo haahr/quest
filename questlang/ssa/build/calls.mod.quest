@@ -359,6 +359,21 @@ export
                 vals.check(fn clear true "quest_raise_string_error" noSite)
                 vals.store(fn address 0 1 vals.atom1(fn args[2]))
                 maybe.some(array of :Int end)
+            elsif named("quest_value_load") then
+                (* os/value's unchecked words: a load, and a store with its
+                 * barrier or, for a word that is no pointer, without *)
+                one(vals.loadWord(fn vals.indexPtr(fn x() y()) 0 vals.tPtr))
+            elsif named("quest_value_put") then
+                let address = vals.indexPtr(fn x() y())
+                vals.store(fn address 0 8 vals.atom1(fn args[2]))
+                vals.callVoid(fn "quest_barrier_slot" array of address end)
+                maybe.some(array of :Int end)
+            elsif named("quest_value_put_scalar") then
+                (* The word as an int, which the barrier check
+                 * (ssa/barriers) takes for no pointer, as its caller says *)
+                let address = vals.indexPtr(fn x() y())
+                vals.store(fn address 0 8 vals.unary(fn ssa.opPtrToInt vals.atom1(fn args[2]) vals.tInt))
+                maybe.some(array of :Int end)
             else
                 none
             end
@@ -527,8 +542,9 @@ export
     (* Returns the underlying C symbol for an imported member if it is a
      * standard-library external built into the compiler
      * (repr/externalFunctions), the import resolves to lib/, and no argument
-     * or result is represented as a QVal word (which happens when the importer
-     * sees an external type only as abstract, such as os/process's process.T).
+     * or result is represented as a QVal word. A module's external
+     * type is that type to its importers (modules/elaboration's
+     * createModuleExportScope), so process.T and value.T are no bar.
      * Mirrors the C printer's libraryExternal. *)
     let libraryExternal(imp: ir.Import member: String args: Array(Atom) calleeType: Type): maybe.T(String) =
         begin
@@ -551,6 +567,28 @@ export
             symbol
         end
 
+    (* os/value's new and be of a value held in one word: the word itself,
+     * as a pointer or as the value's type has it (a Real's bits, an Int).
+     * Their externals take the type's descriptor and return the word they
+     * were given, so a call through the module's wrapper is two calls for
+     * nothing, at every word lib/dynamic's serializer reads. A record and a
+     * variant, which a slot holds boxed, are left to the wrapper, and so is
+     * Ok. *)
+    let valueWord(fn: vals.Fn imp: ir.Import member: String args: Array(Atom) calleeType: Type): maybe.T(Array(Int)) =
+        begin
+            let var word = maybe.none(:Array(Int))
+            if maybe.isSome(imp.libPath) andif vals.eq(maybe.unwrap(imp.libPath) "os/value") andif {extent args is 1}
+                    andif {vals.eq(member "new") orif vals.eq(member "be")} then
+                let from = parts.ofType(ir.atomType(args[0]))
+                let to = resultParts(calleeType)
+                if {extent from is 1} andif {extent to is 1} then
+                    let w = vals.retyped(fn array of vals.atom1(fn args[0]) end array of vals.tVal end)
+                    word := maybe.some(vals.retyped(fn w array of to[0].type end))
+                end
+            end
+            word
+        end
+
     let callOp(fn: vals.Fn o: ir.OpCall): Array(Int) =
         begin
             let descs = descriptors.descriptors(fn o.descriptors)
@@ -568,7 +606,7 @@ export
                         if maybe.isSome(direct) andif concrete(o.calleeType) then
                             externalOperation(fn maybe.unwrap(direct) o.args)
                         else
-                            maybe.none(:Array(Int))
+                            valueWord(fn imp member o.args calleeType)
                         end
                     if maybe.isSome(inline) then
                         maybe.unwrap(inline)

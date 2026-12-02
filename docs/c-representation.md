@@ -860,8 +860,10 @@ A function value is a `QClosure *`, whatever its closure holds after `fn`; `is` 
    `questlang/modules/paths`), so a program's own module of the same name is called through its wrapper. The call
    stays an ordinary call of the member until the C printer, which names the C function in place of the wrapper
    (`libraryExternal` in `questlang/codegen/c/printer`) when the wrapper has its signature: when the importer holds
-   no parameter or result as a `QVal`, as it holds an external type it sees only as abstract (`os/process`'s
-   `process.T`). The word module's primitives are `static inline` in `runtime/quest_runtime.h`, so such a call
+   no parameter or result as a `QVal`. A module's external type is that type in the types of the module's
+   values as an importer has them, so `process.T` and `value.T` are no bar; the bootstrap compiler's importers hold
+   such a type as a `QVal` and call the wrapper.
+   The word module's primitives are `static inline` in `runtime/quest_runtime.h`, so such a call
    compiles to its operator. The SSA's builder makes the same calls their instructions ([ssa.md](ssa.md) §4).
 4. **Indirect Call Site:**
    ```c

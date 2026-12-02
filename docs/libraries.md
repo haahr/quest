@@ -2565,6 +2565,16 @@ Every slot holds one word, the value's slot representation ([c-representation.md
 `new` gives that word and `be` takes it back: a tuple's is a pointer to its components' words, and a record's a
 pointer to a box of its payload and its view's offset table (§5.2 there).
 
+Beside them are the same words unchecked, for code that walks objects whose layout it already knows (`lib/dynamic`'s
+serializer, [dynamic-in-quest.md](dynamic-in-quest.md) §2.3). Each is an instruction in the SSA on every native
+backend, and an inline function in C, where `fetch` and `store` are calls; a null or misaligned address is a fault:
+
+```quest
+    load(addr: T displ: Int): T            (* the word at addr + displ bytes *)
+    put(addr: T displ: Int w: T): Ok       (* store a word that may be a pointer, and tell the collector *)
+    putScalar(addr: T displ: Int w: T): Ok (* store a word that is no pointer: the collector is not told *)
+```
+
 `os/code` holds the rest:
 
 ```quest
@@ -2596,6 +2606,56 @@ Executable regions are Darwin arm64's: writing toggles `pthread_jit_write_protec
 `sys_icache_invalidate`. `call` sets a handler record whose resume address is null, so a raise from code
 built by either backend jumps to it with `longjmp`. `addFunction` registers code no image describes, which the frame
 walk ([exceptions.md](exceptions.md) §5.3) consults before `dladdr`.
+
+#### 4.4.1. `os/descriptor : os/Descriptor`
+
+A type's descriptor ([c-representation.md](c-representation.md) §6.4) read part by part, unsound and uninterpreted
+as the two above are, with its externals, `quest_descriptor_*`, in the same file. `lib/dynamic`'s serializer is to
+make its plans from it ([dynamic-in-quest.md](dynamic-in-quest.md) §2.3): a descriptor is read while a plan is made,
+and a value is then walked by the plan with `os/value`'s words.
+
+```quest
+unsound interface Descriptor
+import os/value : os/Value
+export
+    T::TYPE                              (* a descriptor, or null where a type has no such part *)
+    ofType(A::TYPE): T
+    ofWord(w: value.T): T                (* an auto value's first word is its witness's descriptor *)
+    word(d: T): value.T
+    isNull(d: T): Bool
+
+    kind(d: T): Int                      (* kindInt ... kindStored *)
+    isWord(d: T): Bool                   (* word.T, among the opaque *)
+    boundIndex(d: T): Int                (* a bound type parameter's, counted outward *)
+    storage(d: T): T  isViewed(d: T): Bool   (* a stored type's *)
+    quantifiers(d: T): Int               (* a function type's type parameters *)
+    name(d: T): String
+    size(d: T): Int
+
+    count(d: T): Int                     (* elements, fields, cases, parameters, components, arguments *)
+    partType(d: T i: Int): T             (* null for a case with no payload *)
+    partName(d: T i: Int): String
+    partOffset(d: T i: Int): Int         (* bytes into the object; a case's tag *)
+    partIsVar(d: T i: Int): Bool
+    partIsOut(d: T i: Int): Bool
+    inner(d: T): T                       (* element, payload, result, bound, stored type, representation *)
+
+    isSubtype(sub: T sup: T): Bool
+    convert(w: value.T from: T to: T): value.T
+    recordDict(view: T layout: T): value.T
+
+    isProxy(w: value.T): Bool
+    unproxy(w: value.T): value.T
+    tupleElement(tup: value.T t: T i: Int): value.T
+    optionTag(opt: value.T): Int
+    optionElement(opt: value.T t: T i: Int): value.T
+end
+```
+
+The kinds are the runtime's `QTypeKind` but for those only templates hold. One set of accessors serves every kind's
+parts, since a reader of types does the same with each. Asking a kind for what it lacks, a part past its count, or
+anything of a null descriptor raises `value.error`. Making descriptors, and the objects a reader of values allocates,
+are not here yet: they come with `dynamic.intern`'s move to Quest.
 
 ---
 
