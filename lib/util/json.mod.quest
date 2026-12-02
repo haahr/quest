@@ -268,7 +268,7 @@ export
         begin
             let start = s.pos
             numberExtent(s)
-            strutil.toReal(stringOp.getSub(s.text start {s.pos - start}))
+            strutil.checkedToReal(stringOp.getSub(s.text start {s.pos - start}))
         end
 
     let hexValue(s: Scanner c: Char): Int =
@@ -465,6 +465,37 @@ export
             v
         end
 
+    (* A text being taken from a reader: the pieces filled, and the one being
+     * filled, of which used characters of room are. A piece is not copied
+     * as the text grows, and a text of one piece, as most are, is cut from
+     * it. *)
+    Let Taking = Tuple full: vector.T(String) var piece: String var room: Int var used: Int var before: Int end
+
+    (* The character, kept *)
+    let keep(t: Taking c: Char): Char =
+        begin
+            if t.used is t.room then
+                vector.append(t.full t.piece)
+                t.before := t.before + t.used
+                if t.room < 1048576 then t.room := t.room * 4 end
+                t.piece := stringOp.new(t.room ' ')
+                t.used := 0
+            end
+            stringOp.setChar(t.piece t.used c)
+            t.used := t.used + 1
+            c
+        end
+
+    (* A string, whose opening quote has been read, to its closing quote *)
+    let takeString(rd: reader.T t: Taking): Ok =
+        begin
+            let var going = true
+            while going do
+                let d = keep(t reader.getChar(rd))
+                if d is '\\' then begin keep(t reader.getChar(rd)) ok end elsif d is '"' then going := false end
+            end
+        end
+
     (* The text of one value from rd, a character at a time and no further:
      * an object or array to the bracket that closes it, counting the
      * brackets it nests and ignoring those in strings; a string to its
@@ -472,57 +503,53 @@ export
      * comma, or a closing bracket, which is read too *)
     let take(rd: reader.T): String =
         begin
-            let b = sb.new()
-            let next(): Char =
-                if reader.more(rd) then
-                    reader.getChar(rd)
-                else
-                    failAt(:Char "end of stream in a value" sb.length(b))
+            let t: Taking =
+                tuple
+                    let full = vector.new(:String)
+                    let var piece = stringOp.new(256 ' ')
+                    let var room = 256
+                    let var used = 0
+                    let var before = 0
                 end
-            let var c = next()
-            while isSpace(c) do c := next() end
-            sb.char(b c)
-            if {c is '{'} orif {c is '['} then
-                let var depth = 1
-                let var inString = false
-                let var escaped = false
-                while depth > 0 do
-                    let d = next()
-                    sb.char(b d)
-                    if inString then
-                        if escaped then escaped := false
-                        elsif d is '\\' then escaped := true
-                        elsif d is '"' then inString := false
+            (* The end of the stream is getChar's error, not asked about
+             * before each character *)
+            try
+                let var c = reader.getChar(rd)
+                while isSpace(c) do c := reader.getChar(rd) end
+                keep(t c)
+                if {c is '{'} orif {c is '['} then
+                    let var depth = 1
+                    while depth > 0 do
+                        let d = keep(t reader.getChar(rd))
+                        if d is '"' then takeString(rd t)
+                        elsif {d is '{'} orif {d is '['} then depth := depth + 1
+                        elsif {d is '}'} orif {d is ']'} then depth := depth - 1
                         end
-                    elsif d is '"' then
-                        inString := true
-                    elsif {d is '{'} orif {d is '['} then
-                        depth := depth + 1
-                    elsif {d is '}'} orif {d is ']'} then
-                        depth := depth - 1
+                    end
+                elsif c is '"' then
+                    takeString(rd t)
+                else
+                    let var going = true
+                    while going andif reader.more(rd) do
+                        let d = reader.getChar(rd)
+                        if isSpace(d) orif {d is ','} orif {d is ']'} orif {d is '}'} then going := false
+                        else begin keep(t d) ok end
+                        end
                     end
                 end
-            elsif c is '"' then
-                let var escaped = false
-                let var going = true
-                while going do
-                    let d = next()
-                    sb.char(b d)
-                    if escaped then escaped := false
-                    elsif d is '\\' then escaped := true
-                    elsif d is '"' then going := false
-                    end
-                end
-            else
-                let var going = true
-                while going andif reader.more(rd) do
-                    let d = reader.getChar(rd)
-                    if isSpace(d) orif {d is ','} orif {d is ']'} orif {d is '}'} then going := false
-                    else sb.char(b d)
-                    end
+            when reader.error then
+                begin
+                    (* A reader that cannot be read raises its error again *)
+                    reader.more(rd)
+                    failAt(:Ok "end of stream in a value" t.before + t.used)
                 end
             end
-            sb.toString(b)
+            if vector.empty(t.full) then
+                stringOp.getSub(t.piece 0 t.used)
+            else
+                vector.append(t.full stringOp.getSub(t.piece 0 t.used))
+                stringOp.conc(vector.toArray(t.full))
+            end
         end
 
     let read(rd: reader.T options: ParseOptions): Value = parseWith(take(rd) options)

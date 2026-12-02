@@ -125,4 +125,57 @@ export
     tupleElement(tup: value.T t: T i: Int): value.T
     optionTag(opt: value.T): Int
     optionElement(opt: value.T t: T i: Int): value.T
+
+    (* =========================================================================
+     * Descriptors Made
+     *
+     * dynamic.intern makes the descriptor of each type in a document's type
+     * table. A descriptor is reserved with the count of its parts, so that
+     * a recursive type's parts can refer to it, and its parts are then set.
+     * Every part of a made type is one word, at 8 bytes times its index
+     * (after a record's header, and an option's tag), and nothing checks
+     * that every part was set.
+     * ====================================================================== *)
+
+    (* A record type (its parts to be set in the order of their names), a
+     * tuple type, a variant or an option type (its cases in the order of
+     * their names, which numbers their tags), a function type, or an auto
+     * type, of n parts; an array or an exception type, of none *)
+    reserve(kind: Int n: Int): T
+    (* An abstract type by its global name, applied to n arguments *)
+    reserveAbstract(name: String n: Int): T
+    (* The type parameter of the auto type depth auto types out; null past
+     * the depth the runtime has descriptors for *)
+    param(depth: Int): T
+    (* t is null for a case with no payload; name is "" for a tuple's
+     * anonymous element, a parameter, and an argument *)
+    setPart(d: T i: Int name: String t: T isVar: Bool isOut: Bool): Ok
+    (* What inner gives: an array's element type, an exception's payload
+     * type, a function type's result, an auto type's bound, and the
+     * representation a document records for an abstract type *)
+    setInner(d: T t: T): Ok
+    (* Once an abstract type's parts and representation are set: false if
+     * a linked module registers the type with another representation.
+     * A type so registered has the module's from then on; one that no
+     * linked module registers keeps the document's. *)
+    checkAbstract(d: T): Bool
+
+    (* =========================================================================
+     * Objects
+     *
+     * Each is zeroed, and whole to the collector as it is: its words are
+     * then stored with os/value's put and putScalar.
+     * ====================================================================== *)
+
+    (* A record of type d, laid out as d and viewed at it: the box a
+     * record's word is, whose first word is the payload *)
+    newRecord(d: T): value.T
+    (* An object of bytes bytes, any word of which may come to be a pointer:
+     * a tuple, an option, an auto value's components *)
+    newObject(bytes: Int): value.T
+    (* An array of n elements: its length, then the elements *)
+    newArray(n: Int): value.T
+    newVariant(tag: Int payload: value.T): value.T
+    (* An auto value of a witness and its components' object *)
+    newAuto(witness: T payload: value.T): value.T
 end

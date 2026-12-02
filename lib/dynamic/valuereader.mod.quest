@@ -1,0 +1,1231 @@
+(* Standard Library: Dynamic Values Read, Implementation *)
+
+unsound module valueReader : ValueReader
+import
+    ascii : Ascii
+    readerLib = reader : Reader
+    stringOp = string : StringOp
+    wordLib = word : Word
+
+    collections/hashMap : collections/HashMap
+    collections/vector : collections/Vector
+    dynamic/plans : dynamic/Plans
+    os/descriptor : os/Descriptor
+    os/value : os/Value
+    dt = util/dynamicTypes : util/DynamicTypes
+    util/hash : util/Hash
+    util/json : util/JSON
+    util/maybe : util/Maybe
+    util/realconv : util/RealConv
+export
+    let error: Exception = plans.error
+    let fail(A::TYPE): A = raise error end
+
+    Let Plan = plans.Plan
+    Let Scanner = json.Scanner
+    Let Dynamic = Auto A::TYPE with a: A end
+
+    let tInt = descriptor.ofType(:Int)
+    let tReal = descriptor.ofType(:Real)
+    let tBool = descriptor.ofType(:Bool)
+    let tChar = descriptor.ofType(:Char)
+    let tString = descriptor.ofType(:String)
+    let tOk = descriptor.ofType(:Ok)
+    let tWord = descriptor.ofType(:wordLib.T)
+    let tDynamic = descriptor.ofType(:Dynamic)
+    let noType = descriptor.ofWord(value.new(:Int 0))
+    let noValue = value.new(:Int 0)
+
+    let same(a: descriptor.T b: descriptor.T): Bool =
+        value.be(:Int descriptor.word(a)) is value.be(:Int descriptor.word(b))
+
+    (* One document's reading.
+     *
+     * descs are the descriptors made of the table's nodes, and reached says
+     * which of them a type the document reads at has been found to reach
+     * (visit). witnesses are the witnesses of the auto values the read is
+     * inside, innermost last, at which a value of a type parameter is read.
+     *
+     * The objects with an "@id" are in slots, in the order they are met:
+     * slot i has the object's word, the descriptor it was read at, and its
+     * id. Writers number ids from 1 in that order, so slot i most often has
+     * id i + 1: the first dense slots do, and an id among them is found by
+     * its number. Any other id is in sparse, with its slot. *)
+    Let Read = Tuple
+        s: Scanner
+        nodes: Array(dt.Node)
+        descs: Array(descriptor.T)
+        reached: Array(Bool)
+        witnesses: vector.T(descriptor.T)
+        var objects: Array(value.T)
+        var types: Array(descriptor.T)
+        var ids: Array(Int)
+        var used: Int
+        var dense: Int
+        sparse: hashMap.T(Int Int)
+        (* What a read that may give up (fastRecord) read *)
+        var last: value.T
+        (* Set for a second reading of a value whose first raised: late has
+         * where each object begins whose "@id" is not its first member
+         * (lateIds), which is then read by its members *)
+        var careful: Bool
+        late: hashMap.T(Int Bool)
+    end
+
+    (* ======================================================================
+     * Text
+     * ====================================================================== *)
+
+    (* The character at the scanner's position, or NUL at the end *)
+    let at(s: Scanner): Char = if s.pos < stringOp.length(s.text) then stringOp.getChar(s.text s.pos) else '\x00' end
+
+    (* Past whitespace, of which a writer's document has none *)
+    let space(s: Scanner): Ok = if ascii.val(at(s)) <= 32 then json.skipSpace(s) end
+
+    (* An integer. One of at most 18 digits is read here, and what follows
+     * it decides whether it was one; any other, and anything that is not an
+     * integer, is the scanner's to read or refuse. *)
+    let int(s: Scanner): Int =
+        begin
+            let text = s.text
+            let n = stringOp.length(text)
+            let start = s.pos
+            let negative = at(s) is '-'
+            let first = if negative then start + 1 else start end
+            let var i = first
+            let var v = 0
+            let var going = true
+            while going andif {i < n} do
+                let d = ascii.val(stringOp.getChar(text i)) - 48
+                if {d >= 0} andif {d <= 9} then
+                    v := {v * 10} + d
+                    i := i + 1
+                else
+                    going := false
+                end
+            end
+            let digits = i - first
+            let after = if i < n then stringOp.getChar(text i) else ' ' end
+            if {digits is 0} orif {digits > 18} orif {after is '.'} orif {after is 'e'} orif {after is 'E'}
+                    orif {{digits > 1} andif {stringOp.getChar(text first) is '0'}} then
+                json.scanInt(s)
+            else
+                s.pos := i
+                if negative then 0 - v else v end
+            end
+        end
+
+    (* After whitespace, the character c *)
+    let expect(s: Scanner c: Char): Ok =
+        begin
+            space(s)
+            if at(s) isnot c then fail(:Ok) end
+            s.pos := s.pos + 1
+        end
+
+    (* Whether the bytes of lit are next, which are then passed. A label as
+     * a plan keeps it is a key as every writer writes it, quotes and all, so
+     * a document a writer made is read by comparing bytes; a key spelled
+     * another way (an escape no writer uses, a space before the colon) is
+     * not matched, and the slower reading takes it. *)
+    let matches(s: Scanner lit: String): Bool =
+        begin
+            let n = stringOp.length(lit)
+            let text = s.text
+            let pos = s.pos
+            if {pos + n} > stringOp.length(text) then
+                false
+            else
+                let var i = 0
+                while {i < n} andif {stringOp.getChar(text pos + i) is stringOp.getChar(lit i)} do i := i + 1 end
+                if i is n then
+                    s.pos := pos + n
+                    true
+                else
+                    false
+                end
+            end
+        end
+
+    let refKey = "\"@ref\":"
+    let idKey = "\"@id\":"
+    let itemsKey = "\"@items\":"
+    let typeKey = "\"@type\":"
+    let valueKey = "\"@value\":"
+
+    (* Past the string whose opening quote is at the scanner's position *)
+    let skipString(s: Scanner): Ok =
+        begin
+            let text = s.text
+            let n = stringOp.length(text)
+            let var i = s.pos + 1
+            let var going = true
+            while going do
+                if i >= n then fail(:Ok) end
+                let c = stringOp.getChar(text i)
+                if c is '"' then going := false elsif c is '\\' then i := i + 1 end
+                i := i + 1
+            end
+            if i > n then fail(:Ok) end
+            s.pos := i
+        end
+
+    (* Past one value, by its brackets and strings alone: what is inside is
+     * checked when it is read *)
+    let skip(s: Scanner): Ok =
+        begin
+            let text = s.text
+            let n = stringOp.length(text)
+            let c = at(s)
+            if {c is '{'} orif {c is '['} then
+                let var depth = 1
+                s.pos := s.pos + 1
+                while depth > 0 do
+                    if s.pos >= n then fail(:Ok) end
+                    let d = stringOp.getChar(text s.pos)
+                    if d is '"' then
+                        skipString(s)
+                    else
+                        if {d is '{'} orif {d is '['} then depth := depth + 1
+                        elsif {d is '}'} orif {d is ']'} then depth := depth - 1
+                        end
+                        s.pos := s.pos + 1
+                    end
+                end
+            elsif c is '"' then
+                skipString(s)
+            else
+                let start = s.pos
+                let var going = true
+                while going andif {s.pos < n} do
+                    let d = stringOp.getChar(text s.pos)
+                    if {d is ','} orif {d is '}'} orif {d is ']'} orif {d is ' '} orif {d is '\n'} orif {d is '\t'}
+                            orif {d is '\r'} then
+                        going := false
+                    else
+                        s.pos := s.pos + 1
+                    end
+                end
+                if s.pos is start then fail(:Ok) end
+            end
+        end
+
+    (* The elements of the array whose bracket is at the scanner's position,
+     * counted by the commas outside its elements' own brackets and strings;
+     * the scanner is left where it was *)
+    let countItems(s: Scanner): Int =
+        begin
+            let start = s.pos
+            s.pos := start + 1
+            space(s)
+            let count =
+                if at(s) is ']' then
+                    0
+                else
+                    let text = s.text
+                    let n = stringOp.length(text)
+                    let var commas = 0
+                    let var depth = 0
+                    while depth >= 0 do
+                        if s.pos >= n then fail(:Ok) end
+                        let d = stringOp.getChar(text s.pos)
+                        if d is '"' then
+                            skipString(s)
+                        else
+                            if {d is '{'} orif {d is '['} then depth := depth + 1
+                            elsif {d is '}'} orif {d is ']'} then depth := depth - 1
+                            elsif {d is ','} andif {depth is 0} then commas := commas + 1
+                            end
+                            s.pos := s.pos + 1
+                        end
+                    end
+                    commas + 1
+                end
+            s.pos := start
+            count
+        end
+
+    (* An object's members, for an object not read by matching: each key,
+     * and where its value begins and ends. A key twice is refused. *)
+    Let Members = Tuple keys: vector.T(String) starts: vector.T(Int) ends: vector.T(Int) end
+
+    (* The members of the object whose brace is at the scanner's position,
+     * which is left after the object *)
+    let members(s: Scanner): Members =
+        begin
+            let ms: Members =
+                tuple let keys = vector.new(:String) let starts = vector.new(:Int) let ends = vector.new(:Int) end
+            if at(s) isnot '{' then fail(:Ok) end
+            s.pos := s.pos + 1
+            space(s)
+            if at(s) is '}' then
+                s.pos := s.pos + 1
+            else
+                let var more = true
+                while more do
+                    space(s)
+                    if at(s) isnot '"' then fail(:Ok) end
+                    let key = json.scanString(s)
+                    for i = 0 upto {vector.length(ms.keys) - 1} do
+                        if stringOp.equal(vector.get(ms.keys i) key) then fail(:Ok) end
+                    end
+                    expect(s ':')
+                    space(s)
+                    vector.append(ms.keys key)
+                    vector.append(ms.starts s.pos)
+                    skip(s)
+                    vector.append(ms.ends s.pos)
+                    space(s)
+                    if at(s) is ',' then s.pos := s.pos + 1
+                    elsif at(s) is '}' then
+                        s.pos := s.pos + 1
+                        more := false
+                    else fail(:Ok)
+                    end
+                end
+            end
+            ms
+        end
+
+    (* A document's members. One written as writers write it is found by
+     * its keys, in their order, with its table's extent and its value's
+     * taken as what lies between them: the value is then not passed over
+     * before it is read, and what it is, and where it ends, is the reading's
+     * to check. Any other is taken apart as any object is. *)
+    let topMembers(s: Scanner): Members =
+        begin
+            let text = s.text
+            let start = s.pos
+            let ms: Members =
+                tuple let keys = vector.new(:String) let starts = vector.new(:Int) let ends = vector.new(:Int) end
+            let member(key: String from: Int to: Int): Ok =
+                begin
+                    vector.append(ms.keys key)
+                    vector.append(ms.starts from)
+                    vector.append(ms.ends to)
+                end
+            let var good = matches(s "{\"quest\":")
+            if good then
+                let from = s.pos
+                skip(s)
+                member("quest" from s.pos)
+                good := matches(s ",\"types\":")
+            end
+            if good then
+                let from = s.pos
+                skip(s)
+                member("types" from s.pos)
+                good := matches(s ",\"type\":")
+            end
+            if good then
+                let from = s.pos
+                skip(s)
+                member("type" from s.pos)
+                good := matches(s ",\"value\":")
+            end
+            (* The value is all that is left but the closing brace *)
+            let last = stringOp.length(text) - 1
+            if good andif {s.pos < last} andif {stringOp.getChar(text last) is '}'} then
+                member("value" s.pos last)
+                s.pos := last + 1
+                ms
+            else
+                s.pos := start
+                members(s)
+            end
+        end
+
+    (* The member of the key, or ~1 *)
+    let find(ms: Members key: String): Int =
+        begin
+            let var found = ~1
+            for i = 0 upto {vector.length(ms.keys) - 1} do
+                if stringOp.equal(vector.get(ms.keys i) key) then found := i end
+            end
+            found
+        end
+
+    (* The integer that is the whole of member i *)
+    let intAt(s: Scanner ms: Members i: Int): Int =
+        begin
+            s.pos := vector.get(ms.starts i)
+            let n = int(s)
+            if s.pos isnot vector.get(ms.ends i) then fail(:Ok) end
+            n
+        end
+
+    (* ======================================================================
+     * The objects with an "@id"
+     * ====================================================================== *)
+
+    (* The slot of an id, or ~1 *)
+    let slotOf(r: Read id: Int): Int =
+        if {id >= 1} andif {id <= r.dense} then
+            id - 1
+        else
+            let found = hashMap.get(r.sparse id)
+            if maybe.isSome(found) then maybe.unwrap(found) else ~1 end
+        end
+
+    (* An object is entered before its parts are read, so that an "@ref"
+     * inside it finds it *)
+    let enter(r: Read id: Int w: value.T d: descriptor.T): Ok =
+        begin
+            if slotOf(r id) >= 0 then fail(:Ok) end
+            let n = extent r.objects
+            if r.used is n then
+                let size = if n is 0 then 16 else n * 2 end
+                let objects = array of(size noValue)
+                let types = array of(size noType)
+                let ids = array of(size 0)
+                for i = 0 upto {n - 1} do
+                    objects[i] := r.objects[i]
+                    types[i] := r.types[i]
+                    ids[i] := r.ids[i]
+                end
+                r.objects := objects
+                r.types := types
+                r.ids := ids
+            end
+            let slot = r.used
+            r.objects[slot] := w
+            r.types[slot] := d
+            r.ids[slot] := id
+            if {slot is r.dense} andif {id is slot + 1} then r.dense := slot + 1
+            else begin hashMap.insert(r.sparse id slot) ok end
+            end
+            r.used := slot + 1
+        end
+
+    (* Forgets the objects entered since there were mark of them: a read
+     * that gave up part way is made again from its start *)
+    let forget(r: Read mark: Int): Ok =
+        begin
+            for slot = mark upto {r.used - 1} do
+                if slot >= r.dense then begin hashMap.delete(r.sparse r.ids[slot]) ok end end
+                r.objects[slot] := noValue
+            end
+            if r.dense > mark then r.dense := mark end
+            r.used := mark
+        end
+
+    (* The object of an "@ref", at the type d. It was read at its own type,
+     * which must be a subtype of d, and is converted: a record viewed at d,
+     * a tuple perhaps through a proxy, an array at its own type only. *)
+    let shared(r: Read id: Int d: descriptor.T): value.T =
+        begin
+            let slot = slotOf(r id)
+            if slot < 0 then fail(:Ok) end
+            let from = r.types[slot]
+            if same(from d) then
+                r.objects[slot]
+            else
+                if not(descriptor.isSubtype(from d)) then fail(:Ok) end
+                descriptor.convert(r.objects[slot] from d)
+            end
+        end
+
+    (* Notes in r.late each object between two places of the text that has
+     * an "@id" after another member. Writers put it first, and a record is
+     * read on that understanding (fastRecord): where it is not so, an "@ref"
+     * to the record from inside it is met before the record is known to
+     * have an id, and refused. *)
+    let lateIds(r: Read from: Int to: Int): Ok =
+        begin
+            let s = r.s
+            let text = s.text
+            (* Where each object the scan is inside begins, ~1 for an array,
+             * and how many keys of it have been passed *)
+            let starts = vector.new(:Int)
+            let keys = vector.new(:Int)
+            let var isKey = false
+            s.pos := from
+            while s.pos < to do
+                let c = stringOp.getChar(text s.pos)
+                if c is '"' then
+                    if isKey then
+                        let top = vector.length(starts) - 1
+                        if stringOp.equal(json.scanString(s) "@id") andif {vector.get(keys top) > 0} then
+                            hashMap.insert(r.late vector.get(starts top) true)
+                            ok
+                        end
+                        vector.set(keys top vector.get(keys top) + 1)
+                        isKey := false
+                    else
+                        skipString(s)
+                    end
+                else
+                    if c is '{' then
+                        vector.append(starts s.pos)
+                        vector.append(keys 0)
+                        isKey := true
+                    elsif c is '[' then
+                        vector.append(starts ~1)
+                        vector.append(keys 0)
+                        isKey := false
+                    elsif {c is '}'} orif {c is ']'} then
+                        if vector.empty(starts) then fail(:Ok) end
+                        vector.pop(starts)
+                        vector.pop(keys)
+                        isKey := false
+                    elsif c is ',' then
+                        isKey := not(vector.empty(starts)) andif {vector.last(starts) >= 0}
+                    end
+                    s.pos := s.pos + 1
+                end
+            end
+        end
+
+    (* ======================================================================
+     * The type table
+     * ====================================================================== *)
+
+    let builtin(name: String): descriptor.T =
+        if stringOp.equal(name "Int") then tInt
+        elsif stringOp.equal(name "String") then tString
+        elsif stringOp.equal(name "Real") then tReal
+        elsif stringOp.equal(name "Bool") then tBool
+        elsif stringOp.equal(name "Char") then tChar
+        elsif stringOp.equal(name "Ok") then tOk
+        elsif stringOp.equal(name "Dynamic") then tDynamic
+        else fail()
+        end
+
+    let isKind(n: dt.Node kind: String): Bool = stringOp.equal(n.shape.kind kind)
+
+    (* The indices of labels in the order of the names they give, as compiled
+     * code orders a record's fields and numbers a variant's cases *)
+    let byName(labels: Array(String) name: All(label: String) String): Array(Int) =
+        begin
+            let n = extent labels
+            let order = array of(n 0)
+            for a = 1 upto {n - 1} do
+                let key = name(labels[a])
+                let var b = a
+                while {b > 0} andif stringOp.precedes(key name(labels[order[b - 1]])) do
+                    order[b] := order[b - 1]
+                    b := b - 1
+                end
+                order[b] := a
+            end
+            order
+        end
+
+    (* A descriptor for every node of a table readTable has checked: each
+     * reserved, so that any may refer to any, then each one's parts, then
+     * the abstract types checked against the representations their modules
+     * register *)
+    let describe(nodes: Array(dt.Node)): Array(descriptor.T) =
+        begin
+            let n = extent nodes
+            let descs = array of(n noType)
+            for i = 0 upto {n - 1} do
+                let node = nodes[i]
+                let sh = node.shape
+                let parts = extent sh.labels
+                descs[i] :=
+                    if isKind(node "record") then descriptor.reserve(descriptor.kindRecord parts)
+                    elsif isKind(node "tuple") then descriptor.reserve(descriptor.kindTuple parts)
+                    elsif isKind(node "variant") then descriptor.reserve(descriptor.kindVariant parts)
+                    elsif isKind(node "option") then descriptor.reserve(descriptor.kindOption parts)
+                    elsif isKind(node "array") then descriptor.reserve(descriptor.kindArray 0)
+                    elsif isKind(node "exception") then descriptor.reserve(descriptor.kindException 0)
+                    elsif isKind(node "fun") then descriptor.reserve(descriptor.kindFun parts)
+                    elsif isKind(node "auto") then descriptor.reserve(descriptor.kindAuto parts)
+                    elsif isKind(node "abstract") then descriptor.reserveAbstract(sh.text sh.count)
+                    elsif isKind(node "param") then
+                        let d = descriptor.param(sh.count)
+                        if descriptor.isNull(d) then fail(:Ok) end
+                        d
+                    elsif isKind(node "external") then tWord
+                    else fail()
+                    end
+            end
+            let refOf(x: dt.Ref): descriptor.T = if dt.isBuiltin(x) then builtin(x.name) else descs[x.index] end
+            for i = 0 upto {n - 1} do
+                let node = nodes[i]
+                let sh = node.shape
+                let labels = sh.labels
+                let children = node.children
+                let d = descs[i]
+                if isKind(node "record") then
+                    let order = byName(labels dt.fieldName)
+                    for a = 0 upto {extent labels - 1} do
+                        let j = order[a]
+                        descriptor.setPart(d a dt.fieldName(labels[j]) refOf(children[j]) dt.isVarLabel(labels[j])
+                                false)
+                    end
+                elsif isKind(node "tuple") then
+                    for a = 0 upto {extent labels - 1} do
+                        descriptor.setPart(d a dt.fieldName(labels[a]) refOf(children[a]) dt.isVarLabel(labels[a])
+                                false)
+                    end
+                elsif isKind(node "variant") orif isKind(node "option") then
+                    let isVariant = isKind(node "variant")
+                    let name(label: String): String = if isVariant then dt.fieldName(label) else label end
+                    (* The payloads are the children, of the cases that have
+                     * one, in the cases' order *)
+                    let payload = array of(extent labels ~1)
+                    let var next = 0
+                    for a = 0 upto {extent labels - 1} do
+                        if sh.flags[a] then
+                            payload[a] := next
+                            next := next + 1
+                        end
+                    end
+                    let order = byName(labels name)
+                    for a = 0 upto {extent labels - 1} do
+                        let j = order[a]
+                        let t = if payload[j] < 0 then noType else refOf(children[payload[j]]) end
+                        (* An option's case's components are a tuple type,
+                         * held in the option itself *)
+                        if not(isVariant) andif not(descriptor.isNull(t))
+                                andif {descriptor.kind(t) isnot descriptor.kindTuple} then
+                            fail(:Ok)
+                        end
+                        descriptor.setPart(d a name(labels[j]) t isVariant andif dt.isVarLabel(labels[j]) false)
+                    end
+                elsif isKind(node "array") orif isKind(node "exception") then
+                    descriptor.setInner(d refOf(children[0]))
+                elsif isKind(node "fun") then
+                    for a = 0 upto {extent labels - 1} do
+                        let isVar = stringOp.equal(labels[a] "var")
+                        let isOut = stringOp.equal(labels[a] "out")
+                        if not(isVar) andif not(isOut) andif {stringOp.length(labels[a]) > 0} then fail(:Ok) end
+                        descriptor.setPart(d a "" refOf(children[a]) isVar isOut)
+                    end
+                    descriptor.setInner(d refOf(children[extent labels]))
+                elsif isKind(node "auto") then
+                    let b = if sh.flags[0] then 1 else 0 end
+                    if b is 1 then descriptor.setInner(d refOf(children[0])) end
+                    for a = 0 upto {extent labels - 1} do
+                        descriptor.setPart(d a dt.fieldName(labels[a]) refOf(children[b + a]) dt.isVarLabel(labels[a])
+                                false)
+                    end
+                elsif isKind(node "abstract") then
+                    for a = 0 upto {sh.count - 1} do descriptor.setPart(d a "" refOf(children[a]) false false) end
+                    descriptor.setInner(d refOf(children[sh.count]))
+                end
+            end
+            for i = 0 upto {n - 1} do
+                if isKind(nodes[i] "abstract") andif not(descriptor.checkAbstract(descs[i])) then fail(:Ok) end
+            end
+            descs
+        end
+
+    (* Node i is one a value is read at, or a part of one. An abstract type
+     * among them must have a representation that is not abstract, through
+     * the abstract types between: a table may make one its own
+     * representation, or two each other's, and a value read at it would be
+     * read without end. No chain in a table is longer than the table, and
+     * the program's own, which a registered type goes on with, end. *)
+    let rec visit(r: Read i: Int): Ok =
+        if not(r.reached[i]) then
+            r.reached[i] := true
+            let node = r.nodes[i]
+            if isKind(node "abstract") then
+                let var d = r.descs[i]
+                let var steps = 0
+                while {descriptor.kind(d) is descriptor.kindOpaque} andif not(descriptor.isWord(d)) do
+                    d := descriptor.inner(d)
+                    steps := steps + 1
+                    if descriptor.isNull(d) orif {steps > {extent r.nodes + 1000}} then fail(:Ok) end
+                end
+            end
+            for c = 0 upto {extent node.children - 1} do
+                let x = node.children[c]
+                if not(dt.isBuiltin(x)) then visit(r x.index) end
+            end
+        end
+
+    (* The type a ref at the scanner's position names: a built-in type's
+     * name, or a node's index *)
+    let typeAt(r: Read): descriptor.T =
+        begin
+            let s = r.s
+            space(s)
+            if at(s) is '"' then
+                builtin(json.scanString(s))
+            else
+                let i = int(s)
+                if {i < 0} orif {i >= extent r.descs} then fail(:Ok) end
+                visit(r i)
+                r.descs[i]
+            end
+        end
+
+    (* The witness an "@type" names. A param node is the parameter of an
+     * auto type around the value, and stands for that auto value's
+     * witness *)
+    let witnessAt(r: Read): descriptor.T =
+        begin
+            let d = typeAt(r)
+            if descriptor.kind(d) is descriptor.kindBoundVar then
+                let depth = descriptor.boundIndex(d)
+                let n = vector.length(r.witnesses)
+                if depth >= n then fail(:Ok) end
+                vector.get(r.witnesses {n - 1} - depth)
+            else
+                d
+            end
+        end
+
+    (* ======================================================================
+     * Values
+     * ====================================================================== *)
+
+    let infinity = realconv.fromFields(false 2047 0)
+    let minusInfinity = realconv.fromFields(true 2047 0)
+
+    (* Whether a value of the kind is a word the collector need not hear
+     * of *)
+    let isScalar(k: Int): Bool = {k <= plans.kChar} orif {k is plans.kOkay} orif {k is plans.kWord}
+
+    let store(obj: value.T offset: Int part: Plan w: value.T): Ok =
+        if isScalar(part.kind) then value.putScalar(obj offset w) else value.put(obj offset w) end
+
+    (* The first n elements of one array into another *)
+    let copyWords(to: value.T from: value.T n: Int scalar: Bool): Ok =
+        for i = 1 upto n do
+            let w = value.load(from i * value.length)
+            if scalar then value.putScalar(to i * value.length w) else value.put(to i * value.length w) end
+        end
+
+    (* The value at the scanner's position at the type of plan p, as its
+     * word, built of new objects. A record, a tuple, or an array with an
+     * "@id" is entered before its parts are read. Raises error where the
+     * text does not fit the type, and json.error where it is not JSON. *)
+    let rec read(r: Read p: Plan): value.T =
+        begin
+            let s = r.s
+            space(s)
+            let k = p.kind
+            if k is plans.kInt then
+                value.new(:Int int(s))
+            elsif k is plans.kString then
+                if at(s) isnot '"' then fail(:Ok) end
+                value.new(:String json.scanString(s))
+            elsif k is plans.kRecord then
+                readRecord(r p)
+            elsif k is plans.kArray then
+                readSequence(r p)
+            elsif k is plans.kTuple then
+                readSequence(r p)
+            elsif {k is plans.kVariant} orif {k is plans.kOption} then
+                readCase(r p)
+            elsif k is plans.kReal then
+                if at(s) is '"' then
+                    let t = json.scanString(s)
+                    if stringOp.equal(t "Infinity") then value.new(:Real infinity)
+                    elsif stringOp.equal(t "-Infinity") then value.new(:Real minusInfinity)
+                    else fail()
+                    end
+                else
+                    value.new(:Real json.scanReal(s))
+                end
+            elsif k is plans.kBool then
+                if at(s) is 't' then
+                    json.expectWord(s "true")
+                    value.new(:Bool true)
+                else
+                    json.expectWord(s "false")
+                    value.new(:Bool false)
+                end
+            elsif k is plans.kChar then
+                if at(s) isnot '"' then fail(:Ok) end
+                let t = json.scanString(s)
+                if stringOp.length(t) isnot 1 then fail(:Ok) end
+                value.new(:Char stringOp.getChar(t 0))
+            elsif k is plans.kOkay then
+                json.expectWord(s "null")
+                value.new(:Ok ok)
+            elsif k is plans.kWord then
+                if at(s) is '-' then fail(:Ok) end
+                value.new(:wordLib.T json.toWord(json.scanNumber(s)))
+            elsif {k is plans.kDynamic} orif {k is plans.kAuto} then
+                readAuto(r p)
+            elsif k is plans.kParam then
+                let n = vector.length(r.witnesses)
+                if p.depth >= n then fail(:Ok) end
+                read(r plans.planOf(vector.get(r.witnesses {n - 1} - p.depth)))
+            elsif k is plans.kStored then
+                descriptor.convert(read(r p.parts[0]) p.to p.from)
+            elsif k is plans.kAbstract then
+                read(r p.parts[0])
+            else
+                fail()
+            end
+        end
+
+    (* The value that is the whole of member i *)
+    and readMember(r: Read p: Plan ms: Members i: Int): value.T =
+        begin
+            r.s.pos := vector.get(ms.starts i)
+            let w = read(r p)
+            if r.s.pos isnot vector.get(ms.ends i) then fail(:Ok) end
+            w
+        end
+
+    (* {"@type": ref, "@value": v}. A dynamic value's v is its one component,
+     * at the witness; another auto value's is the list of its components,
+     * within which the type parameter is the witness. *)
+    and readAuto(r: Read p: Plan): value.T =
+        begin
+            let s = r.s
+            let start = s.pos
+            if at(s) isnot '{' then fail(:Ok) end
+            s.pos := start + 1
+            space(s)
+            let var matched = false
+            let var result = noValue
+            if matches(s typeKey) then
+                let witness = witnessAt(r)
+                space(s)
+                if {at(s) is ','} then
+                    s.pos := s.pos + 1
+                    space(s)
+                    if matches(s valueKey) then
+                        result := components(r p witness)
+                        expect(s '}')
+                        matched := true
+                    end
+                end
+            end
+            if matched then
+                result
+            else
+                (* Nothing has been made: the members again, in any order *)
+                s.pos := start
+                let ms = members(s)
+                let after = s.pos
+                let t = find(ms "@type")
+                let v = find(ms "@value")
+                if {vector.length(ms.keys) isnot 2} orif {t < 0} orif {v < 0} then fail(:Ok) end
+                s.pos := vector.get(ms.starts t)
+                let witness = witnessAt(r)
+                if s.pos isnot vector.get(ms.ends t) then fail(:Ok) end
+                s.pos := vector.get(ms.starts v)
+                let w = components(r p witness)
+                if s.pos isnot vector.get(ms.ends v) then fail(:Ok) end
+                s.pos := after
+                w
+            end
+        end
+
+    (* An auto value of the witness, its "@value" at the scanner's
+     * position *)
+    and components(r: Read p: Plan witness: descriptor.T): value.T =
+        if p.kind is plans.kDynamic then
+            let component = descriptor.newObject(value.length)
+            let inside = plans.planOf(witness)
+            store(component 0 inside read(r inside))
+            descriptor.newAuto(witness component)
+        else
+            let s = r.s
+            let bound = descriptor.inner(p.desc)
+            if not(descriptor.isNull(bound)) andif not(descriptor.isSubtype(witness bound)) then fail(:Ok) end
+            let n = extent p.parts
+            let payload = descriptor.newObject(p.size)
+            expect(s '[')
+            vector.append(r.witnesses witness)
+            for i = 0 upto {n - 1} do
+                if i > 0 then expect(s ',') end
+                store(payload p.offsets[i] p.parts[i] read(r p.parts[i]))
+            end
+            vector.pop(r.witnesses)
+            expect(s ']')
+            descriptor.newAuto(witness payload)
+        end
+
+    (* A record: {"@ref": n}, or its fields, after an "@id" if it has one.
+     * Writers put the "@id" first and the fields in the order of their
+     * names, which is a plan's, so each key is matched where it should be;
+     * an object that is not so is read again by its members. *)
+    and readRecord(r: Read p: Plan): value.T =
+        begin
+            let s = r.s
+            let start = s.pos
+            let mark = r.used
+            if at(s) isnot '{' then fail(:Ok) end
+            if {not(r.careful) orif not(hashMap.contains(r.late start))} andif fastRecord(r p) then
+                r.last
+            else
+                forget(r mark)
+                s.pos := start
+                let ms = members(s)
+                let after = s.pos
+                let count = vector.length(ms.keys)
+                let again = find(ms "@ref")
+                let w =
+                    if again >= 0 then
+                        if count isnot 1 then fail(:Ok) end
+                        shared(r intAt(s ms again) p.desc)
+                    else
+                        let id = find(ms "@id")
+                        let n = extent p.parts
+                        if count isnot {n + if id >= 0 then 1 else 0 end} then fail(:Ok) end
+                        let made = descriptor.newRecord(p.desc)
+                        let payload = value.load(made 0)
+                        (* Before any field, whichever comes first in the
+                         * text: a field may refer to the record *)
+                        if id >= 0 then enter(r intAt(s ms id) made p.desc) end
+                        for i = 0 upto {n - 1} do
+                            let m = find(ms descriptor.partName(p.desc i))
+                            if m < 0 then fail(:Ok) end
+                            store(payload p.offsets[i] p.parts[i] readMember(r p.parts[i] ms m))
+                        end
+                        made
+                    end
+                s.pos := after
+                w
+            end
+        end
+
+    (* The record at the scanner's position if it is written as writers
+     * write one, into r.last; false at the first thing that is not, with the
+     * scanner anywhere and objects perhaps entered *)
+    and fastRecord(r: Read p: Plan): Bool =
+        begin
+            let s = r.s
+            s.pos := s.pos + 1
+            space(s)
+            if matches(s refKey) then
+                space(s)
+                let id = int(s)
+                space(s)
+                if at(s) is '}' then
+                    s.pos := s.pos + 1
+                    r.last := shared(r id p.desc)
+                    true
+                else
+                    false
+                end
+            else
+                let n = extent p.parts
+                let var hasId = false
+                let var id = 0
+                if matches(s idKey) then
+                    space(s)
+                    id := int(s)
+                    hasId := true
+                end
+                let made = descriptor.newRecord(p.desc)
+                let payload = value.load(made 0)
+                if hasId then enter(r id made p.desc) end
+                let var good = true
+                let var i = 0
+                while good andif {i < n} do
+                    space(s)
+                    if hasId orif {i > 0} then
+                        if at(s) is ',' then
+                            s.pos := s.pos + 1
+                            space(s)
+                        else
+                            good := false
+                        end
+                    end
+                    if good andif matches(s p.labels[i]) then
+                        store(payload p.offsets[i] p.parts[i] read(r p.parts[i]))
+                        i := i + 1
+                    else
+                        good := false
+                    end
+                end
+                space(s)
+                if good andif {at(s) is '}'} then
+                    s.pos := s.pos + 1
+                    r.last := made
+                    true
+                else
+                    false
+                end
+            end
+        end
+
+    (* A tuple or an array: its items in brackets, or {"@id": n, "@items":
+     * [...]}, or {"@ref": n} *)
+    and readSequence(r: Read p: Plan): value.T =
+        begin
+            let s = r.s
+            if at(s) is '[' then
+                readItems(r p false 0)
+            elsif at(s) is '{' then
+                let start = s.pos
+                let var matched = false
+                let var result = noValue
+                s.pos := start + 1
+                space(s)
+                if matches(s refKey) then
+                    space(s)
+                    let id = int(s)
+                    space(s)
+                    if at(s) is '}' then
+                        s.pos := s.pos + 1
+                        result := shared(r id p.desc)
+                        matched := true
+                    end
+                elsif matches(s idKey) then
+                    space(s)
+                    let id = int(s)
+                    space(s)
+                    if at(s) is ',' then
+                        s.pos := s.pos + 1
+                        space(s)
+                        if matches(s itemsKey) then
+                            space(s)
+                            (* The object is entered from here on, and no
+                             * other reading of this text would do better *)
+                            result := readItems(r p true id)
+                            expect(s '}')
+                            matched := true
+                        end
+                    end
+                end
+                if matched then
+                    result
+                else
+                    s.pos := start
+                    let ms = members(s)
+                    let after = s.pos
+                    let count = vector.length(ms.keys)
+                    let again = find(ms "@ref")
+                    let w =
+                        if again >= 0 then
+                            if count isnot 1 then fail(:Ok) end
+                            shared(r intAt(s ms again) p.desc)
+                        else
+                            let id = find(ms "@id")
+                            let items = find(ms "@items")
+                            if {count isnot 2} orif {id < 0} orif {items < 0} then fail(:Ok) end
+                            let n = intAt(s ms id)
+                            s.pos := vector.get(ms.starts items)
+                            let made = readItems(r p true n)
+                            if s.pos isnot vector.get(ms.ends items) then fail(:Ok) end
+                            made
+                        end
+                    s.pos := after
+                    w
+                end
+            else
+                fail()
+            end
+        end
+
+    (* The tuple or array whose items' bracket is at the scanner's position,
+     * entered under id if it has one *)
+    and readItems(r: Read p: Plan hasId: Bool id: Int): value.T =
+        begin
+            let s = r.s
+            if at(s) isnot '[' then fail(:Ok) end
+            if {p.kind is plans.kArray} andif hasId then
+                (* An "@ref" inside it may find it, so it is made before any
+                 * element, and its length is needed to make it *)
+                let n = countItems(s)
+                let arr = descriptor.newArray(n)
+                enter(r id arr p.desc)
+                let e = p.parts[0]
+                s.pos := s.pos + 1
+                for i = 0 upto {n - 1} do
+                    if i > 0 then expect(s ',') end
+                    store(arr {i + 1} * value.length e read(r e))
+                end
+                expect(s ']')
+                arr
+            elsif p.kind is plans.kArray then
+                (* Nothing finds it before it is whole: its elements are
+                 * read into an array that grows, and it is not counted
+                 * first *)
+                let e = p.parts[0]
+                let scalar = isScalar(e.kind)
+                let var arr = descriptor.newArray(8)
+                let var room = 8
+                let var n = 0
+                s.pos := s.pos + 1
+                space(s)
+                if at(s) is ']' then
+                    s.pos := s.pos + 1
+                else
+                    let var more = true
+                    while more do
+                        let w = read(r e)
+                        if n is room then
+                            let bigger = descriptor.newArray(room * 2)
+                            copyWords(bigger arr n scalar)
+                            arr := bigger
+                            room := room * 2
+                        end
+                        store(arr {n + 1} * value.length e w)
+                        n := n + 1
+                        space(s)
+                        if at(s) is ',' then
+                            s.pos := s.pos + 1
+                        elsif at(s) is ']' then
+                            s.pos := s.pos + 1
+                            more := false
+                        else
+                            fail(:Ok)
+                        end
+                    end
+                end
+                if n is room then
+                    arr
+                else
+                    let exact = descriptor.newArray(n)
+                    copyWords(exact arr n scalar)
+                    exact
+                end
+            else
+                let n = extent p.parts
+                let tup = descriptor.newObject(p.size)
+                if hasId then enter(r id tup p.desc) end
+                s.pos := s.pos + 1
+                for i = 0 upto {n - 1} do
+                    if i > 0 then expect(s ',') end
+                    store(tup p.offsets[i] p.parts[i] read(r p.parts[i]))
+                end
+                expect(s ']')
+                tup
+            end
+        end
+
+    (* The case whose name, a string, is at the scanner's position *)
+    and caseAt(r: Read p: Plan): Int =
+        begin
+            let s = r.s
+            if at(s) isnot '"' then fail(:Ok) end
+            let n = extent p.labels
+            let var found = ~1
+            let var i = 0
+            while {found < 0} andif {i < n} do
+                if matches(s p.labels[i]) then found := i else i := i + 1 end
+            end
+            if found < 0 then
+                let name = json.scanString(s)
+                for j = 0 upto {n - 1} do
+                    if stringOp.equal(descriptor.partName(p.desc j) name) then found := j end
+                end
+                if found < 0 then fail(:Ok) end
+            end
+            found
+        end
+
+    (* A variant or an option: "tag" for a case with no payload, and
+     * {"tag": payload} for one with *)
+    and readCase(r: Read p: Plan): value.T =
+        begin
+            let s = r.s
+            let bare = at(s) is '"'
+            if not(bare) then
+                if at(s) isnot '{' then fail(:Ok) end
+                s.pos := s.pos + 1
+                space(s)
+            end
+            let i = caseAt(r p)
+            if {p.bare[i] andif not(bare)} orif {bare andif not(p.bare[i])} then fail(:Ok) end
+            if not(bare) then expect(s ':') end
+            let w =
+                if p.kind is plans.kVariant then
+                    descriptor.newVariant(p.offsets[i] if bare then value.new(:Ok ok) else read(r p.parts[i]) end)
+                else
+                    (* The tag, then the case's components in place, in an
+                     * object large enough for any case *)
+                    let opt = descriptor.newObject(p.size)
+                    value.putScalar(opt 0 value.new(:Int p.offsets[i]))
+                    if not(bare) then
+                        let c = p.parts[i]
+                        if c.kind isnot plans.kTuple then fail(:Ok) end
+                        expect(s '[')
+                        for j = 0 upto {extent c.parts - 1} do
+                            if j > 0 then expect(s ',') end
+                            store(opt value.length + c.offsets[j] c.parts[j] read(r c.parts[j]))
+                        end
+                        expect(s ']')
+                    end
+                    opt
+                end
+            if not(bare) then expect(s '}') end
+            w
+        end
+
+    (* ======================================================================
+     * Documents
+     * ====================================================================== *)
+
+    (* {"quest": 1, "types": [...], "type": ref, "value": v}, its members in
+     * any order *)
+    let document(text: String): value.T =
+        begin
+            let s = json.scanner(text json.parsingDynamic)
+            space(s)
+            let ms = topMembers(s)
+            space(s)
+            if s.pos isnot stringOp.length(text) then fail(:Ok) end
+            let version = find(ms "quest")
+            let table = find(ms "types")
+            let root = find(ms "type")
+            let v = find(ms "value")
+            if {vector.length(ms.keys) isnot 4} orif {version < 0} orif {table < 0} orif {root < 0} orif {v < 0} then
+                fail(:Ok)
+            end
+            if intAt(s ms version) isnot dt.formatVersion then fail(:Ok) end
+            s.pos := vector.get(ms.starts table)
+            let listed = json.scanValue(s)
+            if s.pos isnot vector.get(ms.ends table) then fail(:Ok) end
+            let nodes = dt.readTable(listed)
+            let r: Read =
+                tuple
+                    let s = s
+                    let nodes = nodes
+                    let descs = describe(nodes)
+                    let reached = array of(extent nodes false)
+                    let witnesses = vector.new(:descriptor.T)
+                    let var objects = array of :value.T end
+                    let var types = array of :descriptor.T end
+                    let var ids = array of :Int end
+                    let var used = 0
+                    let var dense = 0
+                    let sparse = hashMap.new(:Int :Int fun(a: Int b: Int): Bool a is b hash.int)
+                    let var last = noValue
+                    let var careful = false
+                    let late = hashMap.new(:Int :Bool fun(a: Int b: Int): Bool a is b hash.int)
+                end
+            s.pos := vector.get(ms.starts root)
+            let witness = witnessAt(r)
+            if s.pos isnot vector.get(ms.ends root) then fail(:Ok) end
+            let inside = plans.planOf(witness)
+            let component = descriptor.newObject(value.length)
+            (* The value, which topMembers may have given the whitespace
+             * after it *)
+            let whole(): value.T =
+                begin
+                    s.pos := vector.get(ms.starts v)
+                    let w = read(r inside)
+                    if s.pos < vector.get(ms.ends v) then space(s) end
+                    if s.pos isnot vector.get(ms.ends v) then fail(:Ok) end
+                    w
+                end
+            let w =
+                try whole() when error then
+                    (* Once more, the objects whose "@id" is late read by
+                     * their members; what was made is left to the collector *)
+                    begin
+                        forget(r 0)
+                        vector.clear(r.witnesses)
+                        lateIds(r vector.get(ms.starts v) vector.get(ms.ends v))
+                        r.careful := true
+                        whole()
+                    end
+                end
+            store(component 0 inside w)
+            descriptor.newAuto(witness component)
+        end
+
+    let ofString(text: String): Dynamic =
+        value.be(:Dynamic try
+            try document(text) when json.error then fail() end
+        when dt.error then
+            fail()
+        end)
+
+    let intern(rd: readerLib.T): Dynamic = ofString(try json.take(rd) when json.error then fail() end)
+end

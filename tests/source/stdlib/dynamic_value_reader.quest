@@ -1,0 +1,298 @@
+(* dynamic/valueReader, the reader of dynamic documents in Quest, beside the
+ * runtime's own (dynamic.intern): each document is read by both, and what
+ * each read is written by dynamic/valueWriter, or it is refused. The two
+ * must agree. The documents are the ones no generator makes
+ * (dynamic_value_writer_random has those): members in an order no writer
+ * uses, keys spelled with escapes, whitespace, an "@id" after the fields
+ * that refer to it, ids in no order, objects shared at a supertype, every
+ * way a value can fail to fit its type; and values of the program's own
+ * types, the library's abstract types among them, written and read back.
+ * Then several documents from one reader, a refused one among them, which
+ * must leave the reader at the next. Neither interpreter runs os/descriptor,
+ * which the reader is made of. *)
+(* @skip-phase: interpret, run_ir_core, run_ir_simplified, run_ir_specialized, run_ir_closed, run_ir_represented, run_ir_described *)
+
+(* @skip-phase: run_ir_core *)
+(* @skip-phase: run_ir_specialized *)
+(* @skip-phase: run_ir_closed *)
+(* @skip-phase: run_ir_represented *)
+(* @skip-phase: run_ir_described *)
+
+import
+    dynamic : Dynamic
+    reader : Reader
+    string : StringOp
+    wordLib = word : Word
+    writer : Writer
+
+    collections/vector : collections/Vector
+    dr = dynamic/valueReader : dynamic/ValueReader
+    dw = dynamic/valueWriter : dynamic/ValueWriter
+    os/files : os/Files
+    util/maybe : util/Maybe
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+
+let scratch = files.makeTempFile("dynamic-value-reader" ".json")
+let save(s: String): Ok =
+    begin
+        let w = writer.file(scratch)
+        writer.putString(w s)
+        writer.close(w)
+    end
+
+let shown(read: All() dynamic.T): String = try dw.toString(read()) when dynamic.error then "dynamic.error" end
+
+(* One text, read by each reader from a file of its own *)
+let check(label: String text: String): Ok =
+    begin
+        save(text)
+        let rd = reader.file(scratch)
+        let theirs = shown(fun(): dynamic.T dynamic.intern(rd))
+        reader.close(rd)
+        let again = reader.file(scratch)
+        let ours = shown(fun(): dynamic.T dr.intern(again))
+        reader.close(again)
+        print(label <> ": " <> ours)
+        if not(string.equal(theirs ours)) then print("  DIFFERENT, the runtime's reader: " <> theirs) end
+    end
+
+let doc(types: String value: String): String =
+    "{\"quest\":1,\"types\":[" <> types <> "],\"type\":0,\"value\":" <> value <> "}"
+let at(type: String value: String): String =
+    "{\"quest\":1,\"types\":[],\"type\":\"" <> type <> "\",\"value\":" <> value <> "}"
+
+(* ---- Scalars ---- *)
+check("an Int" at("Int" "-41"))
+check("the least Int" at("Int" "-9223372036854775808"))
+check("past the greatest Int" at("Int" "9223372036854775808"))
+check("a real for an Int" at("Int" "1.0"))
+check("a string for an Int" at("Int" "\"1\""))
+check("a Real" at("Real" "-2.5e-3"))
+check("an integer for a Real" at("Real" "7"))
+check("a great integer for a Real" at("Real" "100000000000000000000"))
+check("Infinity" at("Real" "\"Infinity\""))
+check("-Infinity" at("Real" "\"-Infinity\""))
+check("another string for a Real" at("Real" "\"NaN\""))
+check("a Real past the range" at("Real" "1e999"))
+check("true" at("Bool" "true"))
+check("false" at("Bool" "false"))
+check("a number for a Bool" at("Bool" "1"))
+check("a word cut short" at("Bool" "tru"))
+check("a Char" at("Char" "\"x\""))
+check("an escaped Char" at("Char" "\"\\u00e9\""))
+check("two characters for a Char" at("Char" "\"xy\""))
+check("no character for a Char" at("Char" "\"\""))
+check("a String" at("String" "\"a\\\"b\\\\c\\n\\u0041\\/\""))
+check("an unknown escape" at("String" "\"\\q\""))
+check("an escape past a byte" at("String" "\"\\u0100\""))
+check("a control character in a string" at("String" "\"a\tb\""))
+check("a string not closed" at("String" "\"abc"))
+check("Ok" at("Ok" "null"))
+check("a number for Ok" at("Ok" "0"))
+check("a word" doc("{\"external\":\"uint64_t\"}" "18446744073709551615"))
+check("a word past 64 bits" doc("{\"external\":\"uint64_t\"}" "18446744073709551616"))
+check("a negative word" doc("{\"external\":\"uint64_t\"}" "-1"))
+check("a real for a word" doc("{\"external\":\"uint64_t\"}" "1.5"))
+check("another external type" doc("{\"external\":\"FILE *\"}" "1"))
+check("an unknown built-in type" at("Integer" "1"))
+
+(* ---- The document ---- *)
+check("members in another order"
+        "{\"value\":[1,\"a\"],\"type\":0,\"types\":[{\"tuple\":[[\"\",\"Int\"],[\"\",\"String\"]]}],\"quest\":1}")
+check("whitespace" " {\n \"quest\" : 1 ,\t\"types\" : [ ] , \"type\" : \"Int\" , \"value\" : 5 }\n")
+check("another version" "{\"quest\":2,\"types\":[],\"type\":\"Int\",\"value\":5}")
+check("a member missing" "{\"quest\":1,\"types\":[],\"value\":5}")
+check("a member too many" "{\"quest\":1,\"types\":[],\"type\":\"Int\",\"value\":5,\"more\":1}")
+check("a member twice" "{\"quest\":1,\"types\":[],\"type\":\"Int\",\"value\":5,\"value\":5}")
+check("a type past the table" "{\"quest\":1,\"types\":[],\"type\":0,\"value\":5}")
+check("a negative type" "{\"quest\":1,\"types\":[],\"type\":-1,\"value\":5}")
+check("not an object" "[1]")
+check("an empty text" "")
+check("a value not closed" "{\"quest\":1,\"types\":[],\"type\":\"Int\",\"value\":[5}")
+check("a trailing comma" "{\"quest\":1,\"types\":[],\"type\":\"Int\",\"value\":5,}")
+
+(* ---- Records ---- *)
+let point = "{\"record\":{\"x\":\"Int\",\"var y\":\"Int\"}}"
+check("a record" doc(point "{\"x\":1,\"y\":2}"))
+check("fields in another order" doc(point "{\"y\":2,\"x\":1}"))
+check("a type's fields in another order" doc("{\"record\":{\"var y\":\"Int\",\"x\":\"Int\"}}" "{\"x\":1,\"y\":2}"))
+check("a key spelled with an escape" doc(point "{\"\\u0078\":1,\"y\":2}"))
+check("spaces in a record" doc(point "{ \"x\" : 1 , \"y\" : 2 }"))
+check("a field missing" doc(point "{\"x\":1}"))
+check("a field too many" doc(point "{\"x\":1,\"y\":2,\"z\":3}"))
+check("a field twice" doc(point "{\"x\":1,\"x\":1,\"y\":2}"))
+check("a field of the wrong type" doc(point "{\"x\":1,\"y\":\"2\"}"))
+check("a field by its var label" doc(point "{\"x\":1,\"var y\":2}"))
+check("an array for a record" doc(point "[1,2]"))
+check("a record not closed" doc(point "{\"x\":1,\"y\":2"))
+check("a trailing comma in a record" doc(point "{\"x\":1,\"y\":2,}"))
+check("an empty record" doc("{\"record\":{}}" "{}"))
+check("an empty record with an id" doc("{\"record\":{}}" "{\"@id\":1}"))
+check("a field for an empty record" doc("{\"record\":{}}" "{\"x\":1}"))
+
+(* ---- Sharing ---- *)
+let cell = "{\"record\":{\"n\":\"Int\",\"var next\":1}},{\"option\":{\"none\":null,\"some\":2}},{\"tuple\":[[\"\",0]]}"
+check("a cycle" doc(cell "{\"@id\":1,\"n\":1,\"next\":{\"some\":[{\"@ref\":1}]}}"))
+check("an @id after the fields that refer to it" doc(cell "{\"n\":1,\"next\":{\"some\":[{\"@ref\":1}]},\"@id\":1}"))
+check("an @id in the middle" doc(cell "{\"n\":1,\"@id\":1,\"next\":{\"some\":[{\"@ref\":1}]}}"))
+check("ids in no order"
+        doc(cell "{\"@id\":7,\"n\":1,\"next\":{\"some\":[{\"@id\":3,\"n\":2,\"next\":{\"some\":[{\"@ref\":7}]}}]}}"))
+check("an id of zero and a negative one"
+        doc(cell "{\"@id\":0,\"n\":1,\"next\":{\"some\":[{\"@id\":-5,\"n\":2,\"next\":{\"some\":[{\"@ref\":0}]}}]}}"))
+check("an @ref before its @id" doc(cell "{\"n\":1,\"next\":{\"some\":[{\"@ref\":2}]}}"))
+check("an @id twice" doc(cell "{\"@id\":1,\"n\":1,\"next\":{\"some\":[{\"@id\":1,\"n\":2,\"next\":\"none\"}]}}"))
+check("an @ref with another member" doc(cell "{\"@id\":1,\"n\":1,\"next\":{\"some\":[{\"@ref\":1,\"n\":1}]}}"))
+check("an @id that is a string" doc(cell "{\"@id\":\"1\",\"n\":1,\"next\":\"none\"}"))
+check("an @id past an Int" doc(cell "{\"@id\":9223372036854775808,\"n\":1,\"next\":\"none\"}"))
+let pair = "{\"tuple\":[[\"\",1],[\"\",2]]},{\"record\":{\"a\":\"Int\",\"b\":\"Int\"}},{\"record\":{\"a\":\"Int\"}}"
+check("shared at a supertype" doc(pair "[{\"@id\":1,\"a\":1,\"b\":2},{\"@ref\":1}]"))
+let riap = "{\"tuple\":[[\"\",2],[\"\",1]]},{\"record\":{\"a\":\"Int\",\"b\":\"Int\"}},{\"record\":{\"a\":\"Int\"}}"
+check("shared at a subtype" doc(riap "[{\"@id\":1,\"a\":1},{\"@ref\":1}]"))
+let mixed = "{\"tuple\":[[\"\",1],[\"\",2]]},{\"record\":{\"a\":\"Int\"}},{\"tuple\":[[\"a\",\"Int\"]]}"
+check("shared at another kind" doc(mixed "[{\"@id\":1,\"a\":1},{\"@ref\":1}]"))
+
+(* ---- Tuples and arrays ---- *)
+let triple = "{\"tuple\":[[\"a\",\"Int\"],[\"var b\",\"String\"],[\"\",\"Bool\"]]}"
+check("a tuple" doc(triple "[1,\"x\",true]"))
+check("spaces in a tuple" doc(triple "[ 1 , \"x\" , true ]"))
+check("a component missing" doc(triple "[1,\"x\"]"))
+check("a component too many" doc(triple "[1,\"x\",true,1]"))
+check("a trailing comma in a tuple" doc(triple "[1,\"x\",true,]"))
+check("a record for a tuple" doc(triple "{\"a\":1,\"b\":\"x\"}"))
+check("the empty tuple" doc("{\"tuple\":[]}" "[]"))
+check("a component for the empty tuple" doc("{\"tuple\":[]}" "[1]"))
+let twice = "{\"tuple\":[[\"\",1],[\"\",1]]},{\"tuple\":[[\"\",\"Int\"]]}"
+check("a tuple shared" doc(twice "[{\"@id\":1,\"@items\":[5]},{\"@ref\":1}]"))
+check("@items before @id" doc(twice "[{\"@items\":[5],\"@id\":1},{\"@ref\":1}]"))
+check("spaces around @id and @items" doc(twice "[{ \"@id\" : 1 , \"@items\" : [ 5 ] },{ \"@ref\" : 1 }]"))
+check("an @id with no @items" doc(twice "[{\"@id\":1},{\"@ref\":1}]"))
+check("@items with no @id" doc(twice "[{\"@items\":[5]},[5]]"))
+check("a member beside @id and @items" doc(twice "[{\"@id\":1,\"@items\":[5],\"x\":1},[5]]"))
+let ints = "{\"array\":\"Int\"}"
+check("an array" doc(ints "[3,1,2]"))
+check("an empty array" doc(ints "[]"))
+check("an empty array with spaces" doc(ints "[ ]"))
+check("a trailing comma in an array" doc(ints "[1,2,]"))
+check("a comma alone" doc(ints "[,]"))
+check("an array not closed" doc(ints "[1,2"))
+check("an element of the wrong type" doc(ints "[1,\"2\",3]"))
+let grid = "{\"array\":1},{\"array\":\"String\"}"
+check("arrays of strings with brackets in them" doc(grid "[[\"]\",\"[,\"],[],[\"\\\"\",\",\"]]"))
+let own = "{\"array\":0}"
+check("an array that holds itself" doc(own "{\"@id\":1,\"@items\":[{\"@ref\":1},[],{\"@ref\":1}]}"))
+
+(* ---- Variants and options ---- *)
+let shape = "{\"variant\":{\"circle\":\"Real\",\"var named\":\"String\",\"none\":null,\"unit\":\"Ok\"}}"
+check("a variant" doc(shape "{\"circle\":1.5}"))
+check("a var case" doc(shape "{\"named\":\"x\"}"))
+check("a case with no payload" doc(shape "\"none\""))
+check("a case of Ok" doc(shape "\"unit\""))
+check("a tag spelled with an escape" doc(shape "{\"\\u0063ircle\":1.5}"))
+check("a bare tag spelled with an escape" doc(shape "\"n\\u006fne\""))
+check("an unknown case" doc(shape "{\"square\":1.5}"))
+check("an unknown bare case" doc(shape "\"square\""))
+check("a payload for a case with none" doc(shape "{\"none\":null}"))
+check("no payload for a case with one" doc(shape "\"circle\""))
+check("two cases at once" doc(shape "{\"circle\":1.5,\"named\":\"x\"}"))
+check("no case" doc(shape "{}"))
+check("spaces in a variant" doc(shape "{ \"circle\" : 1.5 }"))
+let tree = "{\"option\":{\"leaf\":null,\"node\":1}},{\"tuple\":[[\"left\",0],[\"value\",\"Int\"],[\"right\",0]]}"
+check("an option" doc(tree "{\"node\":[\"leaf\",1,{\"node\":[\"leaf\",2,\"leaf\"]}]}"))
+check("an option's component missing" doc(tree "{\"node\":[\"leaf\",1]}"))
+check("an option's payload not a list" doc(tree "{\"node\":1}"))
+check("an option case that is not a tuple" doc("{\"option\":{\"a\":\"Int\"}}" "{\"a\":1}"))
+check("cases in another order"
+        doc("{\"option\":{\"z\":null,\"a\":null,\"m\":1}},{\"tuple\":[[\"\",\"Int\"]]}" "{\"m\":[1]}"))
+
+(* ---- Auto values ---- *)
+check("a dynamic value inside" at("Dynamic" "{\"@type\":\"Int\",\"@value\":5}"))
+check("@value before @type" at("Dynamic" "{\"@value\":5,\"@type\":\"Int\"}"))
+check("spaces in a dynamic value" at("Dynamic" "{ \"@type\" : \"Int\" , \"@value\" : 5 }"))
+check("a dynamic value with no @value" at("Dynamic" "{\"@type\":\"Int\"}"))
+check("a dynamic value with another member" at("Dynamic" "{\"@type\":\"Int\",\"@value\":5,\"x\":1}"))
+let counter = "{\"auto\":{\"bound\":null,\"components\":[[\"state\",1],[\"var count\",\"Int\"]]}},{\"param\":0}"
+check("an auto value" doc(counter "{\"@type\":\"String\",\"@value\":[\"s\",3]}"))
+check("an auto value, @value first" doc(counter "{\"@value\":[\"s\",3],\"@type\":\"String\"}"))
+check("a component of the wrong type" doc(counter "{\"@type\":\"String\",\"@value\":[1,3]}"))
+check("a component missing in an auto value" doc(counter "{\"@type\":\"String\",\"@value\":[\"s\"]}"))
+let bounded =
+    "{\"auto\":{\"bound\":2,\"components\":[[\"it\",1]]}},{\"param\":0},{\"record\":{\"a\":\"Int\"}},{\"record\":{\"a\":\"Int\",\"b\":\"Int\"}}"
+check("a witness within the bound" doc(bounded "{\"@type\":3,\"@value\":[{\"a\":1,\"b\":2}]}"))
+check("a witness outside the bound" doc(bounded "{\"@type\":\"Int\",\"@value\":[1]}"))
+let nested =
+    "{\"auto\":{\"bound\":null,\"components\":[[\"outer\",1],[\"inner\",2]]}},{\"param\":0},{\"auto\":{\"bound\":null,\"components\":[[\"mine\",1],[\"theirs\",3]]}},{\"param\":1}"
+check("an auto value inside another"
+        doc(nested "{\"@type\":\"Int\",\"@value\":[1,{\"@type\":\"String\",\"@value\":[\"s\",2]}]}"))
+check("a parameter as a witness" doc(nested "{\"@type\":\"Int\",\"@value\":[1,{\"@type\":1,\"@value\":[3,2]}]}"))
+check("a parameter with no auto type" doc("{\"param\":0}" "1"))
+check("a parameter too far out" doc(counter <> ",{\"param\":5}" "{\"@type\":2,\"@value\":[\"s\",3]}"))
+
+(* ---- Types never read at, and tables no writer makes ---- *)
+check("a function type in the table"
+        doc("{\"tuple\":[[\"\",\"Int\"]]},{\"fun\":{\"params\":[[\"\",\"Int\"],[\"var\",\"Int\"],[\"out\",\"Int\"]],\"result\":\"Bool\"}}"
+                "[1]"))
+check("a function for a value" doc("{\"fun\":{\"params\":[],\"result\":\"Ok\"}}" "1"))
+check("an unknown parameter mode"
+        doc("{\"tuple\":[[\"\",\"Int\"]]},{\"fun\":{\"params\":[[\"in\",\"Int\"]],\"result\":\"Bool\"}}" "[1]"))
+check("an exception for a value" doc("{\"exception\":\"Int\"}" "1"))
+check("an unknown kind of type" doc("{\"set\":\"Int\"}" "[1]"))
+check("a type that is a list" doc("[1]" "1"))
+check("a ref past the table" doc("{\"array\":5}" "[]"))
+check("an abstract type that is its own representation" doc("{\"abstract\":\"m.T\",\"rep\":0}" "1"))
+check("two that are each other's" doc("{\"abstract\":\"m.T\",\"rep\":1},{\"abstract\":\"m.U\",\"rep\":0}" "1"))
+check("such a type that nothing reads at"
+        "{\"quest\":1,\"types\":[{\"abstract\":\"m.T\",\"rep\":0}],\"type\":\"Int\",\"value\":7}")
+(* The runtime's reader follows such a chain only where a value is read at
+ * it, and takes this document; the interpreters' readers refuse it, as this
+ * one does *)
+print("such a type as an element, of no elements: "
+    <> shown(fun(): dynamic.T dr.ofString(doc("{\"array\":1},{\"abstract\":\"m.T\",\"rep\":1}" "[]"))))
+check("an abstract type of a module not linked" doc("{\"abstract\":\"m.T\",\"rep\":\"Int\"}" "7"))
+check("an abstract type with arguments"
+        doc("{\"abstract\":\"m.T\",\"args\":[\"Int\",1],\"rep\":1},{\"tuple\":[[\"\",\"Int\"]]}" "[7]"))
+check("a tuple type that names a component twice" doc("{\"tuple\":[[\"a\",\"Int\"],[\"var a\",\"Int\"]]}" "[1,2]"))
+
+(* ---- The program's own values, written and read back ---- *)
+Let Big = Record id: Int name: String var x: Real end
+Let Rec List = Option nil cons with head: Int tail: List end end
+Let Shape = Variant circle: Real square: Real none: Ok end
+let back(A::TYPE label: String a: A): Ok = check(label dw.toString(dynamic.new(:A a)))
+back(:Big "a record of the program" record id = 1 name = "n" var x = 2.5 end)
+back(:List "a list" option cons of List with
+    let head = 1
+    let tail = option cons of List with let head = 2 let tail = option nil of List end end
+end)
+back(:Shape "a variant of the program" variant circle of Shape with 1.5 end)
+back(:Array(Big) "an array of records" array of record id = 1 name = "a" var x = 0.5 end end)
+back(:maybe.T(Int) "maybe.T(Int)" maybe.some(7))
+back(:maybe.T(Big) "maybe.T of a record" maybe.some(record id = 1 name = "n" var x = 2.5 end))
+let v = vector.new(:String)
+vector.append(v "a")
+vector.append(v "b")
+back(:vector.T(String) "a vector" v)
+back(:wordLib.T "a word of the program" wordLib.fromInt(~1))
+back(:Tuple a: Int b: Tuple c: String end end "a tuple in a tuple" tuple let a = 1 let b = tuple let c = "c" end end)
+(* A value read back is the program's type's: its parts are where the
+ * program looks for them *)
+let again = dr.ofString(dw.toString(dynamic.new(:Big record id = 41 name = "back" var x = 0.5 end)))
+let big = dynamic.be(:Big again)
+print("read back as the program's record: " <> big.name)
+let small = dynamic.be(:Record name: String end again)
+print("and as a supertype: " <> small.name)
+
+(* ---- Several documents from one reader ---- *)
+let several(label: String read: All(rd: reader.T) dynamic.T): Ok =
+    begin
+        save(at("Int" "1") <> at("Int" "1-2") <> "\n" <> at("String" "\"}{\"") <> " " <> at("Int" "x") <> at("Int" "4"))
+        let rd = reader.file(scratch)
+        let b = vector.new(:String)
+        for i = 1 upto 6 do vector.append(b shown(fun(): dynamic.T read(rd))) end
+        reader.close(rd)
+        let var line = label <> ":"
+        for i = 0 upto vector.length(b) - 1 do line := line <> " " <> vector.get(b i) end
+        print(line)
+    end
+several("the runtime's reader" dynamic.intern)
+several("the reader in Quest " dr.intern)
+files.remove(scratch)

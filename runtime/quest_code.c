@@ -308,6 +308,261 @@ void *quest_descriptor_option_element(void *opt, const QTypeDescriptor *t, int64
     return quest_option_element(opt, t, (size_t)i).p;
 }
 
+/* ----------------------------------------------------------------------------
+ * Descriptors made, and the objects of their types
+ *
+ * dynamic.intern makes a descriptor for each node of a document's type table
+ * (docs/dynamic.md §2.2), and reads values into objects laid out as those
+ * descriptors say: every component a word, in order. A descriptor is reserved
+ * with its parts' count, so that a recursive type's parts can refer to it, and
+ * its parts are then set one at a time. Reserved, its parts are null: it is
+ * whole to the collector, which may run between any two of these calls, and
+ * to nothing else until the last part is set.
+ * ------------------------------------------------------------------------- */
+
+static void *quest_descriptor_meta(const QTypeDescriptor *d, QTypeKind kind) {
+    if (quest_descriptor_some(d)->kind != kind || d->extra == NULL) quest_value_fail();
+    return (void *)d->extra;
+}
+
+/* A name as a descriptor holds one: a C string in an object of its own */
+static const char *quest_descriptor_c_name(const QString *s) {
+    int64_t len = quest_string_length(s);
+    char *copy = (char *)quest_alloc_bytes((size_t)len + 1);
+    if (len > 0) memcpy(copy, s->data, (size_t)len);
+    copy[len] = '\0';
+    return copy;
+}
+
+/* The descriptor of a type of the kind, with room for n parts: a record's
+   fields (to be set in name order), a tuple's elements, a variant's or an
+   option's cases (in name order, which is their tags'), a function type's
+   parameters, an auto type's components. An array type and an exception type
+   have none. */
+const QTypeDescriptor *quest_descriptor_reserve(int64_t kind, int64_t n) {
+    if (n < 0) quest_value_fail();
+    size_t count = (size_t)n;
+    size_t size = sizeof(void *);
+    const char *name;
+    void *meta;
+    switch ((QTypeKind)kind) {
+        case QTYPE_KIND_RECORD: {
+            QRecordTypeDescriptor *m = (QRecordTypeDescriptor *)quest_alloc(
+                sizeof(QRecordTypeDescriptor) + sizeof(QRecordFieldDescriptor) * count, &quest_layout_record_descriptor);
+            m->field_count = count;
+            size = sizeof(QRecordHeader) + count * sizeof(QVal);
+            name = "Record";
+            meta = m;
+            break;
+        }
+        case QTYPE_KIND_TUPLE: {
+            QTupleTypeDescriptor *m = (QTupleTypeDescriptor *)quest_alloc(
+                sizeof(QTupleTypeDescriptor) + sizeof(QTupleElementDescriptor) * count, &quest_layout_tuple_descriptor);
+            m->element_count = count;
+            size = count > 0 ? count * sizeof(QVal) : sizeof(void *);
+            name = "Tuple";
+            meta = m;
+            break;
+        }
+        case QTYPE_KIND_VARIANT:
+        case QTYPE_KIND_OPTION: {
+            QVariantTypeDescriptor *m = (QVariantTypeDescriptor *)quest_alloc(
+                sizeof(QVariantTypeDescriptor) + sizeof(QVariantCaseDescriptor) * count, &quest_layout_variant_descriptor);
+            m->case_count = count;
+            size = kind == QTYPE_KIND_OPTION ? sizeof(int64_t) : sizeof(QVariantVal);
+            name = kind == QTYPE_KIND_OPTION ? "Option" : "Variant";
+            meta = m;
+            break;
+        }
+        case QTYPE_KIND_ARRAY:
+            if (count != 0) quest_value_fail();
+            meta = quest_alloc(sizeof(QArrayTypeDescriptor), &quest_layout_array_descriptor);
+            name = "Array";
+            break;
+        case QTYPE_KIND_EXCEPTION:
+            if (count != 0) quest_value_fail();
+            meta = quest_alloc(sizeof(QExceptionTypeDescriptor), &quest_layout_exception_descriptor);
+            name = "Exception";
+            break;
+        case QTYPE_KIND_FUN: {
+            QFunTypeDescriptor *m = (QFunTypeDescriptor *)quest_alloc(
+                sizeof(QFunTypeDescriptor) + sizeof(QFunParamDescriptor) * count, &quest_layout_fun_descriptor);
+            m->param_count = count;
+            size = sizeof(QClosure *);
+            name = "Fun";
+            meta = m;
+            break;
+        }
+        case QTYPE_KIND_AUTO: {
+            QAutoTypeDescriptor *m = (QAutoTypeDescriptor *)quest_alloc(
+                sizeof(QAutoTypeDescriptor) + sizeof(QAutoComponentDescriptor) * count, &quest_layout_auto_descriptor);
+            m->component_count = count;
+            m->payload_size = sizeof(QVal) * count;
+            size = sizeof(QAuto *);
+            name = "Auto";
+            meta = m;
+            break;
+        }
+        default:
+            quest_value_fail();
+    }
+    QTypeDescriptor *desc = (QTypeDescriptor *)quest_alloc(sizeof(QTypeDescriptor), &quest_layout_descriptor);
+    desc->kind = (QTypeKind)kind;
+    desc->name = name;
+    desc->size = size;
+    desc->alignment = sizeof(void *);
+    desc->is_subtype = quest_is_subtype;
+    desc->extra = meta;
+    return desc;
+}
+
+/* The descriptor of an abstract type by its global name, applied to n
+   arguments: its parts, to be set, and then its representation (set_inner) */
+const QTypeDescriptor *quest_descriptor_reserve_abstract(const QString *name, int64_t n) {
+    if (name == NULL || n < 0) quest_value_fail();
+    const char *c_name = quest_descriptor_c_name(name);
+    const QTypeDescriptor **args = (const QTypeDescriptor **)quest_alloc_sized(
+        sizeof(QTypeDescriptor *) * ((size_t)n + 1), &quest_layout_pointers);
+    QOpaqueTypeDescriptor *meta =
+        (QOpaqueTypeDescriptor *)quest_alloc(sizeof(QOpaqueTypeDescriptor), &quest_layout_opaque_descriptor);
+    meta->arg_count = (size_t)n;
+    meta->args = args;
+    QTypeDescriptor *desc = (QTypeDescriptor *)quest_alloc(sizeof(QTypeDescriptor), &quest_layout_descriptor);
+    desc->kind = QTYPE_KIND_OPAQUE;
+    desc->name = c_name;
+    desc->size = sizeof(QVal);
+    desc->alignment = sizeof(QVal);
+    desc->is_subtype = quest_is_subtype;
+    desc->extra = meta;
+    return desc;
+}
+
+/* The type parameter of the auto type depth auto types out, or null past the
+   depth the runtime has descriptors for */
+const QTypeDescriptor *quest_descriptor_param(int64_t depth) {
+    return depth < 0 || depth >= Q_MAX_BOUND_VARS ? NULL : &quest_type_bound_vars[depth];
+}
+
+/* Part i of a reserved descriptor. A part's word is at 8 i bytes of its
+   object, after a record's header and an option's tag. t is null for a case
+   with no payload. */
+void quest_descriptor_set_part(const QTypeDescriptor *d, int64_t i, const QString *name, const QTypeDescriptor *t,
+                               bool is_var, bool is_out) {
+    if (i < 0 || i >= quest_descriptor_count(d) || name == NULL) quest_value_fail();
+    QTypeKind kind = d->kind;
+    if (t == NULL && kind != QTYPE_KIND_VARIANT && kind != QTYPE_KIND_OPTION) quest_value_fail();
+    const char *c_name = quest_descriptor_c_name(name);
+    size_t at = (size_t)i * sizeof(QVal);
+    quest_barrier((void *)d->extra);
+    switch (kind) {
+        case QTYPE_KIND_RECORD: {
+            QRecordFieldDescriptor *f = (QRecordFieldDescriptor *)&((QRecordTypeDescriptor *)d->extra)->fields[i];
+            *f = (QRecordFieldDescriptor){ .name = c_name, .type = t, .offset = sizeof(QRecordHeader) + at,
+                                           .is_var = is_var };
+            break;
+        }
+        case QTYPE_KIND_TUPLE: {
+            QTupleElementDescriptor *e = (QTupleElementDescriptor *)&((QTupleTypeDescriptor *)d->extra)->elements[i];
+            *e = (QTupleElementDescriptor){ .name = c_name[0] ? c_name : NULL, .type = t, .offset = at,
+                                            .is_var = is_var };
+            break;
+        }
+        case QTYPE_KIND_VARIANT:
+        case QTYPE_KIND_OPTION: {
+            QVariantCaseDescriptor *c = (QVariantCaseDescriptor *)&((QVariantTypeDescriptor *)d->extra)->cases[i];
+            *c = (QVariantCaseDescriptor){ .name = c_name, .payload_type = t, .tag_index = i, .is_var = is_var };
+            break;
+        }
+        case QTYPE_KIND_FUN: {
+            QFunParamDescriptor *p = (QFunParamDescriptor *)&((QFunTypeDescriptor *)d->extra)->params[i];
+            *p = (QFunParamDescriptor){ .type = t, .is_var = is_var, .is_out = is_out };
+            break;
+        }
+        case QTYPE_KIND_AUTO: {
+            QAutoComponentDescriptor *c = (QAutoComponentDescriptor *)&((QAutoTypeDescriptor *)d->extra)->components[i];
+            *c = (QAutoComponentDescriptor){ .name = c_name, .type = t, .offset = at, .is_var = is_var };
+            break;
+        }
+        case QTYPE_KIND_OPAQUE: {
+            const QTypeDescriptor **args = (const QTypeDescriptor **)((QOpaqueTypeDescriptor *)d->extra)->args;
+            quest_barrier((void *)args);
+            args[i] = t;
+            break;
+        }
+        default:
+            quest_value_fail();
+    }
+}
+
+/* The one type inside a reserved descriptor: an array's element type, an
+   exception's payload type, a function type's result, an auto type's bound,
+   an abstract type's representation as its document records it */
+void quest_descriptor_set_inner(const QTypeDescriptor *d, const QTypeDescriptor *t) {
+    if (quest_descriptor_some(d)->extra == NULL || t == NULL) quest_value_fail();
+    quest_barrier((void *)d->extra);
+    switch (d->kind) {
+        case QTYPE_KIND_ARRAY: ((QArrayTypeDescriptor *)d->extra)->element_type = t; break;
+        case QTYPE_KIND_EXCEPTION: ((QExceptionTypeDescriptor *)d->extra)->payload_type = t; break;
+        case QTYPE_KIND_FUN: ((QFunTypeDescriptor *)d->extra)->result_type = t; break;
+        case QTYPE_KIND_AUTO: ((QAutoTypeDescriptor *)d->extra)->bound = t; break;
+        case QTYPE_KIND_OPAQUE: ((QOpaqueTypeDescriptor *)d->extra)->rep = t; break;
+        default: quest_value_fail();
+    }
+}
+
+/* Whether an abstract type made from a document is the program's: a linked
+   module's type must have the representation the module registers, and then
+   has it, in the layout the program holds its values in; the type of a module
+   the program does not link keeps the representation recorded
+   (docs/dynamic.md §2.3). False for a representation that is not the
+   module's. */
+bool quest_descriptor_check_abstract(const QTypeDescriptor *d) {
+    QOpaqueTypeDescriptor *meta = (QOpaqueTypeDescriptor *)quest_descriptor_meta(d, QTYPE_KIND_OPAQUE);
+    if (meta->rep == NULL) quest_value_fail();
+    bool registered;
+    const QTypeDescriptor *rep = quest_registered_abstract_rep(d->name, meta->arg_count, meta->args, &registered);
+    if (!registered) return true;
+    if (rep == NULL || !quest_is_subtype(rep, meta->rep) || !quest_is_subtype(meta->rep, rep)) return false;
+    meta->rep = NULL;
+    return true;
+}
+
+/* A record of type d with every field zero, laid out as d and viewed at it:
+   the box a record's word is, whose first word is the payload */
+void *quest_descriptor_new_record(const QTypeDescriptor *d) {
+    (void)quest_descriptor_meta(d, QTYPE_KIND_RECORD);
+    void *payload = quest_alloc_sized(d->size > 0 ? d->size : sizeof(void *), &quest_layout_words);
+    ((QRecordHeader *)payload)->descriptor = d;
+    QRecordVal rec = { .val = payload, .dict = quest_record_dict(d, d) };
+    return quest_record_box(rec);
+}
+
+/* An object of zeroed words, any of which may come to be a pointer: a tuple,
+   an option, an auto value's components */
+void *quest_descriptor_new_object(int64_t bytes) {
+    if (bytes < 0 || (bytes & 7) != 0) quest_value_fail();
+    return quest_alloc_sized(bytes > 0 ? (size_t)bytes : sizeof(QVal), &quest_layout_words);
+}
+
+/* An array of n elements, each zero */
+void *quest_descriptor_new_array(int64_t n) {
+    if (n < 0) quest_value_fail();
+    QArray *arr = (QArray *)quest_alloc(sizeof(int64_t) + sizeof(QVal) * (size_t)(n > 0 ? n : 1),
+                                        &quest_layout_array_ambiguous);
+    arr->length = n;
+    return arr;
+}
+
+void *quest_descriptor_new_variant(int64_t tag, void *payload) {
+    QVariantVal v = { .tag = tag, .payload = (QVal){ .p = payload } };
+    return quest_variant_box(v);
+}
+
+/* An auto value of the witness, whose components are the words of payload */
+void *quest_descriptor_new_auto(const QTypeDescriptor *witness, void *payload) {
+    return quest_auto_new(quest_descriptor_some(witness), (QVal){ .p = payload });
+}
+
 /* ============================================================================
  * os/code: regions
  * ============================================================================ */

@@ -30,15 +30,17 @@ export
     kOkay: Int
     kWord: Int
     (* A box of the payload and the view's offset table: labels and parts by
-     * field, each field's descriptor in types *)
+     * field, each field's descriptor in types, and in offsets where each
+     * field is in a payload laid out as this type *)
     kRecord: Int
     (* An object, or a proxy of one: offsets and parts by component *)
     kTuple: Int
-    (* A box of the tag and the payload's word; labels, bare, and parts by tag *)
+    (* A box of the tag and the payload's word; labels, bare, and parts by
+     * case, and each case's tag in offsets *)
     kVariant: Int
     (* An object of the tag and the case's components, or a proxy of one:
-     * labels, bare, and parts by tag, a part being the plan of the case's
-     * tuple of components *)
+     * labels, bare, and parts by case, a part being the plan of the case's
+     * tuple of components, and each case's tag in offsets *)
     kOption: Int
     (* Its length and elements: parts has the element's plan *)
     kArray: Int
@@ -71,6 +73,10 @@ export
         var from: descriptor.T
         var to: descriptor.T
         var depth: Int
+        (* The bytes of the object a reader makes for a value: a tuple, an
+         * option (its tag and the largest case's components), an auto
+         * value's components *)
+        var size: Int
         (* The type's ref if it is a built-in type, and otherwise its node's
          * shape and the plans of the node's children *)
         var builtin: String

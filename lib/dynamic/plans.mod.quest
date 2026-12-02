@@ -53,6 +53,7 @@ export
             let var from = d
             let var to = d
             let var depth = 0
+            let var size = 0
             let var builtin = ""
             let var shape = noShape
             let var children = noPlans
@@ -162,6 +163,7 @@ export
                     end
                     p.labels := labels
                     p.types := types
+                    p.offsets := partOffsets()
                     p.parts := partPlans()
                     p.children := p.parts
                     p.shape := dt.shape("record" names() noBools "" 0)
@@ -171,6 +173,7 @@ export
                 begin
                     let p = enter(d new(d kTuple))
                     p.offsets := partOffsets()
+                    p.size := descriptor.size(d)
                     p.parts := partPlans()
                     p.children := p.parts
                     p.shape := dt.shape("tuple" names() noBools "" 0)
@@ -186,6 +189,7 @@ export
                     let has = array of(n false)
                     let parts = array of(n nothing)
                     let var payloads = 0
+                    let var largest = 0
                     for i = 0 upto n - 1 do
                         let t = descriptor.partType(d i)
                         let name = descriptor.partName(d i)
@@ -196,6 +200,10 @@ export
                             payloads := payloads + 1
                             parts[i] := find(t)
                             bare[i] := descriptor.kind(t) is descriptor.kindOk
+                            if not(isVariant) andif {descriptor.kind(t) is descriptor.kindTuple}
+                                    andif {descriptor.size(t) > largest} then
+                                largest := descriptor.size(t)
+                            end
                         end
                     end
                     let children = array of(payloads nothing)
@@ -207,6 +215,8 @@ export
                         end
                     end
                     p.labels := written
+                    p.offsets := partOffsets()
+                    p.size := value.length + largest
                     p.bare := bare
                     p.parts := parts
                     p.children := children
@@ -288,6 +298,7 @@ export
                     if b is 1 then children[0] := find(bound) end
                     for i = 0 upto n - 1 do children[b + i] := parts[i] end
                     p.offsets := partOffsets()
+                    p.size := n * value.length
                     p.parts := parts
                     p.children := children
                     p.shape := dt.shape("auto" names() array of b is 1 end "" 0)

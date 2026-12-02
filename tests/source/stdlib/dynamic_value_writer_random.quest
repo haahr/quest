@@ -3,8 +3,12 @@
    in cycles, and a value of its first type, with objects shared ("@id", "@ref") at their own types and at supertypes
    (a record at one with fewer fields, which makes a view; a tuple at a prefix, which makes a proxy), and so in cycles.
    dynamic.intern reads each, and the two writers' documents of what it read must be the same bytes. A document the
-   reader refuses is passed over (the generator knows only roughly what is a value of a type). Neither interpreter runs
-   os/descriptor, which the writer is made of. *)
+   reader refuses is passed over (the generator knows only roughly what is a value of a type).
+
+   And dynamic/valueReader beside the runtime's dynamic.intern on the same documents: each reader's value of a
+   document, written by the one writer, must be the same bytes, or both must refuse it; so too of the document with
+   whitespace added, and with every object's members in the opposite order, which no writer writes. Neither
+   interpreter runs os/descriptor, which the writer and the reader are made of. *)
 (* @skip-phase: interpret, run_ir_core, run_ir_simplified, run_ir_specialized, run_ir_closed, run_ir_represented, run_ir_described *)
 
 import ascii : Ascii
@@ -16,8 +20,11 @@ import writer : Writer
 
 import collections/vector : collections/Vector
 import text = dynamic/text : dynamic/Text
+import dr = dynamic/valueReader : dynamic/ValueReader
 import dw = dynamic/valueWriter : dynamic/ValueWriter
 import os/files : os/Files
+import util/json : util/JSON
+import util/maybe : util/Maybe
 import util/random : util/Random
 import sb = util/stringBuilder : util/StringBuilder
 import util/strutil : util/Strutil
@@ -432,45 +439,183 @@ let counts = tuple
     let var written = 0
     let var shared = 0
     let var different = 0
+    let var readers = 0
+    let var refused = 0
+    let var respelled = 0
+    let var endless = 0
 end
+
+(* Whether a document's table has an abstract type that is its own
+ * representation, through the abstract types between. A value read at one
+ * would be read without end, and every reader refuses that; the runtime's
+ * refuses it only there, and takes a document in which no value is, where
+ * the reader in Quest, as the interpreters' readers, refuses a document that
+ * reads at a type which reaches one. *)
+let endless(text: String): Bool =
+    case json.parse(text)
+        when jObject with d then
+            case maybe.unwrap(json.get(d.o "types"))
+                when jArray with t then
+                    let n = vector.length(t.items)
+                    (* The node that is node i's representation, if both are
+                     * abstract types; ~1 otherwise *)
+                    let rep(i: Int): Int =
+                        case vector.get(t.items i)
+                            when jObject with node then
+                                if maybe.isSome(json.get(node.o "abstract")) then
+                                    case maybe.unwrap(json.get(node.o "rep"))
+                                        when jNumber with x then strutil.toInt(x.text)
+                                        else ~1
+                                    end
+                                else
+                                    ~1
+                                end
+                            else ~1
+                        end
+                    let var found = false
+                    for i = 0 upto n - 1 do
+                        let var at = i
+                        let var steps = 0
+                        while {at >= 0} andif {steps <= n} do
+                            at := rep(at)
+                            steps := steps + 1
+                        end
+                        if at >= 0 then found := true end
+                    end
+                    found
+                else false
+            end
+        else false
+    end
+
+(* A document's text with a space after each comma and colon outside its
+ * strings, and a newline at each end: the same document, which no writer
+ * writes so *)
+let spaced(text: String): String =
+    begin
+        let b = sb.new()
+        let var inString = false
+        let var escaped = false
+        sb.char(b '\n')
+        for i = 0 upto string.length(text) - 1 do
+            let c = string.getChar(text i)
+            sb.char(b c)
+            if inString then
+                if escaped then escaped := false
+                elsif c is '\\' then escaped := true
+                elsif c is '"' then inString := false
+                end
+            elsif c is '"' then
+                inString := true
+            elsif {c is ','} orif {c is ':'} orif {c is '['} orif {c is '{'} then
+                sb.str(b " ")
+            end
+        end
+        sb.char(b '\n')
+        sb.toString(b)
+    end
+
+(* The same document with every object's members in the opposite order: an
+ * "@id" after the fields, "@value" before "@type", the fields against the
+ * order of their names *)
+let rec reversed(v: json.Value): json.Value =
+    case v
+        when jObject with x then
+            let names = json.names(x.o)
+            let o = json.newObject()
+            for i = extent names - 1 downto 0 do
+                json.put(o names[i] reversed(maybe.unwrap(json.get(x.o names[i]))))
+            end
+            json.object(o)
+        when jArray with x then
+            let items = vector.new(:json.Value)
+            for i = 0 upto vector.length(x.items) - 1 do vector.append(items reversed(vector.get(x.items i))) end
+            json.arrayValue(items)
+        else v
+    end
+
+(* What the runtime's reader makes of a text, as the writer writes it *)
+let theirs(text: String): String =
+    begin
+        save(text)
+        let rd = reader.file(scratch)
+        let shown = try dw.toString(dynamic.intern(rd)) when dynamic.error then "dynamic.error" end
+        reader.close(rd)
+        shown
+    end
+(* And what the reader in Quest makes of it *)
+let ours(text: String): String = try dw.toString(dr.ofString(text)) when dr.error then "dynamic.error" end
+
+(* Both readers on one text; whether they agree *)
+let agree(what: String text: String): Bool =
+    begin
+        let a = theirs(text)
+        let b = ours(text)
+        if string.equal(a b) then
+            true
+        elsif string.equal(b "dynamic.error") andif endless(text) then
+            counts.endless := counts.endless + 1
+            false
+        else
+            counts.different := counts.different + 1
+            print("DIFFERENT, " <> what <> ", for " <> text)
+            print("  the runtime's reader: " <> a)
+            print("  the reader in Quest:  " <> b)
+            false
+        end
+    end
 
 let r = random.new(20261202)
 for round = 1 upto 1000 do
     try
         let text = document(r)
         counts.made := counts.made + 1
-        save(text)
-        let rd = reader.file(scratch)
-        let d =
-            try dynamic.intern(rd) when dynamic.error then
-                begin
-                    reader.close(rd)
-                    raise giveUp end
-                end
+        (* The two readers, on the document as generated and spelled two other
+         * ways *)
+        if agree("as written" text) then
+            if string.equal(ours(text) "dynamic.error") then counts.refused := counts.refused + 1
+            else counts.readers := counts.readers + 1
             end
-        reader.close(rd)
-        counts.read := counts.read + 1
-        let w = writer.file(scratch)
-        let theirs =
-            try
-                dynamic.extern(w d)
-                writer.close(w)
-                saved()
-            when dynamic.error then
-                begin
+        end
+        if agree("spaced" spaced(text)) andif agree("reversed" json.dump(reversed(json.parse(text)))) then
+            counts.respelled := counts.respelled + 1
+        end
+        (* The two writers, on what the runtime's reader read *)
+        try
+            save(text)
+            let rd = reader.file(scratch)
+            let d =
+                try dynamic.intern(rd) when dynamic.error then
+                    begin
+                        reader.close(rd)
+                        raise giveUp end
+                    end
+                end
+            reader.close(rd)
+            counts.read := counts.read + 1
+            let w = writer.file(scratch)
+            let c =
+                try
+                    dynamic.extern(w d)
                     writer.close(w)
-                    "dynamic.error"
+                    saved()
+                when dynamic.error then
+                    begin
+                        writer.close(w)
+                        "dynamic.error"
+                    end
                 end
+            let q = try dw.toString(d) when dw.error then "dynamic.error" end
+            if string.equal(c q) then
+                if not(string.equal(q "dynamic.error")) then counts.written := counts.written + 1 end
+                if strutil.find(q "\"@ref\"") >= 0 then counts.shared := counts.shared + 1 end
+            else
+                counts.different := counts.different + 1
+                print("DIFFERENT for " <> text)
+                print("  the runtime: " <> c)
+                print("  the writer:  " <> q)
             end
-        let ours = try dw.toString(d) when dw.error then "dynamic.error" end
-        if string.equal(theirs ours) then
-            if not(string.equal(ours "dynamic.error")) then counts.written := counts.written + 1 end
-            if strutil.find(ours "\"@ref\"") >= 0 then counts.shared := counts.shared + 1 end
-        else
-            counts.different := counts.different + 1
-            print("DIFFERENT for " <> text)
-            print("  the runtime: " <> theirs)
-            print("  the writer:  " <> ours)
+        when giveUp then ok
         end
     when giveUp then ok
     end
@@ -481,4 +626,8 @@ print("documents made: " <> conv.int(counts.made))
 print("read: " <> conv.int(counts.read))
 print("written the same by both: " <> conv.int(counts.written))
 print("with shared objects: " <> conv.int(counts.shared))
+print("read the same by both readers: " <> conv.int(counts.readers))
+print("refused by both readers: " <> conv.int(counts.refused))
+print("the same spaced and reversed: " <> conv.int(counts.respelled))
+print("refused for an abstract type without end, which the runtime's reader took: " <> conv.int(counts.endless))
 print("different: " <> conv.int(counts.different))

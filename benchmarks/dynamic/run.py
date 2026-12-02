@@ -3,6 +3,7 @@
 docs/dynamic-in-quest.md section 3, step 1).
 
     benchmarks/dynamic/run.py [--backends arm64,c] [--only NAME,...] [--scale X] [--writer quest]
+                              [--reader quest]
 
 It builds dynamic.quest, and a program it generates for the workload of many
 types, with ./quest compile for each backend, and runs each workload three
@@ -13,9 +14,10 @@ the instructions retired, which are the difference between two runs and
 which load barely changes. The seconds need a quiet machine (load under 5
 for 3 minutes).
 
---writer quest times dynamic/valueWriter in dynamic.extern's place: the
-programs are built with a copy of lib/dynamic whose extern is the writer's,
-found before the library's.
+--writer quest times dynamic/valueWriter in dynamic.extern's place, and
+--reader quest dynamic/valueReader in dynamic.intern's: the programs are
+built with a copy of lib/dynamic whose extern is the writer's, or whose
+intern is the reader's, found before the library's.
 """
 
 import argparse
@@ -75,30 +77,39 @@ def types_program() -> str:
     return "\n".join(lines)
 
 
-def quest_writer_library() -> Path:
+def shadow_library(writer: str, reader: str) -> Path:
     """A directory with lib/dynamic as it is but for extern, which is
-    dynamic/valueWriter's"""
-    shadow = WORK / "quest-writer"
+    dynamic/valueWriter's if writer is quest, and intern, which is
+    dynamic/valueReader's if reader is quest"""
+    shadow = WORK / f"shadow-{writer}-{reader}"
     shadow.mkdir(exist_ok=True)
     (shadow / "dynamic.int.quest").write_text((ROOT / "lib" / "dynamic.int.quest").read_text())
     module = (ROOT / "lib" / "dynamic.mod.quest").read_text()
     imports = "    writer : Writer\nexport"
     extern = 'let extern(wr: writer.T d: T): Ok = external "quest_dynamic_extern"'
-    if imports not in module or extern not in module:
-        sys.exit("run.py: lib/dynamic.mod.quest is not as --writer quest expects")
-    module = module.replace(imports, "    writer : Writer\n\n    dynamic/valueWriter : dynamic/ValueWriter\nexport")
-    module = module.replace(extern, "let extern(wr: writer.T d: T): Ok = valueWriter.extern(wr d)")
+    intern = 'let intern(rd: reader.T): T = external "quest_dynamic_intern"'
+    if imports not in module or extern not in module or intern not in module:
+        sys.exit("run.py: lib/dynamic.mod.quest is not as --writer and --reader expect")
+    added = ""
+    if writer == "quest":
+        added += "    dynamic/valueWriter : dynamic/ValueWriter\n"
+        module = module.replace(extern, "let extern(wr: writer.T d: T): Ok = valueWriter.extern(wr d)")
+    if reader == "quest":
+        added += "    dynamic/valueReader : dynamic/ValueReader\n"
+        module = module.replace(intern, "let intern(rd: reader.T): T = valueReader.intern(rd)")
+    module = module.replace(imports, f"    writer : Writer\n\n{added}export")
     (shadow / "dynamic.mod.quest").write_text(module)
     return shadow
 
 
-def build(backends: list[str], writer: str) -> dict[tuple[str, str], Path]:
+def build(backends: list[str], writer: str, reader: str) -> dict[tuple[str, str], Path]:
     """The programs, by program name and backend"""
     generated = WORK / "types.quest"
     generated.write_text(types_program())
     sources = {"dynamic": HERE / "dynamic.quest", "types": generated}
-    library = ["-I", str(quest_writer_library())] if writer == "quest" else []
-    tag = "" if writer == "c" else f"-{writer}"
+    shadowed = writer == "quest" or reader == "quest"
+    library = ["-I", str(shadow_library(writer, reader))] if shadowed else []
+    tag = f"-{writer}-{reader}" if shadowed else ""
     programs = {}
     for backend in backends:
         for name, source in sources.items():
@@ -132,10 +143,12 @@ def main() -> None:
     parser.add_argument("--scale", type=float, default=1.0, help="multiplies each workload's N")
     parser.add_argument("--writer", choices=["c", "quest"], default="c",
                         help="dynamic.extern: the runtime's (the default) or dynamic/valueWriter")
+    parser.add_argument("--reader", choices=["c", "quest"], default="c",
+                        help="dynamic.intern: the runtime's (the default) or dynamic/valueReader")
     options = parser.parse_args()
     WORK.mkdir(parents=True, exist_ok=True)
     backends = options.backends.split(",")
-    programs = build(backends, options.writer)
+    programs = build(backends, options.writer, options.reader)
     chosen = [w for w in WORKLOADS if not options.only or w[0] in options.only.split(",")]
     print(f"{'workload':<9} {'backend':<7} {'N':>9} {'extern s':>9} {'intern s':>9} {'extern instr/N':>15} "
           f"{'intern instr/N':>15} {'bytes':>11}  sum")

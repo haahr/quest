@@ -1,0 +1,26 @@
+(* Standard Library: Dynamic Values Read (dynamic.intern)
+ *
+ * A document of the dynamic format (docs/dynamic.md section 2) as the
+ * dynamic value it denotes. The document's text is taken whole from its
+ * reader, so the reader is left just after it whatever the text holds. A
+ * descriptor is made for each node of the type table (os/descriptor), and
+ * the value is read a token at a time by its type's plan (dynamic/plans),
+ * the plan saying which token comes next: no tree of the value is built.
+ * Each object is made zeroed and filled as its parts are read, and the
+ * collector may run at any point (docs/dynamic-in-quest.md section 2.7). *)
+
+interface ValueReader
+import
+    readerLib = reader : Reader
+export
+    (* dynamic.error, the runtime's: text that is not one JSON value, or not
+     * a document, a type table no writer makes, or a value that does not fit
+     * its type *)
+    error: Exception
+
+    (* The value of the document that text is, with nothing but whitespace
+     * around it *)
+    ofString(text: String): Auto A::TYPE with a: A end
+    (* The value of the document read from rd *)
+    intern(rd: readerLib.T): Auto A::TYPE with a: A end
+end

@@ -1245,6 +1245,18 @@ void                  *quest_descriptor_unproxy(void *w);
 void                  *quest_descriptor_tuple_element(void *tup, const QTypeDescriptor *t, int64_t i);
 int64_t                quest_descriptor_option_tag(void *opt);
 void                  *quest_descriptor_option_element(void *opt, const QTypeDescriptor *t, int64_t i);
+const QTypeDescriptor *quest_descriptor_reserve(int64_t kind, int64_t n);
+const QTypeDescriptor *quest_descriptor_reserve_abstract(const QString *name, int64_t n);
+const QTypeDescriptor *quest_descriptor_param(int64_t depth);
+void                   quest_descriptor_set_part(const QTypeDescriptor *d, int64_t i, const QString *name,
+                                                 const QTypeDescriptor *t, bool is_var, bool is_out);
+void                   quest_descriptor_set_inner(const QTypeDescriptor *d, const QTypeDescriptor *t);
+bool                   quest_descriptor_check_abstract(const QTypeDescriptor *d);
+void                  *quest_descriptor_new_record(const QTypeDescriptor *d);
+void                  *quest_descriptor_new_object(int64_t bytes);
+void                  *quest_descriptor_new_array(int64_t n);
+void                  *quest_descriptor_new_variant(int64_t tag, void *payload);
+void                  *quest_descriptor_new_auto(const QTypeDescriptor *witness, void *payload);
 QCodeRegion *quest_code_reserve(int64_t size, bool executable);
 void        *quest_code_base(QCodeRegion *r);
 int64_t      quest_code_size(QCodeRegion *r);

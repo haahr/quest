@@ -26,6 +26,9 @@ export
     subtype(A::TYPE B::TYPE): Bool
     hasDict(A::TYPE B::TYPE): Bool
     refusals(): String
+    (* Descriptors made part by part, as dynamic.intern makes a document's,
+     * and values of their types: each described and printed as above *)
+    made(): String
 end
 
 unsound module shapes : Shapes
@@ -225,6 +228,81 @@ export
                 <> refused(fun(): Ok begin descriptor.partOffset(descriptor.ofType(:All(x: Int) Int) 0) ok end) <> " "
                 <> refused(fun(): Ok begin descriptor.count(descriptor.ofType(:Int)) ok end)
         end
+
+    let made(): String =
+        begin
+            let tInt = descriptor.ofType(:Int)
+            let tString = descriptor.ofType(:String)
+            let none = descriptor.ofWord(value.new(:Int 0))
+            (* Let Rec Node = Record n: Int var next: Array(Node) end *)
+            let node = descriptor.reserve(descriptor.kindRecord 2)
+            let nodes = descriptor.reserve(descriptor.kindArray 0)
+            descriptor.setInner(nodes node)
+            descriptor.setPart(node 0 "n" tInt false false)
+            descriptor.setPart(node 1 "next" nodes true false)
+            let inner = descriptor.newRecord(node)
+            value.putScalar(value.load(inner 0) descriptor.partOffset(node 0) value.new(:Int 2))
+            value.put(value.load(inner 0) descriptor.partOffset(node 1) descriptor.newArray(0))
+            let outer = descriptor.newRecord(node)
+            let next = descriptor.newArray(1)
+            value.put(next value.length inner)
+            value.putScalar(value.load(outer 0) descriptor.partOffset(node 0) value.new(:Int 1))
+            value.put(value.load(outer 0) descriptor.partOffset(node 1) next)
+            (* Tuple :Int label: String end, and a variant and an option of
+             * it *)
+            let pair = descriptor.reserve(descriptor.kindTuple 2)
+            descriptor.setPart(pair 0 "" tInt false false)
+            descriptor.setPart(pair 1 "label" tString true false)
+            let tup = descriptor.newObject(descriptor.size(pair))
+            value.putScalar(tup descriptor.partOffset(pair 0) value.new(:Int 7))
+            value.put(tup descriptor.partOffset(pair 1) value.new(:String "seven"))
+            let choice = descriptor.reserve(descriptor.kindVariant 2)
+            descriptor.setPart(choice 0 "both" pair false false)
+            descriptor.setPart(choice 1 "neither" descriptor.ofType(:Ok) false false)
+            let opt = descriptor.reserve(descriptor.kindOption 2)
+            descriptor.setPart(opt 0 "none" none false false)
+            descriptor.setPart(opt 1 "some" pair false false)
+            let some = descriptor.newObject(value.length + descriptor.size(pair))
+            value.putScalar(some 0 value.new(:Int 1))
+            value.putScalar(some value.length + descriptor.partOffset(pair 0) value.new(:Int 8))
+            value.put(some value.length + descriptor.partOffset(pair 1) value.new(:String "eight"))
+            (* Auto A::TYPE with a: A n: Int end, of a String *)
+            let packed = descriptor.reserve(descriptor.kindAuto 2)
+            descriptor.setPart(packed 0 "a" descriptor.param(0) false false)
+            descriptor.setPart(packed 1 "n" tInt false false)
+            let parts = descriptor.newObject(2 * value.length)
+            value.put(parts 0 value.new(:String "a"))
+            value.putScalar(parts value.length value.new(:Int 3))
+            (* All(x: Int var y: String) Int, and an abstract type *)
+            let f = descriptor.reserve(descriptor.kindFun 2)
+            descriptor.setPart(f 0 "" tInt false false)
+            descriptor.setPart(f 1 "" tString true false)
+            descriptor.setInner(f tInt)
+            let abstract = descriptor.reserveAbstract("made/types.T" 1)
+            descriptor.setPart(abstract 0 "" tString false false)
+            descriptor.setInner(abstract pair)
+            let own = descriptor.checkAbstract(abstract)
+            text(node 3) <> "\n" <> walk(node outer node) <> "\n"
+                <> text(pair 2) <> " " <> walk(pair tup pair) <> "\n"
+                <> text(choice 2) <> " " <> walk(choice descriptor.newVariant(0 tup) choice) <> " "
+                <> walk(choice descriptor.newVariant(1 value.new(:Ok ok)) choice) <> "\n"
+                <> text(opt 2) <> " " <> walk(opt some opt) <> "\n"
+                <> text(packed 2) <> " " <> walk(packed descriptor.newAuto(tString parts) packed) <> "\n"
+                <> text(f 2) <> " " <> text(abstract 2) <> " " <> conv.bool(own) <> "\n"
+                (* A made type is the program's type of the same structure *)
+                <> conv.bool(descriptor.isSubtype(node descriptor.ofType(:Record n: Int end))) <> " "
+                <> conv.bool(descriptor.isSubtype(descriptor.ofType(:Tuple :Int var label: String end) pair)) <> " "
+                <> conv.bool(descriptor.isSubtype(pair descriptor.ofType(:Tuple :Int var label: String end))) <> " "
+                <> conv.bool(descriptor.isNull(descriptor.param(1000))) <> "\n"
+                <> refused(fun(): Ok begin descriptor.reserve(descriptor.kindInt 0) ok end) <> " "
+                <> refused(fun(): Ok begin descriptor.reserve(descriptor.kindArray 1) ok end) <> " "
+                <> refused(fun(): Ok descriptor.setPart(pair 2 "" tInt false false)) <> " "
+                <> refused(fun(): Ok descriptor.setPart(pair 0 "" none false false)) <> " "
+                <> refused(fun(): Ok descriptor.setInner(pair tInt)) <> " "
+                <> refused(fun(): Ok begin descriptor.newRecord(pair) ok end) <> " "
+                <> refused(fun(): Ok begin descriptor.newObject(12) ok end) <> " "
+                <> refused(fun(): Ok begin descriptor.newArray(~1) ok end)
+        end
 end
 
 let print(s: String): Ok = writer.putString(writer.output s <> "\n")
@@ -285,3 +363,6 @@ print(shapes.showUnder(:Person person))
 print(conv.bool(shapes.subtype(:Person :Named)) <> " " <> conv.bool(shapes.subtype(:Named :Person)) <> " "
     <> conv.bool(shapes.hasDict(:Named :Person)) <> " " <> conv.bool(shapes.hasDict(:Person :Named)))
 print(shapes.refusals())
+
+(* 4. Descriptors made, and values of their types *)
+print(shapes.made())

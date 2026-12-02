@@ -1263,6 +1263,9 @@ static QJsonValue *quest_parse_json_string(QJsonReader *jr) {
         int ch = quest_json_next(jr);
         if (ch == -1) quest_raise_dynamic_error();
         if (ch == '"') break;
+        /* A control character is written with an escape: JSON has none raw
+         * in a string, and the other readers refuse one */
+        if (ch < 0x20) jr->refused = true;
         if (ch == '\\') {
             int esc = quest_json_next(jr);
             if (esc == -1) quest_raise_dynamic_error();

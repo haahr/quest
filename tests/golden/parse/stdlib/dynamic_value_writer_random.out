@@ -42,12 +42,27 @@
     )
     (ImportPhrase
       :items (
+        (ImportItem ('dr') 'ValueReader' ('dynamic/valueReader') 'dynamic/ValueReader')
+      )
+    )
+    (ImportPhrase
+      :items (
         (ImportItem ('dw') 'ValueWriter' ('dynamic/valueWriter') 'dynamic/ValueWriter')
       )
     )
     (ImportPhrase
       :items (
         (ImportItem ('files') 'Files' ('os/files') 'os/Files')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('json') 'JSON' ('util/json') 'util/JSON')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('maybe') 'Maybe' ('util/maybe') 'util/Maybe')
       )
     )
     (ImportPhrase
@@ -4350,8 +4365,996 @@
             :value (ExprInt 0 '0')
             :is_var True
           )
+          (TupleBinding
+            :name 'readers'
+            :value (ExprInt 0 '0')
+            :is_var True
+          )
+          (TupleBinding
+            :name 'refused'
+            :value (ExprInt 0 '0')
+            :is_var True
+          )
+          (TupleBinding
+            :name 'respelled'
+            :value (ExprInt 0 '0')
+            :is_var True
+          )
+          (TupleBinding
+            :name 'endless'
+            :value (ExprInt 0 '0')
+            :is_var True
+          )
         )
       )
+    )
+    (LetValueBinding
+      :name 'endless'
+      :value (ExprCase
+        :target (ExprApp
+          :func (ExprSelect
+            :target (ExprId 'json')
+            :field 'parse'
+          )
+          :args (
+            (ExprId 'text')
+          )
+        )
+        :branches (
+          (CaseBranch
+            :tags ('jObject')
+            :binder 'd'
+            :body (ExprCase
+              :target (ExprApp
+                :func (ExprSelect
+                  :target (ExprId 'maybe')
+                  :field 'unwrap'
+                )
+                :args (
+                  (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'json')
+                      :field 'get'
+                    )
+                    :args (
+                      (ExprSelect
+                        :target (ExprId 'd')
+                        :field 'o'
+                      )
+                      (ExprString 'types' '"types"')
+                    )
+                  )
+                )
+              )
+              :branches (
+                (CaseBranch
+                  :tags ('jArray')
+                  :binder 't'
+                  :body (ExprBlock
+                    :bindings (
+                      (LetValueBinding
+                        :name 'n'
+                        :value (ExprApp
+                          :func (ExprSelect
+                            :target (ExprId 'vector')
+                            :field 'length'
+                          )
+                          :args (
+                            (ExprSelect
+                              :target (ExprId 't')
+                              :field 'items'
+                            )
+                          )
+                        )
+                      )
+                      (LetValueBinding
+                        :name 'rep'
+                        :value (ExprCase
+                          :target (ExprApp
+                            :func (ExprSelect
+                              :target (ExprId 'vector')
+                              :field 'get'
+                            )
+                            :args (
+                              (ExprSelect
+                                :target (ExprId 't')
+                                :field 'items'
+                              )
+                              (ExprId 'i')
+                            )
+                          )
+                          :branches (
+                            (CaseBranch
+                              :tags ('jObject')
+                              :binder 'node'
+                              :body (ExprIf
+                                :cond (ExprApp
+                                  :func (ExprSelect
+                                    :target (ExprId 'maybe')
+                                    :field 'isSome'
+                                  )
+                                  :args (
+                                    (ExprApp
+                                      :func (ExprSelect
+                                        :target (ExprId 'json')
+                                        :field 'get'
+                                      )
+                                      :args (
+                                        (ExprSelect
+                                          :target (ExprId 'node')
+                                          :field 'o'
+                                        )
+                                        (ExprString 'abstract' '"abstract"')
+                                      )
+                                    )
+                                  )
+                                )
+                                :then_branch (ExprCase
+                                  :target (ExprApp
+                                    :func (ExprSelect
+                                      :target (ExprId 'maybe')
+                                      :field 'unwrap'
+                                    )
+                                    :args (
+                                      (ExprApp
+                                        :func (ExprSelect
+                                          :target (ExprId 'json')
+                                          :field 'get'
+                                        )
+                                        :args (
+                                          (ExprSelect
+                                            :target (ExprId 'node')
+                                            :field 'o'
+                                          )
+                                          (ExprString 'rep' '"rep"')
+                                        )
+                                      )
+                                    )
+                                  )
+                                  :branches (
+                                    (CaseBranch
+                                      :tags ('jNumber')
+                                      :binder 'x'
+                                      :body (ExprApp
+                                        :func (ExprSelect
+                                          :target (ExprId 'strutil')
+                                          :field 'toInt'
+                                        )
+                                        :args (
+                                          (ExprSelect
+                                            :target (ExprId 'x')
+                                            :field 'text'
+                                          )
+                                        )
+                                      )
+                                    )
+                                  )
+                                  :else_branch (ExprInt -1 '~1')
+                                )
+                                :else_branch (ExprInt -1 '~1')
+                              )
+                            )
+                          )
+                          :else_branch (ExprInt -1 '~1')
+                        )
+                        :params (
+                          (FormalParam
+                            :name 'i'
+                            :type_annot (TypePath ('Int'))
+                            :mode VALUE
+                          )
+                        )
+                        :type_annot (TypePath ('Int'))
+                      )
+                      (LetValueBinding
+                        :name 'found'
+                        :value (ExprBool False)
+                        :is_var True
+                      )
+                      (ExprStmt
+                        :expr (ExprFor
+                          :var_name 'i'
+                          :start (ExprInt 0 '0')
+                          :stop (ExprInfix
+                            :left (ExprId 'n')
+                            :op '-'
+                            :right (ExprInt 1 '1')
+                          )
+                          :body (ExprBlock
+                            :bindings (
+                              (LetValueBinding
+                                :name 'at'
+                                :value (ExprId 'i')
+                                :is_var True
+                              )
+                              (LetValueBinding
+                                :name 'steps'
+                                :value (ExprInt 0 '0')
+                                :is_var True
+                              )
+                              (ExprStmt
+                                :expr (ExprWhile
+                                  :cond (ExprInfix
+                                    :left (ExprInfix
+                                      :left (ExprId 'at')
+                                      :op '>='
+                                      :right (ExprInt 0 '0')
+                                    )
+                                    :op 'andif'
+                                    :right (ExprInfix
+                                      :left (ExprId 'steps')
+                                      :op '<='
+                                      :right (ExprId 'n')
+                                    )
+                                  )
+                                  :body (ExprBlock
+                                    :bindings (
+                                      (ExprStmt
+                                        :expr (ExprInfix
+                                          :left (ExprId 'at')
+                                          :op ':='
+                                          :right (ExprApp
+                                            :func (ExprId 'rep')
+                                            :args (
+                                              (ExprId 'at')
+                                            )
+                                          )
+                                        )
+                                      )
+                                      (ExprStmt
+                                        :expr (ExprInfix
+                                          :left (ExprId 'steps')
+                                          :op ':='
+                                          :right (ExprInfix
+                                            :left (ExprId 'steps')
+                                            :op '+'
+                                            :right (ExprInt 1 '1')
+                                          )
+                                        )
+                                      )
+                                    )
+                                  )
+                                )
+                              )
+                              (ExprStmt
+                                :expr (ExprIf
+                                  :cond (ExprInfix
+                                    :left (ExprId 'at')
+                                    :op '>='
+                                    :right (ExprInt 0 '0')
+                                  )
+                                  :then_branch (ExprInfix
+                                    :left (ExprId 'found')
+                                    :op ':='
+                                    :right (ExprBool True)
+                                  )
+                                )
+                              )
+                            )
+                          )
+                        )
+                      )
+                      (ExprStmt
+                        :expr (ExprId 'found')
+                      )
+                    )
+                  )
+                )
+              )
+              :else_branch (ExprBool False)
+            )
+          )
+        )
+        :else_branch (ExprBool False)
+      )
+      :params (
+        (FormalParam
+          :name 'text'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Bool'))
+    )
+    (LetValueBinding
+      :name 'spaced'
+      :value (ExprBlock
+        :bindings (
+          (LetValueBinding
+            :name 'b'
+            :value (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'sb')
+                :field 'new'
+              )
+            )
+          )
+          (LetValueBinding
+            :name 'inString'
+            :value (ExprBool False)
+            :is_var True
+          )
+          (LetValueBinding
+            :name 'escaped'
+            :value (ExprBool False)
+            :is_var True
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'sb')
+                :field 'char'
+              )
+              :args (
+                (ExprId 'b')
+                (ExprChar '\n' "'\\n'")
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprFor
+              :var_name 'i'
+              :start (ExprInt 0 '0')
+              :stop (ExprInfix
+                :left (ExprApp
+                  :func (ExprSelect
+                    :target (ExprId 'string')
+                    :field 'length'
+                  )
+                  :args (
+                    (ExprId 'text')
+                  )
+                )
+                :op '-'
+                :right (ExprInt 1 '1')
+              )
+              :body (ExprBlock
+                :bindings (
+                  (LetValueBinding
+                    :name 'c'
+                    :value (ExprApp
+                      :func (ExprSelect
+                        :target (ExprId 'string')
+                        :field 'getChar'
+                      )
+                      :args (
+                        (ExprId 'text')
+                        (ExprId 'i')
+                      )
+                    )
+                  )
+                  (ExprStmt
+                    :expr (ExprApp
+                      :func (ExprSelect
+                        :target (ExprId 'sb')
+                        :field 'char'
+                      )
+                      :args (
+                        (ExprId 'b')
+                        (ExprId 'c')
+                      )
+                    )
+                  )
+                  (ExprStmt
+                    :expr (ExprIf
+                      :cond (ExprId 'inString')
+                      :then_branch (ExprIf
+                        :cond (ExprId 'escaped')
+                        :then_branch (ExprInfix
+                          :left (ExprId 'escaped')
+                          :op ':='
+                          :right (ExprBool False)
+                        )
+                        :elsifs (
+                          (
+                            (ExprInfix
+                              :left (ExprId 'c')
+                              :op 'is'
+                              :right (ExprChar '\\' "'\\\\'")
+                            )
+                            (ExprInfix
+                              :left (ExprId 'escaped')
+                              :op ':='
+                              :right (ExprBool True)
+                            )
+                          )
+                          (
+                            (ExprInfix
+                              :left (ExprId 'c')
+                              :op 'is'
+                              :right (ExprChar '"' '\'"\'')
+                            )
+                            (ExprInfix
+                              :left (ExprId 'inString')
+                              :op ':='
+                              :right (ExprBool False)
+                            )
+                          )
+                        )
+                      )
+                      :elsifs (
+                        (
+                          (ExprInfix
+                            :left (ExprId 'c')
+                            :op 'is'
+                            :right (ExprChar '"' '\'"\'')
+                          )
+                          (ExprInfix
+                            :left (ExprId 'inString')
+                            :op ':='
+                            :right (ExprBool True)
+                          )
+                        )
+                        (
+                          (ExprInfix
+                            :left (ExprInfix
+                              :left (ExprId 'c')
+                              :op 'is'
+                              :right (ExprChar ',' "','")
+                            )
+                            :op 'orif'
+                            :right (ExprInfix
+                              :left (ExprInfix
+                                :left (ExprId 'c')
+                                :op 'is'
+                                :right (ExprChar ':' "':'")
+                              )
+                              :op 'orif'
+                              :right (ExprInfix
+                                :left (ExprInfix
+                                  :left (ExprId 'c')
+                                  :op 'is'
+                                  :right (ExprChar '[' "'['")
+                                )
+                                :op 'orif'
+                                :right (ExprInfix
+                                  :left (ExprId 'c')
+                                  :op 'is'
+                                  :right (ExprChar '{' "'{'")
+                                )
+                              )
+                            )
+                          )
+                          (ExprApp
+                            :func (ExprSelect
+                              :target (ExprId 'sb')
+                              :field 'str'
+                            )
+                            :args (
+                              (ExprId 'b')
+                              (ExprString ' ' '" "')
+                            )
+                          )
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'sb')
+                :field 'char'
+              )
+              :args (
+                (ExprId 'b')
+                (ExprChar '\n' "'\\n'")
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'sb')
+                :field 'toString'
+              )
+              :args (
+                (ExprId 'b')
+              )
+            )
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'text'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('String'))
+    )
+    (LetValueBinding
+      :name 'reversed'
+      :value (ExprCase
+        :target (ExprId 'v')
+        :branches (
+          (CaseBranch
+            :tags ('jObject')
+            :binder 'x'
+            :body (ExprBlock
+              :bindings (
+                (LetValueBinding
+                  :name 'names'
+                  :value (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'json')
+                      :field 'names'
+                    )
+                    :args (
+                      (ExprSelect
+                        :target (ExprId 'x')
+                        :field 'o'
+                      )
+                    )
+                  )
+                )
+                (LetValueBinding
+                  :name 'o'
+                  :value (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'json')
+                      :field 'newObject'
+                    )
+                  )
+                )
+                (ExprStmt
+                  :expr (ExprFor
+                    :var_name 'i'
+                    :start (ExprInfix
+                      :left (ExprApp
+                        :func (ExprId 'extent')
+                        :args (
+                          (ExprId 'names')
+                        )
+                      )
+                      :op '-'
+                      :right (ExprInt 1 '1')
+                    )
+                    :is_downto True
+                    :stop (ExprInt 0 '0')
+                    :body (ExprApp
+                      :func (ExprSelect
+                        :target (ExprId 'json')
+                        :field 'put'
+                      )
+                      :args (
+                        (ExprId 'o')
+                        (ExprIndex
+                          :target (ExprId 'names')
+                          :index (ExprId 'i')
+                        )
+                        (ExprApp
+                          :func (ExprId 'reversed')
+                          :args (
+                            (ExprApp
+                              :func (ExprSelect
+                                :target (ExprId 'maybe')
+                                :field 'unwrap'
+                              )
+                              :args (
+                                (ExprApp
+                                  :func (ExprSelect
+                                    :target (ExprId 'json')
+                                    :field 'get'
+                                  )
+                                  :args (
+                                    (ExprSelect
+                                      :target (ExprId 'x')
+                                      :field 'o'
+                                    )
+                                    (ExprIndex
+                                      :target (ExprId 'names')
+                                      :index (ExprId 'i')
+                                    )
+                                  )
+                                )
+                              )
+                            )
+                          )
+                        )
+                      )
+                    )
+                  )
+                )
+                (ExprStmt
+                  :expr (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'json')
+                      :field 'object'
+                    )
+                    :args (
+                      (ExprId 'o')
+                    )
+                  )
+                )
+              )
+            )
+          )
+          (CaseBranch
+            :tags ('jArray')
+            :binder 'x'
+            :body (ExprBlock
+              :bindings (
+                (LetValueBinding
+                  :name 'items'
+                  :value (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'vector')
+                      :field 'new'
+                    )
+                    :args (
+                      (TypeArgument
+                        :type_val (TypePath ('json' 'Value'))
+                      )
+                    )
+                  )
+                )
+                (ExprStmt
+                  :expr (ExprFor
+                    :var_name 'i'
+                    :start (ExprInt 0 '0')
+                    :stop (ExprInfix
+                      :left (ExprApp
+                        :func (ExprSelect
+                          :target (ExprId 'vector')
+                          :field 'length'
+                        )
+                        :args (
+                          (ExprSelect
+                            :target (ExprId 'x')
+                            :field 'items'
+                          )
+                        )
+                      )
+                      :op '-'
+                      :right (ExprInt 1 '1')
+                    )
+                    :body (ExprApp
+                      :func (ExprSelect
+                        :target (ExprId 'vector')
+                        :field 'append'
+                      )
+                      :args (
+                        (ExprId 'items')
+                        (ExprApp
+                          :func (ExprId 'reversed')
+                          :args (
+                            (ExprApp
+                              :func (ExprSelect
+                                :target (ExprId 'vector')
+                                :field 'get'
+                              )
+                              :args (
+                                (ExprSelect
+                                  :target (ExprId 'x')
+                                  :field 'items'
+                                )
+                                (ExprId 'i')
+                              )
+                            )
+                          )
+                        )
+                      )
+                    )
+                  )
+                )
+                (ExprStmt
+                  :expr (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'json')
+                      :field 'arrayValue'
+                    )
+                    :args (
+                      (ExprId 'items')
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+        :else_branch (ExprId 'v')
+      )
+      :params (
+        (FormalParam
+          :name 'v'
+          :type_annot (TypePath ('json' 'Value'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('json' 'Value'))
+      :is_rec True
+    )
+    (LetValueBinding
+      :name 'theirs'
+      :value (ExprBlock
+        :bindings (
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprId 'save')
+              :args (
+                (ExprId 'text')
+              )
+            )
+          )
+          (LetValueBinding
+            :name 'rd'
+            :value (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'reader')
+                :field 'file'
+              )
+              :args (
+                (ExprId 'scratch')
+              )
+            )
+          )
+          (LetValueBinding
+            :name 'shown'
+            :value (ExprTry
+              :body (ExprApp
+                :func (ExprSelect
+                  :target (ExprId 'dw')
+                  :field 'toString'
+                )
+                :args (
+                  (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'dynamic')
+                      :field 'intern'
+                    )
+                    :args (
+                      (ExprId 'rd')
+                    )
+                  )
+                )
+              )
+              :branches (
+                (TryBranch
+                  :exc_pattern (ExprSelect
+                    :target (ExprId 'dynamic')
+                    :field 'error'
+                  )
+                  :body (ExprString 'dynamic.error' '"dynamic.error"')
+                )
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'reader')
+                :field 'close'
+              )
+              :args (
+                (ExprId 'rd')
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprId 'shown')
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'text'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('String'))
+    )
+    (LetValueBinding
+      :name 'ours'
+      :value (ExprTry
+        :body (ExprApp
+          :func (ExprSelect
+            :target (ExprId 'dw')
+            :field 'toString'
+          )
+          :args (
+            (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'dr')
+                :field 'ofString'
+              )
+              :args (
+                (ExprId 'text')
+              )
+            )
+          )
+        )
+        :branches (
+          (TryBranch
+            :exc_pattern (ExprSelect
+              :target (ExprId 'dr')
+              :field 'error'
+            )
+            :body (ExprString 'dynamic.error' '"dynamic.error"')
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'text'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('String'))
+    )
+    (LetValueBinding
+      :name 'agree'
+      :value (ExprBlock
+        :bindings (
+          (LetValueBinding
+            :name 'a'
+            :value (ExprApp
+              :func (ExprId 'theirs')
+              :args (
+                (ExprId 'text')
+              )
+            )
+          )
+          (LetValueBinding
+            :name 'b'
+            :value (ExprApp
+              :func (ExprId 'ours')
+              :args (
+                (ExprId 'text')
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprIf
+              :cond (ExprApp
+                :func (ExprSelect
+                  :target (ExprId 'string')
+                  :field 'equal'
+                )
+                :args (
+                  (ExprId 'a')
+                  (ExprId 'b')
+                )
+              )
+              :then_branch (ExprBool True)
+              :elsifs (
+                (
+                  (ExprInfix
+                    :left (ExprApp
+                      :func (ExprSelect
+                        :target (ExprId 'string')
+                        :field 'equal'
+                      )
+                      :args (
+                        (ExprId 'b')
+                        (ExprString 'dynamic.error' '"dynamic.error"')
+                      )
+                    )
+                    :op 'andif'
+                    :right (ExprApp
+                      :func (ExprId 'endless')
+                      :args (
+                        (ExprId 'text')
+                      )
+                    )
+                  )
+                  (ExprBlock
+                    :bindings (
+                      (ExprStmt
+                        :expr (ExprInfix
+                          :left (ExprSelect
+                            :target (ExprId 'counts')
+                            :field 'endless'
+                          )
+                          :op ':='
+                          :right (ExprInfix
+                            :left (ExprSelect
+                              :target (ExprId 'counts')
+                              :field 'endless'
+                            )
+                            :op '+'
+                            :right (ExprInt 1 '1')
+                          )
+                        )
+                      )
+                      (ExprStmt
+                        :expr (ExprBool False)
+                      )
+                    )
+                  )
+                )
+              )
+              :else_branch (ExprBlock
+                :bindings (
+                  (ExprStmt
+                    :expr (ExprInfix
+                      :left (ExprSelect
+                        :target (ExprId 'counts')
+                        :field 'different'
+                      )
+                      :op ':='
+                      :right (ExprInfix
+                        :left (ExprSelect
+                          :target (ExprId 'counts')
+                          :field 'different'
+                        )
+                        :op '+'
+                        :right (ExprInt 1 '1')
+                      )
+                    )
+                  )
+                  (ExprStmt
+                    :expr (ExprApp
+                      :func (ExprId 'print')
+                      :args (
+                        (ExprInfix
+                          :left (ExprString 'DIFFERENT, ' '"DIFFERENT, "')
+                          :op '<>'
+                          :right (ExprInfix
+                            :left (ExprId 'what')
+                            :op '<>'
+                            :right (ExprInfix
+                              :left (ExprString ', for ' '", for "')
+                              :op '<>'
+                              :right (ExprId 'text')
+                            )
+                          )
+                        )
+                      )
+                    )
+                  )
+                  (ExprStmt
+                    :expr (ExprApp
+                      :func (ExprId 'print')
+                      :args (
+                        (ExprInfix
+                          :left (ExprString "  the runtime's reader: " '"  the runtime\'s reader: "')
+                          :op '<>'
+                          :right (ExprId 'a')
+                        )
+                      )
+                    )
+                  )
+                  (ExprStmt
+                    :expr (ExprApp
+                      :func (ExprId 'print')
+                      :args (
+                        (ExprInfix
+                          :left (ExprString '  the reader in Quest:  ' '"  the reader in Quest:  "')
+                          :op '<>'
+                          :right (ExprId 'b')
+                        )
+                      )
+                    )
+                  )
+                  (ExprStmt
+                    :expr (ExprBool False)
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'what'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+        (FormalParam
+          :name 'text'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Bool'))
     )
     (LetValueBinding
       :name 'r'
@@ -4400,331 +5403,465 @@
                 )
               )
               (ExprStmt
-                :expr (ExprApp
-                  :func (ExprId 'save')
-                  :args (
-                    (ExprId 'text')
-                  )
-                )
-              )
-              (LetValueBinding
-                :name 'rd'
-                :value (ExprApp
-                  :func (ExprSelect
-                    :target (ExprId 'reader')
-                    :field 'file'
-                  )
-                  :args (
-                    (ExprId 'scratch')
-                  )
-                )
-              )
-              (LetValueBinding
-                :name 'd'
-                :value (ExprTry
-                  :body (ExprApp
-                    :func (ExprSelect
-                      :target (ExprId 'dynamic')
-                      :field 'intern'
-                    )
+                :expr (ExprIf
+                  :cond (ExprApp
+                    :func (ExprId 'agree')
                     :args (
-                      (ExprId 'rd')
+                      (ExprString 'as written' '"as written"')
+                      (ExprId 'text')
                     )
                   )
-                  :branches (
-                    (TryBranch
-                      :exc_pattern (ExprSelect
-                        :target (ExprId 'dynamic')
-                        :field 'error'
+                  :then_branch (ExprIf
+                    :cond (ExprApp
+                      :func (ExprSelect
+                        :target (ExprId 'string')
+                        :field 'equal'
                       )
-                      :body (ExprBlock
-                        :bindings (
-                          (ExprStmt
-                            :expr (ExprApp
-                              :func (ExprSelect
-                                :target (ExprId 'reader')
-                                :field 'close'
-                              )
-                              :args (
-                                (ExprId 'rd')
-                              )
-                            )
-                          )
-                          (ExprStmt
-                            :expr (ExprRaise
-                              :exc (ExprId 'giveUp')
-                            )
-                          )
-                        )
-                      )
-                    )
-                  )
-                )
-              )
-              (ExprStmt
-                :expr (ExprApp
-                  :func (ExprSelect
-                    :target (ExprId 'reader')
-                    :field 'close'
-                  )
-                  :args (
-                    (ExprId 'rd')
-                  )
-                )
-              )
-              (ExprStmt
-                :expr (ExprInfix
-                  :left (ExprSelect
-                    :target (ExprId 'counts')
-                    :field 'read'
-                  )
-                  :op ':='
-                  :right (ExprInfix
-                    :left (ExprSelect
-                      :target (ExprId 'counts')
-                      :field 'read'
-                    )
-                    :op '+'
-                    :right (ExprInt 1 '1')
-                  )
-                )
-              )
-              (LetValueBinding
-                :name 'w'
-                :value (ExprApp
-                  :func (ExprSelect
-                    :target (ExprId 'writer')
-                    :field 'file'
-                  )
-                  :args (
-                    (ExprId 'scratch')
-                  )
-                )
-              )
-              (LetValueBinding
-                :name 'theirs'
-                :value (ExprTry
-                  :body (ExprBlock
-                    :bindings (
-                      (ExprStmt
-                        :expr (ExprApp
-                          :func (ExprSelect
-                            :target (ExprId 'dynamic')
-                            :field 'extern'
-                          )
+                      :args (
+                        (ExprApp
+                          :func (ExprId 'ours')
                           :args (
-                            (ExprId 'w')
-                            (ExprId 'd')
+                            (ExprId 'text')
                           )
                         )
+                        (ExprString 'dynamic.error' '"dynamic.error"')
                       )
-                      (ExprStmt
-                        :expr (ExprApp
-                          :func (ExprSelect
-                            :target (ExprId 'writer')
-                            :field 'close'
-                          )
-                          :args (
-                            (ExprId 'w')
-                          )
+                    )
+                    :then_branch (ExprInfix
+                      :left (ExprSelect
+                        :target (ExprId 'counts')
+                        :field 'refused'
+                      )
+                      :op ':='
+                      :right (ExprInfix
+                        :left (ExprSelect
+                          :target (ExprId 'counts')
+                          :field 'refused'
                         )
+                        :op '+'
+                        :right (ExprInt 1 '1')
                       )
-                      (ExprStmt
-                        :expr (ExprApp
-                          :func (ExprId 'saved')
+                    )
+                    :else_branch (ExprInfix
+                      :left (ExprSelect
+                        :target (ExprId 'counts')
+                        :field 'readers'
+                      )
+                      :op ':='
+                      :right (ExprInfix
+                        :left (ExprSelect
+                          :target (ExprId 'counts')
+                          :field 'readers'
                         )
+                        :op '+'
+                        :right (ExprInt 1 '1')
                       )
-                    )
-                  )
-                  :branches (
-                    (TryBranch
-                      :exc_pattern (ExprSelect
-                        :target (ExprId 'dynamic')
-                        :field 'error'
-                      )
-                      :body (ExprBlock
-                        :bindings (
-                          (ExprStmt
-                            :expr (ExprApp
-                              :func (ExprSelect
-                                :target (ExprId 'writer')
-                                :field 'close'
-                              )
-                              :args (
-                                (ExprId 'w')
-                              )
-                            )
-                          )
-                          (ExprStmt
-                            :expr (ExprString 'dynamic.error' '"dynamic.error"')
-                          )
-                        )
-                      )
-                    )
-                  )
-                )
-              )
-              (LetValueBinding
-                :name 'ours'
-                :value (ExprTry
-                  :body (ExprApp
-                    :func (ExprSelect
-                      :target (ExprId 'dw')
-                      :field 'toString'
-                    )
-                    :args (
-                      (ExprId 'd')
-                    )
-                  )
-                  :branches (
-                    (TryBranch
-                      :exc_pattern (ExprSelect
-                        :target (ExprId 'dw')
-                        :field 'error'
-                      )
-                      :body (ExprString 'dynamic.error' '"dynamic.error"')
                     )
                   )
                 )
               )
               (ExprStmt
                 :expr (ExprIf
-                  :cond (ExprApp
-                    :func (ExprSelect
-                      :target (ExprId 'string')
-                      :field 'equal'
-                    )
-                    :args (
-                      (ExprId 'theirs')
-                      (ExprId 'ours')
-                    )
-                  )
-                  :then_branch (ExprBlock
-                    :bindings (
-                      (ExprStmt
-                        :expr (ExprIf
-                          :cond (ExprApp
-                            :func (ExprId 'not')
-                            :args (
-                              (ExprApp
-                                :func (ExprSelect
-                                  :target (ExprId 'string')
-                                  :field 'equal'
-                                )
-                                :args (
-                                  (ExprId 'ours')
-                                  (ExprString 'dynamic.error' '"dynamic.error"')
-                                )
-                              )
-                            )
-                          )
-                          :then_branch (ExprInfix
-                            :left (ExprSelect
-                              :target (ExprId 'counts')
-                              :field 'written'
-                            )
-                            :op ':='
-                            :right (ExprInfix
-                              :left (ExprSelect
-                                :target (ExprId 'counts')
-                                :field 'written'
-                              )
-                              :op '+'
-                              :right (ExprInt 1 '1')
-                            )
+                  :cond (ExprInfix
+                    :left (ExprApp
+                      :func (ExprId 'agree')
+                      :args (
+                        (ExprString 'spaced' '"spaced"')
+                        (ExprApp
+                          :func (ExprId 'spaced')
+                          :args (
+                            (ExprId 'text')
                           )
                         )
                       )
-                      (ExprStmt
-                        :expr (ExprIf
-                          :cond (ExprInfix
-                            :left (ExprApp
-                              :func (ExprSelect
-                                :target (ExprId 'strutil')
-                                :field 'find'
-                              )
+                    )
+                    :op 'andif'
+                    :right (ExprApp
+                      :func (ExprId 'agree')
+                      :args (
+                        (ExprString 'reversed' '"reversed"')
+                        (ExprApp
+                          :func (ExprSelect
+                            :target (ExprId 'json')
+                            :field 'dump'
+                          )
+                          :args (
+                            (ExprApp
+                              :func (ExprId 'reversed')
                               :args (
-                                (ExprId 'ours')
-                                (ExprString '"@ref"' '"\\"@ref\\""')
+                                (ExprApp
+                                  :func (ExprSelect
+                                    :target (ExprId 'json')
+                                    :field 'parse'
+                                  )
+                                  :args (
+                                    (ExprId 'text')
+                                  )
+                                )
                               )
-                            )
-                            :op '>='
-                            :right (ExprInt 0 '0')
-                          )
-                          :then_branch (ExprInfix
-                            :left (ExprSelect
-                              :target (ExprId 'counts')
-                              :field 'shared'
-                            )
-                            :op ':='
-                            :right (ExprInfix
-                              :left (ExprSelect
-                                :target (ExprId 'counts')
-                                :field 'shared'
-                              )
-                              :op '+'
-                              :right (ExprInt 1 '1')
                             )
                           )
                         )
                       )
                     )
                   )
-                  :else_branch (ExprBlock
+                  :then_branch (ExprInfix
+                    :left (ExprSelect
+                      :target (ExprId 'counts')
+                      :field 'respelled'
+                    )
+                    :op ':='
+                    :right (ExprInfix
+                      :left (ExprSelect
+                        :target (ExprId 'counts')
+                        :field 'respelled'
+                      )
+                      :op '+'
+                      :right (ExprInt 1 '1')
+                    )
+                  )
+                )
+              )
+              (ExprStmt
+                :expr (ExprTry
+                  :body (ExprBlock
                     :bindings (
+                      (ExprStmt
+                        :expr (ExprApp
+                          :func (ExprId 'save')
+                          :args (
+                            (ExprId 'text')
+                          )
+                        )
+                      )
+                      (LetValueBinding
+                        :name 'rd'
+                        :value (ExprApp
+                          :func (ExprSelect
+                            :target (ExprId 'reader')
+                            :field 'file'
+                          )
+                          :args (
+                            (ExprId 'scratch')
+                          )
+                        )
+                      )
+                      (LetValueBinding
+                        :name 'd'
+                        :value (ExprTry
+                          :body (ExprApp
+                            :func (ExprSelect
+                              :target (ExprId 'dynamic')
+                              :field 'intern'
+                            )
+                            :args (
+                              (ExprId 'rd')
+                            )
+                          )
+                          :branches (
+                            (TryBranch
+                              :exc_pattern (ExprSelect
+                                :target (ExprId 'dynamic')
+                                :field 'error'
+                              )
+                              :body (ExprBlock
+                                :bindings (
+                                  (ExprStmt
+                                    :expr (ExprApp
+                                      :func (ExprSelect
+                                        :target (ExprId 'reader')
+                                        :field 'close'
+                                      )
+                                      :args (
+                                        (ExprId 'rd')
+                                      )
+                                    )
+                                  )
+                                  (ExprStmt
+                                    :expr (ExprRaise
+                                      :exc (ExprId 'giveUp')
+                                    )
+                                  )
+                                )
+                              )
+                            )
+                          )
+                        )
+                      )
+                      (ExprStmt
+                        :expr (ExprApp
+                          :func (ExprSelect
+                            :target (ExprId 'reader')
+                            :field 'close'
+                          )
+                          :args (
+                            (ExprId 'rd')
+                          )
+                        )
+                      )
                       (ExprStmt
                         :expr (ExprInfix
                           :left (ExprSelect
                             :target (ExprId 'counts')
-                            :field 'different'
+                            :field 'read'
                           )
                           :op ':='
                           :right (ExprInfix
                             :left (ExprSelect
                               :target (ExprId 'counts')
-                              :field 'different'
+                              :field 'read'
                             )
                             :op '+'
                             :right (ExprInt 1 '1')
                           )
                         )
                       )
-                      (ExprStmt
-                        :expr (ExprApp
-                          :func (ExprId 'print')
+                      (LetValueBinding
+                        :name 'w'
+                        :value (ExprApp
+                          :func (ExprSelect
+                            :target (ExprId 'writer')
+                            :field 'file'
+                          )
                           :args (
-                            (ExprInfix
-                              :left (ExprString 'DIFFERENT for ' '"DIFFERENT for "')
-                              :op '<>'
-                              :right (ExprId 'text')
+                            (ExprId 'scratch')
+                          )
+                        )
+                      )
+                      (LetValueBinding
+                        :name 'c'
+                        :value (ExprTry
+                          :body (ExprBlock
+                            :bindings (
+                              (ExprStmt
+                                :expr (ExprApp
+                                  :func (ExprSelect
+                                    :target (ExprId 'dynamic')
+                                    :field 'extern'
+                                  )
+                                  :args (
+                                    (ExprId 'w')
+                                    (ExprId 'd')
+                                  )
+                                )
+                              )
+                              (ExprStmt
+                                :expr (ExprApp
+                                  :func (ExprSelect
+                                    :target (ExprId 'writer')
+                                    :field 'close'
+                                  )
+                                  :args (
+                                    (ExprId 'w')
+                                  )
+                                )
+                              )
+                              (ExprStmt
+                                :expr (ExprApp
+                                  :func (ExprId 'saved')
+                                )
+                              )
+                            )
+                          )
+                          :branches (
+                            (TryBranch
+                              :exc_pattern (ExprSelect
+                                :target (ExprId 'dynamic')
+                                :field 'error'
+                              )
+                              :body (ExprBlock
+                                :bindings (
+                                  (ExprStmt
+                                    :expr (ExprApp
+                                      :func (ExprSelect
+                                        :target (ExprId 'writer')
+                                        :field 'close'
+                                      )
+                                      :args (
+                                        (ExprId 'w')
+                                      )
+                                    )
+                                  )
+                                  (ExprStmt
+                                    :expr (ExprString 'dynamic.error' '"dynamic.error"')
+                                  )
+                                )
+                              )
+                            )
+                          )
+                        )
+                      )
+                      (LetValueBinding
+                        :name 'q'
+                        :value (ExprTry
+                          :body (ExprApp
+                            :func (ExprSelect
+                              :target (ExprId 'dw')
+                              :field 'toString'
+                            )
+                            :args (
+                              (ExprId 'd')
+                            )
+                          )
+                          :branches (
+                            (TryBranch
+                              :exc_pattern (ExprSelect
+                                :target (ExprId 'dw')
+                                :field 'error'
+                              )
+                              :body (ExprString 'dynamic.error' '"dynamic.error"')
                             )
                           )
                         )
                       )
                       (ExprStmt
-                        :expr (ExprApp
-                          :func (ExprId 'print')
-                          :args (
-                            (ExprInfix
-                              :left (ExprString '  the runtime: ' '"  the runtime: "')
-                              :op '<>'
-                              :right (ExprId 'theirs')
+                        :expr (ExprIf
+                          :cond (ExprApp
+                            :func (ExprSelect
+                              :target (ExprId 'string')
+                              :field 'equal'
+                            )
+                            :args (
+                              (ExprId 'c')
+                              (ExprId 'q')
+                            )
+                          )
+                          :then_branch (ExprBlock
+                            :bindings (
+                              (ExprStmt
+                                :expr (ExprIf
+                                  :cond (ExprApp
+                                    :func (ExprId 'not')
+                                    :args (
+                                      (ExprApp
+                                        :func (ExprSelect
+                                          :target (ExprId 'string')
+                                          :field 'equal'
+                                        )
+                                        :args (
+                                          (ExprId 'q')
+                                          (ExprString 'dynamic.error' '"dynamic.error"')
+                                        )
+                                      )
+                                    )
+                                  )
+                                  :then_branch (ExprInfix
+                                    :left (ExprSelect
+                                      :target (ExprId 'counts')
+                                      :field 'written'
+                                    )
+                                    :op ':='
+                                    :right (ExprInfix
+                                      :left (ExprSelect
+                                        :target (ExprId 'counts')
+                                        :field 'written'
+                                      )
+                                      :op '+'
+                                      :right (ExprInt 1 '1')
+                                    )
+                                  )
+                                )
+                              )
+                              (ExprStmt
+                                :expr (ExprIf
+                                  :cond (ExprInfix
+                                    :left (ExprApp
+                                      :func (ExprSelect
+                                        :target (ExprId 'strutil')
+                                        :field 'find'
+                                      )
+                                      :args (
+                                        (ExprId 'q')
+                                        (ExprString '"@ref"' '"\\"@ref\\""')
+                                      )
+                                    )
+                                    :op '>='
+                                    :right (ExprInt 0 '0')
+                                  )
+                                  :then_branch (ExprInfix
+                                    :left (ExprSelect
+                                      :target (ExprId 'counts')
+                                      :field 'shared'
+                                    )
+                                    :op ':='
+                                    :right (ExprInfix
+                                      :left (ExprSelect
+                                        :target (ExprId 'counts')
+                                        :field 'shared'
+                                      )
+                                      :op '+'
+                                      :right (ExprInt 1 '1')
+                                    )
+                                  )
+                                )
+                              )
+                            )
+                          )
+                          :else_branch (ExprBlock
+                            :bindings (
+                              (ExprStmt
+                                :expr (ExprInfix
+                                  :left (ExprSelect
+                                    :target (ExprId 'counts')
+                                    :field 'different'
+                                  )
+                                  :op ':='
+                                  :right (ExprInfix
+                                    :left (ExprSelect
+                                      :target (ExprId 'counts')
+                                      :field 'different'
+                                    )
+                                    :op '+'
+                                    :right (ExprInt 1 '1')
+                                  )
+                                )
+                              )
+                              (ExprStmt
+                                :expr (ExprApp
+                                  :func (ExprId 'print')
+                                  :args (
+                                    (ExprInfix
+                                      :left (ExprString 'DIFFERENT for ' '"DIFFERENT for "')
+                                      :op '<>'
+                                      :right (ExprId 'text')
+                                    )
+                                  )
+                                )
+                              )
+                              (ExprStmt
+                                :expr (ExprApp
+                                  :func (ExprId 'print')
+                                  :args (
+                                    (ExprInfix
+                                      :left (ExprString '  the runtime: ' '"  the runtime: "')
+                                      :op '<>'
+                                      :right (ExprId 'c')
+                                    )
+                                  )
+                                )
+                              )
+                              (ExprStmt
+                                :expr (ExprApp
+                                  :func (ExprId 'print')
+                                  :args (
+                                    (ExprInfix
+                                      :left (ExprString '  the writer:  ' '"  the writer:  "')
+                                      :op '<>'
+                                      :right (ExprId 'q')
+                                    )
+                                  )
+                                )
+                              )
                             )
                           )
                         )
                       )
-                      (ExprStmt
-                        :expr (ExprApp
-                          :func (ExprId 'print')
-                          :args (
-                            (ExprInfix
-                              :left (ExprString '  the writer:  ' '"  the writer:  "')
-                              :op '<>'
-                              :right (ExprId 'ours')
-                            )
-                          )
-                        )
-                      )
+                    )
+                  )
+                  :branches (
+                    (TryBranch
+                      :exc_pattern (ExprId 'giveUp')
+                      :body (ExprOk)
                     )
                   )
                 )
@@ -4836,6 +5973,98 @@
                 (ExprSelect
                   :target (ExprId 'counts')
                   :field 'shared'
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'print')
+        :args (
+          (ExprInfix
+            :left (ExprString 'read the same by both readers: ' '"read the same by both readers: "')
+            :op '<>'
+            :right (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'conv')
+                :field 'int'
+              )
+              :args (
+                (ExprSelect
+                  :target (ExprId 'counts')
+                  :field 'readers'
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'print')
+        :args (
+          (ExprInfix
+            :left (ExprString 'refused by both readers: ' '"refused by both readers: "')
+            :op '<>'
+            :right (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'conv')
+                :field 'int'
+              )
+              :args (
+                (ExprSelect
+                  :target (ExprId 'counts')
+                  :field 'refused'
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'print')
+        :args (
+          (ExprInfix
+            :left (ExprString 'the same spaced and reversed: ' '"the same spaced and reversed: "')
+            :op '<>'
+            :right (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'conv')
+                :field 'int'
+              )
+              :args (
+                (ExprSelect
+                  :target (ExprId 'counts')
+                  :field 'respelled'
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'print')
+        :args (
+          (ExprInfix
+            :left (ExprString "refused for an abstract type without end, which the runtime's reader took: " '"refused for an abstract type without end, which the runtime\'s reader took: "')
+            :op '<>'
+            :right (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'conv')
+                :field 'int'
+              )
+              :args (
+                (ExprSelect
+                  :target (ExprId 'counts')
+                  :field 'endless'
                 )
               )
             )
