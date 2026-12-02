@@ -7,8 +7,9 @@ module opened/tests/source/modules/openedcounter : OpenedCounter {
   }
   funs {
     fun bump(var c: T): Ok {
-      let %1: Real = prim ++(c, 1.5) @1:5:35
-      c := %1 @1:5:30
+      let %1: T = c @1:5:35
+      let %2: Real = prim ++(%1, 1.5) @1:5:35
+      c := %2 @1:5:30
       return ok
     }
   }
@@ -22,16 +23,17 @@ module opened/tests/source/modules/openedcounter : OpenedCounter {
 main {
   funs {
     fun f(): Real {
-      let %2: openedCounter.T = call opened/tests/source/modules/openedcounter.make(2.0) @10:21
-      var c.2: openedCounter.T = %2 @10:9
-      let %3: Var(openedCounter.T) = addr c.2 @11:28
-      do call opened/tests/source/modules/openedcounter.bump(%3) @11:9
-      let %4: Var(openedCounter.T) = addr c.2 @12:28
-      do call opened/tests/source/modules/openedcounter.bump(%4) @12:9
-      let %5: Real = call opened/tests/source/modules/openedcounter.get(c.2) @13:9
-      return %5
+      let %3: openedCounter.T = call opened/tests/source/modules/openedcounter.make(2.0) @10:21
+      var c.2: openedCounter.T = %3 @10:9
+      let %4: Var(openedCounter.T) = addr c.2 @11:28
+      do call opened/tests/source/modules/openedcounter.bump(%4) @11:9
+      let %5: Var(openedCounter.T) = addr c.2 @12:28
+      do call opened/tests/source/modules/openedcounter.bump(%5) @12:9
+      let %6: openedCounter.T = c.2 @13:27
+      let %7: Real = call opened/tests/source/modules/openedcounter.get(%6) @13:9
+      return %7
     }
   }
-  let %6: Real = call f() @15:1
+  let %8: Real = call f() @15:1
 }
 

@@ -1,14 +1,17 @@
 static descriptor(Record var a: Int end)
 static offsets(Record var a: Int end <- Record var a: Int end) registered
 fun inc(var x: Int): Ok {
-  let %1: Int = prim +(x, 1) @16:32
-  x := %1 @16:27
+  let %1: Int = x @16:32
+  let %2: Int = prim +(%1, 1) @16:32
+  x := %2 @16:27
   return ok
 }
 fun addFive(var x.1: Int): Int {
-  let %2: Int = prim +(x.1, 5) @21:14
-  x.1 := %2 @21:9
-  return x.1
+  let %3: Int = x.1 @21:14
+  let %4: Int = prim +(%3, 5) @21:14
+  x.1 := %4 @21:9
+  let %5: Int = x.1 @22:9
+  return %5
 }
 main {
   var a: Int = 0 @11:1
@@ -16,70 +19,73 @@ main {
   let t_box: box(Record var a: Int end) = record(var a = 10) with offsets(Record var a: Int end <- Record var a: Int end) of descriptor(Record var a: Int end) @15:9
   let t: Record var a: Int end = convert(t_box, slot_unbox)
   let inc.1: Fun(var x: Int): Ok = closure inc {}
-  let %3: Var(Int) = addr t.a @17:5
-  do call inc.1(%3) @17:1
+  let %6: Var(Int) = addr t.a @17:5
+  do call inc.1(%6) @17:1
   let addFive.1: Fun(var x: Int): Int = closure addFive {}
-  let %4: Var(Int) = cell(10) @24:17
-  let r: Int = call addFive.1(%4) @24:9
+  let %7: Var(Int) = cell(10) @24:17
+  let r: Int = call addFive.1(%7) @24:9
   a := 99 @26:45
-  let %5: Array(Int) = array(0, 1, 2, 3, 4) @57:14
+  let %8: Array(Int) = array(0, 1, 2, 3, 4) @57:14
   var total: Int = 0 @50:9
-  let %6: Int = prim extent(%5) @51:24
-  let %7: Int = prim -(%6, 1) @51:24
+  let %9: Int = prim extent(%8) @51:24
+  let %10: Int = prim -(%9, 1) @51:24
   var i: Int = 0 @51:9
-  let %8: Bool = prim <=(i, %7) @51:9
-  if %8 { @51:9
+  let %11: Bool = prim <=(i, %10) @51:9
+  if %11 { @51:9
     loop L1_1 {
       let i.1: Int = i @51:9
-      let %9: Int = index(%5, i.1) @52:30
-      let %10: Int = prim +(total, %9) @52:22
-      total := %10 @52:13
-      let %11: Bool = prim is(i, %7) @51:9
-      if %11 { @51:9
+      let %12: Int = total @52:22
+      let %13: Int = index(%8, i.1) @52:30
+      let %14: Int = prim +(%12, %13) @52:22
+      total := %14 @52:13
+      let %15: Bool = prim is(i, %10) @51:9
+      if %15 { @51:9
         break L1_1 @51:9
       }
-      let %12: Int = prim +(i, 1) @51:9
-      i := %12 @51:9
+      let %16: Int = prim +(i, 1) @51:9
+      i := %16 @51:9
     }
   }
-  let %13: Array(Int) = array_rep(5, 1) @58:14
+  let %17: Array(Int) = array_rep(5, 1) @58:14
   var total.1: Int = 0 @50:9
-  let %14: Int = prim extent(%13) @51:24
-  let %15: Int = prim -(%14, 1) @51:24
+  let %18: Int = prim extent(%17) @51:24
+  let %19: Int = prim -(%18, 1) @51:24
   var i.2: Int = 0 @51:9
-  let %16: Bool = prim <=(i.2, %15) @51:9
-  if %16 { @51:9
+  let %20: Bool = prim <=(i.2, %19) @51:9
+  if %20 { @51:9
     loop L1_2 {
       let i.3: Int = i.2 @51:9
-      let %17: Int = index(%13, i.3) @52:30
-      let %18: Int = prim +(total.1, %17) @52:22
-      total.1 := %18 @52:13
-      let %19: Bool = prim is(i.2, %15) @51:9
-      if %19 { @51:9
+      let %21: Int = total.1 @52:22
+      let %22: Int = index(%17, i.3) @52:30
+      let %23: Int = prim +(%21, %22) @52:22
+      total.1 := %23 @52:13
+      let %24: Bool = prim is(i.2, %19) @51:9
+      if %24 { @51:9
         break L1_2 @51:9
       }
-      let %20: Int = prim +(i.2, 1) @51:9
-      i.2 := %20 @51:9
+      let %25: Int = prim +(i.2, 1) @51:9
+      i.2 := %25 @51:9
     }
   }
-  let %21: Array(Int) = array(10, 20, 30) @59:14
+  let %26: Array(Int) = array(10, 20, 30) @59:14
   var total.2: Int = 0 @50:9
-  let %22: Int = prim extent(%21) @51:24
-  let %23: Int = prim -(%22, 1) @51:24
+  let %27: Int = prim extent(%26) @51:24
+  let %28: Int = prim -(%27, 1) @51:24
   var i.4: Int = 0 @51:9
-  let %24: Bool = prim <=(i.4, %23) @51:9
-  if %24 { @51:9
+  let %29: Bool = prim <=(i.4, %28) @51:9
+  if %29 { @51:9
     loop L1_3 {
       let i.5: Int = i.4 @51:9
-      let %25: Int = index(%21, i.5) @52:30
-      let %26: Int = prim +(total.2, %25) @52:22
-      total.2 := %26 @52:13
-      let %27: Bool = prim is(i.4, %23) @51:9
-      if %27 { @51:9
+      let %30: Int = total.2 @52:22
+      let %31: Int = index(%26, i.5) @52:30
+      let %32: Int = prim +(%30, %31) @52:22
+      total.2 := %32 @52:13
+      let %33: Bool = prim is(i.4, %28) @51:9
+      if %33 { @51:9
         break L1_3 @51:9
       }
-      let %28: Int = prim +(i.4, 1) @51:9
-      i.4 := %28 @51:9
+      let %34: Int = prim +(i.4, 1) @51:9
+      i.4 := %34 @51:9
     }
   }
 }

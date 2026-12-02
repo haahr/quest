@@ -21,7 +21,8 @@ main {
           let %7: P = call last(%5, %6) @14:50
           jump k1(%7) @14:36
         } else {
-          jump k1(q) @14:36
+          let %8: P = q @14:70
+          jump k1(%8) @14:36
         }
       }
     }
@@ -32,10 +33,11 @@ main {
         return r.1
       } in {
         if c { @15:33
-          jump k2(q.1) @15:33
+          let %9: P = q.1 @15:43
+          jump k2(%9) @15:33
         } else {
-          let %8: Record a: Int end = record(a = 0) @15:50
-          jump k2(%8) @15:33
+          let %10: Record a: Int end = record(a = 0) @15:50
+          jump k2(%10) @15:33
         }
       }
     }
@@ -47,11 +49,12 @@ main {
       } in {
         switch tag(v) { @16:33
           case one: {
-            jump k3(q.2) @16:33
+            let %11: P = q.2 @16:54
+            jump k3(%11) @16:33
           }
           case two: {
-            let %9: Record a: Int end = record(a = 0) @16:70
-            jump k3(%9) @16:33
+            let %12: Record a: Int end = record(a = 0) @16:70
+            jump k3(%12) @16:33
           }
         }
       }
@@ -63,26 +66,31 @@ main {
         return r.3
       } in {
         try catching all {
-          jump k4(q.3) @17:27
+          let %13: P = q.3 @17:31
+          jump k4(%13) @17:27
         } handle (e: Exception) {
-          let %10: Record a: Int end = record(a = -1) @17:38
-          jump k4(%10) @17:27
+          let %14: Record a: Int end = record(a = -1) @17:38
+          jump k4(%14) @17:27
         }
       }
     }
   }
   funs {
     fun viaDecl(var q.4: P): P {
-      var cur: P = q.4 @18:34
-      return cur
+      let %15: P = q.4 @18:48
+      var cur: P = %15 @18:34
+      let %16: P = cur @18:50
+      return %16
     }
   }
   funs {
     fun viaAssign(var q.5: P): P {
-      let %11: Record a: Int end = record(a = 0) @19:50
-      var cur.1: Record a: Int end = %11 @19:36
-      cur.1 := q.5 @19:67
-      return cur.1
+      let %17: Record a: Int end = record(a = 0) @19:50
+      var cur.1: Record a: Int end = %17 @19:36
+      let %18: P = q.5 @19:74
+      cur.1 := %18 @19:67
+      let %19: Record a: Int end = cur.1 @19:76
+      return %19
     }
   }
   funs {
@@ -94,11 +102,12 @@ main {
   }
   funs {
     fun viaLocal(): V {
-      let %12: V = variant(one, 1) @21:42
-      var l: V = %12 @21:27
-      let %13: Var(V) = addr l @21:75
-      do call bump(%13) @21:70
-      return l
+      let %20: V = variant(one, 1) @21:42
+      var l: V = %20 @21:27
+      let %21: Var(V) = addr l @21:75
+      do call bump(%21) @21:70
+      let %22: V = l @21:79
+      return %22
     }
   }
   funs {
@@ -108,53 +117,53 @@ main {
       } in {
         switch tag(v.2) { @22:25
           case one (n.1: Int): {
-            let %14: String = call conv.int(n.1) @22:63
-            let %15: String = prim <>("one ", %14) @22:53
-            jump k5(%15) @22:25
+            let %23: String = call conv.int(n.1) @22:63
+            let %24: String = prim <>("one ", %23) @22:53
+            jump k5(%24) @22:25
           }
           case two (s.1: String): {
-            let %16: String = prim <>("two ", s.1) @22:96
-            jump k5(%16) @22:25
+            let %25: String = prim <>("two ", s.1) @22:96
+            jump k5(%25) @22:25
           }
         }
       }
     }
   }
   let three: V = variant(one, 3) @24:16
-  let %17: Record a: Int end = record(a = 5) @25:30
-  let arr: Array(P) = array(%17) @25:21
-  let %18: Var(P) = addr arr[0] @26:20
-  let %19: P = call last(%18, 2) @26:15
-  let %20: Int = record_field(%19, a) @26:15
-  let %21: String = call conv.int(%20) @26:6
-  do call show(%21) @26:1
-  let %22: Var(P) = addr arr[0] @27:20
-  let %23: P = call pick(%22, true) @27:15
-  let %24: Int = record_field(%23, a) @27:15
-  let %25: String = call conv.int(%24) @27:6
-  do call show(%25) @27:1
-  let %26: Var(P) = addr arr[0] @28:23
-  let %27: P = call viaCase(%26, three) @28:15
-  let %28: Int = record_field(%27, a) @28:15
-  let %29: String = call conv.int(%28) @28:6
-  do call show(%29) @28:1
-  let %30: Var(P) = addr arr[0] @29:22
-  let %31: P = call viaTry(%30) @29:15
-  let %32: Int = record_field(%31, a) @29:15
-  let %33: String = call conv.int(%32) @29:6
-  do call show(%33) @29:1
-  let %34: Var(P) = addr arr[0] @30:23
-  let %35: P = call viaDecl(%34) @30:15
-  let %36: Int = record_field(%35, a) @30:15
-  let %37: String = call conv.int(%36) @30:6
-  do call show(%37) @30:1
-  let %38: Var(P) = addr arr[0] @31:25
-  let %39: P = call viaAssign(%38) @31:15
-  let %40: Int = record_field(%39, a) @31:15
-  let %41: String = call conv.int(%40) @31:6
-  do call show(%41) @31:1
-  let %42: V = call viaLocal() @32:10
-  let %43: String = call tag(%42) @32:6
-  do call show(%43) @32:1
+  let %26: Record a: Int end = record(a = 5) @25:30
+  let arr: Array(P) = array(%26) @25:21
+  let %27: Var(P) = addr arr[0] @26:20
+  let %28: P = call last(%27, 2) @26:15
+  let %29: Int = record_field(%28, a) @26:15
+  let %30: String = call conv.int(%29) @26:6
+  do call show(%30) @26:1
+  let %31: Var(P) = addr arr[0] @27:20
+  let %32: P = call pick(%31, true) @27:15
+  let %33: Int = record_field(%32, a) @27:15
+  let %34: String = call conv.int(%33) @27:6
+  do call show(%34) @27:1
+  let %35: Var(P) = addr arr[0] @28:23
+  let %36: P = call viaCase(%35, three) @28:15
+  let %37: Int = record_field(%36, a) @28:15
+  let %38: String = call conv.int(%37) @28:6
+  do call show(%38) @28:1
+  let %39: Var(P) = addr arr[0] @29:22
+  let %40: P = call viaTry(%39) @29:15
+  let %41: Int = record_field(%40, a) @29:15
+  let %42: String = call conv.int(%41) @29:6
+  do call show(%42) @29:1
+  let %43: Var(P) = addr arr[0] @30:23
+  let %44: P = call viaDecl(%43) @30:15
+  let %45: Int = record_field(%44, a) @30:15
+  let %46: String = call conv.int(%45) @30:6
+  do call show(%46) @30:1
+  let %47: Var(P) = addr arr[0] @31:25
+  let %48: P = call viaAssign(%47) @31:15
+  let %49: Int = record_field(%48, a) @31:15
+  let %50: String = call conv.int(%49) @31:6
+  do call show(%50) @31:1
+  let %51: V = call viaLocal() @32:10
+  let %52: String = call tag(%51) @32:6
+  do call show(%52) @32:1
 }
 

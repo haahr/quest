@@ -45,7 +45,8 @@ class TestLowering(unittest.TestCase):
     def test_mutable_variables_and_addresses(self) -> None:
         _, text = lower("let incr(var v: Int): Ok = v := v + 1; let var g = 0; incr(@g); g")
         self.assertIn("fun incr(var v: Int): Ok", text)
-        self.assertIn("v := %1", text)
+        self.assertIn("let %1: Int = v", text)
+        self.assertIn("v := %2", text)
         self.assertIn("var g: Int = 0", text)
         self.assertIn("addr g", text)
 

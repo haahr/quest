@@ -553,29 +553,31 @@ main {
           let i.1: Int = i
           let %6: E = index(a, i.1)
           let k: K = call key(%6)
-          let %7: Bool = call isGreater(k, bestKey)
-          if %7 {
+          let %7: K = bestKey
+          let %8: Bool = call isGreater(k, %7)
+          if %8 {
             best := i.1
             bestKey := k
           }
-          let %8: Bool = prim is(i, %4)
-          if %8 {
+          let %9: Bool = prim is(i, %4)
+          if %9 {
             break L1
           }
-          let %9: Int = prim +(i, 1)
-          i := %9
+          let %10: Int = prim +(i, 1)
+          i := %10
         }
       }
       let index: Int = best
-      let element: E = index(a, best)
-      let %10: Tuple index: Int element: E end = tuple(index, element)
-      return %10
+      let %11: Int = best
+      let element: E = index(a, %11)
+      let %12: Tuple index: Int element: E end = tuple(index, element)
+      return %12
     }
   }
   let words: Array(String) = array("pear", "fig", "banana", "kiwi")
-  let %11: Fun(string: String): Int = member string.length
-  let %12: Fun(a: Int b: Int): Bool = builtin >
-  let longest: Tuple index: Int element: String end = call argmax [String Int](words, %11, %12)
+  let %13: Fun(string: String): Int = member string.length
+  let %14: Fun(a: Int b: Int): Bool = builtin >
+  let longest: Tuple index: Int element: String end = call argmax [String Int](words, %13, %14)
 ...
 ```
 
@@ -609,18 +611,18 @@ components. `argmax` returns `Tuple index: Int element: E end`, so both calls ge
       let n.1: Int = prim extent(a.1)
 ...
       var best.1: Int = 0
-      let %12: String = index(a.1, 0)
-      let %13: Int = call key.1(%12)
-      var bestKey.1: Int = %13
+      let %14: String = index(a.1, 0)
+      let %15: Int = call key.1(%14)
+      var bestKey.1: Int = %15
 ...
-      let %20: Tuple index: Int element: String end = tuple(index.1, element.1)
-      return %20
+      let %24: Tuple index: Int element: String end = tuple(index.1, element.1)
+      return %24
     }
     fun argmax_spec.1(a.2: Array(Tuple name: String years: Int rating: Real end), key.2: Fun(e: Tuple name: String years: Int rating: Real end): Real, isGreater.2: Fun(x: Real y: Real): Bool): Tuple index: Int element: Tuple name: String years: Int rating: Real end end {
 ...
-  let longest: Tuple index: Int element: String end = call argmax_spec(words, %31, %32)
+  let longest: Tuple index: Int element: String end = call argmax_spec(words, %37, %38)
 ...
-  let best.3: Tuple index: Int element: Tuple name: String years: Int rating: Real end end = call argmax_spec.1(candidates, %35, %36)
+  let best.3: Tuple index: Int element: Tuple name: String years: Int rating: Real end end = call argmax_spec.1(candidates, %41, %42)
 ...
 ```
 
@@ -808,46 +810,48 @@ Here is `argmax_spec`, the copy for strings, in full except for its declarations
 static Q_UNUSED QTuple_Int_String * qf_argmax_spec(void *_raw_env, QArray * l_a_2, QClosure * l_key_2, QClosure * l_isGreater_2) {
 ...
     l_n_2 = ((l_a_2)->length);
-    l_t_11 = ((l_n_2) == (0LL));
-    if (l_t_11) {
+    l_t_13 = ((l_n_2) == (0LL));
+    if (l_t_13) {
         quest_raise_at(g_empty, Q_OK_VAL, "examples/argmax/argmax.quest:16:24");
     }
     l_best_2 = 0LL;
     quest_check_array_bounds_at(l_a_2, 0LL, "examples/argmax/argmax.quest:18:31");
-    l_t_12 = ((QString *)((l_a_2->data[0LL]).p));
-    l_t_13 = ((QInt (*)(void *, QString *))(l_key_2->fn))((void *)l_key_2, l_t_12);
-    l_bestKey_2 = l_t_13;
-    l_t_14 = ((l_n_2) - (1LL));
+    l_t_14 = ((QString *)((l_a_2->data[0LL]).p));
+    l_t_15 = ((QInt (*)(void *, QString *))(l_key_2->fn))((void *)l_key_2, l_t_14);
+    l_bestKey_2 = l_t_15;
+    l_t_16 = ((l_n_2) - (1LL));
     l_i_3 = 1LL;
-    l_t_15 = ((l_i_3) <= (l_t_14));
-    if (l_t_15) {
+    l_t_17 = ((l_i_3) <= (l_t_16));
+    if (l_t_17) {
         for (;;) {
             l_i_4 = l_i_3;
             quest_check_array_bounds_at(l_a_2, l_i_4, "examples/argmax/argmax.quest:20:25");
-            l_t_16 = ((QString *)((l_a_2->data[l_i_4]).p));
-            l_k_2 = ((QInt (*)(void *, QString *))(l_key_2->fn))((void *)l_key_2, l_t_16);
-            l_t_17 = ((QBoolSlot (*)(void *, QInt, QInt))(l_isGreater_2->fn))((void *)l_isGreater_2, l_k_2, l_bestKey_2);
-            if (l_t_17) {
+            l_t_18 = ((QString *)((l_a_2->data[l_i_4]).p));
+            l_k_2 = ((QInt (*)(void *, QString *))(l_key_2->fn))((void *)l_key_2, l_t_18);
+            l_t_19 = l_bestKey_2;
+            l_t_20 = ((QBoolSlot (*)(void *, QInt, QInt))(l_isGreater_2->fn))((void *)l_isGreater_2, l_k_2, l_t_19);
+            if (l_t_20) {
                 l_best_2 = l_i_4;
                 l_bestKey_2 = l_k_2;
             }
-            l_t_18 = ((l_i_3) == (l_t_14));
-            if (l_t_18) {
+            l_t_21 = ((l_i_3) == (l_t_16));
+            if (l_t_21) {
                 goto L1_break;
             }
-            l_t_19 = ((l_i_3) + (1LL));
-            l_i_3 = l_t_19;
+            l_t_22 = ((l_i_3) + (1LL));
+            l_i_3 = l_t_22;
         }
         L1_break:;
     }
     l_index_2 = l_best_2;
-    quest_check_array_bounds_at(l_a_2, l_best_2, "examples/argmax/argmax.quest:26:46");
-    l_element_2 = ((QString *)((l_a_2->data[l_best_2]).p));
+    l_t_23 = l_best_2;
+    quest_check_array_bounds_at(l_a_2, l_t_23, "examples/argmax/argmax.quest:26:46");
+    l_element_2 = ((QString *)((l_a_2->data[l_t_23]).p));
     _t2 = (QTuple_Int_String *)quest_alloc(sizeof(QTuple_Int_String), &quest_layout_QTuple_Int_String);
     _t2->_0 = l_index_2;
     _t2->_1 = l_element_2;
-    l_t_20 = _t2;
-    return l_t_20;
+    l_t_24 = _t2;
+    return l_t_24;
 }
 ...
 ```
@@ -973,20 +977,22 @@ the program's top level contains its loop twice, once for each use. The longest-
       let i.1: Int = i @19:9
       let %8: String = index(words, i.1) @20:25
       let k: Int = call %1(%8) @20:21
-      let %9: Bool = call %2(k, bestKey) @21:16
-      if %9 { @21:13
+      let %9: Int = bestKey @21:28
+      let %10: Bool = call %2(k, %9) @21:16
+      if %10 { @21:13
         best := i.1 @22:17
         bestKey := k @23:17
       }
-      let %10: Bool = prim is(i, %6) @19:9
-      if %10 { @19:9
+      let %11: Bool = prim is(i, %6) @19:9
+      if %11 { @19:9
         break L1_1 @19:9
       }
-      let %11: Int = prim +(i, 1) @19:9
-      i := %11 @19:9
+      let %12: Int = prim +(i, 1) @19:9
+      i := %12 @19:9
     }
   }
-  let element: String = index(words, best) @26:46
+  let %13: Int = best @26:48
+  let element: String = index(words, %13) @26:46
 ...
 ```
 

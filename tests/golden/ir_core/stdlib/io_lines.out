@@ -25,28 +25,30 @@ main {
         loop L1 {
           let i.1: Int = i @26:9
           let c: Char = call stringOp.getChar(s.1, i.1) @27:21
+          let %7: String = t @28:18
           join k1(r: String) {
-            let %7: String = prim <>(t, r) @28:18
-            t := %7 @28:13
-            let %8: Bool = prim is(i, %5) @26:9
-            if %8 { @26:9
+            let %8: String = prim <>(%7, r) @28:18
+            t := %8 @28:13
+            let %9: Bool = prim is(i, %5) @26:9
+            if %9 { @26:9
               break L1 @26:9
             }
-            let %9: Int = prim +(i, 1) @26:9
-            i := %9 @26:9
+            let %10: Int = prim +(i, 1) @26:9
+            i := %10 @26:9
           } in {
-            let %10: Bool = prim is(c, '\r') @28:26
-            if %10 { @28:23
+            let %11: Bool = prim is(c, '\r') @28:26
+            if %11 { @28:23
               jump k1("\\r") @28:23
             } else {
-              let %11: String = call stringOp.new(1, c) @28:52
-              jump k1(%11) @28:23
+              let %12: String = call stringOp.new(1, c) @28:52
+              jump k1(%12) @28:23
             }
           }
         }
       }
-      let %12: String = prim <>(t, "]") @30:9
-      return %12
+      let %13: String = t @30:9
+      let %14: String = prim <>(%13, "]") @30:9
+      return %14
     }
   }
   funs {
@@ -54,8 +56,8 @@ main {
       let w: writer.T = call writer.file("io_lines.txt") @35:17
       do call writer.putString(w, text) @36:9
       do call writer.close(w) @37:9
-      let %13: reader.T = call reader.file("io_lines.txt") @38:9
-      return %13
+      let %15: reader.T = call reader.file("io_lines.txt") @38:9
+      return %15
     }
   }
   funs {
@@ -63,51 +65,55 @@ main {
       let r.1: reader.T = call fileOf(text.1) @44:17
       var byGet: String = "" @45:9
       loop L2 {
-        let %14: Bool = call reader.more(r.1) @46:15
-        if %14 { @46:9
-          let %15: String = call lines.getLine(r.1) @46:57
-          let %16: String = call shown(%15) @46:51
-          let %17: String = prim <>(byGet, %16) @46:42
-          byGet := %17 @46:33
+        let %16: Bool = call reader.more(r.1) @46:15
+        if %16 { @46:9
+          let %17: String = byGet @46:42
+          let %18: String = call lines.getLine(r.1) @46:57
+          let %19: String = call shown(%18) @46:51
+          let %20: String = prim <>(%17, %19) @46:42
+          byGet := %20 @46:33
         } else {
           break L2 @46:9
         }
       }
       do call reader.close(r.1) @47:9
       let r2: reader.T = call fileOf(text.1) @48:18
-      let %18: iter.T(String) = call lines.iter(r2) @49:35
-      let all: vector.T(String) = call vector.fromIter [String](%18) @49:19
+      let %21: iter.T(String) = call lines.iter(r2) @49:35
+      let all: vector.T(String) = call vector.fromIter [String](%21) @49:19
       do call reader.close(r2) @50:9
       var byIter: String = "" @51:9
-      let %19: Int = call vector.length [String](all) @52:25
-      let %20: Int = prim -(%19, 1) @52:25
+      let %22: Int = call vector.length [String](all) @52:25
+      let %23: Int = prim -(%22, 1) @52:25
       var i.2: Int = 0 @52:9
-      let %21: Bool = prim <=(i.2, %20) @52:9
-      if %21 { @52:9
+      let %24: Bool = prim <=(i.2, %23) @52:9
+      if %24 { @52:9
         loop L3 {
           let i.3: Int = i.2 @52:9
-          let %22: String = call vector.get [String](all, i.3) @52:78
-          let %23: String = call shown(%22) @52:72
-          let %24: String = prim <>(byIter, %23) @52:62
-          byIter := %24 @52:52
-          let %25: Bool = prim is(i.2, %20) @52:9
-          if %25 { @52:9
+          let %25: String = byIter @52:62
+          let %26: String = call vector.get [String](all, i.3) @52:78
+          let %27: String = call shown(%26) @52:72
+          let %28: String = prim <>(%25, %27) @52:62
+          byIter := %28 @52:52
+          let %29: Bool = prim is(i.2, %23) @52:9
+          if %29 { @52:9
             break L3 @52:9
           }
-          let %26: Int = prim +(i.2, 1) @52:9
-          i.2 := %26 @52:9
+          let %30: Int = prim +(i.2, 1) @52:9
+          i.2 := %30 @52:9
         }
       }
-      let %27: Int = call vector.length [String](all) @53:38
-      let %28: String = call conv.int(%27) @53:29
-      let %29: String = prim <>(" ", byIter) @53:77
-      let %30: String = prim <>(byGet, %29) @53:68
-      let %31: String = prim <>(" ", %30) @53:61
-      let %32: String = prim <>(%28, %31) @53:29
-      let %33: String = prim <>(": ", %32) @53:21
-      let %34: String = prim <>(name, %33) @53:13
-      let %35: Ok = call say(%34) @53:9
-      return %35
+      let %31: Int = call vector.length [String](all) @53:38
+      let %32: String = call conv.int(%31) @53:29
+      let %33: String = byGet @53:68
+      let %34: String = byIter @53:84
+      let %35: String = prim <>(" ", %34) @53:77
+      let %36: String = prim <>(%33, %35) @53:68
+      let %37: String = prim <>(" ", %36) @53:61
+      let %38: String = prim <>(%32, %37) @53:29
+      let %39: String = prim <>(": ", %38) @53:21
+      let %40: String = prim <>(name, %39) @53:13
+      let %41: Ok = call say(%40) @53:9
+      return %41
     }
   }
   do call both("empty", "") @56:1
@@ -117,82 +123,82 @@ main {
   do call both("only newlines", "\n\n") @60:1
   do call both("carriage returns", "a\r\nb\r\n\rc") @61:1
   let r.2: reader.T = call fileOf("x") @64:9
-  let %36: String = call lines.getLine(r.2) @65:5
-  do call say(%36) @65:1
+  let %42: String = call lines.getLine(r.2) @65:5
+  do call say(%42) @65:1
   join k2(r.3: String) {
     do call say(r.3) @66:1
     do call reader.close(r.2) @67:1
     let long: String = call stringOp.new(1000, 'q') @70:12
-    let %37: String = prim <>(long, "\nshort\n") @71:16
-    let r.4: reader.T = call fileOf(%37) @71:9
+    let %43: String = prim <>(long, "\nshort\n") @71:16
+    let r.4: reader.T = call fileOf(%43) @71:9
     let l: String = call lines.getLine(r.4) @72:9
-    let %38: Int = call stringOp.length(l) @73:26
-    let %39: String = call conv.int(%38) @73:17
-    let %40: Bool = call stringOp.equal(l, long) @73:66
-    let %41: String = call conv.bool(%40) @73:56
-    let %42: String = prim <>(" ", %41) @73:49
-    let %43: String = prim <>(%39, %42) @73:17
-    let %44: String = prim <>("long: ", %43) @73:5
-    do call say(%44) @73:1
-    let %45: String = call lines.getLine(r.4) @74:17
-    let %46: String = prim <>("then: ", %45) @74:5
-    do call say(%46) @74:1
+    let %44: Int = call stringOp.length(l) @73:26
+    let %45: String = call conv.int(%44) @73:17
+    let %46: Bool = call stringOp.equal(l, long) @73:66
+    let %47: String = call conv.bool(%46) @73:56
+    let %48: String = prim <>(" ", %47) @73:49
+    let %49: String = prim <>(%45, %48) @73:17
+    let %50: String = prim <>("long: ", %49) @73:5
+    do call say(%50) @73:1
+    let %51: String = call lines.getLine(r.4) @74:17
+    let %52: String = prim <>("then: ", %51) @74:5
+    do call say(%52) @74:1
     do call reader.close(r.4) @75:1
     let r.5: reader.T = call fileOf("ab\ncd\nef\ngh") @78:9
-    let %47: Char = call reader.getChar(r.5) @79:30
-    let %48: String = call conv.char(%47) @79:20
-    let %49: String = prim <>("getChar: ", %48) @79:5
-    do call say(%49) @79:1
-    let %50: String = call lines.getLine(r.5) @80:20
-    let %51: String = prim <>("getLine: ", %50) @80:5
-    do call say(%51) @80:1
+    let %53: Char = call reader.getChar(r.5) @79:30
+    let %54: String = call conv.char(%53) @79:20
+    let %55: String = prim <>("getChar: ", %54) @79:5
+    do call say(%55) @79:1
+    let %56: String = call lines.getLine(r.5) @80:20
+    let %57: String = prim <>("getLine: ", %56) @80:5
+    do call say(%57) @80:1
     let it: iter.T(String) = call lines.iter(r.5) @81:10
-    let %52: Bool = call iter.more [String](it) @82:27
-    let %53: String = call conv.bool(%52) @82:17
-    let %54: Bool = call iter.more [String](it) @82:62
-    let %55: String = call conv.bool(%54) @82:52
-    let %56: String = prim <>(" ", %55) @82:45
-    let %57: String = prim <>(%53, %56) @82:17
-    let %58: String = prim <>("more: ", %57) @82:5
-    do call say(%58) @82:1
-    let %59: String = call iter.next [String](it) @83:17
-    let %60: String = prim <>("next: ", %59) @83:5
-    do call say(%60) @83:1
-    let %61: Char = call reader.getChar(r.5) @84:30
-    let %62: String = call conv.char(%61) @84:20
-    let %63: String = prim <>("getChar: ", %62) @84:5
-    do call say(%63) @84:1
-    let %64: String = call iter.next [String](it) @85:17
-    let %65: String = prim <>("next: ", %64) @85:5
-    do call say(%65) @85:1
-    let %66: String = call reader.getString(r.5, 5) @86:22
-    let %67: String = prim <>("getString: ", %66) @86:5
-    do call say(%67) @86:1
-    let %68: Bool = call iter.more [String](it) @87:27
-    let %69: String = call conv.bool(%68) @87:17
-    let %70: String = prim <>("more: ", %69) @87:5
-    do call say(%70) @87:1
+    let %58: Bool = call iter.more [String](it) @82:27
+    let %59: String = call conv.bool(%58) @82:17
+    let %60: Bool = call iter.more [String](it) @82:62
+    let %61: String = call conv.bool(%60) @82:52
+    let %62: String = prim <>(" ", %61) @82:45
+    let %63: String = prim <>(%59, %62) @82:17
+    let %64: String = prim <>("more: ", %63) @82:5
+    do call say(%64) @82:1
+    let %65: String = call iter.next [String](it) @83:17
+    let %66: String = prim <>("next: ", %65) @83:5
+    do call say(%66) @83:1
+    let %67: Char = call reader.getChar(r.5) @84:30
+    let %68: String = call conv.char(%67) @84:20
+    let %69: String = prim <>("getChar: ", %68) @84:5
+    do call say(%69) @84:1
+    let %70: String = call iter.next [String](it) @85:17
+    let %71: String = prim <>("next: ", %70) @85:5
+    do call say(%71) @85:1
+    let %72: String = call reader.getString(r.5, 5) @86:22
+    let %73: String = prim <>("getString: ", %72) @86:5
+    do call say(%73) @86:1
+    let %74: Bool = call iter.more [String](it) @87:27
+    let %75: String = call conv.bool(%74) @87:17
+    let %76: String = prim <>("more: ", %75) @87:5
+    do call say(%76) @87:1
     join k3(r.6: String) {
       do call say(r.6) @88:1
       do call reader.close(r.5) @89:1
       let r.7: reader.T = call fileOf("1\n2\n3\n4\n") @92:9
       let one: iter.T(String) = call lines.iter(r.7) @93:11
       let two: iter.T(String) = call lines.iter(r.7) @94:11
-      let %71: String = call iter.next [String](one) @95:5
-      let %72: String = call iter.next [String](two) @95:23
-      let %73: String = call iter.next [String](one) @95:41
-      let %74: String = call iter.next [String](two) @95:59
-      let %75: String = prim <>(%73, %74) @95:41
-      let %76: String = prim <>(%72, %75) @95:23
-      let %77: String = prim <>(%71, %76) @95:5
-      do call say(%77) @95:1
-      let %78: Bool = call iter.more [String](one) @96:15
-      let %79: String = call conv.bool(%78) @96:5
-      let %80: Bool = call iter.more [String](two) @96:51
-      let %81: String = call conv.bool(%80) @96:41
-      let %82: String = prim <>(" ", %81) @96:34
-      let %83: String = prim <>(%79, %82) @96:5
-      do call say(%83) @96:1
+      let %77: String = call iter.next [String](one) @95:5
+      let %78: String = call iter.next [String](two) @95:23
+      let %79: String = call iter.next [String](one) @95:41
+      let %80: String = call iter.next [String](two) @95:59
+      let %81: String = prim <>(%79, %80) @95:41
+      let %82: String = prim <>(%78, %81) @95:23
+      let %83: String = prim <>(%77, %82) @95:5
+      do call say(%83) @95:1
+      let %84: Bool = call iter.more [String](one) @96:15
+      let %85: String = call conv.bool(%84) @96:5
+      let %86: Bool = call iter.more [String](two) @96:51
+      let %87: String = call conv.bool(%86) @96:41
+      let %88: String = prim <>(" ", %87) @96:34
+      let %89: String = prim <>(%85, %88) @96:5
+      do call say(%89) @96:1
       do call reader.close(r.7) @97:1
       let r.8: reader.T = call fileOf("x\n") @100:9
       let it.1: iter.T(String) = call lines.iter(r.8) @101:10
@@ -201,33 +207,33 @@ main {
         do call say(r.9) @103:1
         join k5(r.10: String) {
           do call say(r.10) @104:1
-          let %84: reader.T = member reader.input @107:42
-          let %85: iter.T(String) = call lines.iter(%84) @107:31
-          let numbered: iter.T(Indexed(String)) = call iter.enumerate [String](%85) @107:16
+          let %90: reader.T = member reader.input @107:42
+          let %91: iter.T(String) = call lines.iter(%90) @107:31
+          let numbered: iter.T(Indexed(String)) = call iter.enumerate [String](%91) @107:16
           loop L4 {
-            let %86: Bool = call iter.more [Record index: Int value: String end](numbered) @108:7
-            if %86 { @108:1
+            let %92: Bool = call iter.more [Record index: Int value: String end](numbered) @108:7
+            if %92 { @108:1
               let e: Record index: Int value: String end = call iter.next [Record index: Int value: String end](numbered) @109:13
-              let %87: Int = record_field(e, index) @110:18
-              let %88: Int = prim +(%87, 1) @110:18
-              let %89: String = call conv.int(%88) @110:9
-              let %90: String = record_field(e, value) @110:42
-              let %91: String = prim <>(": ", %90) @110:34
-              let %92: String = prim <>(%89, %91) @110:9
-              do call say(%92) @110:5
+              let %93: Int = record_field(e, index) @110:18
+              let %94: Int = prim +(%93, 1) @110:18
+              let %95: String = call conv.int(%94) @110:9
+              let %96: String = record_field(e, value) @110:42
+              let %97: String = prim <>(": ", %96) @110:34
+              let %98: String = prim <>(%95, %97) @110:9
+              do call say(%98) @110:5
             } else {
               break L4 @108:1
             }
           }
         } in {
-          let %93: Exception = member reader.error @104:39
-          try catching (%93) {
-            let %94: Bool = call iter.more [String](it.1) @104:19
-            let %95: String = call conv.bool(%94) @104:9
-            jump k5(%95) @104:5
+          let %99: Exception = member reader.error @104:39
+          try catching (%99) {
+            let %100: Bool = call iter.more [String](it.1) @104:19
+            let %101: String = call conv.bool(%100) @104:9
+            jump k5(%101) @104:5
           } handle (e.1: Exception) {
-            let %96: Bool = prim is(e.1, %93) @104:5
-            if %96 { @104:5
+            let %102: Bool = prim is(e.1, %99) @104:5
+            if %102 { @104:5
               jump k5("more: reader.error") @104:5
             } else {
               reraise e.1 @104:5
@@ -235,13 +241,13 @@ main {
           }
         }
       } in {
-        let %97: Exception = member reader.error @103:31
-        try catching (%97) {
-          let %98: String = call lines.getLine(r.8) @103:9
-          jump k4(%98) @103:5
+        let %103: Exception = member reader.error @103:31
+        try catching (%103) {
+          let %104: String = call lines.getLine(r.8) @103:9
+          jump k4(%104) @103:5
         } handle (e.2: Exception) {
-          let %99: Bool = prim is(e.2, %97) @103:5
-          if %99 { @103:5
+          let %105: Bool = prim is(e.2, %103) @103:5
+          if %105 { @103:5
             jump k4("getLine: reader.error") @103:5
           } else {
             reraise e.2 @103:5
@@ -249,13 +255,13 @@ main {
         }
       }
     } in {
-      let %100: Exception = member iter.exhausted @88:28
-      try catching (%100) {
-        let %101: String = call iter.next [String](it) @88:9
-        jump k3(%101) @88:5
+      let %106: Exception = member iter.exhausted @88:28
+      try catching (%106) {
+        let %107: String = call iter.next [String](it) @88:9
+        jump k3(%107) @88:5
       } handle (e.3: Exception) {
-        let %102: Bool = prim is(e.3, %100) @88:5
-        if %102 { @88:5
+        let %108: Bool = prim is(e.3, %106) @88:5
+        if %108 { @88:5
           jump k3("exhausted") @88:5
         } else {
           reraise e.3 @88:5
@@ -263,13 +269,13 @@ main {
       }
     }
   } in {
-    let %103: Exception = member reader.error @66:31
-    try catching (%103) {
-      let %104: String = call lines.getLine(r.2) @66:9
-      jump k2(%104) @66:5
+    let %109: Exception = member reader.error @66:31
+    try catching (%109) {
+      let %110: String = call lines.getLine(r.2) @66:9
+      jump k2(%110) @66:5
     } handle (e.4: Exception) {
-      let %105: Bool = prim is(e.4, %103) @66:5
-      if %105 { @66:5
+      let %111: Bool = prim is(e.4, %109) @66:5
+      if %111 { @66:5
         jump k2("reader.error at end") @66:5
       } else {
         reraise e.4 @66:5

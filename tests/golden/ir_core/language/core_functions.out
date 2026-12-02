@@ -22,62 +22,66 @@ main {
   let %6: Real = call scale(10, 2.5) @14:1
   funs {
     fun inc(var count: Int): Ok {
-      let %7: Int = prim +(count, 1) @17:40
-      count := %7 @17:31
+      let %7: Int = count @17:40
+      let %8: Int = prim +(%7, 1) @17:40
+      count := %8 @17:31
       return ok
     }
   }
   var c: Int = 5 @18:1
-  let %8: Var(Int) = addr c @19:5
-  do call inc(%8) @19:1
+  let %9: Var(Int) = addr c @19:5
+  do call inc(%9) @19:1
+  let %10: Int = c @20:1
   funs {
     fun getDog(out d: Dog): Ok {
-      let %9: Record name: String breed: String end = record(name = "Rex", breed = "collie") @25:35
-      d := %9 @25:30
+      let %11: Record name: String breed: String end = record(name = "Rex", breed = "collie") @25:35
+      d := %11 @25:30
       return ok
     }
   }
-  let %10: Record name: String end = record(name = "cat") @26:23
-  var pet: Animal = %10 @26:1
-  let %11: Var(Animal) = addr pet @27:8
-  do call getDog(%11) @27:1
-  let %12: String = record_field(pet, name) @28:1
+  let %12: Record name: String end = record(name = "cat") @26:23
+  var pet: Animal = %12 @26:1
+  let %13: Var(Animal) = addr pet @27:8
+  do call getDog(%13) @27:1
+  let %14: Animal = pet @28:1
+  let %15: String = record_field(%14, name) @28:1
   funs {
     fun viaClosure(): String {
       let getter: Fun(out d: Dog): Ok = getDog @30:18
-      let %13: Record name: String end = record(name = "cat") @31:29
-      var local: Animal = %13 @31:5
-      let %14: Var(Animal) = addr local @32:12
-      do call getter(%14) @32:5
-      let %15: String = record_field(local, name) @33:5
-      return %15
+      let %16: Record name: String end = record(name = "cat") @31:29
+      var local: Animal = %16 @31:5
+      let %17: Var(Animal) = addr local @32:12
+      do call getter(%17) @32:5
+      let %18: Animal = local @33:5
+      let %19: String = record_field(%18, name) @33:5
+      return %19
     }
   }
-  let %16: String = call viaClosure() @35:1
+  let %20: String = call viaClosure() @35:1
   funs {
     fun id [X::TYPE](x.2: X): X {
       return x.2
     }
   }
-  let %17: Int = call id [Int](42) @39:1
-  let %18: String = call id [String]("hello") @40:1
+  let %21: Int = call id [Int](42) @39:1
+  let %22: String = call id [String]("hello") @40:1
   funs rec {
     fun factorial(n: Int): Int {
       join k1(r: Int) {
         return r
       } in {
-        let %19: Bool = prim is(n, 0) @44:41
-        if %19 { @44:38
+        let %23: Bool = prim is(n, 0) @44:41
+        if %23 { @44:38
           jump k1(1) @44:38
         } else {
-          let %20: Int = prim -(n, 1) @44:74
-          let %21: Int = call factorial(%20) @44:64
-          let %22: Int = prim *(n, %21) @44:60
-          jump k1(%22) @44:38
+          let %24: Int = prim -(n, 1) @44:74
+          let %25: Int = call factorial(%24) @44:64
+          let %26: Int = prim *(n, %25) @44:60
+          jump k1(%26) @44:38
         }
       }
     }
   }
-  let %23: Int = call factorial(5) @45:5
+  let %27: Int = call factorial(5) @45:5
 }
 
