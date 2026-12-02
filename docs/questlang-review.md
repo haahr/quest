@@ -31,7 +31,7 @@ wrong-code bug needs:
   collector's barriers, log, cards and marking; a ninth took the rest of
   the collector, serialization, the library's C, printing and the
   tracebacks, with four probe programs for what the reading suspected
-  (§2.22 to §2.24; two of the four are fixed since).
+  (§2.22 to §2.24).
 - **Static sweeps across all 546 `.quest` files** for Quest-specific traps
   (right-associative operator precedence, infix `mod`, string identity `is`,
   `minInt` negation) and idiom/complexity metrics (§5, §7).
@@ -138,74 +138,6 @@ doesn't).
 
 ## 2. Bugs
 
-### 2.8. An inferred type argument may be a parameter bound inside the argument's own type (type-system soundness, both compilers)
-
-**Severity: high.** (The three path-type escape bugs previously listed here have been fixed.)
-
-```
-let weird(A::TYPE)(f: All(X::POWER(Named)) All(x: X)
-        Tuple v: A show: All(a: A) String end): String = ...
-weird(fun(X::POWER(Named))(x: X): Tuple v: X show: All(a: X) String end
-    tuple let v = x let show = fun(a: X): String a.name end)
-```
-
-`weird`'s parameter must give one type `A` whatever `X` is, and its body
-rightly passes one call's `v` to another's `show`. The function passed
-gives `X` itself. Comparing the two All types renames both sides'
-quantifiers to one fresh variable, and the metavariable for `A`, met
-under it, is solved to that variable: a metavariable has no record of
-the binders it was made outside (`typechecker/application`,
-`inferredTypeApp`; `types/subtyping`). Written out, `weird(:Int)(...)` is
-refused. Accepted, `show` at one record type reads the other's value:
-the interpreters print `one two one`, every native mode prints nothing
-(the program dies), and WebAssembly traps in `viewRecordField`.
-
-`tests/differential/extruded_type_parameter.quest`.
-
-**Fix.** A metavariable records how many binders enclose the call it was
-made for, and may not be solved to a type with a variable bound inside
-them.
-
-### 2.10. In code generic in an operator `F`, the run-time type of `F(A)` is not its instance's (wrong result, every backend)
-
-**Severity: medium.** Code generic in a type operator has a descriptor for
-`F(A)` wherever a value's type matters at run time. In compiled code that
-descriptor is never the type `F` gives at `A`:
-
-```
-Def Id(X::TYPE) = X
-let rec same(F::ALL(A::TYPE) TYPE A::TYPE)(p: F(A) q: F(A) n: Int): Bool =
-    if n > 0 then same(:F :A)(p q n - 1) else p is q end
-let rec wrap(F::ALL(A::TYPE) TYPE A::TYPE)(x: F(A) n: Int): Any =
-    if n > 0 then wrap(:F :A)(x n - 1) else auto :F(A) with let value = x end end
-```
-
-| | interpreters | JIT, arm64, C | WebAssembly |
-|---|---|---|---|
-| `same(:Id :Real)(1.5 1.5)` | true | true | false |
-| `same(:Id :Real)(0.0 ~0.0)` | true | false | false |
-| `same(:Opt :Real)` of two `none`s | true | true | false |
-| `inspect wrap(:Id :Real)(1.5) when Real ...` | matches | `other` | `other` |
-| `inspect wrap(:Box :Int)(...) when Box(Int) ...` | matches | `other` | `other` |
-
-The same code over a plain type parameter (`T::TYPE`) is right in every
-mode. `tests/differential/operator_identity.quest`.
-
-**Cause.** A descriptor has a kind for each form of type of values, and
-none for an operator or its application: `F(A)` with `F` a type parameter
-is described as an opaque type and is not reduced when `F`'s descriptor
-arrives (`runtime/quest_views.c`, `quest_identity_type`; the WebAssembly
-core's `identityType` mirrors it exactly, and its `valIs` is
-`quest_val_is` line for line). The native modes answer `is` rightly only
-where equal values have equal bits, which unboxed Reals mostly do and
-the two zeros don't; WebAssembly boxes Reals and is wrong for all of
-them. `inspect` compares the descriptors themselves and fails everywhere.
-
-**Fix.** Either an operator's descriptor and an application that reduces
-when instantiated, or, in `ir/describe`, no template for a type whose
-constructor is a type parameter: a function generic in an operator would
-then be given, with `F`, the descriptors of the applications it uses.
-
 ### 2.21. Differences that may be intended
 
 - **Recursion depth (implementation limitation).** The interpreter raises
@@ -263,61 +195,6 @@ then be given, with `F`, the descriptors of the applications it uses.
   component given to a later `k` is refused, rightly, as
   "`k.C(Int)` is not a subtype of expected type `k.C(Int)`". The message
   should say that the two `k`s are different bindings.
-
-### 2.22. The substring primitives take a start near 2^63 (wild read or write, every mode)
-
-**Severity: medium.** Seven of the runtime's primitives check a range as
-`start + len > s->length`, which overflows:
-
-```
-let big = 9223372036854775807
-string.getSub("abcdef" big 1)                   (* a string of one byte from elsewhere *)
-string.equalSub("abcdef" big 1 "abcdef" 0 1)    (* false *)
-writer.putSubString(writer.output "abcdef" big 1)   (* writes that byte *)
-```
-
-Each should raise (`string.error`, `writer.error`), and each reads one byte
-at `s->data + 2^63 - 1`, which happens to be mapped; another start is a
-fault. `string.setSub` and `reader.getSubString` write there. The
-interpreters call the same C, so every mode does it.
-
-**Cause.** `runtime/quest_runtime.c`: `quest_string_get_sub`,
-`quest_string_set_sub`, `quest_string_cat_sub`, `quest_string_equal_sub`,
-`quest_string_precedes_sub`; `runtime/quest_stdlib.c`:
-`quest_writer_put_substring`, `quest_reader_get_substring`.
-`quest_sb_append_sub` has it right: `start > s->length - size`.
-
-**Fix.** Write the other six as `quest_sb_append_sub` does.
-
-### 2.23. `reader.getSubString` writes into a string literal; `arrayOp.new` of 2^61 elements is eight bytes (every mode)
-
-**Severity: medium.** Two more of the library's C, wrong in every mode.
-
-```
-let lit(): String = "hello"
-reader.getSubString(r lit() 0 3)    (* r reads a file holding XYZ *)
-lit()                               (* "XYZlo", from now on *)
-```
-
-`string.setChar` and `string.setSub` refuse a literal
-(`quest_is_readonly`); `quest_reader_get_substring` does not ask. It also
-takes the reader's peeked character before a short read raises.
-
-```
-let a = arrayOp.new(:Int 2305843009213693952 0)
-a[5000000] := 7
-```
-
-The JIT prints the size and stores 40 MB past an allocation of eight
-bytes; the interpreter dies of a segmentation fault with no message.
-`quest_array_new` computes `sizeof(QArray) + (size_t)len * sizeof(QVal)`,
-which wraps for a length of 2^61 or more. A length that does not wrap but
-cannot be had ends with `out of memory: the heap's reserve is used up`,
-which is right.
-
-**Fix.** The read-only test in `quest_reader_get_substring`; in
-`quest_array_new`, `arrayOp.error` (or the out-of-memory exit) for a
-length over the reserve's words.
 
 ### 2.24. What every reader of a dynamic document does alike, and may not be wanted
 
