@@ -38,6 +38,7 @@ from quest.modules.artifacts.interface_compiler import (
 from quest.modules.paths import (
     DEFAULT_LIB_DIR,
     DEFAULT_PROJECT_DIR,
+    declared_interface_name,
     declared_module_name,
     is_c_compilation_mode,
     is_typecheck_only,
@@ -119,6 +120,20 @@ def load_interface(name: str, env: Environment) -> Scope:
     int_src = resolved.source
     unit_file = resolved.unit_file
     canon_name = resolved.canonical_name
+
+    # Files are found whatever the case of their names, but an interface's name
+    # is its declared name, so an import of util/maybe, a module's name, finds
+    # maybe.int.quest's interface Maybe and is refused, here before any loaded
+    # copy is reused. A name that differs in more than case is the file's
+    # mistake, reported where its source is elaborated.
+    if int_src is not None:
+        declared = declared_interface_name(int_src, name)
+        last = name.split("/")[-1]
+        if declared != last and declared.lower() == last.lower():
+            raise QuestTypeError(
+                f"Undefined interface '{name}': '{int_src.name}' declares interface '{declared}' "
+                f"(interface names are case-sensitive)"
+            )
 
     def _register(scope: Scope) -> Scope:
         env.register_interface(name, scope)

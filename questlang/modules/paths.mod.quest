@@ -106,12 +106,16 @@ export
             if vector.empty(cs) then name else vector.last(cs) end
         end
 
-    (* The name each module source text declares *)
-    let declaredNames = maps.newStringMap(:String)
+    (* The name each module and each interface source text declares *)
+    let declaredModuleNames = maps.newStringMap(:String)
+    let declaredInterfaceNames = maps.newStringMap(:String)
 
-    let declaredModuleName(file: maybe.T(String) canonName: String): String =
+    (* The name the source in file declares after its first `module` keyword,
+     * or `interface` keyword if isInterface, else fallback; the names are kept
+     * by text in declaredNames *)
+    let declaredName(file: maybe.T(String) fallback: String isInterface: Bool declaredNames: maps.StringMap(String)):
+            String =
         begin
-            let fallback = lastSegment(canonName)
             let text = if maybe.isSome(file) then files.readText(maybe.unwrap(file)) else maybe.none(:String) end
             let known =
                 if maybe.isSome(text) then
@@ -131,13 +135,15 @@ export
                     let var found = false
                     for i = 0 upto {vector.length(toks) - 2} do
                         if not(found) then
-                            case vector.get(toks i).kind
-                                when kwModule then
-                                    begin
-                                        name := vector.get(toks {i + 1}).lexeme
-                                        found := true
-                                    end
-                                else ok
+                            let matches =
+                                case vector.get(toks i).kind
+                                    when kwModule then not(isInterface)
+                                    when kwInterface then isInterface
+                                    else false
+                                end
+                            if matches then
+                                name := vector.get(toks {i + 1}).lexeme
+                                found := true
                             end
                         end
                     end
@@ -148,6 +154,11 @@ export
                 end
             end
         end
+
+    let declaredModuleName(file: maybe.T(String) canonName: String): String =
+        declaredName(file lastSegment(canonName) false declaredModuleNames)
+    let declaredInterfaceName(file: maybe.T(String) name: String): String =
+        declaredName(file lastSegment(name) true declaredInterfaceNames)
 
     (* The directories searched for a unit's file, in order *)
     let searchDirs(currentDir: maybe.T(String) includePaths: Array(String)): vector.T(String) =

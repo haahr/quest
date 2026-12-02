@@ -153,6 +153,21 @@ export
             (* Its source, else its prebuilt .qi *)
             let unitFile = if maybe.isSome(resolved.source) then resolved.source else resolved.prebuilt end
             let canon = resolution.canonicalName(resolved)
+            (* Files are found whatever the case of their names, but an
+             * interface's name is its declared name, so an import of
+             * util/maybe, a module's name, finds maybe.int.quest's interface
+             * Maybe and is refused, here before any loaded copy is reused. A
+             * name that differs in more than case is the file's mistake,
+             * reported where its source is elaborated *)
+            if maybe.isSome(intSource) then
+                let declared = paths.declaredInterfaceName(intSource name)
+                if not(stringOp.equal(declared paths.lastSegment(name)))
+                        andif stringOp.equal(paths.lower(declared) paths.lower(paths.lastSegment(name))) then
+                    diagnostics.fail(:Ok "Undefined interface '" <> name <> "': '"
+                        <> files.baseName(maybe.unwrap(intSource)) <> "' declares interface '" <> declared
+                        <> "' (interface names are case-sensitive)" 0)
+                end
+            end
             let register(scope: Scope): Scope =
                 begin
                     env.registerInterface(e name scope)

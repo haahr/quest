@@ -114,10 +114,9 @@ def strip_unit_suffix(filename: str) -> str:
     return filename
 
 
-def declared_module_name(file_path: Optional[Path], canon_name: str) -> str:
-    """Returns the name declared by `module <name>` in file_path, else the last
-    segment of canon_name."""
-    fallback = canon_name.split("/")[-1]
+def _declared_name(file_path: Optional[Path], fallback: str, keyword: TokenKind) -> str:
+    """Returns the name after the first keyword token in file_path, else
+    fallback."""
     if file_path is None or not file_path.is_file():
         return fallback
     try:
@@ -125,9 +124,21 @@ def declared_module_name(file_path: Optional[Path], canon_name: str) -> str:
     except (OSError, QuestCompilerError):
         return fallback
     for tok, nxt in zip(tokens, tokens[1:]):
-        if tok.kind == TokenKind.KW_MODULE:
+        if tok.kind == keyword:
             return nxt.lexeme
     return fallback
+
+
+def declared_module_name(file_path: Optional[Path], canon_name: str) -> str:
+    """Returns the name declared by `module <name>` in file_path, else the last
+    segment of canon_name."""
+    return _declared_name(file_path, canon_name.split("/")[-1], TokenKind.KW_MODULE)
+
+
+def declared_interface_name(file_path: Optional[Path], name: str) -> str:
+    """Returns the name declared by `interface <name>` in file_path, else the
+    last segment of name."""
+    return _declared_name(file_path, name.split("/")[-1], TokenKind.KW_INTERFACE)
 
 
 def is_c_compilation_mode(target: Optional[Union[CompilerOptions, Any]] = None) -> bool:
