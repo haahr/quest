@@ -395,7 +395,8 @@ Steps 3 and 7 change the runtime or the ABI. None before step 9 changes WebAssem
 |---|---|
 | 0 | done 2026-12-01 (below) |
 | 1 | measured 2026-12-01 at load, the seconds to be taken again ([benchmarks.md](benchmarks.md) §53) |
-| 2 to 9 | not started |
+| 2 | done 2026-12-02 (below) |
+| 3 to 9 | not started |
 
 **Step 0.** `tests/source/stdlib/dynamic_malformed.quest` (22 documents from standard input) and
 `tests/differential/dynamic_malformed.quest` (30 documents and 9 reals, each from a file of its own) agree in all twelve
@@ -420,6 +421,20 @@ table of 1,024 buckets that never grows), a `Real` costs about 100,000 instructi
 take 26 s to read (a list of ids searched from its start). The targets stay as written (user, 2026-12-01): the question
 is whether the serializer in Quest is at least as good as the C. `plain`, records with no `Real`, was added to the
 workloads, and is judged as `records` is.
+
+**Step 2.** `util/dynamicTypes` is in the library (`c8b11a5f`, released) and the interpreter is on it (`a7a3588a`,
+released): `values/dynamicJson` is 157 lines shorter and `values/dynamicReader` builds types and values from nodes. The
+fixed point holds and no `.qi` golden changed. The release with the port compiles the compiler in 656.8 G instructions
+against 659.8 G for the one before it, 0.45% fewer, with five commits of other work between them. Two things were found
+on the way:
+
+- **Step 0's test from standard input failed on WebAssembly,** and had since it was pushed: malformed JSON stopped that
+  reader in the middle of a document, and each later read began inside the one before. The differential test gives each
+  document a file and could not see it, and the suite that runs the other on WebAssembly was skipped for step 0.
+  WebAssembly's `intern` now takes a document whole before it parses any (`389a2d13`), as the C does.
+- **The WebAssembly backend can't import a function a module exports as another module's** (`let isBuiltinName =
+  dt.isBuiltinName`). The interpreter's six are functions that call the library's; the fault is in
+  [tasklist.md](tasklist.md).
 
 Three things every reader does alike were found, and left, for the user to decide
 ([questlang-review.md](questlang-review.md) §2.24): an integer past an `Int`'s range is read as the nearest `Int`; a
