@@ -140,7 +140,10 @@ def descriptor_form(t: QType, ctx: Optional["RecordNamingContext"] = None) -> De
         return DescriptorForm("stored", tag=f"stored_{text_digest(global_name)}", name=global_name, type=t)
     if (
         isinstance(t, QTypeApp)
-        and (isinstance(t.constructor, QPathType) or module_abstract_type_name(t.constructor) is not None)
+        and (
+            isinstance(t.constructor, (QPathType, QAbstractType))
+            or module_abstract_type_name(t.constructor) is not None
+        )
     ):
         if applied_power_bound(t) is not None:
             # An application of a module's bounded abstract type operator
