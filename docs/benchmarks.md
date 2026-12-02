@@ -29,7 +29,8 @@ MLton's (§38), takes one-block large objects from the collector's free list (§
 the median programs (§40), times them, with two regressions the timing found and fixed (§41), inlines three
 library modules into their importers (§43), makes loops in recursive form loops in the SSA (§44), times the
 ssac-built compiler against the arm64-built one (§45), decides null tests of new objects (§46), and profiles the
-ssac-built and arm64-built compilers (§47).
+ssac-built and arm64-built compilers (§47). Later sections are named by their headings; the last
+is the C serializer of dynamic values, before its move to Quest (§53).
 
 > **tensor changed on 2026-11-06 (§1.4).** Both its original and its conversion now use each operation's result and
 > no longer print timings. Until then MLton removed the work, so tensor's times before that date, MLton's 0.03 s in
@@ -4337,3 +4338,37 @@ its instructions did not. tailfib's and peek's cycles are placement too. peek's 
 `Ok` function ending with a store's barrier made `quest_barrier` a tail call, and now calls it and returns
 `Q_OK_VAL` (`quest_barrier` is 17% of peek's samples). A barrier that returned `Q_OK_VAL`'s word would make it a
 tail call again.
+
+## 53. `dynamic.extern` and `dynamic.intern` in C, before their move to Quest (2026-12-01)
+
+The baseline for [dynamic-in-quest.md](dynamic-in-quest.md) (step 1), by `benchmarks/dynamic/run.py` at `93bb0955`, the
+C serializer after that plan's step 0. Instructions are the difference between a run that stops before a phase and one
+that stops after it, for each object (N). **The seconds were taken at a load between 30 and 120 and are rough;** they
+are to be taken again on a quiet machine. The C backend's numbers are within 2% of arm64's in instructions, the
+serializer being the same C under both, and are left out.
+
+| Workload | N | extern s | intern s | extern instr/N | intern instr/N | bytes |
+|---|--:|--:|--:|--:|--:|--:|
+| tree | 1,000,000 | 0.21 | 0.33 | 2,997 | 4,215 | 26,151,976 |
+| records | 1,000,000 | 53 | 0.66 | 111,932 | 9,386 | 63,450,079 |
+| plain | 1,000,000 | 40 | 0.50 | 9,327 | 6,326 | 42,445,662 |
+| shared | 100,000 | 1.0 | 26 | 109,654 | 514,429 | 8,896,693 |
+| small | 100,000 | 0.32 | 0.25 | 27,574 | 22,247 | 10,878,889 |
+| types | 200 | 0.064 | 0.056 | 4,960,055 | 3,885,840 | 2,977,800 |
+
+Three of them are not what a serializer in C would be expected to cost:
+
+- **plain's extern** is 40 s for a million records at 9,327 instructions each, so the time is memory and not work. The
+  table of objects by address (`QPtrTable`) has 1,024 buckets and never more, and each lookup walks a chain of about a
+  thousand entries. The record costs 4,655 instructions at N = 10,000. tree is spared because options have no identity
+  and never enter the table.
+- **records' extern** is 111,932 instructions a record, about 100,000 of them the one `Real`: `quest_shortest_digits`
+  formats at each precision from 1 to 17 and reads each back, with up to two neighbours beside it. Step 0 put the
+  serializer on this routine, in place of a loop of its own with one read-back a precision, which wrote a digit too many
+  beside a power of two; the old loop was not measured.
+- **shared's intern** is 26 s for 100,000 shared objects: `quest_id_find` searches a list of every `@id` read so far, so
+  reading is quadratic. It is 17,776 instructions an object at N = 1,000 and 514,429 here.
+
+The plan's targets stay as they were set (user, 2026-12-01): tree, records, and plain no slower than this, and shared,
+small, and types at least twice as fast. The question they answer is whether the serializer in Quest is at least as good
+as the C, whatever the C's faults.

@@ -394,7 +394,7 @@ Steps 3 and 7 change the runtime or the ABI. None before step 9 changes WebAssem
 | Step | State |
 |---|---|
 | 0 | done 2026-12-01 (below) |
-| 1 | not started |
+| 1 | measured 2026-12-01 at load, the seconds to be taken again ([benchmarks.md](benchmarks.md) §53) |
 | 2 to 9 | not started |
 
 **Step 0.** `tests/source/stdlib/dynamic_malformed.quest` (22 documents from standard input) and
@@ -414,6 +414,12 @@ modes, WebAssembly among them, so `tests/differential/known.txt` has no line for
 value `[]`, is refused by the interpreters, which make the array's type, and read by compiled code and WebAssembly,
 which never read a value at the element. The document is not in the tests. Step 5's reader
 is to refuse it, by following each abstract node a root reaches when it makes the descriptors.
+
+**Step 1.** The C is far slower than the targets assumed on three workloads: a million records take 40 s to write (a
+table of 1,024 buckets that never grows), a `Real` costs about 100,000 instructions to write, and 100,000 shared objects
+take 26 s to read (a list of ids searched from its start). The targets stay as written (user, 2026-12-01): the question
+is whether the serializer in Quest is at least as good as the C. `plain`, records with no `Real`, was added to the
+workloads, and is judged as `records` is.
 
 Three things every reader does alike were found, and left, for the user to decide
 ([questlang-review.md](questlang-review.md) §2.24): an integer past an `Int`'s range is read as the nearest `Int`; a
