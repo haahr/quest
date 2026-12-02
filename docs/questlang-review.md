@@ -28,7 +28,10 @@ wrong-code bug needs:
   run-time subtyping and the proxies; an eighth took the writing of
   canonical forms, and more of the C runtime: conversions between layouts,
   descriptor instantiation, view maps, the raising of exceptions, and the
-  collector's barriers, log, cards and marking.
+  collector's barriers, log, cards and marking; a ninth took the rest of
+  the collector, serialization, the library's C, printing and the
+  tracebacks, with four probe programs for what the reading suspected
+  (§2.22 to §2.25).
 - **Static sweeps across all 546 `.quest` files** for Quest-specific traps
   (right-associative operator precedence, infix `mod`, string identity `is`,
   `minInt` negation) and idiom/complexity metrics (§5, §7).
@@ -94,7 +97,8 @@ wrong-code bug needs:
 | `lib/collections` hashMap, vector and deque; `lib/util` sort, rational and maybe | 1,600 | read |
 | `interpreter/treewalk` | 1,400 | read line by line |
 | `typechecker`: all but `nearMiss` and the printers; `types/kinds` | 6,800 | read line by line |
-| `runtime/quest_types.c` (subtyping), `quest_views.c` (all but record dictionaries), `quest_exceptions.c` (raising), `quest_gc.c` (barriers, log, cards, marking); `runtime/wasm/core`'s `valIs` and instantiation | 2,300 | read line by line |
+| `runtime/quest_types.c` (subtyping), `quest_views.c` (all but record dictionaries); `runtime/wasm/core`'s `valIs` and instantiation | 1,700 | read line by line |
+| `runtime/quest_gc.c` and `quest_gc.h`, `quest_serialization.c`, `quest_stdlib.c`, `quest_runtime.c`, `quest_os.c`, `quest_print.c`, `quest_exceptions.c` | 8,200 | read line by line |
 | `types/canonical`: all but its cache and `mayRecur` | 1,400 | read line by line |
 | `interpreter/irinterp`: all but primitives, addresses and tuples | 950 | read line by line |
 | `codegen/c/printer`: barriers, primitives, statements, `try` and `volatile` | 700 | read line by line |
@@ -113,13 +117,13 @@ rest of `types` (model,
 reduce, kinds); `syntax`; `modules`; `build`, `driver`, `jit`, `lsp`,
 `format`, `values`; and most of `lib`. The differential tests cover what
 these generate only as far as the fifty-two programs go. And the C
-runtime, 12,600 lines that every native mode links, is read only where
-noted. Of the collector's 2,800 lines, 2,500 are not: allocation, the
-scanning of stacks by frame tables and conservatively, sweeping, the
-sizing of the nursery, and its checks. Nor are serialization (2,200), the
-library's C (1,400), printing, and the tracebacks. No differential mode
-can disagree with another about any of it. What was read of the runtime
-had no bug in it. What was read
+runtime, 12,600 lines that every native mode links, is read but for
+`quest_runtime.h`'s inline helpers (1,200), `quest_readline.c` and
+`quest_code.c`. The interpreters call the same C for the library, so no
+differential mode disagrees with another about most of it: §2.22 and
+§2.23 are wrong in every mode alike, and were found by reading. The
+collector, the tracebacks and the operating system's library had no bug
+found in them. What was read
 of the C printer and of `wasm/codegen` was right, and both agree with the
 SSA's builder on every program; each is still a second and third writing
 of what the builder does, with only the tests to hold it to that.
@@ -793,6 +797,111 @@ component and need no closing, which a comment should say.
   "`k.C(Int)` is not a subtype of expected type `k.C(Int)`". The message
   should say that the two `k`s are different bindings.
 
+### 2.22. The substring primitives take a start near 2^63 (wild read or write, every mode)
+
+**Severity: medium.** Seven of the runtime's primitives check a range as
+`start + len > s->length`, which overflows:
+
+```
+let big = 9223372036854775807
+string.getSub("abcdef" big 1)                   (* a string of one byte from elsewhere *)
+string.equalSub("abcdef" big 1 "abcdef" 0 1)    (* false *)
+writer.putSubString(writer.output "abcdef" big 1)   (* writes that byte *)
+```
+
+Each should raise (`string.error`, `writer.error`), and each reads one byte
+at `s->data + 2^63 - 1`, which happens to be mapped; another start is a
+fault. `string.setSub` and `reader.getSubString` write there. The
+interpreters call the same C, so every mode does it.
+
+**Cause.** `runtime/quest_runtime.c`: `quest_string_get_sub`,
+`quest_string_set_sub`, `quest_string_cat_sub`, `quest_string_equal_sub`,
+`quest_string_precedes_sub`; `runtime/quest_stdlib.c`:
+`quest_writer_put_substring`, `quest_reader_get_substring`.
+`quest_sb_append_sub` has it right: `start > s->length - size`.
+
+**Fix.** Write the other six as `quest_sb_append_sub` does.
+
+### 2.23. `reader.getSubString` writes into a string literal; `arrayOp.new` of 2^61 elements is eight bytes (every mode)
+
+**Severity: medium.** Two more of the library's C, wrong in every mode.
+
+```
+let lit(): String = "hello"
+reader.getSubString(r lit() 0 3)    (* r reads a file holding XYZ *)
+lit()                               (* "XYZlo", from now on *)
+```
+
+`string.setChar` and `string.setSub` refuse a literal
+(`quest_is_readonly`); `quest_reader_get_substring` does not ask. It also
+takes the reader's peeked character before a short read raises.
+
+```
+let a = arrayOp.new(:Int 2305843009213693952 0)
+a[5000000] := 7
+```
+
+The JIT prints the size and stores 40 MB past an allocation of eight
+bytes; the interpreter dies of a segmentation fault with no message.
+`quest_array_new` computes `sizeof(QArray) + (size_t)len * sizeof(QVal)`,
+which wraps for a length of 2^61 or more. A length that does not wrap but
+cannot be had ends with `out of memory: the heap's reserve is used up`,
+which is right.
+
+**Fix.** The read-only test in `quest_reader_get_substring`; in
+`quest_array_new`, `arrayOp.error` (or the out-of-memory exit) for a
+length over the reserve's words.
+
+### 2.24. `dynamic.intern` reads documents the interpreter refuses, and one ends the program (compiled)
+
+**Severity: medium.** A serialized value is read from a file anyone may
+have written. With the document `{"quest":1,"types":[],"type":"Int","value":V}`:
+
+| `V` | interpreter | compiled |
+|---|---|---|
+| `1-2` | `dynamic.error` | 1 |
+| `012` | `dynamic.error` | 12 |
+| `1+2` | `dynamic.error` | 1 |
+| `99999999999999999999` | 9223372036854775807 | 9223372036854775807 |
+
+and with `"types":[{"abstract":"m.T","rep":0}],"type":0` the interpreter
+raises `dynamic.error` and compiled code ends with an uncaught
+`runtime.stackOverflow`.
+
+**Cause.** `runtime/quest_serialization.c`. `quest_parse_json_number`
+gathers every character of `0-9+-.eE` and asks only that `strtoll` or
+`strtod` took one of them: the rest is dropped, and an overflow's `ERANGE`
+is not read (the interpreter has the last fault too). `quest_read_value`
+follows an abstract type to its representation, and a type parameter to
+its witness, with nothing to stop a table whose abstract type is its own
+representation, or an auto value whose `@type` is a `param` node. Two
+more, by reading: `quest_label_name` strips `var ` after the test for a
+repeated key, so `{"var a":…,"a":…}` makes a record type with two fields
+`a`; and the parser recurses once for each `[`, so a deep enough document
+is the same stack overflow.
+
+**Fix.** The number must be consumed whole and in range; an abstract
+node's `rep`, and an auto value's witness, must lead to a node that is
+neither; names are compared after the label is split.
+
+### 2.25. `dynamic.extern` writes some reals with a digit more than `conv.real` (compiled)
+
+**Severity: low.** docs/dynamic.md has every writer give the same text for
+the same value, a real as Python's `repr` gives it. For 2^-1017:
+
+```
+conv.real(x)                 7.120236347223045e-307
+dynamic.extern, compiled     7.1202363472230444e-307
+```
+
+Both read back as `x`. **Cause.** The runtime formats reals twice.
+`quest_print.c`'s `quest_format_real` takes the shortest digits that read
+back, trying the decimals on either side of the correctly rounded one,
+which beside a power of two is the only one of its length that does;
+`quest_serialization.c`'s `quest_write_real` tries the correctly rounded
+one alone and goes on to 17 digits. **Fix.** `quest_write_real` calls
+`quest_format_real` for the digits.
+
 ## 3. Fragile code
 
 Right today, by a condition somewhere else that nothing checks.
@@ -907,6 +1016,36 @@ Right today, by a condition somewhere else that nothing checks.
   lengths are thread-local state it leaves. Nothing raises while one is in
   use today; a comparison that came to raise (or to call Quest code) would
   leave pairs assumed true for every later comparison.
+- **Serialization and printing, values that hold themselves.** A cycle is
+  cut where it passes a record, a tuple or an array, which
+  `quest_serialization.c`'s table of addresses and `quest_print.c`'s
+  `quest_print_nesting` hold. An auto value, a variant and an option's
+  payload are not entered in either, so a cycle through those alone (an
+  auto value whose `var` component holds it, a variant whose `var` case
+  does) would recurse until the stack ends. No such value was built here.
+  The serializer's table has 1,024 buckets whatever the value's size, and
+  the printer's holds 256 aggregates.
+- **`runtime/quest_gc.c`, array layouts.** An object's size is read from
+  its count (`quest_gc_object_bytes`) each time it is marked or scanned. A
+  count stored after a collection could have run, or one that grows,
+  leaves lines unmarked under live elements. Every allocator read stores
+  the count before it allocates again.
+- **`runtime/quest_gc.c`, `quest_gc_mark_word`.** The branch for "the
+  object that ends where this one begins" cannot be taken: an object ends
+  at the next one's header, never at its first word. The case it names is
+  handled above it, by `quest_gc_reaches`.
+- **The runtime's handles.** Nothing is finalized: a reader or writer not
+  closed keeps its `FILE`, and a process never waited for keeps two
+  descriptors and its place on `quest_process_live`. `quest_writer_close`
+  drops `fclose`'s result, so a write that fails at the close is lost. A
+  path or an argument with a NUL in it is cut there.
+- **`runtime/quest_print.c`.** `quest_print_val` builds `" : " <> type` in
+  256 bytes, and a longer type is cut. Echo capture and
+  `quest_write_exception` assign to `stdout`, which C does not promise
+  can be assigned.
+- **`runtime/quest_runtime.c`.** `quest_string_cat_sub` and
+  `quest_string_conc` fill a buffer and hand it to `quest_string_new`,
+  which copies it into another.
 - **`ssa/barriers`, values of type `val`.** The check covers a stored `ptr`,
   and a `val` made from one by `toVal`. Any other `val` (a parameter, a
   load, a call's result) may be a pointer too, and is "left to the builder
@@ -1263,7 +1402,7 @@ enough that this review could check the code against them.
   in a module's initializers would cover it.
 - **The differential harness is built** (`tools/differential`,
   docs/testing.md §2.11), with this review's fifty-two programs and a list
-  of the twenty-nine that disagree today, each with its section here. Every
+  of the twenty-three that disagree today, each with its section here. Every
   bug of §2 that a program can show has one. What remains is to run it:
   it is not among `tools/check`'s suites, and could be once the list is
   short. §2.1 was found this way within minutes of being suspected, and no
@@ -1274,6 +1413,10 @@ enough that this review could check the code against them.
 - **§2.10, §2.11, §2.19:** `operator_identity`, `emptyParameterSignature` and
   `ok_locations` in `tests/differential`; each also wants a run test once
   fixed.
+- **§2.22 to §2.25:** a library test of each primitive at a start of
+  2^63 - 1; `reader.getSubString` into a literal; `arrayOp.new` at 2^61;
+  a `tests/dynamic` case for each malformed document; an extern of
+  2^-1017 beside `conv.real`'s text.
 - **§2.8:** an error test for each of the four, beside the escape tests
   there are; **§2.9:** `inspect_equal_types` as a run test.
 - **§2.6:** an error test for each construct, once each is refused;
