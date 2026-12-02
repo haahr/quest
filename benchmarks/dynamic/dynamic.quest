@@ -1,0 +1,155 @@
+(* dynamic.extern and dynamic.intern's benchmark (benchmarks/dynamic/
+ * README.md; docs/dynamic-in-quest.md section 3, step 1): PROGRAM WORKLOAD
+ * PHASE N PATH. A workload builds a value of about N objects; the phase says
+ * how far to go with it: build stops there, extern writes it to PATH, and
+ * intern reads it back as well. Each phase prints its nanoseconds by the
+ * monotonic clock, and the run ends with a number that depends on what was
+ * read or written, so that two builds of the program can be compared. *)
+
+import arrayOp : ArrayOp
+import conv : Conv
+import dynamic : Dynamic
+import reader : Reader
+import realOp = real : RealOp
+import stringOp = string : StringOp
+import system : System
+import writer : Writer
+
+import os/time : os/Time
+import util/strutil : util/Strutil
+
+let workload = system.args[1]
+let phase = system.args[2]
+let n = strutil.toInt(system.args[3])
+let path = system.args[4]
+let named(name: String): Bool = stringOp.equal(workload name)
+let upTo(name: String): Bool =
+    stringOp.equal(phase name) orif {stringOp.equal(name "extern") andif stringOp.equal(phase "intern")}
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let timed(label: String since: Int): Ok = say(label <> " " <> conv.int(time.ticks() - since))
+
+(* tree: a full binary tree, a node an option's payload *)
+Def Rec Tree = Option leaf node with left: Tree right: Tree value: Int end end
+let rec tree(depth: Int base: Int): Tree =
+    if depth is 0 then
+        option leaf of Tree end
+    else
+        option node of Tree with
+            let left = tree(depth - 1 2 * base)
+            let right = tree(depth - 1 {2 * base} + 1)
+            let value = base
+        end
+    end
+let rec depthFor(nodes: Int): Int = if nodes < 1 then 0 else 1 + depthFor(nodes / 2) end
+let rec treeSum(t: Tree): Int =
+    case t
+        when leaf then 0
+        when node with x then {x.value + treeSum(x.left)} + treeSum(x.right)
+    end
+
+(* records: an array of records of four scalar fields *)
+Let Row = Record id: Int name: String x: Real flag: Bool end
+let row(i: Int): Row =
+    record id = i name = "row" <> conv.int(i % 1000) x = realOp.div(realOp.int(i) 7.0) flag = {i % 3} is 0 end
+let rows(count: Int): Array(Row) =
+    begin
+        let a = array of(count row(0))
+        for i = 1 upto count - 1 do a[i] := row(i) end
+        a
+    end
+(* plain: records with no real, which costs more to write than every other
+ * field together *)
+Let Plain = Record id: Int name: String flag: Bool end
+let plains(count: Int): Array(Plain) =
+    begin
+        let a = array of(count record id = 0 name = "row0" flag = true end)
+        for i = 1 upto count - 1 do
+            a[i] := record id = i name = "row" <> conv.int(i % 1000) flag = {i % 3} is 0 end
+        end
+        a
+    end
+let plainsSum(a: Array(Plain)): Int =
+    begin
+        let var total = 0
+        for i = 0 upto extent a - 1 do total := total + a[i].id end
+        total
+    end
+(* shared: the same records, each reached twice *)
+let shared(count: Int): Array(Row) =
+    begin
+        let a = array of(2 * count row(0))
+        for i = 1 upto count - 1 do a[i] := row(i) end
+        for i = 0 upto count - 1 do a[count + i] := a[i] end
+        a
+    end
+let rowsSum(a: Array(Row)): Int =
+    begin
+        let var total = 0
+        for i = 0 upto extent a - 1 do total := total + a[i].id end
+        total
+    end
+
+(* One value, written as one document and read back *)
+let single(): Ok =
+    begin
+        let t0 = time.ticks()
+        let d = if named("tree") then dynamic.new(:Tree tree(depthFor(n) 1))
+            elsif named("records") then dynamic.new(:Array(Row) rows(n))
+            elsif named("plain") then dynamic.new(:Array(Plain) plains(n))
+            else dynamic.new(:Array(Row) shared(n))
+            end
+        timed("build" t0)
+        if upTo("extern") then
+            let t1 = time.ticks()
+            let w = writer.file(path)
+            dynamic.extern(w d)
+            writer.close(w)
+            timed("extern" t1)
+        end
+        if upTo("intern") then
+            let t2 = time.ticks()
+            let r = reader.file(path)
+            let back = dynamic.intern(r)
+            reader.close(r)
+            timed("intern" t2)
+            say("sum " <> conv.int(if named("tree") then treeSum(dynamic.be(:Tree back))
+                elsif named("plain") then plainsSum(dynamic.be(:Array(Plain) back))
+                else rowsSum(dynamic.be(:Array(Row) back))
+                end))
+        else
+            say("sum 0")
+        end
+    end
+
+(* small: N values of one type, a document each, one after another in PATH *)
+Let Small = Record id: Int name: String end
+let small(): Ok =
+    begin
+        let t0 = time.ticks()
+        let values = array of(n record id = 0 name = "small" end)
+        for i = 1 upto n - 1 do values[i] := record id = i name = "small" <> conv.int(i % 100) end end
+        timed("build" t0)
+        if upTo("extern") then
+            let t1 = time.ticks()
+            let w = writer.file(path)
+            for i = 0 upto n - 1 do
+                dynamic.extern(w dynamic.new(:Small values[i]))
+                writer.putChar(w '\n')
+            end
+            writer.close(w)
+            timed("extern" t1)
+        end
+        if upTo("intern") then
+            let t2 = time.ticks()
+            let r = reader.file(path)
+            let var total = 0
+            for i = 0 upto n - 1 do total := total + dynamic.be(:Small dynamic.intern(r)).id end
+            reader.close(r)
+            timed("intern" t2)
+            say("sum " <> conv.int(total))
+        else
+            say("sum 0")
+        end
+    end
+
+if named("small") then small() else single() end
