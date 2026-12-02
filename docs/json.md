@@ -133,8 +133,8 @@ Each implementation of `dynamic.extern` and `dynamic.intern` has its own JSON la
 - **Compiled code** keeps its C, and WebAssembly its Quest port of that C (user, 2026-11-18). Both walk type
   descriptors, which Quest code can't see. Both follow rules 3 to 5, with `unique`.
 
-A plan not yet started moves compiled code's serializer into Quest, with a tokenizer of its own that the value's
-type drives and `util/json` for the type table alone, which it shares with the interpreter as a library module.
+A plan in progress moves compiled code's serializer into Quest: the value's type drives `util/json`'s scanner,
+exported, over the value, and the type table is shared with the interpreter as a library module.
 Moving WebAssembly onto `util/json` is left open there: [dynamic-in-quest.md](dynamic-in-quest.md).
 
 ## 5. Tests

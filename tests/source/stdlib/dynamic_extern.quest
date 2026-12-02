@@ -80,3 +80,13 @@ when dynamic.error then
 else
     writer.putString(writer.output "FAILURE: other exception\n")
 end
+
+(* 8. A real is written with conv.real's digits: beside a power of two, the
+ * shortest digits that read back are not the correctly rounded ones of their
+ * length, which the runtime once went past to seventeen *)
+let reals = array of 2.0 ^^ ~1017.0 2.0 ^^ ~1022.0 5.0e-324 2.0 ^^ 53.0 1.0e22 1.7976931348623157e308 end
+for i = 0 upto extent reals - 1 do
+    writer.putString(writer.output conv.real(reals[i]) <> " ")
+    dynamic.extern(writer.output dynamic.new(:Real reals[i]))
+    writer.putString(writer.output "\n")
+end

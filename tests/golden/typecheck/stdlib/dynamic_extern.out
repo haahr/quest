@@ -522,4 +522,77 @@
               :target (TypedVar 'writer' :type Module 'writer'))
             (TypedString 'FAILURE: other exception\n' :type String)
           ))))
+    (TypedLetValue 'reals' :type Array(Real)
+      :value (TypedArray :type Array(Real)
+        :elements (
+          (TypedInfix '^^' :type Real
+            :left (TypedReal 2.0 :type Real)
+            :right (TypedReal -1017.0 :type Real))
+          (TypedInfix '^^' :type Real
+            :left (TypedReal 2.0 :type Real)
+            :right (TypedReal -1022.0 :type Real))
+          (TypedReal 5e-324 :type Real)
+          (TypedInfix '^^' :type Real
+            :left (TypedReal 2.0 :type Real)
+            :right (TypedReal 53.0 :type Real))
+          (TypedReal 1e+22 :type Real)
+          (TypedReal 1.7976931348623157e+308 :type Real)
+        )))
+    (TypedExprStmt
+      :expr (TypedFor 'i' :upto
+        :start (TypedInt 0 :type Int)
+        :stop (TypedInfix '-' :type Int
+          :left (TypedApp :type Int
+            :func (TypedTypeApp [Real] :type Fun(a: Array(Real)): Int
+              :func (TypedVar 'extent' :type All(A :: TYPE) Fun(a: Array(A)): Int))
+            :args (
+              (TypedVar 'reals' :type Array(Real))
+            ))
+          :right (TypedInt 1 :type Int))
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+                  :target (TypedVar 'writer' :type Module 'writer'))
+                :args (
+                  (TypedSelect 'output' :type writer.T
+                    :target (TypedVar 'writer' :type Module 'writer'))
+                  (TypedInfix '<>' :type String
+                    :left (TypedApp :type String
+                      :func (TypedSelect 'real' :type Fun(r: Real): String
+                        :target (TypedVar 'conv' :type Module 'conv'))
+                      :args (
+                        (TypedIndex :type Real
+                          :target (TypedVar 'reals' :type Array(Real))
+                          :index (TypedVar 'i' :type Int))
+                      ))
+                    :right (TypedString ' ' :type String))
+                )))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedSelect 'extern' :type Fun(wr: writer.T d: T): Ok
+                  :target (TypedVar 'dynamic' :type Module 'dynamic'))
+                :args (
+                  (TypedSelect 'output' :type writer.T
+                    :target (TypedVar 'writer' :type Module 'writer'))
+                  (TypedApp :type T
+                    :func (TypedTypeApp [Real] :type Fun(a: Real): T
+                      :func (TypedSelect 'new' :type All(A :: TYPE) Fun(a: A): T
+                        :target (TypedVar 'dynamic' :type Module 'dynamic')))
+                    :args (
+                      (TypedIndex :type Real
+                        :target (TypedVar 'reals' :type Array(Real))
+                        :index (TypedVar 'i' :type Int))
+                    ))
+                )))
+          )
+          :result (TypedApp :type Ok
+            :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+              :target (TypedVar 'writer' :type Module 'writer'))
+            :args (
+              (TypedSelect 'output' :type writer.T
+                :target (TypedVar 'writer' :type Module 'writer'))
+              (TypedString '\n' :type String)
+            )))))
   ))

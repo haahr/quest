@@ -1,0 +1,51 @@
+(* Documents no writer makes are refused (dynamic.error) by every reader
+ * (docs/dynamic.md section 2.6): a number that is not one JSON number, an
+ * integer out of an Int's range, a type table whose abstract type is its own
+ * representation, a tuple type that names a component twice (once var), an
+ * auto value whose type is a parameter with no auto type around it, an "@id"
+ * given twice, and an "@ref" to no "@id". The compiled runtime once read the
+ * first three numbers as 1, 12, and 1, ended the program on the abstract
+ * type, and read the tuple. The documents are read one after another from
+ * standard input, and each that is read is written back. *)
+(* @stdin:
+{"quest":1,"types":[],"type":"Int","value":41}
+{"quest":1,"types":[],"type":"Int","value":1-2}
+{"quest":1,"types":[],"type":"Int","value":012}
+{"quest":1,"types":[],"type":"Int","value":1+2}
+{"quest":1,"types":[],"type":"Int","value":9223372036854775807}
+{"quest":1,"types":[],"type":"Int","value":9223372036854775808}
+{"quest":1,"types":[],"type":"Int","value":-9223372036854775808}
+{"quest":1,"types":[],"type":"Int","value":-9223372036854775809}
+{"quest":1,"types":[],"type":"Int","value":99999999999999999999}
+{"quest":1,"types":[],"type":"Int","value":1.0}
+{"quest":1,"types":[],"type":"Real","value":1.5.2}
+{"quest":1,"types":[],"type":"Real","value":1e}
+{"quest":1,"types":[],"type":"Real","value":1.}
+{"quest":1,"types":[],"type":"Real","value":.5}
+{"quest":1,"types":[],"type":"Real","value":-01.5}
+{"quest":1,"types":[],"type":"Real","value":2}
+{"quest":1,"types":[{"abstract":"m.T","rep":0}],"type":0,"value":1}
+{"quest":1,"types":[{"tuple":[["var a","Int"],["a","Int"]]}],"type":0,"value":[1,2]}
+{"quest":1,"types":[{"param":0}],"type":"Dynamic","value":{"@type":0,"@value":1}}
+{"quest":1,"types":[{"record":{"a":"Int"}},{"tuple":[["",0],["",0]]}],"type":1,"value":[{"@id":1,"a":1},{"@id":1,"a":2}]}
+{"quest":1,"types":[{"record":{"a":"Int"}},{"tuple":[["",0],["",0]]}],"type":1,"value":[{"@ref":5},{"a":1}]}
+{"quest":1,"types":[],"type":"Int","value":42}
+*)
+
+import dynamic : Dynamic
+import reader : Reader
+import writer : Writer
+let print(s: String): Ok = writer.putString(writer.output s)
+let names = array of
+    "well-formed" "a minus inside an integer" "a leading zero" "a plus inside an integer" "the greatest Int"
+    "one past the greatest Int" "the least Int" "one below the least Int" "twenty nines" "a real for an Int"
+    "two points" "an exponent with no digits" "a point with no digits after it" "a point with no digits before it"
+    "a leading zero in a real" "an integer for a Real" "an abstract type that is its own representation"
+    "a tuple type with a component named twice" "a parameter with no auto type around it" "an @id given twice"
+    "an @ref to no @id" "well-formed"
+end
+for i = 0 upto extent names - 1 do
+    print(names[i] <> ": ")
+    try dynamic.extern(writer.output dynamic.intern(reader.input)) when dynamic.error then print("dynamic.error") end
+    print("\n")
+end

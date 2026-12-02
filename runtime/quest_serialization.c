@@ -20,6 +20,7 @@
  */
 
 #include "quest_serialization.h"
+#include "quest_runtime_internal.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -217,57 +218,17 @@ static void quest_write_int(QWriter *wr, int64_t i) {
     quest_write_raw(wr, buf);
 }
 
-/* Writes a finite real as Python's repr does: the shortest digits that read
- * back exactly, in positional notation when the decimal exponent is in [-4, 16)
- * (with ".0" for whole numbers), and otherwise as d.ddde+XX */
+/* Writes a finite real as Python's repr does, in conv.real's digits
+ * (quest_format_real: the shortest that read back exactly, positional when the
+ * decimal exponent is in [-4, 16), with ".0" for whole numbers, and otherwise
+ * d.ddde+XX), so that a real has one text however it is written; an infinity
+ * as a JSON string */
 static void quest_write_real(QWriter *wr, double r) {
     if (isnan(r)) quest_raise_dynamic_error(); /* not a Real value (docs/type-system.md §6.3.2) */
     if (isinf(r)) { quest_write_raw(wr, r > 0 ? "\"Infinity\"" : "\"-Infinity\""); return; }
-    char sci[40];
-    for (int prec = 0; prec < 17; ++prec) {
-        snprintf(sci, sizeof(sci), "%.*e", prec, r);
-        if (strtod(sci, NULL) == r) break;
-    }
-    /* sci is [-]d[.ddd]e[+-]XX: collect the digits and the exponent */
-    const char *p = sci;
-    bool negative = *p == '-';
-    if (negative) ++p;
-    char digits[24];
-    size_t n = 0;
-    for (; *p != 'e'; ++p) {
-        if (*p != '.') digits[n++] = *p;
-    }
-    int exp10 = atoi(p + 1);
-    while (n > 1 && digits[n - 1] == '0') --n;
-    digits[n] = '\0';
-
-    char out[64];
-    size_t len = 0;
-    if (negative) out[len++] = '-';
-    if (exp10 >= -4 && exp10 < 16) {
-        if (exp10 < 0) {
-            out[len++] = '0';
-            out[len++] = '.';
-            for (int i = -1; i > exp10; --i) out[len++] = '0';
-            for (size_t i = 0; i < n; ++i) out[len++] = digits[i];
-        } else {
-            for (int i = 0; i <= exp10; ++i) out[len++] = (size_t)i < n ? digits[i] : '0';
-            out[len++] = '.';
-            if ((size_t)exp10 + 1 < n) {
-                for (size_t i = (size_t)exp10 + 1; i < n; ++i) out[len++] = digits[i];
-            } else {
-                out[len++] = '0';
-            }
-        }
-        out[len] = '\0';
-    } else {
-        out[len++] = digits[0];
-        if (n > 1) {
-            out[len++] = '.';
-            for (size_t i = 1; i < n; ++i) out[len++] = digits[i];
-        }
-        snprintf(out + len, sizeof(out) - len, "e%c%02d", exp10 < 0 ? '-' : '+', exp10 < 0 ? -exp10 : exp10);
-    }
+    char out[48];
+    quest_format_real(r, out, sizeof(out));
+    if (signbit(r)) quest_write_raw(wr, "-");
     quest_write_raw(wr, out);
 }
 
@@ -1193,41 +1154,96 @@ struct QJsonValue {
     } u;
 };
 
-/* refused notes a refusal of well-formed JSON (a repeated key, an escape that
- * gives no character, a number too long to read) found mid-parse: the parse
- * goes on to the value's end, so that a refused document is consumed whole
- * and the next read starts at the next document (docs/dynamic.md section
- * 2.1), and the read raises only then. Text that is not JSON raises where the
- * scan stops */
+/* A reader of one document's text, which quest_json_take took whole from the
+ * stream before any of it was parsed, so that a document refused for any
+ * reason leaves the stream just after it, and the next read starts at the next
+ * document (docs/dynamic.md section 2.1). refused notes a refusal of
+ * well-formed JSON (a repeated key, an escape that gives no character, a
+ * number too long to read) found mid-parse, which raises when the parse is
+ * done */
 typedef struct QJsonReader {
-    QReader *rd;
-    int      peek;
-    bool     refused;
+    const char *text;
+    size_t      length;
+    size_t      pos;
+    bool        refused;
 } QJsonReader;
 
 static int quest_json_peek(QJsonReader *jr) {
-    if (jr->peek != -1) return jr->peek;
-    if (jr->rd == NULL || jr->rd->is_closed) return -1;
-    if (!quest_reader_more(jr->rd)) return -1;
-    jr->peek = (int)(unsigned char)quest_reader_get_char(jr->rd);
-    return jr->peek;
+    return jr->pos < jr->length ? (int)(unsigned char)jr->text[jr->pos] : -1;
 }
 
 static int quest_json_next(QJsonReader *jr) {
     int ch = quest_json_peek(jr);
-    jr->peek = -1;
+    if (ch != -1) jr->pos++;
     return ch;
+}
+
+/* Appends ch to the text being taken, which grows by doubling */
+static void quest_json_take_char(char **text, size_t *cap, size_t *length, int ch) {
+    if (*length == *cap) {
+        char *more = (char *)quest_alloc_bytes(*cap * 2);
+        memcpy(more, *text, *length);
+        *text = more;
+        *cap *= 2;
+    }
+    (*text)[(*length)++] = (char)ch;
+}
+
+static bool quest_json_is_space(int ch) { return ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n'; }
+
+/* Takes one value's text from rd for jr to parse, a character at a time and no
+ * further, as util/json's read does, so that every reader leaves a stream at
+ * the same place whatever it then makes of the text (docs/dynamic.md section
+ * 2.1): an object or array to the bracket that closes it, counting the brackets
+ * it nests and ignoring those in strings; a string to its closing quote;
+ * anything else to whitespace, a comma, or a closing bracket, which is read
+ * too. Raises dynamic.error if the stream ends first */
+static void quest_json_take(QReader *rd, QJsonReader *jr) {
+    size_t cap = 256;
+    size_t length = 0;
+    char *text = (char *)quest_alloc_bytes(cap);
+    int ch;
+    do {
+        if (!quest_reader_more(rd)) quest_raise_dynamic_error();
+        ch = (int)(unsigned char)quest_reader_get_char(rd);
+    } while (quest_json_is_space(ch));
+    quest_json_take_char(&text, &cap, &length, ch);
+    if (ch == '{' || ch == '[' || ch == '"') {
+        size_t depth = ch == '"' ? 0 : 1;
+        bool in_string = ch == '"';
+        bool escaped = false;
+        while (depth > 0 || in_string) {
+            if (!quest_reader_more(rd)) quest_raise_dynamic_error();
+            int d = (int)(unsigned char)quest_reader_get_char(rd);
+            quest_json_take_char(&text, &cap, &length, d);
+            if (in_string) {
+                if (escaped) escaped = false;
+                else if (d == '\\') escaped = true;
+                else if (d == '"') in_string = false;
+            } else if (d == '"') {
+                in_string = true;
+            } else if (d == '{' || d == '[') {
+                depth++;
+            } else if (d == '}' || d == ']') {
+                depth--;
+            }
+        }
+    } else {
+        while (quest_reader_more(rd)) {
+            int d = (int)(unsigned char)quest_reader_get_char(rd);
+            if (quest_json_is_space(d) || d == ',' || d == ']' || d == '}') break;
+            quest_json_take_char(&text, &cap, &length, d);
+        }
+    }
+    jr->text = text;
+    jr->length = length;
+    jr->pos = 0;
+    jr->refused = false;
 }
 
 static void quest_json_skip_ws(QJsonReader *jr) {
     int ch;
-    while ((ch = quest_json_peek(jr)) != -1) {
-        if (ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n') {
-            quest_json_next(jr);
-        } else {
-            break;
-        }
-    }
+    while ((ch = quest_json_peek(jr)) != -1 && quest_json_is_space(ch)) quest_json_next(jr);
 }
 
 static QJsonValue *quest_parse_json_value(QJsonReader *jr);
@@ -1288,6 +1304,35 @@ static QJsonValue *quest_parse_json_string(QJsonReader *jr) {
     return val;
 }
 
+/* Whether s is one JSON number and nothing more: -? (0 | [1-9][0-9]*)
+ * (. [0-9]+)? ([eE] [+-]? [0-9]+)? */
+static bool quest_json_is_number(const char *s) {
+    if (*s == '-') s++;
+    if (*s == '0') {
+        s++;
+    } else if (*s >= '1' && *s <= '9') {
+        while (*s >= '0' && *s <= '9') s++;
+    } else {
+        return false;
+    }
+    if (*s == '.') {
+        s++;
+        if (*s < '0' || *s > '9') return false;
+        while (*s >= '0' && *s <= '9') s++;
+    }
+    if (*s == 'e' || *s == 'E') {
+        s++;
+        if (*s == '+' || *s == '-') s++;
+        if (*s < '0' || *s > '9') return false;
+        while (*s >= '0' && *s <= '9') s++;
+    }
+    return *s == '\0';
+}
+
+/* A number: the characters a number may hold are gathered, and must be one
+ * JSON number whole (strtoll and strtod would read a prefix of 1-2, 012, or
+ * 1.5.2, and did). An integer past an Int's range is the nearest Int, as
+ * every reader has it */
 static QJsonValue *quest_parse_json_number(QJsonReader *jr) {
     char buf[128];
     size_t len = 0;
@@ -1308,6 +1353,7 @@ static QJsonValue *quest_parse_json_number(QJsonReader *jr) {
         }
     }
     buf[len] = '\0';
+    if (!jr->refused && !quest_json_is_number(buf)) quest_raise_dynamic_error();
     QJsonValue *val = (QJsonValue *)quest_alloc(sizeof(QJsonValue), &quest_layout_json_value);
     char *endptr = NULL;
     if (is_real) {
@@ -1904,8 +1950,19 @@ static void *quest_alloc_array(int64_t len) {
 
 static QVal quest_read_value(QReadContext *cx, QJsonValue *node, const QTypeDescriptor *desc);
 
-static QAuto *quest_read_dynamic(QReadContext *cx, QJsonValue *type_ref, QJsonValue *value) {
+/* The witness an "@type" ref names. A param node is the parameter of an auto
+ * type around the value, and stands for that auto value's witness: left as the
+ * parameter, it would be its own witness once pushed, and a component read at
+ * it would be read without end. dynamic.error if no auto value is that far
+ * out */
+static const QTypeDescriptor *quest_witness_ref(const QReadContext *cx, const QJsonValue *type_ref) {
     const QTypeDescriptor *witness = quest_table_ref(cx->types, type_ref);
+    if (witness->kind == QTYPE_KIND_BOUND_VAR) witness = quest_witness_of(witness);
+    return witness;
+}
+
+static QAuto *quest_read_dynamic(QReadContext *cx, QJsonValue *type_ref, QJsonValue *value) {
+    const QTypeDescriptor *witness = quest_witness_ref(cx, type_ref);
     QVal *component = (QVal *)quest_alloc(sizeof(QVal), &quest_layout_component);
     QVal value_read = quest_read_value(cx, value, witness);
     quest_barrier(component);
@@ -1946,9 +2003,16 @@ static QVal quest_read_value(QReadContext *cx, QJsonValue *node, const QTypeDesc
                 return (QVal){ .u = (uint64_t)u };
             }
             /* A module abstract type: its value, held as a QVal, at its
-             * representation */
-            const QTypeDescriptor *rep = quest_abstract_type_rep(desc);
-            if (rep == NULL) quest_raise_dynamic_error();
+             * representation, found through the abstract types between. A
+             * table may make an abstract type its own representation, or
+             * two each other's; no chain is longer than the table, so one
+             * that is has no end, and is refused here, where a value would
+             * be read at it, as the interpreters refuse it */
+            const QTypeDescriptor *rep = desc;
+            for (size_t steps = 0; rep->kind == QTYPE_KIND_OPAQUE && !quest_is_word_type(rep); ++steps) {
+                rep = quest_abstract_type_rep(rep);
+                if (rep == NULL || steps > cx->types->count) quest_raise_dynamic_error();
+            }
             return quest_read_value(cx, node, rep);
         }
 
@@ -1995,7 +2059,7 @@ static QVal quest_read_value(QReadContext *cx, QJsonValue *node, const QTypeDesc
             /* Its witness, which must have the auto type's bound, then its
              * components at their types */
             const QAutoTypeDescriptor *meta = (const QAutoTypeDescriptor *)desc->extra;
-            const QTypeDescriptor *witness = quest_table_ref(cx->types, t_node);
+            const QTypeDescriptor *witness = quest_witness_ref(cx, t_node);
             if (meta->bound != NULL && !quest_is_subtype(witness, meta->bound)) quest_raise_dynamic_error();
             if (v_node->kind != QJSON_ARRAY || v_node->u.a.count != meta->component_count) quest_raise_dynamic_error();
             char *payload = (char *)quest_alloc_sized(meta->payload_size > 0 ? meta->payload_size : sizeof(QVal),
@@ -2150,15 +2214,10 @@ static QAuto *quest_dynamic_intern_held(QReader *rd) {
     }
 
     QJsonReader jr;
-    jr.rd = rd;
-    jr.peek = -1;
-    jr.refused = false;
-
+    quest_json_take(rd, &jr);
     QJsonValue *root = quest_parse_json_value(&jr);
-    if (jr.peek != -1) {
-        rd->peek_char = jr.peek;
-    }
-    if (jr.refused) quest_raise_dynamic_error();
+    quest_json_skip_ws(&jr);
+    if (jr.refused || jr.pos != jr.length) quest_raise_dynamic_error();
 
     if (root == NULL || root->kind != QJSON_OBJECT || root->u.o.count != 4) quest_raise_dynamic_error();
     QJsonValue *version = quest_json_obj_get(root, "quest");

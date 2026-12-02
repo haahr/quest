@@ -1054,11 +1054,34 @@ export
             andif {ascii.val(stringOp.getChar(s i)) <= 57}
     let isAt(s: String i: Int c: Int): Bool = {i < stringOp.length(s)} andif {ascii.val(stringOp.getChar(s i)) is c}
 
-    (* A number, as C's reader takes it (quest_parse_json_number): its
-     * characters, then an Int when none is a point or an exponent, else a
-     * Real, each of the longest prefix strtoll or strtod reads, and none
-     * read dynamic.error. An Int past the range saturates, as strtoll does;
-     * its text is kept for a word *)
+    (* Whether s is one JSON number and nothing more (quest_json_is_number):
+     * an optional minus; a zero, or digits that begin with none; optionally
+     * a point and digits; optionally an e or E, a sign if any, and digits *)
+    let isNumber(s: String): Bool =
+        begin
+            let var i = if isAt(s 0 45) then 1 else 0 end
+            let var good = isDigitAt(s i)
+            if isAt(s i 48) then i := i + 1 else while isDigitAt(s i) do i := i + 1 end end
+            if isAt(s i 46) then
+                i := i + 1
+                if not(isDigitAt(s i)) then good := false end
+                while isDigitAt(s i) do i := i + 1 end
+            end
+            if isAt(s i 101) orif isAt(s i 69) then
+                i := i + 1
+                if isAt(s i 43) orif isAt(s i 45) then i := i + 1 end
+                if not(isDigitAt(s i)) then good := false end
+                while isDigitAt(s i) do i := i + 1 end
+            end
+            good andif {i is stringOp.length(s)}
+        end
+
+    (* A number, as C's reader takes it (quest_parse_json_number): the
+     * characters a number may hold, which must be one JSON number whole, then
+     * an Int when none is a point or an exponent, else a Real. Characters
+     * that are not one number (1-2, 012, 1.5.2) refuse the document once it
+     * has been read to its end. An Int past the range saturates, as strtoll
+     * does; its text is kept for a word *)
     let readNumber(src: Source): J =
         begin
             let o = newOut()
@@ -1071,8 +1094,10 @@ export
             let s = text(o)
             let negative = isAt(s 0 45)
             let var i = if negative then 1 else 0 end
-            if integral then
-                if not(isDigitAt(s i)) then fail() end
+            if not(isNumber(s)) then
+                src.refused := true
+                option jInt of J with let n = 0 let text = "0" end
+            elsif integral then
                 let most = 9223372036854775807
                 let var n = 0
                 let var over = false

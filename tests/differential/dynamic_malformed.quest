@@ -1,0 +1,75 @@
+(* Documents no writer makes, and reals beside a power of two: every mode
+ * refuses the same documents, reads the others to the same value, and writes
+ * a real with conv.real's digits. Each document is written to a file of its
+ * own in a temporary directory and read back by dynamic.intern; one that is
+ * read is written again by dynamic.extern into a second file, whose text is
+ * shown. *)
+import dynamic : Dynamic
+import os/files : os/Files
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let slurp(path: String): String =
+    begin
+        let r = reader.file(path)
+        let var text = ""
+        while reader.more(r) do text := text <> reader.getString(r 1) end
+        reader.close(r)
+        text
+    end
+let spit(path: String text: String): Ok =
+    begin
+        let w = writer.file(path)
+        writer.putString(w text)
+        writer.close(w)
+    end
+let written(dir: String d: dynamic.T): String =
+    begin
+        let w = writer.file(dir <> "/out.json")
+        let outcome = try
+            begin
+                dynamic.extern(w d)
+                true
+            end
+        when dynamic.error then false
+        end
+        writer.close(w)
+        if outcome then slurp(dir <> "/out.json") else "dynamic.error on extern" end
+    end
+let read(dir: String text: String): String =
+    begin
+        spit(dir <> "/in.json" text)
+        let r = reader.file(dir <> "/in.json")
+        let shown = try written(dir dynamic.intern(r)) when dynamic.error then "dynamic.error" end
+        reader.close(r)
+        shown
+    end
+let int(v: String): String = "{\"quest\":1,\"types\":[],\"type\":\"Int\",\"value\":" <> v <> "}"
+let real(v: String): String = "{\"quest\":1,\"types\":[],\"type\":\"Real\",\"value\":" <> v <> "}"
+let documents = array of
+    int("41") int("1-2") int("012") int("1+2") int("9223372036854775807") int("9223372036854775808")
+    int("-9223372036854775808") int("-9223372036854775809") int("99999999999999999999") int("1.0") int("-")
+    real("1.5.2") real("1e") real("1.") real(".5") real("-01.5") real("2") real("1e5") real("-0.0")
+    "{\"quest\":1,\"types\":[{\"abstract\":\"m.T\",\"rep\":0}],\"type\":0,\"value\":1}"
+    "{\"quest\":1,\"types\":[{\"abstract\":\"m.T\",\"rep\":1},{\"abstract\":\"m.U\",\"rep\":0}],\"type\":0,\"value\":1}"
+    "{\"quest\":1,\"types\":[{\"tuple\":[[\"var a\",\"Int\"],[\"a\",\"Int\"]]}],\"type\":0,\"value\":[1,2]}"
+    "{\"quest\":1,\"types\":[{\"param\":0}],\"type\":\"Dynamic\",\"value\":{\"@type\":0,\"@value\":1}}"
+    "{\"quest\":1,\"types\":[{\"record\":{\"a\":\"Int\"}},{\"tuple\":[[\"\",0],[\"\",0]]}],\"type\":1,\"value\":[{\"@id\":1,\"a\":1},{\"@id\":1,\"a\":2}]}"
+    "{\"quest\":1,\"types\":[{\"record\":{\"a\":\"Int\"}},{\"tuple\":[[\"\",0],[\"\",0]]}],\"type\":1,\"value\":[{\"@ref\":5},{\"a\":1}]}"
+    "{\"quest\":1,\"types\":[{\"record\":{\"a\":\"Int\"}},{\"tuple\":[[\"\",0],[\"\",0]]}],\"type\":1,\"value\":[{\"@id\":1,\"a\":1},{\"@ref\":1}]}"
+    "{\"quest\":1,\"types\":[],\"type\":\"Int\",\"value\":1} trailing"
+    "{\"quest\":1,\"types\":[],\"type\":\"Int\",\"value\":1"
+    "{\"quest\":1,\"types\":[{\"abstract\":\"m.T\",\"rep\":0}],\"type\":\"Int\",\"value\":7}"
+    int("42")
+end
+let reals = array of
+    2.0 ^^ ~1017.0 2.0 ^^ ~1022.0 5.0e-324 2.0 ^^ 53.0 1.0e16 1.0e-5 0.1 1.0e22 1.7976931348623157e308
+end
+(* The directory's name is random, so it is bound only inside a function,
+ * where the REPL does not echo it *)
+let run(dir: String): Ok =
+    begin
+        for i = 0 upto extent documents - 1 do say(conv.int(i) <> " " <> read(dir documents[i])) end
+        for i = 0 upto extent reals - 1 do
+            say("r" <> conv.int(i) <> " " <> conv.real(reals[i]) <> " " <> written(dir dynamic.new(:Real reals[i])))
+        end
+    end
+files.withTempDirectory(:Ok "quest-differential-dynamic" run)

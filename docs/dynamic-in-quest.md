@@ -393,7 +393,7 @@ Steps 3 and 7 change the runtime or the ABI. None before step 9 changes WebAssem
 
 | Step | State |
 |---|---|
-| 0 | written 2026-12-01 (below); pushed once `tools/check` passes |
+| 0 | done 2026-12-01 (below) |
 | 1 | not started |
 | 2 to 9 | not started |
 

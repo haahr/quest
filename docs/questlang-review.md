@@ -31,7 +31,7 @@ wrong-code bug needs:
   collector's barriers, log, cards and marking; a ninth took the rest of
   the collector, serialization, the library's C, printing and the
   tracebacks, with four probe programs for what the reading suspected
-  (§2.22 to §2.25).
+  (§2.22 to §2.24; two of the four are fixed since).
 - **Static sweeps across all 546 `.quest` files** for Quest-specific traps
   (right-associative operator precedence, infix `mod`, string identity `is`,
   `minInt` negation) and idiom/complexity metrics (§5, §7).
@@ -319,55 +319,26 @@ which is right.
 `quest_array_new`, `arrayOp.error` (or the out-of-memory exit) for a
 length over the reserve's words.
 
-### 2.24. `dynamic.intern` reads documents the interpreter refuses, and one ends the program (compiled)
+### 2.24. What every reader of a dynamic document does alike, and may not be wanted
 
-**Severity: medium.** A serialized value is read from a file anyone may
-have written. With the document `{"quest":1,"types":[],"type":"Int","value":V}`:
+**Severity: low.** The compiled reader's faults that were here (a prefix of
+`1-2`, `012` and `1.5.2` read as a number, a table whose abstract type is
+its own representation, a parameter as its own witness) are fixed, with
+its reals' digits (once §2.25), and
+`tests/source/stdlib/dynamic_malformed.quest` and
+`tests/differential/dynamic_malformed.quest` hold every mode to one answer. Three things all the readers agree on are left, found while
+writing those tests:
 
-| `V` | interpreter | compiled |
-|---|---|---|
-| `1-2` | `dynamic.error` | 1 |
-| `012` | `dynamic.error` | 12 |
-| `1+2` | `dynamic.error` | 1 |
-| `99999999999999999999` | 9223372036854775807 | 9223372036854775807 |
-
-and with `"types":[{"abstract":"m.T","rep":0}],"type":0` the interpreter
-raises `dynamic.error` and compiled code ends with an uncaught
-`runtime.stackOverflow`.
-
-**Cause.** `runtime/quest_serialization.c`. `quest_parse_json_number`
-gathers every character of `0-9+-.eE` and asks only that `strtoll` or
-`strtod` took one of them: the rest is dropped, and an overflow's `ERANGE`
-is not read (the interpreter has the last fault too). `quest_read_value`
-follows an abstract type to its representation, and a type parameter to
-its witness, with nothing to stop a table whose abstract type is its own
-representation, or an auto value whose `@type` is a `param` node. Two
-more, by reading: `quest_label_name` strips `var ` after the test for a
-repeated key, so `{"var a":…,"a":…}` makes a record type with two fields
-`a`; and the parser recurses once for each `[`, so a deep enough document
-is the same stack overflow.
-
-**Fix.** The number must be consumed whole and in range; an abstract
-node's `rep`, and an auto value's witness, must lead to a node that is
-neither; names are compared after the label is split.
-
-### 2.25. `dynamic.extern` writes some reals with a digit more than `conv.real` (compiled)
-
-**Severity: low.** docs/dynamic.md has every writer give the same text for
-the same value, a real as Python's `repr` gives it. For 2^-1017:
-
-```
-conv.real(x)                 7.120236347223045e-307
-dynamic.extern, compiled     7.1202363472230444e-307
-```
-
-Both read back as `x`. **Cause.** The runtime formats reals twice.
-`quest_print.c`'s `quest_format_real` takes the shortest digits that read
-back, trying the decimals on either side of the correctly rounded one,
-which beside a power of two is the only one of its length that does;
-`quest_serialization.c`'s `quest_write_real` tries the correctly rounded
-one alone and goes on to 17 digits. **Fix.** `quest_write_real` calls
-`quest_format_real` for the digits.
+- **An integer past an `Int`'s range is the nearest `Int`.**
+  `9223372036854775808` and twenty nines both read as 9223372036854775807,
+  in the bootstrap too. docs/dynamic.md section 2.4 asks that integers be
+  read exactly; refusing one that can't be would be exact.
+- **A tuple type may name a component twice.**
+  `{"tuple":[["var a","Int"],["a","Int"]]}` is read, and written back, by
+  every reader. The language refuses the type.
+- **Depth.** The compiled reader recurses once for each `[`, so a document
+  nested deep enough ends with `runtime.stackOverflow` and not
+  `dynamic.error`.
 
 ## 3. Fragile code
 
@@ -880,10 +851,8 @@ enough that this review could check the code against them.
 - **§2.10, §2.11, §2.19:** `operator_identity`, `emptyParameterSignature` and
   `ok_locations` in `tests/differential`; each also wants a run test once
   fixed.
-- **§2.22 to §2.25:** a library test of each primitive at a start of
-  2^63 - 1; `reader.getSubString` into a literal; `arrayOp.new` at 2^61;
-  a `tests/dynamic` case for each malformed document; an extern of
-  2^-1017 beside `conv.real`'s text.
+- **§2.22 and §2.23:** a library test of each primitive at a start of
+  2^63 - 1; `reader.getSubString` into a literal; `arrayOp.new` at 2^61.
 - **§2.8:** an error test for each of the four, beside the escape tests
   there are; **§2.9:** `inspect_equal_types` as a run test.
 - **§2.6:** an error test for each construct, once each is refused;

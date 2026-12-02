@@ -1,6 +1,7 @@
 import arrayOp = "arrayOp" : ArrayOp
 import dynamic = "dynamic" : Dynamic
 import writer = "writer" : Writer
+import conv = "conv" : Conv
 main {
   let %1: writer.T = member writer.output @8:16
   let %2: T = call dynamic.new [Int](42) @8:30
@@ -109,6 +110,36 @@ main {
     } else {
       let %52: writer.T = member writer.output @81:22
       do call writer.putString(%52, "FAILURE: other exception\n") @81:5
+    }
+  }
+  let %53: Real = prim ^^(2.0, -1017.0) @87:22
+  let %54: Real = prim ^^(2.0, -1022.0) @87:37
+  let %55: Real = prim ^^(2.0, 53.0) @87:61
+  let reals: Array(Real) = array(%53, %54, 5e-324, %55, 1e+22, 1.7976931348623157e+308) @87:13
+  let %56: Int = prim extent(reals) @88:16
+  let %57: Int = prim -(%56, 1) @88:16
+  var i: Int = 0 @88:1
+  let %58: Bool = prim <=(i, %57) @88:1
+  if %58 { @88:1
+    loop L1 {
+      let i.1: Int = i @88:1
+      let %59: writer.T = member writer.output @89:22
+      let %60: Real = index(reals, i.1) @89:46
+      let %61: String = call conv.real(%60) @89:36
+      let %62: String = prim <>(%61, " ") @89:36
+      do call writer.putString(%59, %62) @89:5
+      let %63: writer.T = member writer.output @90:20
+      let %64: Real = index(reals, i.1) @90:52
+      let %65: T = call dynamic.new [Real](%64) @90:34
+      do call dynamic.extern(%63, %65) @90:5
+      let %66: writer.T = member writer.output @91:22
+      do call writer.putString(%66, "\n") @91:5
+      let %67: Bool = prim is(i, %57) @88:1
+      if %67 { @88:1
+        break L1 @88:1
+      }
+      let %68: Int = prim +(i, 1) @88:1
+      i := %68 @88:1
     }
   }
 }

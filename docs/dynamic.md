@@ -255,8 +255,14 @@ value itself.
   handler in the reading program. Types may still mention `Exception(T)` (for instance in a variant case the value
   does not use), so the type node exists.
 - `intern` raises `dynamic.error` on malformed JSON, an unknown `quest` version, a type reference out of range,
-  a type node it does not recognize, a value that does not fit its type, an undefined `@ref`, or an abstract type
-  whose representation does not match (§2.3).
+  a type node it does not recognize, a value that does not fit its type, an undefined `@ref`, an abstract type
+  whose representation does not match (§2.3), or one whose representation, followed through abstract types, never
+  reaches a type that is not one.
+- **A number is one JSON number, whole:** `1-2`, `012`, `1.`, and `1.5.2` are malformed, though a C library's
+  `strtoll` or `strtod` would read the start of each. Every reader refuses them
+  (`tests/source/stdlib/dynamic_malformed.quest`).
+- **An integer past an `Int`'s range is read as the nearest `Int`** by every reader, the bootstrap's among them.
+  That is not the exact reading §2.4 asks for; whether to refuse such a document instead is undecided.
 
 ### 2.7. Formatting
 

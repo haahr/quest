@@ -1,0 +1,106 @@
+(TypedProgram
+  :phrases (
+    (TypedImport
+      :items (
+        (TypedImportItem ('dynamic') : 'Dynamic')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('reader') : 'Reader')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('writer') : 'Writer')
+      ))
+    (TypedLetValue 'print' :type Fun(s: String): Ok
+      :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+            :target (TypedVar 'writer' :type Module 'writer'))
+          :args (
+            (TypedSelect 'output' :type writer.T
+              :target (TypedVar 'writer' :type Module 'writer'))
+            (TypedVar 's' :type String)
+          ))))
+    (TypedLetValue 'names' :type Array(String)
+      :value (TypedArray :type Array(String)
+        :elements (
+          (TypedString 'well-formed' :type String)
+          (TypedString 'a minus inside an integer' :type String)
+          (TypedString 'a leading zero' :type String)
+          (TypedString 'a plus inside an integer' :type String)
+          (TypedString 'the greatest Int' :type String)
+          (TypedString 'one past the greatest Int' :type String)
+          (TypedString 'the least Int' :type String)
+          (TypedString 'one below the least Int' :type String)
+          (TypedString 'twenty nines' :type String)
+          (TypedString 'a real for an Int' :type String)
+          (TypedString 'two points' :type String)
+          (TypedString 'an exponent with no digits' :type String)
+          (TypedString 'a point with no digits after it' :type String)
+          (TypedString 'a point with no digits before it' :type String)
+          (TypedString 'a leading zero in a real' :type String)
+          (TypedString 'an integer for a Real' :type String)
+          (TypedString 'an abstract type that is its own representation' :type String)
+          (TypedString 'a tuple type with a component named twice' :type String)
+          (TypedString 'a parameter with no auto type around it' :type String)
+          (TypedString 'an @id given twice' :type String)
+          (TypedString 'an @ref to no @id' :type String)
+          (TypedString 'well-formed' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedFor 'i' :upto
+        :start (TypedInt 0 :type Int)
+        :stop (TypedInfix '-' :type Int
+          :left (TypedApp :type Int
+            :func (TypedTypeApp [String] :type Fun(a: Array(String)): Int
+              :func (TypedVar 'extent' :type All(A :: TYPE) Fun(a: Array(A)): Int))
+            :args (
+              (TypedVar 'names' :type Array(String))
+            ))
+          :right (TypedInt 1 :type Int))
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedVar 'print' :type Fun(s: String): Ok)
+                :args (
+                  (TypedInfix '<>' :type String
+                    :left (TypedIndex :type String
+                      :target (TypedVar 'names' :type Array(String))
+                      :index (TypedVar 'i' :type Int))
+                    :right (TypedString ': ' :type String))
+                )))
+            (TypedExprStmt
+              :expr (TypedTry :type Ok
+                :body (TypedApp :type Ok
+                  :func (TypedSelect 'extern' :type Fun(wr: writer.T d: T): Ok
+                    :target (TypedVar 'dynamic' :type Module 'dynamic'))
+                  :args (
+                    (TypedSelect 'output' :type writer.T
+                      :target (TypedVar 'writer' :type Module 'writer'))
+                    (TypedApp :type T
+                      :func (TypedSelect 'intern' :type Fun(rd: reader.T): T
+                        :target (TypedVar 'dynamic' :type Module 'dynamic'))
+                      :args (
+                        (TypedSelect 'input' :type reader.T
+                          :target (TypedVar 'reader' :type Module 'reader'))
+                      ))
+                  ))
+                :branches (
+                  (TypedTryBranch
+                    :exc_pattern (TypedSelect 'error' :type Exception
+                      :target (TypedVar 'dynamic' :type Module 'dynamic'))
+                    :body (TypedApp :type Ok
+                      :func (TypedVar 'print' :type Fun(s: String): Ok)
+                      :args (
+                        (TypedString 'dynamic.error' :type String)
+                      )))
+                )))
+          )
+          :result (TypedApp :type Ok
+            :func (TypedVar 'print' :type Fun(s: String): Ok)
+            :args (
+              (TypedString '\n' :type String)
+            )))))
+  ))

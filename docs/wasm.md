@@ -883,8 +883,9 @@ it builds and commits the site in `.build/wasm-publish/` to try first; `--local`
     are the evidence.
 11. **Under wasmtime, an exit status above 125** is 125 and a last line on standard error, which the driver maps back
     (§4.2).
-12. **A cyclic type table in a `dynamic` document** fails with `dynamic.error` after 100,000 steps, where natively it
-    overflows the stack.
+12. **A cyclic type table in a `dynamic` document** fails with `dynamic.error` after 100,000 steps of reading a value
+    at it, where natively the chain is found to be longer than the table. The program sees `dynamic.error` either
+    way.
 13. **In a session, descriptors 3 and 4** are the session's streams (§6.1): a program that writes to descriptor 4
     finds its lines that are not the session's JSON passed to standard error, where natively the open fails.
 14. **`--backend wasm FILE`** runs the program with no standard input.

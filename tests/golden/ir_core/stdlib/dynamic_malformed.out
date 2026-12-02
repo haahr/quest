@@ -1,0 +1,47 @@
+import dynamic = "dynamic" : Dynamic
+import reader = "reader" : Reader
+import writer = "writer" : Writer
+main {
+  funs {
+    fun print(s: String): Ok {
+      let %1: writer.T = member writer.output @38:45
+      let %2: Ok = call writer.putString(%1, s) @38:28
+      return %2
+    }
+  }
+  let names: Array(String) = array("well-formed", "a minus inside an integer", "a leading zero", "a plus inside an integer", "the greatest Int", "one past the greatest Int", "the least Int", "one below the least Int", "twenty nines", "a real for an Int", "two points", "an exponent with no digits", "a point with no digits after it", "a point with no digits before it", "a leading zero in a real", "an integer for a Real", "an abstract type that is its own representation", "a tuple type with a component named twice", "a parameter with no auto type around it", "an @id given twice", "an @ref to no @id", "well-formed") @39:13
+  let %3: Int = prim extent(names) @47:16
+  let %4: Int = prim -(%3, 1) @47:16
+  var i: Int = 0 @47:1
+  let %5: Bool = prim <=(i, %4) @47:1
+  if %5 { @47:1
+    loop L1 {
+      let i.1: Int = i @47:1
+      let %6: String = index(names, i.1) @48:11
+      let %7: String = prim <>(%6, ": ") @48:11
+      do call print(%7) @48:5
+      let %8: Exception = member dynamic.error @49:73
+      try catching (%8) {
+        let %9: writer.T = member writer.output @49:24
+        let %10: reader.T = member reader.input @49:53
+        let %11: T = call dynamic.intern(%10) @49:38
+        do call dynamic.extern(%9, %11) @49:9
+      } handle (e: Exception) {
+        let %12: Bool = prim is(e, %8) @49:5
+        if %12 { @49:5
+          do call print("dynamic.error") @49:92
+        } else {
+          reraise e @49:5
+        }
+      }
+      do call print("\n") @50:5
+      let %13: Bool = prim is(i, %4) @47:1
+      if %13 { @47:1
+        break L1 @47:1
+      }
+      let %14: Int = prim +(i, 1) @47:1
+      i := %14 @47:1
+    }
+  }
+}
+
