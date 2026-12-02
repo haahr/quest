@@ -9,12 +9,12 @@
  *
  * The table is canonical so that the interpreter and compiled code write the
  * same text for the same value. The writer (values/dynamicWriter) builds the
- * graph of the types it meets, merges structurally equivalent nodes into the
- * fewest equivalence classes (the coarsest bisimulation), and numbers the rest
- * in the order a depth-first walk from the roots first reaches them. The
- * reader (values/dynamicReader) builds Quest types from the table's nodes.
- * This module provides the type graph, the canonical table, and the type
- * encoding shared by both. Any failure raises dynamic.error.
+ * graph of the types it meets, as the nodes of the library's
+ * util/dynamicTypes, whose canonicalTable merges the equivalent ones and
+ * numbers the rest. The reader (values/dynamicReader) builds Quest types
+ * from the nodes that module's readTable makes of a document's table. This
+ * module provides the graph of the interpreter's types and what the two
+ * share. Any failure raises dynamic.error.
  *
  * The bootstrap's parse_type_string, which only .qi files use, is
  * interfacecompiler.parseTypeString. *)
@@ -22,21 +22,18 @@
 interface DynamicJSON
 import
     collections/vector : collections/Vector
+    dt = util/dynamicTypes : util/DynamicTypes
     util/json : util/JSON
 
     questlang/common/maps : questlang/common/Maps
     questlang/modules/abstractTypes : questlang/modules/AbstractTypes
     tm = questlang/types/model : questlang/types/Model
 export
-    (* A type ref: a built-in type's name, or a node's index in the graph (or,
-     * in a document, the table) *)
-    Def Ref = Tuple name: String index: Int end
-    (* A type node's shape: its kind; the labels of fields, cases, or parameter
-     * modes; flags (a case's payload, an auto type's bound); text (an
-     * external type's C type, an abstract type's global name); and count (an
-     * abstract type's arguments, a param node's depth) *)
-    Def Shape = Tuple kind: String labels: Array(String) flags: Array(Bool) text: String count: Int end
-    Def Node = Tuple shape: Shape children: Array(Ref) end
+    (* A type ref, a node's shape, and a node, as util/dynamicTypes has
+     * them *)
+    Def Ref = dt.Ref
+    Def Shape = dt.Shape
+    Def Node = dt.Node
     (* The graph of the types a document's values have, as the writer meets
      * them, one node a structure (docs/dynamic.md section 2.2) *)
     Def Graph = Tuple
@@ -74,14 +71,6 @@ export
      * to g the first time they are met. Raises dynamic.error for a type the
      * format cannot encode. *)
     ref(g: Graph t: tm.Type): Ref
-    (* The canonical table of a graph's nodes reachable from the roots: its
-     * structurally equivalent nodes merged and the rest numbered as a
-     * depth-first walk first reaches them *)
-    Def Table = Tuple types: json.Value index: maps.IntMap(Int) end
-    canonicalTable(nodes: vector.T(Node) roots: vector.T(Ref)): Table
-    (* A ref as a document writes it: a built-in type's name, or its node's
-     * number in the table *)
-    refJson(r: Ref t: Table): json.Value
     (* A field's name, without a var label's "var " *)
     fieldName(label: String): String
 

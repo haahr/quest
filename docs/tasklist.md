@@ -305,3 +305,13 @@ module's own interface resolves to the interface's declaration (`declaredIn`), w
 unit in the index.
 
 **Done when.** Go-to-definition and hover on such a name reach the interface's `Def`, in a test/lsp case.
+
+## A function exported as another module's (WebAssembly)
+
+A module that binds an exported function's name to another module's function, `let isBuiltinName = dt.isBuiltinName`
+where its interface has `isBuiltinName(name: String): Bool`, compiles and links natively. On WebAssembly its
+importers fail to instantiate: `Import "questlang/values/dynamicjson" "isBuiltinName": function import requires a
+callable`. The backend exports a function for each function definition, and this binding is a global holding a
+closure. Found by `wasm_selfcompile` when `values/dynamicJson` forwarded six names to `util/dynamicTypes`
+(2026-12-02); the six are functions that call the library's for now. Either the backend exports a function that
+calls the closure, or the typechecker's view of the export tells importers it is a value.

@@ -7,15 +7,13 @@ import
 
     collections/hashMap : collections/HashMap
     collections/vector : collections/Vector
+    dt = util/dynamicTypes : util/DynamicTypes
     util/json : util/JSON
     util/maybe : util/Maybe
-    util/sort : util/Sort
     sb = util/stringBuilder : util/StringBuilder
-    util/strutil : util/Strutil
 
     questlang/common/maps : questlang/common/Maps
     questlang/common/named : questlang/common/Named
-    questlang/common/strings : questlang/common/Strings
     questlang/modules/abstractTypes : questlang/modules/AbstractTypes
     tm = questlang/types/model : questlang/types/Model
     questlang/types/reduce : questlang/types/Reduce
@@ -28,19 +26,21 @@ export
     (* Graphs larger than this come from types that are not regular (their
      * unfoldings never repeat) *)
     let maxTypeNodes = 100000
-    let formatVersion = 1
-    let wordType = "uint64_t"
+    let formatVersion = dt.formatVersion
+    let wordType = dt.wordType
 
     let none = maybe.none(:Int)
     let fail(A::TYPE): A = model.raiseException(model.dynamicError none)
     let intKey(i: Int): String = conv.int(i)
 
-    let builtin(name: String): Ref = tuple let name = name let index = ~1 end
-    let nodeRef(index: Int): Ref = tuple let name = "" let index = index end
-
-    let isBuiltin(r: Ref): Bool = stringOp.length(r.name) > 0
+    (* Functions, and not the library's bound to these names: the WebAssembly
+     * backend imports an exported function by its name, and finds none for a
+     * name bound to another module's (docs/tasklist.md) *)
+    let builtin(name: String): Ref = dt.builtin(name)
+    let nodeRef(index: Int): Ref = dt.nodeRef(index)
+    let isBuiltin(r: Ref): Bool = dt.isBuiltin(r)
     let isRef(r: Ref name: String): Bool = stringOp.equal(r.name name)
-    let isVarLabel(label: String): Bool = strutil.startsWith(label "var ") orif stringOp.equal(label "var")
+    let isVarLabel(label: String): Bool = dt.isVarLabel(label)
     let items(v: json.Value): vector.T(json.Value) = case v when jArray with x then x.items else fail() end
     let text(v: json.Value): String = case v when jString with x then x.s else fail() end
 
@@ -58,16 +58,9 @@ export
             found
         end
 
-    let isBuiltinName(name: String): Bool = strings.isOneOf(name builtinNames)
-
-    let varLabel(name: String isVar: Bool): String =
-        if not(isVar) then name elsif stringOp.length(name) > 0 then "var " <> name else "var" end
-
-    let fieldName(label: String): String =
-        if strutil.startsWith(label "var ") then stringOp.getSub(label 4 {stringOp.length(label) - 4})
-        elsif stringOp.equal(label "var") then ""
-        else label
-        end
+    let isBuiltinName(name: String): Bool = dt.isBuiltinName(name)
+    let varLabel = dt.varLabel
+    let fieldName(label: String): String = dt.fieldName(label)
 
     let mentions(t: Type symbolId: Int): Bool =
         begin
@@ -216,24 +209,7 @@ export
      * auto types out from it.
      * ====================================================================== *)
 
-    let shape(kind: String labels: Array(String) flags: Array(Bool) text: String count: Int): Shape =
-        tuple let kind = kind let labels = labels let flags = flags let text = text let count = count end
-
-    (* The key by which equal shapes are told apart *)
-    let shapeKey(s: Shape): String =
-        begin
-            let b = sb.new()
-            sb.str(b s.kind)
-            sb.char(b '\x01')
-            sb.str(b s.text)
-            sb.char(b '\x01')
-            sb.int(b s.count)
-            sb.char(b '\x01')
-            for i = 0 upto {extent s.labels - 1} do sb.str(b s.labels[i]) sb.char(b '\x02') end
-            sb.char(b '\x01')
-            for i = 0 upto {extent s.flags - 1} do sb.char(b if s.flags[i] then 't' else 'f' end) end
-            sb.toString(b)
-        end
+    let shape = dt.shape
 
     let newGraph(): Graph =
         tuple
@@ -434,156 +410,5 @@ export
                         make(shape("abstract" noLabels noFlags a.entry.globalName extent a.args) children)
                     end
             end
-        end
-
-    (* ======================================================================
-     * 3. The canonical table
-     * ====================================================================== *)
-
-    let refJson(r: Ref t: Table): json.Value =
-        if isBuiltin(r) then json.string(r.name) else json.int(hashMap.find(t.index r.index)) end
-
-    (* Builds the canonical type table for the types reachable from roots, along
-     * with the table index of each included node, so that equal types produce
-     * the same text however the graph spells them (docs/dynamic.md section 2.2,
-     * "Canonical tables"). The graph need not be minimal: an interpreter's
-     * type and a compiled descriptor unroll a recursive type differently,
-     * and equal types written differently may make separate nodes.
-     *
-     * Equivalent nodes are merged first. Two nodes are equivalent (bisimilar)
-     * when they have the same shape and their children, in order, are the
-     * same built-in types or equivalent nodes; this holds through cycles. The
-     * classes are found by partition refinement: each node starts in the
-     * class of its shape, and each round splits a class whose nodes' children
-     * lie in different classes, until a round leaves the number of classes
-     * unchanged. That gives the coarsest such partition, the fewest classes.
-     *
-     * The classes are then numbered in the order a depth-first walk first
-     * reaches them, from each root in turn and each node's children in
-     * order, and the table lists one node of each class reached. Neither
-     * step depends on the graph's node numbering, so equal types number
-     * alike. *)
-    let canonicalTable(nodes: vector.T(Node) roots: vector.T(Ref)): Table =
-        begin
-            let n = vector.length(nodes)
-            let shapeIds = maps.newStringMap(:Int)
-            let var cls = array of(n 0)
-            for i = 0 upto {n - 1} do
-                let key = shapeKey(vector.get(nodes i).shape)
-                if not(hashMap.contains(shapeIds key)) then
-                    hashMap.insert(shapeIds key hashMap.size(shapeIds))
-                end
-                cls[i] := hashMap.find(shapeIds key)
-            end
-            let var count = hashMap.size(shapeIds)
-            let var stable = false
-            while not(stable) do
-                let sigs = maps.newStringMap(:Int)
-                let refined = array of(n 0)
-                for i = 0 upto {n - 1} do
-                    let key = sb.new()
-                    sb.int(key cls[i])
-                    let children = vector.get(nodes i).children
-                    for j = 0 upto {extent children - 1} do
-                        if isBuiltin(children[j]) then sb.char(key ':') sb.str(key children[j].name)
-                        else sb.char(key '#') sb.int(key cls[children[j].index])
-                        end
-                    end
-                    let k = sb.toString(key)
-                    if not(hashMap.contains(sigs k)) then hashMap.insert(sigs k hashMap.size(sigs)) end
-                    refined[i] := hashMap.find(sigs k)
-                end
-                if hashMap.size(sigs) is count then
-                    stable := true
-                else
-                    cls := refined
-                    count := hashMap.size(sigs)
-                end
-            end
-            let classes = cls
-            (* class -> table index, and a representative node of each class, in
-             * table order *)
-            let number = maps.newIntMap(:Int)
-            let order = vector.new(:Int)
-            let rec visit(r: Ref): Ok =
-                if isBuiltin(r) orif hashMap.contains(number classes[r.index]) then
-                    ok
-                else
-                    hashMap.insert(number classes[r.index] vector.length(order))
-                    vector.append(order r.index)
-                    let children = vector.get(nodes r.index).children
-                    for j = 0 upto {extent children - 1} do visit(children[j]) end
-                end
-            for i = 0 upto {vector.length(roots) - 1} do visit(vector.get(roots i)) end
-            let index = maps.newIntMap(:Int)
-            for i = 0 upto {n - 1} do
-                if hashMap.contains(number classes[i]) then
-                    hashMap.insert(index i hashMap.find(number classes[i]))
-                end
-            end
-            let t: Table = tuple let types = json.null let index = index end
-            let table = vector.new(:json.Value)
-            for k = 0 upto {vector.length(order) - 1} do
-                let node = vector.get(nodes vector.get(order k))
-                let sh = node.shape
-                let rs = node.children
-                let o = json.newObject()
-                let body = json.newObject()
-                let pairs(labels: Array(String) refs0: Array(Ref) offset: Int): json.Value =
-                    begin
-                        let items = vector.new(:json.Value)
-                        for i = 0 upto {extent labels - 1} do
-                            let pair = vector.new(:json.Value)
-                            vector.append(pair json.string(labels[i]))
-                            vector.append(pair refJson(refs0[offset + i] t))
-                            vector.append(items json.arrayValue(pair))
-                        end
-                        json.arrayValue(items)
-                    end
-                if stringOp.equal(sh.kind "record") then
-                    for i = 0 upto {extent sh.labels - 1} do json.put(body sh.labels[i] refJson(rs[i] t)) end
-                    json.put(o "record" json.object(body))
-                elsif stringOp.equal(sh.kind "tuple") then
-                    json.put(o "tuple" pairs(sh.labels rs 0))
-                elsif stringOp.equal(sh.kind "variant") orif stringOp.equal(sh.kind "option") then
-                    let var next = 0
-                    for i = 0 upto {extent sh.labels - 1} do
-                        if sh.flags[i] then
-                            json.put(body sh.labels[i] refJson(rs[next] t))
-                            next := next + 1
-                        else
-                            json.put(body sh.labels[i] json.null)
-                        end
-                    end
-                    json.put(o sh.kind json.object(body))
-                elsif stringOp.equal(sh.kind "array") then
-                    json.put(o "array" refJson(rs[0] t))
-                elsif stringOp.equal(sh.kind "fun") then
-                    json.put(body "params" pairs(sh.labels rs 0))
-                    json.put(body "result" refJson(rs[extent rs - 1] t))
-                    json.put(o "fun" json.object(body))
-                elsif stringOp.equal(sh.kind "external") then
-                    json.put(o "external" json.string(sh.text))
-                elsif stringOp.equal(sh.kind "abstract") then
-                    json.put(o "abstract" json.string(sh.text))
-                    if sh.count > 0 then
-                        let args = vector.new(:json.Value)
-                        for i = 0 upto {sh.count - 1} do vector.append(args refJson(rs[i] t)) end
-                        json.put(o "args" json.arrayValue(args))
-                    end
-                    json.put(o "rep" refJson(rs[extent rs - 1] t))
-                elsif stringOp.equal(sh.kind "auto") then
-                    let hasBound = sh.flags[0]
-                    json.put(body "bound" if hasBound then refJson(rs[0] t) else json.null end)
-                    json.put(body "components" pairs(sh.labels rs if hasBound then 1 else 0 end))
-                    json.put(o "auto" json.object(body))
-                elsif stringOp.equal(sh.kind "param") then
-                    json.put(o "param" json.int(sh.count))
-                else
-                    json.put(o "exception" refJson(rs[0] t))
-                end
-                vector.append(table json.object(o))
-            end
-            tuple let types = json.arrayValue(table) let index = index end
         end
 end

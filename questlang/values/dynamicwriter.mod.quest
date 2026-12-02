@@ -8,6 +8,7 @@ import
 
     collections/hashMap : collections/HashMap
     collections/vector : collections/Vector
+    dt = util/dynamicTypes : util/DynamicTypes
     util/hash : util/Hash
     util/json : util/JSON
     util/maybe : util/Maybe
@@ -426,15 +427,15 @@ export
             let root = dynamicJson.ref(w.graph a.type)
             vector.append(w.roots root)
             let value = encodeValue(w element root)
-            let table = dynamicJson.canonicalTable(w.graph.nodes w.roots)
+            let table = dt.canonicalTable(w.graph.nodes w.roots)
             for i = 0 upto {vector.length(w.nested) - 1} do
                 let n = vector.get(w.nested i)
-                json.put(n.target "@type" dynamicJson.refJson(n.witness table))
+                json.put(n.target "@type" dt.refJSON(n.witness table))
             end
             let document = json.newObject()
             json.put(document "quest" json.int(formatVersion))
             json.put(document "types" table.types)
-            json.put(document "type" dynamicJson.refJson(root table))
+            json.put(document "type" dt.refJSON(root table))
             json.put(document "value" value)
             json.dump(json.object(document))
         end
