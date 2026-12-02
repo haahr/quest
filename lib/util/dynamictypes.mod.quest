@@ -1,0 +1,412 @@
+(* Standard Library: The Dynamic Format's Type Tables Implementation *)
+
+module dynamicTypes : DynamicTypes
+import
+    stringOp = string : StringOp
+
+    collections/hashMap : collections/HashMap
+    collections/vector : collections/Vector
+    util/hash : util/Hash
+    util/json : util/JSON
+    util/maybe : util/Maybe
+    sb = util/stringBuilder : util/StringBuilder
+    util/strutil : util/Strutil
+export
+    let error: Exception = exception error: Ok end
+    let formatVersion = 1
+    let wordType = "uint64_t"
+
+    let fail(A::TYPE): A = raise error end
+
+    let builtin(name: String): Ref = tuple let name = name let index = ~1 end
+    let nodeRef(index: Int): Ref = tuple let name = "" let index = index end
+    let isBuiltin(r: Ref): Bool = stringOp.length(r.name) > 0
+
+    let builtinNames = array of "Ok" "Bool" "Char" "String" "Int" "Real" "Dynamic" end
+    let isOneOf(s: String xs: Array(String)): Bool =
+        begin
+            let var found = false
+            for i = 0 upto {extent xs - 1} do if stringOp.equal(s xs[i]) then found := true end end
+            found
+        end
+    let isBuiltinName(name: String): Bool = isOneOf(name builtinNames)
+
+    let varLabel(name: String isVar: Bool): String =
+        if not(isVar) then name elsif stringOp.length(name) > 0 then "var " <> name else "var" end
+    let isVarLabel(label: String): Bool = strutil.startsWith(label "var ") orif stringOp.equal(label "var")
+    let fieldName(label: String): String =
+        if strutil.startsWith(label "var ") then stringOp.getSub(label 4 {stringOp.length(label) - 4})
+        elsif stringOp.equal(label "var") then ""
+        else label
+        end
+
+    let shape(kind: String labels: Array(String) flags: Array(Bool) text: String count: Int): Shape =
+        tuple let kind = kind let labels = labels let flags = flags let text = text let count = count end
+
+    (* The key by which equal shapes are told apart *)
+    let shapeKey(s: Shape): String =
+        begin
+            let b = sb.new()
+            sb.str(b s.kind)
+            sb.char(b '\x01')
+            sb.str(b s.text)
+            sb.char(b '\x01')
+            sb.int(b s.count)
+            sb.char(b '\x01')
+            for i = 0 upto {extent s.labels - 1} do sb.str(b s.labels[i]) sb.char(b '\x02') end
+            sb.char(b '\x01')
+            for i = 0 upto {extent s.flags - 1} do sb.char(b if s.flags[i] then 't' else 'f' end) end
+            sb.toString(b)
+        end
+
+    (* ======================================================================
+     * 1. The canonical table
+     * ====================================================================== *)
+
+    let newStringMap(): hashMap.T(String Int) = hashMap.new(:String :Int stringOp.equal hash.string)
+
+    let refJSON(r: Ref t: Table): json.Value =
+        if isBuiltin(r) then json.string(r.name) else json.int(t.number[r.index]) end
+
+    (* A node as its entry of the table, its refs numbered by t *)
+    let entry(node: Node t: Table): json.Value =
+        begin
+            let sh = node.shape
+            let rs = node.children
+            let o = json.newObject()
+            let body = json.newObject()
+            let pairs(labels: Array(String) offset: Int): json.Value =
+                begin
+                    let items = vector.new(:json.Value)
+                    for i = 0 upto {extent labels - 1} do
+                        let pair = vector.new(:json.Value)
+                        vector.append(pair json.string(labels[i]))
+                        vector.append(pair refJSON(rs[offset + i] t))
+                        vector.append(items json.arrayValue(pair))
+                    end
+                    json.arrayValue(items)
+                end
+            if stringOp.equal(sh.kind "record") then
+                for i = 0 upto {extent sh.labels - 1} do json.put(body sh.labels[i] refJSON(rs[i] t)) end
+                json.put(o "record" json.object(body))
+            elsif stringOp.equal(sh.kind "tuple") then
+                json.put(o "tuple" pairs(sh.labels 0))
+            elsif stringOp.equal(sh.kind "variant") orif stringOp.equal(sh.kind "option") then
+                let var next = 0
+                for i = 0 upto {extent sh.labels - 1} do
+                    if sh.flags[i] then
+                        json.put(body sh.labels[i] refJSON(rs[next] t))
+                        next := next + 1
+                    else
+                        json.put(body sh.labels[i] json.null)
+                    end
+                end
+                json.put(o sh.kind json.object(body))
+            elsif stringOp.equal(sh.kind "array") then
+                json.put(o "array" refJSON(rs[0] t))
+            elsif stringOp.equal(sh.kind "fun") then
+                json.put(body "params" pairs(sh.labels 0))
+                json.put(body "result" refJSON(rs[extent rs - 1] t))
+                json.put(o "fun" json.object(body))
+            elsif stringOp.equal(sh.kind "external") then
+                json.put(o "external" json.string(sh.text))
+            elsif stringOp.equal(sh.kind "abstract") then
+                json.put(o "abstract" json.string(sh.text))
+                if sh.count > 0 then
+                    let args = vector.new(:json.Value)
+                    for i = 0 upto {sh.count - 1} do vector.append(args refJSON(rs[i] t)) end
+                    json.put(o "args" json.arrayValue(args))
+                end
+                json.put(o "rep" refJSON(rs[extent rs - 1] t))
+            elsif stringOp.equal(sh.kind "auto") then
+                let hasBound = sh.flags[0]
+                json.put(body "bound" if hasBound then refJSON(rs[0] t) else json.null end)
+                json.put(body "components" pairs(sh.labels if hasBound then 1 else 0 end))
+                json.put(o "auto" json.object(body))
+            elsif stringOp.equal(sh.kind "param") then
+                json.put(o "param" json.int(sh.count))
+            else
+                json.put(o "exception" refJSON(rs[0] t))
+            end
+            json.object(o)
+        end
+
+    (* Builds the canonical type table for the types reachable from roots, so
+     * that equal types produce the same text however the nodes spell them
+     * (docs/dynamic.md section 2.2, "Canonical tables"). The nodes need not
+     * be minimal: an interpreter's type and a compiled descriptor unroll a
+     * recursive type differently, and equal types written differently may
+     * make separate nodes.
+     *
+     * Equivalent nodes are merged first. Two nodes are equivalent (bisimilar)
+     * when they have the same shape and their children, in order, are the
+     * same built-in types or equivalent nodes; this holds through cycles. The
+     * classes are found by partition refinement: each node starts in the
+     * class of its shape, and each round splits a class whose nodes' children
+     * lie in different classes, until a round leaves the number of classes
+     * unchanged. That gives the coarsest such partition, the fewest classes.
+     *
+     * The classes are then numbered in the order a depth-first walk first
+     * reaches them, from each root in turn and each node's children in
+     * order, and the table lists one node of each class reached. Neither
+     * step depends on the nodes' own numbering, so equal types number
+     * alike. *)
+    let canonicalTable(nodes: vector.T(Node) roots: vector.T(Ref)): Table =
+        begin
+            let n = vector.length(nodes)
+            let shapeIds = newStringMap()
+            let var cls = array of(n 0)
+            for i = 0 upto {n - 1} do
+                let key = shapeKey(vector.get(nodes i).shape)
+                if not(hashMap.contains(shapeIds key)) then
+                    hashMap.insert(shapeIds key hashMap.size(shapeIds))
+                end
+                cls[i] := hashMap.find(shapeIds key)
+            end
+            let var count = hashMap.size(shapeIds)
+            let var stable = false
+            while not(stable) do
+                let sigs = newStringMap()
+                let refined = array of(n 0)
+                for i = 0 upto {n - 1} do
+                    let key = sb.new()
+                    sb.int(key cls[i])
+                    let children = vector.get(nodes i).children
+                    for j = 0 upto {extent children - 1} do
+                        if isBuiltin(children[j]) then
+                            sb.char(key ':')
+                            sb.str(key children[j].name)
+                        else
+                            sb.char(key '#')
+                            sb.int(key cls[children[j].index])
+                        end
+                    end
+                    let k = sb.toString(key)
+                    if not(hashMap.contains(sigs k)) then hashMap.insert(sigs k hashMap.size(sigs)) end
+                    refined[i] := hashMap.find(sigs k)
+                end
+                if hashMap.size(sigs) is count then
+                    stable := true
+                else
+                    cls := refined
+                    count := hashMap.size(sigs)
+                end
+            end
+            let classes = cls
+            (* Each class's table index (~1 until the walk reaches it), and a
+             * node of each class reached, in table order *)
+            let classNumber = array of(count ~1)
+            let order = vector.new(:Int)
+            let rec visit(r: Ref): Ok =
+                if isBuiltin(r) orif {classNumber[classes[r.index]] >= 0} then
+                    ok
+                else
+                    classNumber[classes[r.index]] := vector.length(order)
+                    vector.append(order r.index)
+                    let children = vector.get(nodes r.index).children
+                    for j = 0 upto {extent children - 1} do visit(children[j]) end
+                end
+            for i = 0 upto {vector.length(roots) - 1} do visit(vector.get(roots i)) end
+            let number = array of(n ~1)
+            for i = 0 upto {n - 1} do number[i] := classNumber[classes[i]] end
+            let t: Table = tuple let types = json.null let number = number end
+            let table = vector.new(:json.Value)
+            for k = 0 upto {vector.length(order) - 1} do
+                vector.append(table entry(vector.get(nodes vector.get(order k)) t))
+            end
+            tuple let types = json.arrayValue(table) let number = number end
+        end
+
+    (* ======================================================================
+     * 2. Reading a table
+     * ====================================================================== *)
+
+    let items(v: json.Value): vector.T(json.Value) = case v when jArray with x then x.items else fail() end
+    let text(v: json.Value): String = case v when jString with x then x.s else fail() end
+    let members(v: json.Value): json.Object = case v when jObject with x then x.o else fail() end
+    let member(o: json.Object name: String): json.Value =
+        begin
+            let found = json.get(o name)
+            if maybe.isNone(found) then fail(:Ok) end
+            maybe.unwrap(found)
+        end
+    let hasMember(o: json.Object name: String): Bool = maybe.isSome(json.get(o name))
+    (* A JSON integer as an Int, the nearest one if it is past an Int's
+     * range *)
+    let integer(v: json.Value): Int =
+        case v
+            when jNumber with x then
+                if not(x.isInteger) then fail(:Ok) end
+                let n = strutil.tryToInt(x.text)
+                if maybe.isSome(n) then maybe.unwrap(n)
+                elsif strutil.startsWith(x.text "-") then {0 - 9223372036854775807} - 1
+                else 9223372036854775807
+                end
+            else fail()
+        end
+    let noLabels = array of :String end
+    let noFlags = array of :Bool end
+    let noRefs = array of :Ref end
+
+    (* A ref of a table of size entries: a built-in type's name, or an index
+     * in the table *)
+    let readRef(size: Int v: json.Value): Ref =
+        case v
+            when jString with x then if isBuiltinName(x.s) then builtin(x.s) else fail() end
+            when jNumber with x then
+                let i = integer(v)
+                if {i < 0} orif {i >= size} then fail(:Ok) end
+                nodeRef(i)
+            else fail()
+        end
+    (* A list of [label, ref] pairs: the labels into labels and the refs
+     * into refs, from offset *)
+    let readPairs(size: Int v: json.Value labels: Array(String) refs: Array(Ref) offset: Int): Ok =
+        begin
+            let ps = items(v)
+            for i = 0 upto {vector.length(ps) - 1} do
+                let p = items(vector.get(ps i))
+                if vector.length(p) isnot 2 then fail(:Ok) end
+                labels[i] := text(vector.get(p 0))
+                refs[offset + i] := readRef(size vector.get(p 1))
+            end
+        end
+    let anyRef = builtin("Ok")
+
+    (* One entry of a table of size entries as a node, raising error unless
+     * it has a form docs/dynamic.md section 2.2 gives. A document may come
+     * from anywhere, so a reader takes the whole table through this before
+     * it reads anything with it, and can then follow a node's refs and take
+     * its parts by its kind without checking. An entry is an object with
+     * one key, naming a type constructor, such as
+     *
+     *     {"tuple": [["head", "Int"], ["tail", 0]]}
+     *
+     * or an abstract type, {"abstract": ..., "args": [...], "rep": ...}, whose
+     * args are optional but not empty. A function parameter's mode is "",
+     * "var", or "out", and a param entry's count of auto types is a
+     * non-negative integer. Labels are checked only to be strings. That an
+     * option case's ref is to a tuple entry is readTable's check, which has
+     * every entry's kind. *)
+    let readNode(size: Int entry0: json.Value): Node =
+        begin
+            let o = members(entry0)
+            if hasMember(o "abstract") then
+                let names = json.names(o)
+                for i = 0 upto {extent names - 1} do
+                    if not(isOneOf(names[i] array of "abstract" "args" "rep" end)) then fail(:Ok) end
+                end
+                if not(hasMember(o "rep")) then fail(:Ok) end
+                let name = text(member(o "abstract"))
+                let args =
+                    if hasMember(o "args") then
+                        let a = items(member(o "args"))
+                        if vector.empty(a) then fail(:Ok) end
+                        a
+                    else
+                        vector.new(:json.Value)
+                    end
+                let count = vector.length(args)
+                let children = array of(count + 1 anyRef)
+                for i = 0 upto {count - 1} do children[i] := readRef(size vector.get(args i)) end
+                children[count] := readRef(size member(o "rep"))
+                tuple let shape = shape("abstract" noLabels noFlags name count) let children = children end
+            else
+                if json.size(o) isnot 1 then fail(:Ok) end
+                let kind = json.names(o)[0]
+                let body = member(o kind)
+                if stringOp.equal(kind "record") then
+                    let b = members(body)
+                    let labels = json.names(b)
+                    let children = array of(extent labels anyRef)
+                    for i = 0 upto {extent labels - 1} do children[i] := readRef(size member(b labels[i])) end
+                    tuple let shape = shape(kind labels noFlags "" 0) let children = children end
+                elsif stringOp.equal(kind "variant") orif stringOp.equal(kind "option") then
+                    let b = members(body)
+                    let labels = json.names(b)
+                    let flags = array of(extent labels false)
+                    let payloads = vector.new(:Ref)
+                    for i = 0 upto {extent labels - 1} do
+                        let r = member(b labels[i])
+                        if not(r?jNull) then
+                            flags[i] := true
+                            vector.append(payloads readRef(size r))
+                        end
+                    end
+                    tuple let shape = shape(kind labels flags "" 0) let children = vector.toArray(payloads) end
+                elsif stringOp.equal(kind "tuple") then
+                    let count = vector.length(items(body))
+                    let labels = array of(count "")
+                    let children = array of(count anyRef)
+                    readPairs(size body labels children 0)
+                    tuple let shape = shape(kind labels noFlags "" 0) let children = children end
+                elsif stringOp.equal(kind "array") orif stringOp.equal(kind "exception") then
+                    tuple
+                        let shape = shape(kind noLabels noFlags "" 0)
+                        let children = array of readRef(size body) end
+                    end
+                elsif stringOp.equal(kind "external") then
+                    let cType = text(body)
+                    if not(stringOp.equal(cType wordType)) then fail(:Ok) end
+                    tuple let shape = shape(kind noLabels noFlags wordType 0) let children = noRefs end
+                elsif stringOp.equal(kind "param") then
+                    let depth = integer(body)
+                    if depth < 0 then fail(:Ok) end
+                    tuple let shape = shape(kind noLabels noFlags "" depth) let children = noRefs end
+                elsif stringOp.equal(kind "auto") then
+                    let b = members(body)
+                    if {json.size(b) isnot 2} orif not(hasMember(b "bound")) orif not(hasMember(b "components")) then
+                        fail(:Ok)
+                    end
+                    let bound = member(b "bound")
+                    let offset = if bound?jNull then 0 else 1 end
+                    let count = vector.length(items(member(b "components")))
+                    let labels = array of(count "")
+                    let children = array of(offset + count anyRef)
+                    if offset is 1 then children[0] := readRef(size bound) end
+                    readPairs(size member(b "components") labels children offset)
+                    tuple
+                        let shape = shape(kind labels array of {offset is 1} end "" 0)
+                        let children = children
+                    end
+                elsif stringOp.equal(kind "fun") then
+                    let b = members(body)
+                    if {json.size(b) isnot 2} orif not(hasMember(b "params")) orif not(hasMember(b "result")) then
+                        fail(:Ok)
+                    end
+                    let count = vector.length(items(member(b "params")))
+                    let labels = array of(count "")
+                    let children = array of(count + 1 anyRef)
+                    readPairs(size member(b "params") labels children 0)
+                    for i = 0 upto {count - 1} do
+                        if not(isOneOf(labels[i] array of "" "var" "out" end)) then fail(:Ok) end
+                    end
+                    children[count] := readRef(size member(b "result"))
+                    tuple let shape = shape(kind labels noFlags "" 0) let children = children end
+                else
+                    fail()
+                end
+            end
+        end
+
+    let readTable(types: json.Value): Array(Node) =
+        begin
+            let entries = items(types)
+            let size = vector.length(entries)
+            let nodes = array of(size tuple let shape = shape("" noLabels noFlags "" 0) let children = noRefs end)
+            for i = 0 upto {size - 1} do nodes[i] := readNode(size vector.get(entries i)) end
+            (* An option case's components are a tuple type *)
+            for i = 0 upto {size - 1} do
+                if stringOp.equal(nodes[i].shape.kind "option") then
+                    let payloads = nodes[i].children
+                    for j = 0 upto {extent payloads - 1} do
+                        if isBuiltin(payloads[j])
+                                orif not(stringOp.equal(nodes[payloads[j].index].shape.kind "tuple")) then
+                            fail(:Ok)
+                        end
+                    end
+                end
+            end
+            nodes
+        end
+end

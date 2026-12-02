@@ -1,0 +1,135 @@
+(* Standard library: util/dynamicTypes, the dynamic format's type tables
+ * (docs/dynamic.md section 2.2). canonicalTable: equal types spelled as
+ * different nodes give one table; a node no root reaches is left out; the
+ * numbering follows the roots' order; every kind of node is written.
+ * readTable: a table read and written again is the same text, and each
+ * malformed entry is refused. *)
+
+import conv : Conv
+import writer : Writer
+
+import collections/vector : collections/Vector
+import dt = util/dynamicTypes : util/DynamicTypes
+import util/json : util/JSON
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+let noLabels = array of :String end
+let noFlags = array of :Bool end
+let int = dt.builtin("Int")
+let node(kind: String labels: Array(String) flags: Array(Bool) children: Array(dt.Ref)): dt.Node =
+    tuple let shape = dt.shape(kind labels flags "" 0) let children = children end
+let table(nodes: Array(dt.Node) roots: Array(dt.Ref)): dt.Table =
+    dt.canonicalTable(vector.fromArray(nodes) vector.fromArray(roots))
+let show(name: String t: dt.Table): Ok =
+    begin
+        let numbers = vector.new(:json.Value)
+        for i = 0 upto extent t.number - 1 do vector.append(numbers json.int(t.number[i])) end
+        print(name <> ": " <> json.dump(t.types) <> " " <> json.dump(json.arrayValue(numbers)))
+    end
+
+(* A list of Int, Option nil cons with head: Int tail: List end end: the
+ * option and its payload's tuple *)
+let cons(tail: Int): dt.Node = node("tuple" array of "head" "tail" end noFlags array of int dt.nodeRef(tail) end)
+let list(payload: Int): dt.Node =
+    node("option" array of "cons" "nil" end array of true false end array of dt.nodeRef(payload) end)
+let once = table(array of list(1) cons(0) end array of dt.nodeRef(0) end)
+show("a list" once)
+(* The same type unrolled once more, and entered at its second option *)
+let twice = array of list(1) cons(2) list(3) cons(0) end
+show("unrolled" table(twice array of dt.nodeRef(0) end))
+show("unrolled, entered later" table(twice array of dt.nodeRef(2) end))
+
+(* Two record types, each with a field of the other *)
+let mutual = array of
+    node("record" array of "b" "n" end noFlags array of dt.nodeRef(1) int end)
+    node("record" array of "a" "s" end noFlags array of dt.nodeRef(0) dt.builtin("String") end)
+    node("array" noLabels noFlags array of int end)
+end
+show("mutual from a" table(mutual array of dt.nodeRef(0) end))
+show("mutual from b" table(mutual array of dt.nodeRef(1) end))
+show("two roots" table(mutual array of dt.nodeRef(2) dt.nodeRef(1) end))
+show("a built-in root" table(mutual array of int end))
+
+(* Every kind *)
+let kinds = array of
+    node("record" array of "var x" "y" end noFlags array of dt.nodeRef(1) dt.nodeRef(2) end)
+    node("tuple" array of "" "var" "var n" end noFlags array of int dt.nodeRef(3) dt.nodeRef(4) end)
+    node("variant" array of "a" "b" end array of false true end array of dt.nodeRef(5) end)
+    node("array" noLabels noFlags array of dt.nodeRef(6) end)
+    node("exception" noLabels noFlags array of dt.builtin("Ok") end)
+    node("fun" array of "" "var" "out" end noFlags array of int int int dt.builtin("Bool") end)
+    tuple let shape = dt.shape("external" noLabels noFlags dt.wordType 0) let children = array of :dt.Ref end end
+    tuple let shape = dt.shape("abstract" noLabels noFlags "m.T" 0) let children = array of int end end
+    tuple
+        let shape = dt.shape("abstract" noLabels noFlags "m.F" 2)
+        let children = array of int dt.builtin("Real") dt.nodeRef(3) end
+    end
+    node("auto" array of "a" "var b" end array of true end array of dt.nodeRef(7) dt.nodeRef(10) dt.nodeRef(8) end)
+    tuple let shape = dt.shape("param" noLabels noFlags "" 0) let children = array of :dt.Ref end end
+    node("auto" array of "a" end array of false end array of dt.nodeRef(10) end)
+end
+let all = table(kinds array of dt.nodeRef(0) dt.nodeRef(9) dt.nodeRef(11) end)
+show("every kind" all)
+
+(* Labels *)
+print(dt.varLabel("x" true) <> "|" <> dt.varLabel("" true) <> "|" <> dt.varLabel("x" false) <> "|"
+    <> dt.fieldName("var x") <> "|" <> dt.fieldName("var") <> "|" <> dt.fieldName("x") <> "|"
+    <> conv.bool(dt.isVarLabel("var")) <> conv.bool(dt.isVarLabel("variable")))
+
+(* A table read, and written again from the nodes read *)
+let again(name: String types: json.Value roots: Array(dt.Ref)): Ok =
+    begin
+        let nodes = dt.readTable(types)
+        let t = dt.canonicalTable(vector.fromArray(nodes) vector.fromArray(roots))
+        print(name <> " read: " <> conv.int(extent nodes) <> " nodes, "
+            <> if json.equal(types t.types) then "the same" else json.dump(t.types) end)
+    end
+again("a list" once.types array of dt.nodeRef(0) end)
+again("every kind" all.types
+        array of dt.nodeRef(all.number[0]) dt.nodeRef(all.number[9]) dt.nodeRef(all.number[11]) end)
+
+(* Tables no writer makes *)
+let refused(text: String): Ok =
+    print(text <> ": " <> try
+        begin
+            let nodes = dt.readTable(json.parse(text))
+            "read, " <> conv.int(extent nodes) <> " nodes"
+        end
+    when dt.error then "error"
+    end)
+refused("[]")
+refused("{}")
+refused("[1]")
+refused("[{}]")
+refused("[{\"array\":\"Int\",\"tuple\":[]}]")
+refused("[{\"list\":\"Int\"}]")
+refused("[{\"array\":\"Integer\"}]")
+refused("[{\"array\":1}]")
+refused("[{\"array\":-1}]")
+refused("[{\"array\":0.0}]")
+refused("[{\"array\":0}]")
+refused("[{\"record\":[]}]")
+refused("[{\"record\":{\"a\":null}}]")
+refused("[{\"variant\":{\"a\":null,\"b\":\"Int\"}}]")
+refused("[{\"option\":{\"a\":null,\"b\":\"Int\"}}]")
+refused("[{\"option\":{\"a\":0}}]")
+refused("[{\"option\":{\"a\":1}},{\"tuple\":[]}]")
+refused("[{\"tuple\":[[\"a\"]]}]")
+refused("[{\"tuple\":[[1,\"Int\"]]}]")
+refused("[{\"tuple\":[[\"a\",\"Int\"],[\"a\",\"Int\"]]}]")
+refused("[{\"external\":\"int\"}]")
+refused("[{\"external\":\"uint64_t\"}]")
+refused("[{\"param\":-1}]")
+refused("[{\"param\":\"0\"}]")
+refused("[{\"param\":3}]")
+refused("[{\"auto\":{\"bound\":null}}]")
+refused("[{\"auto\":{\"bound\":null,\"components\":[],\"more\":1}}]")
+refused("[{\"auto\":{\"bound\":\"Int\",\"components\":[[\"a\",0]]}}]")
+refused("[{\"fun\":{\"params\":[[\"in\",\"Int\"]],\"result\":\"Ok\"}}]")
+refused("[{\"fun\":{\"params\":[[\"out\",\"Int\"]]}}]")
+refused("[{\"fun\":{\"params\":[[\"out\",\"Int\"]],\"result\":\"Ok\"}}]")
+refused("[{\"abstract\":\"m.T\"}]")
+refused("[{\"abstract\":1,\"rep\":\"Int\"}]")
+refused("[{\"abstract\":\"m.T\",\"rep\":\"Int\",\"more\":1}]")
+refused("[{\"abstract\":\"m.T\",\"args\":[],\"rep\":\"Int\"}]")
+refused("[{\"abstract\":\"m.T\",\"args\":[\"Int\"],\"rep\":0}]")

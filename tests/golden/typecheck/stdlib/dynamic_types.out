@@ -1,0 +1,1221 @@
+(TypedProgram
+  :phrases (
+    (TypedImport
+      :items (
+        (TypedImportItem ('conv') : 'Conv')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('writer') : 'Writer')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('vector') : 'Vector')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('dt') : 'DynamicTypes')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('json') : 'JSON')
+      ))
+    (TypedLetValue 'print' :type Fun(s: String): Ok
+      :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+            :target (TypedVar 'writer' :type Module 'writer'))
+          :args (
+            (TypedSelect 'output' :type writer.T
+              :target (TypedVar 'writer' :type Module 'writer'))
+            (TypedInfix '<>' :type String
+              :left (TypedVar 's' :type String)
+              :right (TypedString '\n' :type String))
+          ))))
+    (TypedLetValue 'noLabels' :type Array(String)
+      :value (TypedArray :type Array(String)
+        :elements ()))
+    (TypedLetValue 'noFlags' :type Array(Bool)
+      :value (TypedArray :type Array(Bool)
+        :elements ()))
+    (TypedLetValue 'int' :type Ref
+      :value (TypedApp :type Ref
+        :func (TypedSelect 'builtin' :type Fun(name: String): Ref
+          :target (TypedVar 'dt' :type Module 'dt'))
+        :args (
+          (TypedString 'Int' :type String)
+        )))
+    (TypedLetValue 'node' :type Fun(kind: String labels: Array(String) flags: Array(Bool) children: Array(dt.Ref)): dt.Node
+      :value (TypedFun :params (('kind' : String) ('labels' : Array(String)) ('flags' : Array(Bool)) ('children' : Array(dt.Ref))) :type Fun(kind: String labels: Array(String) flags: Array(Bool) children: Array(dt.Ref)): dt.Node
+        :body (TypedTuple :type Tuple shape: Shape children: Array(Ref) end
+          :elements (
+            (TypedApp :type Shape
+              :func (TypedSelect 'shape' :type Fun(kind: String labels: Array(String) flags: Array(Bool) text: String count: Int): Shape
+                :target (TypedVar 'dt' :type Module 'dt'))
+              :args (
+                (TypedVar 'kind' :type String)
+                (TypedVar 'labels' :type Array(String))
+                (TypedVar 'flags' :type Array(Bool))
+                (TypedString '' :type String)
+                (TypedInt 0 :type Int)
+              ))
+            (TypedVar 'children' :type Array(dt.Ref))
+          ))))
+    (TypedLetValue 'table' :type Fun(nodes: Array(dt.Node) roots: Array(dt.Ref)): dt.Table
+      :value (TypedFun :params (('nodes' : Array(dt.Node)) ('roots' : Array(dt.Ref))) :type Fun(nodes: Array(dt.Node) roots: Array(dt.Ref)): dt.Table
+        :body (TypedApp :type Table
+          :func (TypedSelect 'canonicalTable' :type Fun(nodes: vector.T(Node) roots: vector.T(Ref)): Table
+            :target (TypedVar 'dt' :type Module 'dt'))
+          :args (
+            (TypedApp :type vector.T(Tuple shape: Shape children: Array(Ref) end)
+              :func (TypedTypeApp [Tuple shape: Shape children: Array(Ref) end] :type Fun(arr: Array(Tuple shape: Shape children: Array(Ref) end)): vector.T(Tuple shape: Shape children: Array(Ref) end)
+                :func (TypedSelect 'fromArray' :type All(A :: TYPE) Fun(arr: Array(A)): vector.T(A)
+                  :target (TypedVar 'vector' :type Module 'vector')))
+              :args (
+                (TypedVar 'nodes' :type Array(dt.Node))
+              ))
+            (TypedApp :type vector.T(Tuple name: String index: Int end)
+              :func (TypedTypeApp [Tuple name: String index: Int end] :type Fun(arr: Array(Tuple name: String index: Int end)): vector.T(Tuple name: String index: Int end)
+                :func (TypedSelect 'fromArray' :type All(A :: TYPE) Fun(arr: Array(A)): vector.T(A)
+                  :target (TypedVar 'vector' :type Module 'vector')))
+              :args (
+                (TypedVar 'roots' :type Array(dt.Ref))
+              ))
+          ))))
+    (TypedLetValue 'show' :type Fun(name: String t: dt.Table): Ok
+      :value (TypedFun :params (('name' : String) ('t' : dt.Table)) :type Fun(name: String t: dt.Table): Ok
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedLetValue 'numbers' :type vector.T(json.Value)
+              :value (TypedTypeApp [json.Value] :type vector.T(json.Value)
+                :func (TypedSelect 'new' :type All(A :: TYPE) vector.T(A)
+                  :target (TypedVar 'vector' :type Module 'vector'))))
+            (TypedExprStmt
+              :expr (TypedFor 'i' :upto
+                :start (TypedInt 0 :type Int)
+                :stop (TypedInfix '-' :type Int
+                  :left (TypedApp :type Int
+                    :func (TypedTypeApp [Int] :type Fun(a: Array(Int)): Int
+                      :func (TypedVar 'extent' :type All(A :: TYPE) Fun(a: Array(A)): Int))
+                    :args (
+                      (TypedSelect 'number' :type Array(Int)
+                        :target (TypedVar 't' :type dt.Table))
+                    ))
+                  :right (TypedInt 1 :type Int))
+                :body (TypedApp :type Ok
+                  :func (TypedTypeApp [Option jNull jBool with Tuple b: Bool end jNumber with Tuple text: String isInteger: Bool end jString with Tuple s: String end jArray with Tuple items: vector.T(json.Value) end jObject with Tuple o: json.Object end end] :type Fun(v: vector.T(Option jNull jBool with Tuple b: Bool end jNumber with Tuple text: String isInteger: Bool end jString with Tuple s: String end jArray with Tuple items: vector.T(json.Value) end jObject with Tuple o: json.Object end end) value: Option jNull jBool with Tuple b: Bool end jNumber with Tuple text: String isInteger: Bool end jString with Tuple s: String end jArray with Tuple items: vector.T(json.Value) end jObject with Tuple o: json.Object end end): Ok
+                    :func (TypedSelect 'append' :type All(A :: TYPE) Fun(v: vector.T(A) value: A): Ok
+                      :target (TypedVar 'vector' :type Module 'vector')))
+                  :args (
+                    (TypedVar 'numbers' :type vector.T(json.Value))
+                    (TypedApp :type Value
+                      :func (TypedSelect 'int' :type Fun(n: Int): Value
+                        :target (TypedVar 'json' :type Module 'json'))
+                      :args (
+                        (TypedIndex :type Int
+                          :target (TypedSelect 'number' :type Array(Int)
+                            :target (TypedVar 't' :type dt.Table))
+                          :index (TypedVar 'i' :type Int))
+                      ))
+                  ))))
+          )
+          :result (TypedApp :type Ok
+            :func (TypedVar 'print' :type Fun(s: String): Ok)
+            :args (
+              (TypedInfix '<>' :type String
+                :left (TypedVar 'name' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedString ': ' :type String)
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedApp :type String
+                      :func (TypedSelect 'dump' :type Fun(v: Value): String
+                        :target (TypedVar 'json' :type Module 'json'))
+                      :args (
+                        (TypedSelect 'types' :type json.Value
+                          :target (TypedVar 't' :type dt.Table))
+                      ))
+                    :right (TypedInfix '<>' :type String
+                      :left (TypedString ' ' :type String)
+                      :right (TypedApp :type String
+                        :func (TypedSelect 'dump' :type Fun(v: Value): String
+                          :target (TypedVar 'json' :type Module 'json'))
+                        :args (
+                          (TypedApp :type Value
+                            :func (TypedSelect 'arrayValue' :type Fun(items: vector.T(Value)): Value
+                              :target (TypedVar 'json' :type Module 'json'))
+                            :args (
+                              (TypedVar 'numbers' :type vector.T(json.Value))
+                            ))
+                        ))))))
+            )))))
+    (TypedLetValue 'cons' :type Fun(tail: Int): dt.Node
+      :value (TypedFun :params (('tail' : Int)) :type Fun(tail: Int): dt.Node
+        :body (TypedApp :type dt.Node
+          :func (TypedVar 'node' :type Fun(kind: String labels: Array(String) flags: Array(Bool) children: Array(dt.Ref)): dt.Node)
+          :args (
+            (TypedString 'tuple' :type String)
+            (TypedArray :type Array(String)
+              :elements (
+                (TypedString 'head' :type String)
+                (TypedString 'tail' :type String)
+              ))
+            (TypedVar 'noFlags' :type Array(Bool))
+            (TypedArray :type Array(dt.Ref)
+              :elements (
+                (TypedVar 'int' :type Ref)
+                (TypedApp :type Ref
+                  :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                    :target (TypedVar 'dt' :type Module 'dt'))
+                  :args (
+                    (TypedVar 'tail' :type Int)
+                  ))
+              ))
+          ))))
+    (TypedLetValue 'list' :type Fun(payload: Int): dt.Node
+      :value (TypedFun :params (('payload' : Int)) :type Fun(payload: Int): dt.Node
+        :body (TypedApp :type dt.Node
+          :func (TypedVar 'node' :type Fun(kind: String labels: Array(String) flags: Array(Bool) children: Array(dt.Ref)): dt.Node)
+          :args (
+            (TypedString 'option' :type String)
+            (TypedArray :type Array(String)
+              :elements (
+                (TypedString 'cons' :type String)
+                (TypedString 'nil' :type String)
+              ))
+            (TypedArray :type Array(Bool)
+              :elements (
+                (TypedBool true)
+                (TypedBool false)
+              ))
+            (TypedArray :type Array(dt.Ref)
+              :elements (
+                (TypedApp :type Ref
+                  :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                    :target (TypedVar 'dt' :type Module 'dt'))
+                  :args (
+                    (TypedVar 'payload' :type Int)
+                  ))
+              ))
+          ))))
+    (TypedLetValue 'once' :type dt.Table
+      :value (TypedApp :type dt.Table
+        :func (TypedVar 'table' :type Fun(nodes: Array(dt.Node) roots: Array(dt.Ref)): dt.Table)
+        :args (
+          (TypedArray :type Array(dt.Node)
+            :elements (
+              (TypedApp :type dt.Node
+                :func (TypedVar 'list' :type Fun(payload: Int): dt.Node)
+                :args (
+                  (TypedInt 1 :type Int)
+                ))
+              (TypedApp :type dt.Node
+                :func (TypedVar 'cons' :type Fun(tail: Int): dt.Node)
+                :args (
+                  (TypedInt 0 :type Int)
+                ))
+            ))
+          (TypedArray :type Array(dt.Ref)
+            :elements (
+              (TypedApp :type Ref
+                :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                  :target (TypedVar 'dt' :type Module 'dt'))
+                :args (
+                  (TypedInt 0 :type Int)
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'show' :type Fun(name: String t: dt.Table): Ok)
+        :args (
+          (TypedString 'a list' :type String)
+          (TypedVar 'once' :type dt.Table)
+        )))
+    (TypedLetValue 'twice' :type Array(dt.Node)
+      :value (TypedArray :type Array(dt.Node)
+        :elements (
+          (TypedApp :type dt.Node
+            :func (TypedVar 'list' :type Fun(payload: Int): dt.Node)
+            :args (
+              (TypedInt 1 :type Int)
+            ))
+          (TypedApp :type dt.Node
+            :func (TypedVar 'cons' :type Fun(tail: Int): dt.Node)
+            :args (
+              (TypedInt 2 :type Int)
+            ))
+          (TypedApp :type dt.Node
+            :func (TypedVar 'list' :type Fun(payload: Int): dt.Node)
+            :args (
+              (TypedInt 3 :type Int)
+            ))
+          (TypedApp :type dt.Node
+            :func (TypedVar 'cons' :type Fun(tail: Int): dt.Node)
+            :args (
+              (TypedInt 0 :type Int)
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'show' :type Fun(name: String t: dt.Table): Ok)
+        :args (
+          (TypedString 'unrolled' :type String)
+          (TypedApp :type dt.Table
+            :func (TypedVar 'table' :type Fun(nodes: Array(dt.Node) roots: Array(dt.Ref)): dt.Table)
+            :args (
+              (TypedVar 'twice' :type Array(dt.Node))
+              (TypedArray :type Array(dt.Ref)
+                :elements (
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 0 :type Int)
+                    ))
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'show' :type Fun(name: String t: dt.Table): Ok)
+        :args (
+          (TypedString 'unrolled, entered later' :type String)
+          (TypedApp :type dt.Table
+            :func (TypedVar 'table' :type Fun(nodes: Array(dt.Node) roots: Array(dt.Ref)): dt.Table)
+            :args (
+              (TypedVar 'twice' :type Array(dt.Node))
+              (TypedArray :type Array(dt.Ref)
+                :elements (
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 2 :type Int)
+                    ))
+                ))
+            ))
+        )))
+    (TypedLetValue 'mutual' :type Array(dt.Node)
+      :value (TypedArray :type Array(dt.Node)
+        :elements (
+          (TypedApp :type dt.Node
+            :func (TypedVar 'node' :type Fun(kind: String labels: Array(String) flags: Array(Bool) children: Array(dt.Ref)): dt.Node)
+            :args (
+              (TypedString 'record' :type String)
+              (TypedArray :type Array(String)
+                :elements (
+                  (TypedString 'b' :type String)
+                  (TypedString 'n' :type String)
+                ))
+              (TypedVar 'noFlags' :type Array(Bool))
+              (TypedArray :type Array(dt.Ref)
+                :elements (
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 1 :type Int)
+                    ))
+                  (TypedVar 'int' :type Ref)
+                ))
+            ))
+          (TypedApp :type dt.Node
+            :func (TypedVar 'node' :type Fun(kind: String labels: Array(String) flags: Array(Bool) children: Array(dt.Ref)): dt.Node)
+            :args (
+              (TypedString 'record' :type String)
+              (TypedArray :type Array(String)
+                :elements (
+                  (TypedString 'a' :type String)
+                  (TypedString 's' :type String)
+                ))
+              (TypedVar 'noFlags' :type Array(Bool))
+              (TypedArray :type Array(dt.Ref)
+                :elements (
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 0 :type Int)
+                    ))
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'builtin' :type Fun(name: String): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedString 'String' :type String)
+                    ))
+                ))
+            ))
+          (TypedApp :type dt.Node
+            :func (TypedVar 'node' :type Fun(kind: String labels: Array(String) flags: Array(Bool) children: Array(dt.Ref)): dt.Node)
+            :args (
+              (TypedString 'array' :type String)
+              (TypedVar 'noLabels' :type Array(String))
+              (TypedVar 'noFlags' :type Array(Bool))
+              (TypedArray :type Array(dt.Ref)
+                :elements (
+                  (TypedVar 'int' :type Ref)
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'show' :type Fun(name: String t: dt.Table): Ok)
+        :args (
+          (TypedString 'mutual from a' :type String)
+          (TypedApp :type dt.Table
+            :func (TypedVar 'table' :type Fun(nodes: Array(dt.Node) roots: Array(dt.Ref)): dt.Table)
+            :args (
+              (TypedVar 'mutual' :type Array(dt.Node))
+              (TypedArray :type Array(dt.Ref)
+                :elements (
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 0 :type Int)
+                    ))
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'show' :type Fun(name: String t: dt.Table): Ok)
+        :args (
+          (TypedString 'mutual from b' :type String)
+          (TypedApp :type dt.Table
+            :func (TypedVar 'table' :type Fun(nodes: Array(dt.Node) roots: Array(dt.Ref)): dt.Table)
+            :args (
+              (TypedVar 'mutual' :type Array(dt.Node))
+              (TypedArray :type Array(dt.Ref)
+                :elements (
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 1 :type Int)
+                    ))
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'show' :type Fun(name: String t: dt.Table): Ok)
+        :args (
+          (TypedString 'two roots' :type String)
+          (TypedApp :type dt.Table
+            :func (TypedVar 'table' :type Fun(nodes: Array(dt.Node) roots: Array(dt.Ref)): dt.Table)
+            :args (
+              (TypedVar 'mutual' :type Array(dt.Node))
+              (TypedArray :type Array(dt.Ref)
+                :elements (
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 2 :type Int)
+                    ))
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 1 :type Int)
+                    ))
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'show' :type Fun(name: String t: dt.Table): Ok)
+        :args (
+          (TypedString 'a built-in root' :type String)
+          (TypedApp :type dt.Table
+            :func (TypedVar 'table' :type Fun(nodes: Array(dt.Node) roots: Array(dt.Ref)): dt.Table)
+            :args (
+              (TypedVar 'mutual' :type Array(dt.Node))
+              (TypedArray :type Array(dt.Ref)
+                :elements (
+                  (TypedVar 'int' :type Ref)
+                ))
+            ))
+        )))
+    (TypedLetValue 'kinds' :type Array(dt.Node)
+      :value (TypedArray :type Array(dt.Node)
+        :elements (
+          (TypedApp :type dt.Node
+            :func (TypedVar 'node' :type Fun(kind: String labels: Array(String) flags: Array(Bool) children: Array(dt.Ref)): dt.Node)
+            :args (
+              (TypedString 'record' :type String)
+              (TypedArray :type Array(String)
+                :elements (
+                  (TypedString 'var x' :type String)
+                  (TypedString 'y' :type String)
+                ))
+              (TypedVar 'noFlags' :type Array(Bool))
+              (TypedArray :type Array(dt.Ref)
+                :elements (
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 1 :type Int)
+                    ))
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 2 :type Int)
+                    ))
+                ))
+            ))
+          (TypedApp :type dt.Node
+            :func (TypedVar 'node' :type Fun(kind: String labels: Array(String) flags: Array(Bool) children: Array(dt.Ref)): dt.Node)
+            :args (
+              (TypedString 'tuple' :type String)
+              (TypedArray :type Array(String)
+                :elements (
+                  (TypedString '' :type String)
+                  (TypedString 'var' :type String)
+                  (TypedString 'var n' :type String)
+                ))
+              (TypedVar 'noFlags' :type Array(Bool))
+              (TypedArray :type Array(dt.Ref)
+                :elements (
+                  (TypedVar 'int' :type Ref)
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 3 :type Int)
+                    ))
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 4 :type Int)
+                    ))
+                ))
+            ))
+          (TypedApp :type dt.Node
+            :func (TypedVar 'node' :type Fun(kind: String labels: Array(String) flags: Array(Bool) children: Array(dt.Ref)): dt.Node)
+            :args (
+              (TypedString 'variant' :type String)
+              (TypedArray :type Array(String)
+                :elements (
+                  (TypedString 'a' :type String)
+                  (TypedString 'b' :type String)
+                ))
+              (TypedArray :type Array(Bool)
+                :elements (
+                  (TypedBool false)
+                  (TypedBool true)
+                ))
+              (TypedArray :type Array(dt.Ref)
+                :elements (
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 5 :type Int)
+                    ))
+                ))
+            ))
+          (TypedApp :type dt.Node
+            :func (TypedVar 'node' :type Fun(kind: String labels: Array(String) flags: Array(Bool) children: Array(dt.Ref)): dt.Node)
+            :args (
+              (TypedString 'array' :type String)
+              (TypedVar 'noLabels' :type Array(String))
+              (TypedVar 'noFlags' :type Array(Bool))
+              (TypedArray :type Array(dt.Ref)
+                :elements (
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 6 :type Int)
+                    ))
+                ))
+            ))
+          (TypedApp :type dt.Node
+            :func (TypedVar 'node' :type Fun(kind: String labels: Array(String) flags: Array(Bool) children: Array(dt.Ref)): dt.Node)
+            :args (
+              (TypedString 'exception' :type String)
+              (TypedVar 'noLabels' :type Array(String))
+              (TypedVar 'noFlags' :type Array(Bool))
+              (TypedArray :type Array(dt.Ref)
+                :elements (
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'builtin' :type Fun(name: String): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedString 'Ok' :type String)
+                    ))
+                ))
+            ))
+          (TypedApp :type dt.Node
+            :func (TypedVar 'node' :type Fun(kind: String labels: Array(String) flags: Array(Bool) children: Array(dt.Ref)): dt.Node)
+            :args (
+              (TypedString 'fun' :type String)
+              (TypedArray :type Array(String)
+                :elements (
+                  (TypedString '' :type String)
+                  (TypedString 'var' :type String)
+                  (TypedString 'out' :type String)
+                ))
+              (TypedVar 'noFlags' :type Array(Bool))
+              (TypedArray :type Array(dt.Ref)
+                :elements (
+                  (TypedVar 'int' :type Ref)
+                  (TypedVar 'int' :type Ref)
+                  (TypedVar 'int' :type Ref)
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'builtin' :type Fun(name: String): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedString 'Bool' :type String)
+                    ))
+                ))
+            ))
+          (TypedTuple :type Tuple shape: Shape children: Array(dt.Ref) end
+            :elements (
+              (TypedApp :type Shape
+                :func (TypedSelect 'shape' :type Fun(kind: String labels: Array(String) flags: Array(Bool) text: String count: Int): Shape
+                  :target (TypedVar 'dt' :type Module 'dt'))
+                :args (
+                  (TypedString 'external' :type String)
+                  (TypedVar 'noLabels' :type Array(String))
+                  (TypedVar 'noFlags' :type Array(Bool))
+                  (TypedSelect 'wordType' :type String
+                    :target (TypedVar 'dt' :type Module 'dt'))
+                  (TypedInt 0 :type Int)
+                ))
+              (TypedArray :type Array(dt.Ref)
+                :elements ())
+            ))
+          (TypedTuple :type Tuple shape: Shape children: Array(Ref) end
+            :elements (
+              (TypedApp :type Shape
+                :func (TypedSelect 'shape' :type Fun(kind: String labels: Array(String) flags: Array(Bool) text: String count: Int): Shape
+                  :target (TypedVar 'dt' :type Module 'dt'))
+                :args (
+                  (TypedString 'abstract' :type String)
+                  (TypedVar 'noLabels' :type Array(String))
+                  (TypedVar 'noFlags' :type Array(Bool))
+                  (TypedString 'm.T' :type String)
+                  (TypedInt 0 :type Int)
+                ))
+              (TypedArray :type Array(Ref)
+                :elements (
+                  (TypedVar 'int' :type Ref)
+                ))
+            ))
+          (TypedTuple :type Tuple shape: Shape children: Array(Ref) end
+            :elements (
+              (TypedApp :type Shape
+                :func (TypedSelect 'shape' :type Fun(kind: String labels: Array(String) flags: Array(Bool) text: String count: Int): Shape
+                  :target (TypedVar 'dt' :type Module 'dt'))
+                :args (
+                  (TypedString 'abstract' :type String)
+                  (TypedVar 'noLabels' :type Array(String))
+                  (TypedVar 'noFlags' :type Array(Bool))
+                  (TypedString 'm.F' :type String)
+                  (TypedInt 2 :type Int)
+                ))
+              (TypedArray :type Array(Ref)
+                :elements (
+                  (TypedVar 'int' :type Ref)
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'builtin' :type Fun(name: String): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedString 'Real' :type String)
+                    ))
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 3 :type Int)
+                    ))
+                ))
+            ))
+          (TypedApp :type dt.Node
+            :func (TypedVar 'node' :type Fun(kind: String labels: Array(String) flags: Array(Bool) children: Array(dt.Ref)): dt.Node)
+            :args (
+              (TypedString 'auto' :type String)
+              (TypedArray :type Array(String)
+                :elements (
+                  (TypedString 'a' :type String)
+                  (TypedString 'var b' :type String)
+                ))
+              (TypedArray :type Array(Bool)
+                :elements (
+                  (TypedBool true)
+                ))
+              (TypedArray :type Array(dt.Ref)
+                :elements (
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 7 :type Int)
+                    ))
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 10 :type Int)
+                    ))
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 8 :type Int)
+                    ))
+                ))
+            ))
+          (TypedTuple :type Tuple shape: Shape children: Array(dt.Ref) end
+            :elements (
+              (TypedApp :type Shape
+                :func (TypedSelect 'shape' :type Fun(kind: String labels: Array(String) flags: Array(Bool) text: String count: Int): Shape
+                  :target (TypedVar 'dt' :type Module 'dt'))
+                :args (
+                  (TypedString 'param' :type String)
+                  (TypedVar 'noLabels' :type Array(String))
+                  (TypedVar 'noFlags' :type Array(Bool))
+                  (TypedString '' :type String)
+                  (TypedInt 0 :type Int)
+                ))
+              (TypedArray :type Array(dt.Ref)
+                :elements ())
+            ))
+          (TypedApp :type dt.Node
+            :func (TypedVar 'node' :type Fun(kind: String labels: Array(String) flags: Array(Bool) children: Array(dt.Ref)): dt.Node)
+            :args (
+              (TypedString 'auto' :type String)
+              (TypedArray :type Array(String)
+                :elements (
+                  (TypedString 'a' :type String)
+                ))
+              (TypedArray :type Array(Bool)
+                :elements (
+                  (TypedBool false)
+                ))
+              (TypedArray :type Array(dt.Ref)
+                :elements (
+                  (TypedApp :type Ref
+                    :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                      :target (TypedVar 'dt' :type Module 'dt'))
+                    :args (
+                      (TypedInt 10 :type Int)
+                    ))
+                ))
+            ))
+        )))
+    (TypedLetValue 'all' :type dt.Table
+      :value (TypedApp :type dt.Table
+        :func (TypedVar 'table' :type Fun(nodes: Array(dt.Node) roots: Array(dt.Ref)): dt.Table)
+        :args (
+          (TypedVar 'kinds' :type Array(dt.Node))
+          (TypedArray :type Array(dt.Ref)
+            :elements (
+              (TypedApp :type Ref
+                :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                  :target (TypedVar 'dt' :type Module 'dt'))
+                :args (
+                  (TypedInt 0 :type Int)
+                ))
+              (TypedApp :type Ref
+                :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                  :target (TypedVar 'dt' :type Module 'dt'))
+                :args (
+                  (TypedInt 9 :type Int)
+                ))
+              (TypedApp :type Ref
+                :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                  :target (TypedVar 'dt' :type Module 'dt'))
+                :args (
+                  (TypedInt 11 :type Int)
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'show' :type Fun(name: String t: dt.Table): Ok)
+        :args (
+          (TypedString 'every kind' :type String)
+          (TypedVar 'all' :type dt.Table)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedApp :type String
+              :func (TypedSelect 'varLabel' :type Fun(name: String isVar: Bool): String
+                :target (TypedVar 'dt' :type Module 'dt'))
+              :args (
+                (TypedString 'x' :type String)
+                (TypedBool true)
+              ))
+            :right (TypedInfix '<>' :type String
+              :left (TypedString '|' :type String)
+              :right (TypedInfix '<>' :type String
+                :left (TypedApp :type String
+                  :func (TypedSelect 'varLabel' :type Fun(name: String isVar: Bool): String
+                    :target (TypedVar 'dt' :type Module 'dt'))
+                  :args (
+                    (TypedString '' :type String)
+                    (TypedBool true)
+                  ))
+                :right (TypedInfix '<>' :type String
+                  :left (TypedString '|' :type String)
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedApp :type String
+                      :func (TypedSelect 'varLabel' :type Fun(name: String isVar: Bool): String
+                        :target (TypedVar 'dt' :type Module 'dt'))
+                      :args (
+                        (TypedString 'x' :type String)
+                        (TypedBool false)
+                      ))
+                    :right (TypedInfix '<>' :type String
+                      :left (TypedString '|' :type String)
+                      :right (TypedInfix '<>' :type String
+                        :left (TypedApp :type String
+                          :func (TypedSelect 'fieldName' :type Fun(label: String): String
+                            :target (TypedVar 'dt' :type Module 'dt'))
+                          :args (
+                            (TypedString 'var x' :type String)
+                          ))
+                        :right (TypedInfix '<>' :type String
+                          :left (TypedString '|' :type String)
+                          :right (TypedInfix '<>' :type String
+                            :left (TypedApp :type String
+                              :func (TypedSelect 'fieldName' :type Fun(label: String): String
+                                :target (TypedVar 'dt' :type Module 'dt'))
+                              :args (
+                                (TypedString 'var' :type String)
+                              ))
+                            :right (TypedInfix '<>' :type String
+                              :left (TypedString '|' :type String)
+                              :right (TypedInfix '<>' :type String
+                                :left (TypedApp :type String
+                                  :func (TypedSelect 'fieldName' :type Fun(label: String): String
+                                    :target (TypedVar 'dt' :type Module 'dt'))
+                                  :args (
+                                    (TypedString 'x' :type String)
+                                  ))
+                                :right (TypedInfix '<>' :type String
+                                  :left (TypedString '|' :type String)
+                                  :right (TypedInfix '<>' :type String
+                                    :left (TypedApp :type String
+                                      :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                                        :target (TypedVar 'conv' :type Module 'conv'))
+                                      :args (
+                                        (TypedApp :type Bool
+                                          :func (TypedSelect 'isVarLabel' :type Fun(label: String): Bool
+                                            :target (TypedVar 'dt' :type Module 'dt'))
+                                          :args (
+                                            (TypedString 'var' :type String)
+                                          ))
+                                      ))
+                                    :right (TypedApp :type String
+                                      :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                                        :target (TypedVar 'conv' :type Module 'conv'))
+                                      :args (
+                                        (TypedApp :type Bool
+                                          :func (TypedSelect 'isVarLabel' :type Fun(label: String): Bool
+                                            :target (TypedVar 'dt' :type Module 'dt'))
+                                          :args (
+                                            (TypedString 'variable' :type String)
+                                          ))
+                                      )))))))))))))))
+        )))
+    (TypedLetValue 'again' :type Fun(name: String types: json.Value roots: Array(dt.Ref)): Ok
+      :value (TypedFun :params (('name' : String) ('types' : json.Value) ('roots' : Array(dt.Ref))) :type Fun(name: String types: json.Value roots: Array(dt.Ref)): Ok
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedLetValue 'nodes' :type Array(Node)
+              :value (TypedApp :type Array(Node)
+                :func (TypedSelect 'readTable' :type Fun(types: json.Value): Array(Node)
+                  :target (TypedVar 'dt' :type Module 'dt'))
+                :args (
+                  (TypedVar 'types' :type json.Value)
+                )))
+            (TypedLetValue 't' :type Table
+              :value (TypedApp :type Table
+                :func (TypedSelect 'canonicalTable' :type Fun(nodes: vector.T(Node) roots: vector.T(Ref)): Table
+                  :target (TypedVar 'dt' :type Module 'dt'))
+                :args (
+                  (TypedApp :type vector.T(Tuple shape: Shape children: Array(Ref) end)
+                    :func (TypedTypeApp [Tuple shape: Shape children: Array(Ref) end] :type Fun(arr: Array(Tuple shape: Shape children: Array(Ref) end)): vector.T(Tuple shape: Shape children: Array(Ref) end)
+                      :func (TypedSelect 'fromArray' :type All(A :: TYPE) Fun(arr: Array(A)): vector.T(A)
+                        :target (TypedVar 'vector' :type Module 'vector')))
+                    :args (
+                      (TypedVar 'nodes' :type Array(Node))
+                    ))
+                  (TypedApp :type vector.T(Tuple name: String index: Int end)
+                    :func (TypedTypeApp [Tuple name: String index: Int end] :type Fun(arr: Array(Tuple name: String index: Int end)): vector.T(Tuple name: String index: Int end)
+                      :func (TypedSelect 'fromArray' :type All(A :: TYPE) Fun(arr: Array(A)): vector.T(A)
+                        :target (TypedVar 'vector' :type Module 'vector')))
+                    :args (
+                      (TypedVar 'roots' :type Array(dt.Ref))
+                    ))
+                )))
+          )
+          :result (TypedApp :type Ok
+            :func (TypedVar 'print' :type Fun(s: String): Ok)
+            :args (
+              (TypedInfix '<>' :type String
+                :left (TypedVar 'name' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedString ' read: ' :type String)
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedApp :type String
+                      :func (TypedSelect 'int' :type Fun(n: Int): String
+                        :target (TypedVar 'conv' :type Module 'conv'))
+                      :args (
+                        (TypedApp :type Int
+                          :func (TypedTypeApp [Tuple shape: Shape children: Array(Ref) end] :type Fun(a: Array(Tuple shape: Shape children: Array(Ref) end)): Int
+                            :func (TypedVar 'extent' :type All(A :: TYPE) Fun(a: Array(A)): Int))
+                          :args (
+                            (TypedVar 'nodes' :type Array(Node))
+                          ))
+                      ))
+                    :right (TypedInfix '<>' :type String
+                      :left (TypedString ' nodes, ' :type String)
+                      :right (TypedIf :type String
+                        :cond (TypedApp :type Bool
+                          :func (TypedSelect 'equal' :type Fun(a: Value b: Value): Bool
+                            :target (TypedVar 'json' :type Module 'json'))
+                          :args (
+                            (TypedVar 'types' :type json.Value)
+                            (TypedSelect 'types' :type json.Value
+                              :target (TypedVar 't' :type Table))
+                          ))
+                        :then (TypedString 'the same' :type String)
+                        :else (TypedApp :type String
+                          :func (TypedSelect 'dump' :type Fun(v: Value): String
+                            :target (TypedVar 'json' :type Module 'json'))
+                          :args (
+                            (TypedSelect 'types' :type json.Value
+                              :target (TypedVar 't' :type Table))
+                          )))))))
+            )))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'again' :type Fun(name: String types: json.Value roots: Array(dt.Ref)): Ok)
+        :args (
+          (TypedString 'a list' :type String)
+          (TypedSelect 'types' :type json.Value
+            :target (TypedVar 'once' :type dt.Table))
+          (TypedArray :type Array(dt.Ref)
+            :elements (
+              (TypedApp :type Ref
+                :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                  :target (TypedVar 'dt' :type Module 'dt'))
+                :args (
+                  (TypedInt 0 :type Int)
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'again' :type Fun(name: String types: json.Value roots: Array(dt.Ref)): Ok)
+        :args (
+          (TypedString 'every kind' :type String)
+          (TypedSelect 'types' :type json.Value
+            :target (TypedVar 'all' :type dt.Table))
+          (TypedArray :type Array(dt.Ref)
+            :elements (
+              (TypedApp :type Ref
+                :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                  :target (TypedVar 'dt' :type Module 'dt'))
+                :args (
+                  (TypedIndex :type Int
+                    :target (TypedSelect 'number' :type Array(Int)
+                      :target (TypedVar 'all' :type dt.Table))
+                    :index (TypedInt 0 :type Int))
+                ))
+              (TypedApp :type Ref
+                :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                  :target (TypedVar 'dt' :type Module 'dt'))
+                :args (
+                  (TypedIndex :type Int
+                    :target (TypedSelect 'number' :type Array(Int)
+                      :target (TypedVar 'all' :type dt.Table))
+                    :index (TypedInt 9 :type Int))
+                ))
+              (TypedApp :type Ref
+                :func (TypedSelect 'nodeRef' :type Fun(index: Int): Ref
+                  :target (TypedVar 'dt' :type Module 'dt'))
+                :args (
+                  (TypedIndex :type Int
+                    :target (TypedSelect 'number' :type Array(Int)
+                      :target (TypedVar 'all' :type dt.Table))
+                    :index (TypedInt 11 :type Int))
+                ))
+            ))
+        )))
+    (TypedLetValue 'refused' :type Fun(text: String): Ok
+      :value (TypedFun :params (('text' : String)) :type Fun(text: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedVar 'print' :type Fun(s: String): Ok)
+          :args (
+            (TypedInfix '<>' :type String
+              :left (TypedVar 'text' :type String)
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ': ' :type String)
+                :right (TypedTry :type String
+                  :body (TypedBlock :type String
+                    :bindings (
+                      (TypedLetValue 'nodes' :type Array(Node)
+                        :value (TypedApp :type Array(Node)
+                          :func (TypedSelect 'readTable' :type Fun(types: json.Value): Array(Node)
+                            :target (TypedVar 'dt' :type Module 'dt'))
+                          :args (
+                            (TypedApp :type Value
+                              :func (TypedSelect 'parse' :type Fun(text: String): Value
+                                :target (TypedVar 'json' :type Module 'json'))
+                              :args (
+                                (TypedVar 'text' :type String)
+                              ))
+                          )))
+                    )
+                    :result (TypedInfix '<>' :type String
+                      :left (TypedString 'read, ' :type String)
+                      :right (TypedInfix '<>' :type String
+                        :left (TypedApp :type String
+                          :func (TypedSelect 'int' :type Fun(n: Int): String
+                            :target (TypedVar 'conv' :type Module 'conv'))
+                          :args (
+                            (TypedApp :type Int
+                              :func (TypedTypeApp [Tuple shape: Shape children: Array(Ref) end] :type Fun(a: Array(Tuple shape: Shape children: Array(Ref) end)): Int
+                                :func (TypedVar 'extent' :type All(A :: TYPE) Fun(a: Array(A)): Int))
+                              :args (
+                                (TypedVar 'nodes' :type Array(Node))
+                              ))
+                          ))
+                        :right (TypedString ' nodes' :type String))))
+                  :branches (
+                    (TypedTryBranch
+                      :exc_pattern (TypedSelect 'error' :type Exception
+                        :target (TypedVar 'dt' :type Module 'dt'))
+                      :body (TypedString 'error' :type String))
+                  ))))
+          ))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '{}' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[1]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"array":"Int","tuple":[]}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"list":"Int"}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"array":"Integer"}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"array":1}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"array":-1}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"array":0.0}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"array":0}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"record":[]}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"record":{"a":null}}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"variant":{"a":null,"b":"Int"}}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"option":{"a":null,"b":"Int"}}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"option":{"a":0}}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"option":{"a":1}},{"tuple":[]}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"tuple":[["a"]]}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"tuple":[[1,"Int"]]}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"tuple":[["a","Int"],["a","Int"]]}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"external":"int"}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"external":"uint64_t"}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"param":-1}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"param":"0"}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"param":3}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"auto":{"bound":null}}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"auto":{"bound":null,"components":[],"more":1}}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"auto":{"bound":"Int","components":[["a",0]]}}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"fun":{"params":[["in","Int"]],"result":"Ok"}}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"fun":{"params":[["out","Int"]]}}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"fun":{"params":[["out","Int"]],"result":"Ok"}}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"abstract":"m.T"}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"abstract":1,"rep":"Int"}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"abstract":"m.T","rep":"Int","more":1}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"abstract":"m.T","args":[],"rep":"Int"}]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'refused' :type Fun(text: String): Ok)
+        :args (
+          (TypedString '[{"abstract":"m.T","args":["Int"],"rep":0}]' :type String)
+        )))
+  ))

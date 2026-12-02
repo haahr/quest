@@ -1,0 +1,77 @@
+(* Standard Library: The Dynamic Format's Type Tables
+ *
+ * The type table of a serialized dynamic value (docs/dynamic.md section 2.2),
+ * as nodes that name no implementation's types: a document is
+ *
+ *     {"quest":1,"types":[<type node>,...],"type":<type ref>,"value":<value>}
+ *
+ * and "types" is canonical, so that every implementation writes the same text
+ * for the same value. A writer makes a Node for each type it meets, however
+ * its own types spell them, and canonicalTable merges the nodes that are
+ * structurally equivalent and numbers the rest. A reader gives readTable a
+ * document's "types" and makes its own types from the nodes that come back.
+ *
+ * A node is a shape and children. The shape holds the constructor and its
+ * labels; the children are type refs, in the order the node lists them:
+ *
+ *     kind        labels             flags          text    count  children
+ *     record      fields, by name                                  the fields'
+ *     tuple       components                                       theirs
+ *     variant     cases, by name     has a payload                 the payloads'
+ *     option      cases, by name     has a payload                 the payloads'
+ *     array                                                        the element's
+ *     exception                                                    the payload's
+ *     fun         parameters' modes                                theirs, the result's
+ *     external                                      C type
+ *     abstract                                      name    args   the args', the rep's
+ *     auto        components         has a bound                   the bound's, theirs
+ *     param                                                 depth
+ *
+ * A var field's or component's label is "var name" ("var" with no name). A
+ * param node is the type parameter of the auto type count auto types out. *)
+
+interface DynamicTypes
+import
+    collections/vector : collections/Vector
+    util/json : util/JSON
+export
+    (* A table no writer makes: readTable raises it *)
+    error: Exception
+    (* The format's version, which a document's "quest" member records *)
+    formatVersion: Int
+    (* The C type of word.T, the one external type the format encodes *)
+    wordType: String
+
+    (* A type ref: a built-in type's name, or a node's index among a writer's
+     * nodes or in a document's table *)
+    Def Ref = Tuple name: String index: Int end
+    Def Shape = Tuple kind: String labels: Array(String) flags: Array(Bool) text: String count: Int end
+    Def Node = Tuple shape: Shape children: Array(Ref) end
+    shape(kind: String labels: Array(String) flags: Array(Bool) text: String count: Int): Shape
+    (* A built-in type's ref, by name, and a node's, by index; whether a ref
+     * names a built-in type; and whether a name is a built-in type's (Ok,
+     * Bool, Char, String, Int, Real, Dynamic) *)
+    builtin(name: String): Ref
+    nodeRef(index: Int): Ref
+    isBuiltin(r: Ref): Bool
+    isBuiltinName(name: String): Bool
+    (* A field's label: its name, marked var; whether a label is marked; and
+     * the name without the mark *)
+    varLabel(name: String isVar: Bool): String
+    isVarLabel(label: String): Bool
+    fieldName(label: String): String
+
+    (* The canonical table of the nodes reachable from roots: types is a
+     * document's "types", and number[i] is node i's index in it, or ~1 for a
+     * node no root reaches. Equivalent nodes have one number. *)
+    Def Table = Tuple types: json.Value number: Array(Int) end
+    canonicalTable(nodes: vector.T(Node) roots: vector.T(Ref)): Table
+    (* A ref as a document writes it: a built-in type's name, or its node's
+     * number in the table *)
+    refJSON(r: Ref t: Table): json.Value
+
+    (* A document's "types" as nodes, node i the table's entry i. Raises error
+     * unless every entry has a form docs/dynamic.md section 2.2 gives and
+     * every ref in it is a built-in type's name or an index in the table. *)
+    readTable(types: json.Value): Array(Node)
+end

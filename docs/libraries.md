@@ -1547,6 +1547,25 @@ export
 end
 ```
 
+### 1.24. `util/dynamicTypes : util/DynamicTypes`
+
+The type table of a serialized dynamic value ([dynamic.md](dynamic.md) §2.2) as nodes that name no implementation's
+types, so that the implementations of the format can share its canonical form. It was moved out of the self-hosted
+interpreter's `values/dynamicJson` for [dynamic-in-quest.md](dynamic-in-quest.md) (step 2); nothing imports it yet.
+
+- **A `Node`** is a shape (the constructor, its labels, its flags, a text, a count) and children, which are `Ref`s: a
+  built-in type's name or another node's index. The interface's comment lists what each kind holds.
+- **`canonicalTable(nodes roots)`** merges the nodes that are structurally equivalent, by partition refinement, and
+  numbers the rest in the order a depth-first walk from the roots reaches them. Equal types give the same table however
+  the nodes spell them: a recursive type unrolled once or twice, or entered at another point. `number[i]` is node i's
+  index in the table, or ~1 for a node no root reaches.
+- **`readTable(types)`** makes nodes from a document's `"types"`, entry i as node i, and raises `error` unless every
+  entry has one of the format's forms and every ref is a built-in type's name or an index in the table. What depends on
+  a reader's own types is left to it: whether an abstract type is known, whether a param has an auto type that far out,
+  and whether an abstract type's representation is ever reached.
+
+`tests/source/stdlib/dynamic_types.quest` tests it.
+
 ## 2. Collections (`lib/collections/`)
 
 ### 2.1. `collections/vector : collections/Vector`

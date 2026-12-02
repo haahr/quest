@@ -1,0 +1,328 @@
+import conv = "conv" : Conv
+import writer = "writer" : Writer
+import vector = "collections/vector" : collections/Vector
+import dt = "util/dynamicTypes" : util/DynamicTypes
+import json = "util/json" : util/JSON
+main {
+  funs {
+    fun print(s: String): Ok {
+      let %1: writer.T = member writer.output @15:45
+      let %2: String = prim <>(s, "\n") @15:59
+      let %3: Ok = call writer.putString(%1, %2) @15:28
+      return %3
+    }
+  }
+  let noLabels: Array(String) = array() @16:16
+  let noFlags: Array(Bool) = array() @17:15
+  let int: Ref = call dt.builtin("Int") @18:11
+  funs {
+    fun node(kind: String, labels: Array(String), flags: Array(Bool), children: Array(dt.Ref)): dt.Node {
+      let shape: Shape = call dt.shape(kind, labels, flags, "", 0) @20:23
+      let children.1: Array(dt.Ref) = children @20:71
+      let %4: Tuple shape: Shape children: Array(Ref) end = tuple(shape, children.1) @20:5
+      return %4
+    }
+  }
+  funs {
+    fun table(nodes: Array(dt.Node), roots: Array(dt.Ref)): dt.Table {
+      let %5: vector.T(Tuple shape: Shape children: Array(Ref) end) = call vector.fromArray [Tuple shape: Shape children: Array(Ref) end](nodes) @22:23
+      let %6: vector.T(Tuple name: String index: Int end) = call vector.fromArray [Tuple name: String index: Int end](roots) @22:47
+      let %7: Table = call dt.canonicalTable(%5, %6) @22:5
+      return %7
+    }
+  }
+  funs {
+    fun show(name: String, t: dt.Table): Ok {
+      let numbers: vector.T(json.Value) = type_app vector.new [json.Value] @25:23
+      let %8: Array(Int) = tuple_field(t, 1) @26:31
+      let %9: Int = prim extent(%8) @26:24
+      let %10: Int = prim -(%9, 1) @26:24
+      var i: Int = 0 @26:9
+      let %11: Bool = prim <=(i, %10) @26:9
+      if %11 { @26:9
+        loop L1 {
+          let i.1: Int = i @26:9
+          let %12: Array(Int) = tuple_field(t, 1) @26:78
+          let %13: Int = index(%12, i.1) @26:78
+          let %14: Value = call json.int(%13) @26:69
+          do call vector.append [Option jNull jBool with Tuple b: Bool end jNumber with Tuple text: String isInteger: Bool end jString with Tuple s: String end jArray with Tuple items: vector.T(json.Value) end jObject with Tuple o: json.Object end end](numbers, %14) @26:47
+          let %15: Bool = prim is(i, %10) @26:9
+          if %15 { @26:9
+            break L1 @26:9
+          }
+          let %16: Int = prim +(i, 1) @26:9
+          i := %16 @26:9
+        }
+      }
+      let %17: json.Value = tuple_field(t, 0) @27:41
+      let %18: String = call json.dump(%17) @27:31
+      let %19: Value = call json.arrayValue(numbers) @27:70
+      let %20: String = call json.dump(%19) @27:60
+      let %21: String = prim <>(" ", %20) @27:53
+      let %22: String = prim <>(%18, %21) @27:31
+      let %23: String = prim <>(": ", %22) @27:23
+      let %24: String = prim <>(name, %23) @27:15
+      let %25: Ok = call print(%24) @27:9
+      return %25
+    }
+  }
+  funs {
+    fun cons(tail: Int): dt.Node {
+      let %26: Array(String) = array("head", "tail") @32:45
+      let %27: Ref = call dt.nodeRef(tail) @32:93
+      let %28: Array(dt.Ref) = array(int, %27) @32:80
+      let %29: dt.Node = call node("tuple", %26, noFlags, %28) @32:32
+      return %29
+    }
+  }
+  funs {
+    fun list(payload: Int): dt.Node {
+      let %30: Array(String) = array("cons", "nil") @34:19
+      let %31: Array(Bool) = array(true, false) @34:45
+      let %32: Ref = call dt.nodeRef(payload) @34:78
+      let %33: Array(dt.Ref) = array(%32) @34:69
+      let %34: dt.Node = call node("option", %30, %31, %33) @34:5
+      return %34
+    }
+  }
+  let %35: dt.Node = call list(1) @35:27
+  let %36: dt.Node = call cons(0) @35:35
+  let %37: Array(dt.Node) = array(%35, %36) @35:18
+  let %38: Ref = call dt.nodeRef(0) @35:56
+  let %39: Array(dt.Ref) = array(%38) @35:47
+  let once: dt.Table = call table(%37, %39) @35:12
+  do call show("a list", once) @36:1
+  let %40: dt.Node = call list(1) @38:22
+  let %41: dt.Node = call cons(2) @38:30
+  let %42: dt.Node = call list(3) @38:38
+  let %43: dt.Node = call cons(0) @38:46
+  let twice: Array(dt.Node) = array(%40, %41, %42, %43) @38:13
+  let %44: Ref = call dt.nodeRef(0) @39:38
+  let %45: Array(dt.Ref) = array(%44) @39:29
+  let %46: dt.Table = call table(twice, %45) @39:17
+  do call show("unrolled", %46) @39:1
+  let %47: Ref = call dt.nodeRef(2) @40:53
+  let %48: Array(dt.Ref) = array(%47) @40:44
+  let %49: dt.Table = call table(twice, %48) @40:32
+  do call show("unrolled, entered later", %49) @40:1
+  let %50: Array(String) = array("b", "n") @44:19
+  let %51: Ref = call dt.nodeRef(1) @44:57
+  let %52: Array(dt.Ref) = array(%51, int) @44:48
+  let %53: dt.Node = call node("record", %50, noFlags, %52) @44:5
+  let %54: Array(String) = array("a", "s") @45:19
+  let %55: Ref = call dt.nodeRef(0) @45:57
+  let %56: Ref = call dt.builtin("String") @45:71
+  let %57: Array(dt.Ref) = array(%55, %56) @45:48
+  let %58: dt.Node = call node("record", %54, noFlags, %57) @45:5
+  let %59: Array(dt.Ref) = array(int) @46:35
+  let %60: dt.Node = call node("array", noLabels, noFlags, %59) @46:5
+  let mutual: Array(dt.Node) = array(%53, %58, %60) @43:14
+  let %61: Ref = call dt.nodeRef(0) @48:44
+  let %62: Array(dt.Ref) = array(%61) @48:35
+  let %63: dt.Table = call table(mutual, %62) @48:22
+  do call show("mutual from a", %63) @48:1
+  let %64: Ref = call dt.nodeRef(1) @49:44
+  let %65: Array(dt.Ref) = array(%64) @49:35
+  let %66: dt.Table = call table(mutual, %65) @49:22
+  do call show("mutual from b", %66) @49:1
+  let %67: Ref = call dt.nodeRef(2) @50:40
+  let %68: Ref = call dt.nodeRef(1) @50:54
+  let %69: Array(dt.Ref) = array(%67, %68) @50:31
+  let %70: dt.Table = call table(mutual, %69) @50:18
+  do call show("two roots", %70) @50:1
+  let %71: Array(dt.Ref) = array(int) @51:37
+  let %72: dt.Table = call table(mutual, %71) @51:24
+  do call show("a built-in root", %72) @51:1
+  let %73: Array(String) = array("var x", "y") @55:19
+  let %74: Ref = call dt.nodeRef(1) @55:61
+  let %75: Ref = call dt.nodeRef(2) @55:75
+  let %76: Array(dt.Ref) = array(%74, %75) @55:52
+  let %77: dt.Node = call node("record", %73, noFlags, %76) @55:5
+  let %78: Array(String) = array("", "var", "var n") @56:18
+  let %79: Ref = call dt.nodeRef(3) @56:69
+  let %80: Ref = call dt.nodeRef(4) @56:83
+  let %81: Array(dt.Ref) = array(int, %79, %80) @56:56
+  let %82: dt.Node = call node("tuple", %78, noFlags, %81) @56:5
+  let %83: Array(String) = array("a", "b") @57:20
+  let %84: Array(Bool) = array(false, true) @57:41
+  let %85: Ref = call dt.nodeRef(5) @57:74
+  let %86: Array(dt.Ref) = array(%85) @57:65
+  let %87: dt.Node = call node("variant", %83, %84, %86) @57:5
+  let %88: Ref = call dt.nodeRef(6) @58:44
+  let %89: Array(dt.Ref) = array(%88) @58:35
+  let %90: dt.Node = call node("array", noLabels, noFlags, %89) @58:5
+  let %91: Ref = call dt.builtin("Ok") @59:48
+  let %92: Array(dt.Ref) = array(%91) @59:39
+  let %93: dt.Node = call node("exception", noLabels, noFlags, %92) @59:5
+  let %94: Array(String) = array("", "var", "out") @60:16
+  let %95: Ref = call dt.builtin("Bool") @60:73
+  let %96: Array(dt.Ref) = array(int, int, int, %95) @60:52
+  let %97: dt.Node = call node("fun", %94, noFlags, %96) @60:5
+  let %98: String = member dt.wordType @61:60
+  let shape.1: Shape = call dt.shape("external", noLabels, noFlags, %98, 0) @61:23
+  let children.2: Array(dt.Ref) = array() @61:90
+  let %99: Tuple shape: Shape children: Array(dt.Ref) end = tuple(shape.1, children.2) @61:5
+  let shape.2: Shape = call dt.shape("abstract", noLabels, noFlags, "m.T", 0) @62:23
+  let children.3: Array(Ref) = array(int) @62:84
+  let %100: Tuple shape: Shape children: Array(Ref) end = tuple(shape.2, children.3) @62:5
+  let shape.3: Shape = call dt.shape("abstract", noLabels, noFlags, "m.F", 2) @64:21
+  let %101: Ref = call dt.builtin("Real") @65:37
+  let %102: Ref = call dt.nodeRef(3) @65:56
+  let children.4: Array(Ref) = array(int, %101, %102) @65:24
+  let %103: Tuple shape: Shape children: Array(Ref) end = tuple(shape.3, children.4) @63:5
+  let %104: Array(String) = array("a", "var b") @67:17
+  let %105: Array(Bool) = array(true) @67:42
+  let %106: Ref = call dt.nodeRef(7) @67:69
+  let %107: Ref = call dt.nodeRef(10) @67:83
+  let %108: Ref = call dt.nodeRef(8) @67:98
+  let %109: Array(dt.Ref) = array(%106, %107, %108) @67:60
+  let %110: dt.Node = call node("auto", %104, %105, %109) @67:5
+  let shape.4: Shape = call dt.shape("param", noLabels, noFlags, "", 0) @68:23
+  let children.5: Array(dt.Ref) = array() @68:78
+  let %111: Tuple shape: Shape children: Array(dt.Ref) end = tuple(shape.4, children.5) @68:5
+  let %112: Array(String) = array("a") @69:17
+  let %113: Array(Bool) = array(false) @69:34
+  let %114: Ref = call dt.nodeRef(10) @69:62
+  let %115: Array(dt.Ref) = array(%114) @69:53
+  let %116: dt.Node = call node("auto", %112, %113, %115) @69:5
+  let kinds: Array(dt.Node) = array(%77, %82, %87, %90, %93, %97, %99, %100, %103, %110, %111, %116) @54:13
+  let %117: Ref = call dt.nodeRef(0) @71:32
+  let %118: Ref = call dt.nodeRef(9) @71:46
+  let %119: Ref = call dt.nodeRef(11) @71:60
+  let %120: Array(dt.Ref) = array(%117, %118, %119) @71:23
+  let all: dt.Table = call table(kinds, %120) @71:11
+  do call show("every kind", all) @72:1
+  let %121: String = call dt.varLabel("x", true) @75:7
+  let %122: String = call dt.varLabel("", true) @75:39
+  let %123: String = call dt.varLabel("x", false) @75:70
+  let %124: String = call dt.fieldName("var x") @76:8
+  let %125: String = call dt.fieldName("var") @76:40
+  let %126: String = call dt.fieldName("x") @76:70
+  let %127: Bool = call dt.isVarLabel("var") @77:18
+  let %128: String = call conv.bool(%127) @77:8
+  let %129: Bool = call dt.isVarLabel("variable") @77:53
+  let %130: String = call conv.bool(%129) @77:43
+  let %131: String = prim <>(%128, %130) @77:8
+  let %132: String = prim <>("|", %131) @76:91
+  let %133: String = prim <>(%126, %132) @76:70
+  let %134: String = prim <>("|", %133) @76:63
+  let %135: String = prim <>(%125, %134) @76:40
+  let %136: String = prim <>("|", %135) @76:33
+  let %137: String = prim <>(%124, %136) @76:8
+  let %138: String = prim <>("|", %137) @75:96
+  let %139: String = prim <>(%123, %138) @75:70
+  let %140: String = prim <>("|", %139) @75:63
+  let %141: String = prim <>(%122, %140) @75:39
+  let %142: String = prim <>("|", %141) @75:32
+  let %143: String = prim <>(%121, %142) @75:7
+  do call print(%143) @75:1
+  funs {
+    fun again(name.1: String, types: json.Value, roots.1: Array(dt.Ref)): Ok {
+      let nodes.1: Array(Node) = call dt.readTable(types) @82:21
+      let %144: vector.T(Tuple shape: Shape children: Array(Ref) end) = call vector.fromArray [Tuple shape: Shape children: Array(Ref) end](nodes.1) @83:35
+      let %145: vector.T(Tuple name: String index: Int end) = call vector.fromArray [Tuple name: String index: Int end](roots.1) @83:59
+      let t.1: Table = call dt.canonicalTable(%144, %145) @83:17
+      let %146: Int = prim extent(nodes.1) @84:45
+      let %147: String = call conv.int(%146) @84:36
+      join k1(r: String) {
+        let %148: String = prim <>(" nodes, ", r) @84:62
+        let %149: String = prim <>(%147, %148) @84:36
+        let %150: String = prim <>(" read: ", %149) @84:23
+        let %151: String = prim <>(name.1, %150) @84:15
+        let %152: Ok = call print(%151) @84:9
+        return %152
+      } in {
+        let %153: json.Value = tuple_field(t.1, 0) @85:36
+        let %154: Bool = call json.equal(types, %153) @85:19
+        if %154 { @85:16
+          jump k1("the same") @85:16
+        } else {
+          let %155: json.Value = tuple_field(t.1, 0) @85:76
+          let %156: String = call json.dump(%155) @85:66
+          jump k1(%156) @85:16
+        }
+      }
+    }
+  }
+  let %157: json.Value = tuple_field(once, 0) @87:16
+  let %158: Ref = call dt.nodeRef(0) @87:36
+  let %159: Array(dt.Ref) = array(%158) @87:27
+  do call again("a list", %157, %159) @87:1
+  let %160: json.Value = tuple_field(all, 0) @88:20
+  let %161: Array(Int) = tuple_field(all, 1) @89:29
+  let %162: Int = index(%161, 0) @89:29
+  let %163: Ref = call dt.nodeRef(%162) @89:18
+  let %164: Array(Int) = tuple_field(all, 1) @89:55
+  let %165: Int = index(%164, 9) @89:55
+  let %166: Ref = call dt.nodeRef(%165) @89:44
+  let %167: Array(Int) = tuple_field(all, 1) @89:81
+  let %168: Int = index(%167, 11) @89:81
+  let %169: Ref = call dt.nodeRef(%168) @89:70
+  let %170: Array(dt.Ref) = array(%163, %166, %169) @89:9
+  do call again("every kind", %160, %170) @88:1
+  funs {
+    fun refused(text: String): Ok {
+      join k2(r.1: String) {
+        let %171: String = prim <>(": ", r.1) @93:19
+        let %172: String = prim <>(text, %171) @93:11
+        let %173: Ok = call print(%172) @93:5
+        return %173
+      } in {
+        let %174: Exception = member dt.error @98:10
+        try catching (%174) {
+          let %175: Value = call json.parse(text) @95:38
+          let nodes.2: Array(Node) = call dt.readTable(%175) @95:25
+          let %176: Int = prim extent(nodes.2) @96:34
+          let %177: String = call conv.int(%176) @96:25
+          let %178: String = prim <>(%177, " nodes") @96:25
+          let %179: String = prim <>("read, ", %178) @96:13
+          jump k2(%179) @93:27
+        } handle (e: Exception) {
+          let %180: Bool = prim is(e, %174) @93:27
+          if %180 { @93:27
+            jump k2("error") @93:27
+          } else {
+            reraise e @93:27
+          }
+        }
+      }
+    }
+  }
+  do call refused("[]") @100:1
+  do call refused("{}") @101:1
+  do call refused("[1]") @102:1
+  do call refused("[{}]") @103:1
+  do call refused("[{\"array\":\"Int\",\"tuple\":[]}]") @104:1
+  do call refused("[{\"list\":\"Int\"}]") @105:1
+  do call refused("[{\"array\":\"Integer\"}]") @106:1
+  do call refused("[{\"array\":1}]") @107:1
+  do call refused("[{\"array\":-1}]") @108:1
+  do call refused("[{\"array\":0.0}]") @109:1
+  do call refused("[{\"array\":0}]") @110:1
+  do call refused("[{\"record\":[]}]") @111:1
+  do call refused("[{\"record\":{\"a\":null}}]") @112:1
+  do call refused("[{\"variant\":{\"a\":null,\"b\":\"Int\"}}]") @113:1
+  do call refused("[{\"option\":{\"a\":null,\"b\":\"Int\"}}]") @114:1
+  do call refused("[{\"option\":{\"a\":0}}]") @115:1
+  do call refused("[{\"option\":{\"a\":1}},{\"tuple\":[]}]") @116:1
+  do call refused("[{\"tuple\":[[\"a\"]]}]") @117:1
+  do call refused("[{\"tuple\":[[1,\"Int\"]]}]") @118:1
+  do call refused("[{\"tuple\":[[\"a\",\"Int\"],[\"a\",\"Int\"]]}]") @119:1
+  do call refused("[{\"external\":\"int\"}]") @120:1
+  do call refused("[{\"external\":\"uint64_t\"}]") @121:1
+  do call refused("[{\"param\":-1}]") @122:1
+  do call refused("[{\"param\":\"0\"}]") @123:1
+  do call refused("[{\"param\":3}]") @124:1
+  do call refused("[{\"auto\":{\"bound\":null}}]") @125:1
+  do call refused("[{\"auto\":{\"bound\":null,\"components\":[],\"more\":1}}]") @126:1
+  do call refused("[{\"auto\":{\"bound\":\"Int\",\"components\":[[\"a\",0]]}}]") @127:1
+  do call refused("[{\"fun\":{\"params\":[[\"in\",\"Int\"]],\"result\":\"Ok\"}}]") @128:1
+  do call refused("[{\"fun\":{\"params\":[[\"out\",\"Int\"]]}}]") @129:1
+  do call refused("[{\"fun\":{\"params\":[[\"out\",\"Int\"]],\"result\":\"Ok\"}}]") @130:1
+  do call refused("[{\"abstract\":\"m.T\"}]") @131:1
+  do call refused("[{\"abstract\":1,\"rep\":\"Int\"}]") @132:1
+  do call refused("[{\"abstract\":\"m.T\",\"rep\":\"Int\",\"more\":1}]") @133:1
+  do call refused("[{\"abstract\":\"m.T\",\"args\":[],\"rep\":\"Int\"}]") @134:1
+  do call refused("[{\"abstract\":\"m.T\",\"args\":[\"Int\"],\"rep\":0}]") @135:1
+}
+
