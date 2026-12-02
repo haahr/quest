@@ -1,0 +1,15 @@
+(* Substring range checks near Int.max and arrayOp.new allocation wrap (§2.22, §2.23) *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let big = 9223372036854775807
+let buf = string.new(6 'x')
+
+let s1 = try begin string.getSub("abcdef" big 1) "bad" end when string.error then "ok" end
+let s2 = try begin string.setSub(buf big "abcdef" 0 1) "bad" end when string.error then "ok" end
+let s3 = try begin string.setSub(buf 0 "abcdef" big 1) "bad" end when string.error then "ok" end
+let s4 = try begin string.catSub("abcdef" big 1 "x" 0 1) "bad" end when string.error then "ok" end
+let s5 = try begin string.equalSub("abcdef" big 1 "abcdef" 0 1) "bad" end when string.error then "ok" end
+let s6 = try begin string.precedesSub("abcdef" big 1 "abcdef" 0 1) "bad" end when string.error then "ok" end
+let w1 = try begin writer.putSubString(writer.output "abcdef" big 1) "bad" end when writer.error then "ok" end
+let a1 = try begin arrayOp.new(:Int 2305843009213693952 0) "bad" end when arrayOp.error then "ok" end
+let a2 = try begin arrayOp.new(:Int 2305843009213693951 0) "bad" end when arrayOp.error then "ok" end
+say(s1 <> " " <> s2 <> " " <> s3 <> " " <> s4 <> " " <> s5 <> " " <> s6 <> " " <> w1 <> " " <> a1 <> " " <> a2)

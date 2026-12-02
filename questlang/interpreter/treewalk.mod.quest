@@ -2,6 +2,7 @@
 
 module treewalk : Treewalk
 import
+    arrayOp : ArrayOp
     stringOp = string : StringOp
 
     collections/hashMap : collections/HashMap
@@ -669,7 +670,12 @@ export
                         when vInt with c then
                             if c.n < 0 then model.raiseException(:Ok primitives.arrayOpError offset) end
                             let init = evalExpr(x.initVal f)
-                            option vArray of Value with let a = array of(c.n init) end
+                            let a =
+                                try array of(c.n init)
+                                when arrayOp.error then
+                                    model.raiseException(:Array(Value) primitives.arrayOpError offset)
+                                end
+                            option vArray of Value with let a = a end
                         else model.internalError("Array count must evaluate to Int" offset)
                     end
                 when exprIndex with x then

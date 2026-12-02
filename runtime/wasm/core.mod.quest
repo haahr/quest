@@ -1662,7 +1662,9 @@ export
     let stringError(): Ok = raise stringOp.error end
 
     let checkSub(s: String start: Int size: Int): Ok =
-        if {start < 0} orif {size < 0} orif {{start + size} > stringOp.length(s)} then stringError() end
+        if {start < 0} orif {size < 0} orif {size > stringOp.length(s)} orif {start > {stringOp.length(s) - size}} then
+            stringError()
+        end
 
     let catSub(s1: String start1: Int size1: Int s2: String start2: Int size2: Int): String =
         begin
@@ -2584,7 +2586,11 @@ export
 
     let readerGetSubString(r: Reader s: String start: Int size: Int): Ok =
         begin
-            if {start < 0} orif {size < 0} orif {{start + size} > stringOp.length(s)} then readerError() end
+            if {start < 0} orif {size < 0} orif {size > stringOp.length(s)}
+                    orif {start > {stringOp.length(s) - size}}
+                    orif {hashOf(stringAny(s)) >= readOnly} then
+                readerError()
+            end
             (* the bytes read are there before a short read raises, as
              * natively (quest_reader_get_substring) *)
             let got = readerGetString(r size)

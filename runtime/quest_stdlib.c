@@ -88,7 +88,7 @@ void quest_writer_put_substring(QWriter *w, const QString *s, int64_t start, int
     if (w == NULL || w->is_closed || w->file == NULL || s == NULL) {
         quest_raise_writer_error();
     }
-    if (start < 0 || size < 0 || start + size > s->length) {
+    if (start < 0 || size < 0 || size > s->length || start > s->length - size) {
         quest_raise_writer_error();
     }
     if (size > 0) {
@@ -240,7 +240,8 @@ QString *quest_reader_get_string(QReader *r, int64_t size) {
 
 void quest_reader_get_substring(QReader *r, QString *s, int64_t start, int64_t size) {
     if (r == NULL || r->is_closed || r->file == NULL || s == NULL ||
-        start < 0 || size < 0 || start + size > s->length) {
+        start < 0 || size < 0 || size > s->length || start > s->length - size ||
+        quest_is_readonly(s)) {
         quest_raise_reader_error();
     }
     if (size == 0) return;

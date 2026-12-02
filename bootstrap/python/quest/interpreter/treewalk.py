@@ -805,7 +805,7 @@ def eval_expr(expr: TypedExpr, env: RuntimeEnvironment, tail: bool = False) -> Q
         case TypedArrayRep(count=count, init_val=init_val, offset=offset):
             count_val = eval_expr(count, env)
             match count_val:
-                case QInt(value=c) if c >= 0:
+                case QInt(value=c) if 0 <= c < (1 << 60):
                     init_v = eval_expr(init_val, env)
                     return QArray(elements=[init_v for _ in range(c)])
                 case QInt():

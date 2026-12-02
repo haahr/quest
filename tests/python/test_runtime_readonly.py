@@ -19,6 +19,7 @@ C_PROGRAM = r"""
 #include "quest_runtime.h"
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 static QString *frozen, *plain, *source;
 static const QRootEntry roots[] = { { (void *)&frozen, 1 }, { (void *)&plain, 1 }, { (void *)&source, 1 },
@@ -51,6 +52,18 @@ static void set_char_frozen(void) { quest_string_set_char(frozen, 0, 'X'); }
 static void set_sub_frozen(void) { quest_string_set_sub(frozen, 1, source, 0, 2); }
 static void set_char_plain(void) { quest_string_set_char(plain, 0, 'X'); }
 static void set_sub_plain(void) { quest_string_set_sub(plain, 1, source, 0, 2); }
+static int64_t overflow_start = 9223372036854775807LL;
+static void get_sub_overflow(void) { quest_string_get_sub(plain, overflow_start, 1); }
+static void set_sub_overflow(void) { quest_string_set_sub(plain, overflow_start, source, 0, 1); }
+static void cat_sub_overflow(void) { quest_string_cat_sub(plain, overflow_start, 1, source, 0, 1); }
+static void equal_sub_overflow(void) { quest_string_equal_sub(plain, overflow_start, 1, source, 0, 1); }
+static void precedes_sub_overflow(void) { quest_string_precedes_sub(plain, overflow_start, 1, source, 0, 1); }
+static QWriter *w_out;
+static void put_sub_overflow(void) { quest_writer_put_substring(w_out, plain, overflow_start, 1); }
+static void array_new_overflow(void) { quest_array_new(2305843009213693952LL, Q_OK_VAL, &quest_layout_words); }
+static QReader *r_in;
+static void get_sub_reader_frozen(void) { quest_reader_get_substring(r_in, frozen, 0, 2); }
+static void get_sub_reader_overflow(void) { quest_reader_get_substring(r_in, plain, overflow_start, 1); }
 
 int main(int argc, char **argv) {
     quest_gc_init();
@@ -76,6 +89,26 @@ int main(int argc, char **argv) {
     quest_gc_collect();
     check("frozen after collections", quest_is_readonly(frozen) && equal(frozen, "abcd"));
     check("plain after collections", !quest_is_readonly(plain));
+
+    /* §2.22 & §2.23: range-check overflow, array_new wrap, and reader readonly */
+    w_out = quest_writer_output;
+    check("getSub overflow", raises(&quest_exc_string_error, get_sub_overflow));
+    check("setSub overflow", raises(&quest_exc_string_error, set_sub_overflow));
+    check("catSub overflow", raises(&quest_exc_string_error, cat_sub_overflow));
+    check("equalSub overflow", raises(&quest_exc_string_error, equal_sub_overflow));
+    check("precedesSub overflow", raises(&quest_exc_string_error, precedes_sub_overflow));
+    check("putSubString overflow", raises(&quest_exc_writer_error, put_sub_overflow));
+    check("arrayNew overflow", raises(&quest_exc_arrayOp_error, array_new_overflow));
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/readonly_reader_%d.tmp", argv[1], (int)getpid());
+    FILE *f = fopen(path, "wb");
+    fputs("ZZZ", f);
+    fclose(f);
+    QString *qpath = quest_string_new(path, (int64_t)strlen(path));
+    r_in = quest_reader_file(qpath);
+    check("readerGetSub frozen", raises(&quest_exc_reader_error, get_sub_reader_frozen) && equal(frozen, "abcd"));
+    check("readerGetSub overflow", raises(&quest_exc_reader_error, get_sub_reader_overflow));
+    quest_reader_close(r_in);
     return 0;
 }
 """
@@ -86,7 +119,7 @@ class TestRuntimeReadonly(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             bin_path = Path(directory) / "readonly"
             compile_c_source(C_PROGRAM, output_path=bin_path)
-            proc = run_binary(bin_path)
+            proc = run_binary(bin_path, [directory])
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(proc.stdout.splitlines(), [
             "frozen is read-only: ok",
@@ -100,6 +133,15 @@ class TestRuntimeReadonly(unittest.TestCase):
             "setSub on plain: ok",
             "frozen after collections: ok",
             "plain after collections: ok",
+            "getSub overflow: ok",
+            "setSub overflow: ok",
+            "catSub overflow: ok",
+            "equalSub overflow: ok",
+            "precedesSub overflow: ok",
+            "putSubString overflow: ok",
+            "arrayNew overflow: ok",
+            "readerGetSub frozen: ok",
+            "readerGetSub overflow: ok",
         ])
 
 

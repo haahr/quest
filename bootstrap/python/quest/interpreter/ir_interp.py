@@ -521,7 +521,7 @@ class Interpreter:
                 return QArray(elements=self.atoms(args, frame))
             case ir.ArrayRep(count=count, init=init, offset=offset):
                 n = self.atom(count, frame).value
-                if n < 0:
+                if n < 0 or n >= (1 << 60):
                     raise self.raising(ARRAY_OP_ERROR_EXC, offset)
                 v = self.atom(init, frame)
                 return QArray(elements=[v for _ in range(n)])

@@ -135,7 +135,7 @@ void quest_string_freeze(QString *s) {
 }
 
 QString *quest_string_get_sub(const QString *s, int64_t start, int64_t len) {
-    if (s == NULL || start < 0 || len < 0 || start + len > s->length) {
+    if (s == NULL || start < 0 || len < 0 || len > s->length || start > s->length - len) {
         quest_raise_string_error();
     }
     return quest_string_new(s->data + start, len);
@@ -143,8 +143,8 @@ QString *quest_string_get_sub(const QString *s, int64_t start, int64_t len) {
 
 void quest_string_set_sub(QString *dest, int64_t dest_start, const QString *src, int64_t src_start, int64_t len) {
     if (dest == NULL || src == NULL || len < 0 ||
-        dest_start < 0 || dest_start + len > dest->length ||
-        src_start < 0 || src_start + len > src->length || quest_is_readonly(dest)) {
+        dest_start < 0 || len > dest->length || dest_start > dest->length - len ||
+        src_start < 0 || len > src->length || src_start > src->length - len || quest_is_readonly(dest)) {
         quest_raise_string_error();
     }
     if (len > 0) {
@@ -174,8 +174,8 @@ int64_t quest_string_length(const QString *s) {
 
 QString *quest_string_cat_sub(const QString *s1, int64_t st1, int64_t sz1,
                               const QString *s2, int64_t st2, int64_t sz2) {
-    if (s1 == NULL || s2 == NULL || st1 < 0 || sz1 < 0 || st1 + sz1 > s1->length ||
-        st2 < 0 || sz2 < 0 || st2 + sz2 > s2->length) {
+    if (s1 == NULL || s2 == NULL || st1 < 0 || sz1 < 0 || sz1 > s1->length || st1 > s1->length - sz1 ||
+        st2 < 0 || sz2 < 0 || sz2 > s2->length || st2 > s2->length - sz2) {
         quest_raise_string_error();
     }
     int64_t total = sz1 + sz2;
@@ -212,8 +212,8 @@ QString *quest_string_conc(const QArray *strings) {
 
 bool quest_string_equal_sub(const QString *s1, int64_t st1, int64_t sz1,
                             const QString *s2, int64_t st2, int64_t sz2) {
-    if (s1 == NULL || s2 == NULL || st1 < 0 || sz1 < 0 || st1 + sz1 > s1->length ||
-        st2 < 0 || sz2 < 0 || st2 + sz2 > s2->length) {
+    if (s1 == NULL || s2 == NULL || st1 < 0 || sz1 < 0 || sz1 > s1->length || st1 > s1->length - sz1 ||
+        st2 < 0 || sz2 < 0 || sz2 > s2->length || st2 > s2->length - sz2) {
         quest_raise_string_error();
     }
     if (sz1 != sz2) return false;
@@ -243,8 +243,8 @@ bool quest_string_precedes(const QString *s1, const QString *s2) {
 
 bool quest_string_precedes_sub(const QString *s1, int64_t st1, int64_t sz1,
                                const QString *s2, int64_t st2, int64_t sz2) {
-    if (s1 == NULL || s2 == NULL || st1 < 0 || sz1 < 0 || st1 + sz1 > s1->length ||
-        st2 < 0 || sz2 < 0 || st2 + sz2 > s2->length) {
+    if (s1 == NULL || s2 == NULL || st1 < 0 || sz1 < 0 || sz1 > s1->length || st1 > s1->length - sz1 ||
+        st2 < 0 || sz2 < 0 || sz2 > s2->length || st2 > s2->length - sz2) {
         quest_raise_string_error();
     }
     int64_t min_len = sz1 < sz2 ? sz1 : sz2;
@@ -257,7 +257,7 @@ bool quest_string_precedes_sub(const QString *s1, int64_t st1, int64_t sz1,
 }
 
 QArray *quest_array_new(int64_t len, QVal init_val, const QLayout *layout) {
-    if (len < 0) {
+    if (len < 0 || (uint64_t)len > (SIZE_MAX - sizeof(QArray) - 32) / sizeof(QVal)) {
         quest_raise_array_error();
     }
     QArray *arr = (QArray *)quest_alloc(sizeof(QArray) + (size_t)len * sizeof(QVal), layout);

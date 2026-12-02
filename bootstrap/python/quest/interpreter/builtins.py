@@ -249,7 +249,7 @@ def _reader_get_string(r: QReader, size: QInt) -> QString:
     return QString("".join(buf))
 
 def _reader_get_sub_string(r: QReader, s: QString, start: QInt, size: QInt) -> QOk:
-    if r.is_closed:
+    if r.is_closed or s.readonly:
         raise QuestException(READER_ERROR_EXC)
     st, sz = start.value, size.value
     if st < 0 or sz < 0 or st + sz > len(s.value):
@@ -424,7 +424,7 @@ def _string_precedes_sub(
     return QBool(sub1 <= sub2)
 
 def _array_new(size: QInt, init: QValue) -> QArray:
-    if size.value < 0:
+    if size.value < 0 or size.value >= (1 << 60):
         raise QuestException(ARRAY_OP_ERROR_EXC)
     return QArray([init for _ in range(size.value)])
 

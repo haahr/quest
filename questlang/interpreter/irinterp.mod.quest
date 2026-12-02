@@ -20,6 +20,7 @@
 
 module irInterp : IRInterp
 import
+    arrayOp : ArrayOp
     conv : Conv
     stringOp = string : StringOp
     word : Word
@@ -935,7 +936,11 @@ export
                 let n = intOf(atom(it x.count f))
                 if n < 0 then raising(:Ok it primitives.arrayOpError x.offset) end
                 let v = atom(it x.init f)
-                option vArray of Value with let a = array of(n v) end
+                let a =
+                    try array of(n v)
+                    when arrayOp.error then raising(:Array(Value) it primitives.arrayOpError x.offset)
+                    end
+                option vArray of Value with let a = a end
             when opIndex with x then
                 case atom(it x.arr f)
                     when vArray with a then
