@@ -1,0 +1,155 @@
+(* dynamic/valueWriter, the dynamic format's writer in Quest (docs/dynamic-in-quest.md), beside the runtime's
+   dynamic.extern: each value's document is printed, and whether the runtime's is the same bytes. The values here are
+   the ones only a program's own types make (dynamic_value_writer_random.quest has those dynamic.intern can): records
+   seen through views, tuples and options through proxies, values held in generic code's representation, the
+   library's abstract types, auto values with bounds and witnesses built in generic code, and the values neither
+   writer writes. Neither interpreter runs os/descriptor, which the writer is made of. *)
+(* @skip-phase: interpret, run_ir_core, run_ir_simplified, run_ir_specialized, run_ir_closed, run_ir_represented, run_ir_described *)
+
+import dynamic : Dynamic
+import list : List
+import reader : Reader
+import string : StringOp
+import word : Word
+import writer : Writer
+
+import collections/vector : collections/Vector
+import dw = dynamic/valueWriter : dynamic/ValueWriter
+import os/files : os/Files
+import util/maybe : util/Maybe
+import sb = util/stringBuilder : util/StringBuilder
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+
+(* The runtime's document of d, by way of a file *)
+let scratch = files.makeTempFile("dynamic-value-writer" ".json")
+let theirs(d: Dynamic.T): String =
+    begin
+        let w = writer.file(scratch)
+        let raised =
+            try
+                dynamic.extern(w d)
+                false
+            when dynamic.error then true
+            end
+        writer.close(w)
+        let rd = reader.file(scratch)
+        let b = sb.new()
+        while reader.more(rd) do sb.char(b reader.getChar(rd)) end
+        reader.close(rd)
+        if raised then "dynamic.error" else sb.toString(b) end
+    end
+let check(label: String d: Dynamic.T): Ok =
+    begin
+        let ours = try dw.toString(d) when dw.error then "dynamic.error" end
+        print(label <> ": " <> ours)
+        if not(string.equal(ours theirs(d))) then print("  DIFFERENT, the runtime's: " <> theirs(d)) end
+    end
+
+(* 1. Scalars *)
+check("int" dynamic.new(:Int ~9223372036854775807 - 1))
+check("real" dynamic.new(:Real ~0.1))
+check("bool" dynamic.new(:Bool false))
+check("char" dynamic.new(:Char '\x7f'))
+check("string" dynamic.new(:String "q\"b\\s/\n\r\t\x08\x0c\x00\x1f\x7f\x80\xff end"))
+check("ok" dynamic.new(:Ok ok))
+check("word" dynamic.new(:word.T word.notBits(word.fromInt(0))))
+
+(* 2. A record through views: at its own type, at supertypes whose fields are at other places, and one inside another
+   record seen at a supertype. One record reached through several views is one shared object. *)
+Let Big = Record a: Int b: String c: Real end
+Let Mid = Record b: String c: Real end
+Let Small = Record c: Real end
+let big: Big = record a = 1 b = "two" c = 3.0 end
+let mid: Mid = big
+let small: Small = mid
+check("views" dynamic.new(:Tuple :Big :Mid :Small end tuple big mid small end))
+check("views, the smallest first" dynamic.new(:Tuple :Small :Big end tuple small big end))
+Let Outer = Record name: String inner: Big end
+Let OuterSmall = Record inner: Small end
+let outer: Outer = record name = "o" inner = big end
+check("a view of a view" dynamic.new(:Array(OuterSmall) array of outer outer end))
+
+(* 3. Tuples and options through proxies: an upcast whose components change view *)
+Let T = Tuple x: Big var n: Int end
+Let S = Tuple x: Small var n: Int end
+let t: T = tuple let x = big let var n = 7 end
+let s: S = t
+check("a tuple and its proxy" dynamic.new(:Tuple :S :T :S end tuple s t s end))
+Let O1 = Option a b with k: Int r: Big end end
+Let O2 = Option b with k: Int r: Small end c a end
+let o: O1 = option b of O1 with let k = 4 let r = big end
+let ou: O2 = o
+check("an option and its proxy" dynamic.new(:Tuple :O2 :O1 :O2 end tuple ou o option c of O2 end end))
+Let V1 = Variant p: Small q: Ok end
+Let V2 = Variant q: Ok r: Int p: Small end
+let v1: V1 = variant p of V1 with big end
+let v2: V2 = v1
+check("variants" dynamic.new(:Array(V2) array of v2 variant q of V2 with ok end variant r of V2 with 3 end end))
+
+(* 4. Values in generic code's representation: a type made from a type parameter, at scalars and at records *)
+let pair(A::TYPE x: A y: A): Dynamic.T =
+    dynamic.new(:Tuple fst: A snd: Array(A) m: maybe.T(A) end tuple
+        let fst = x
+        let snd = array of x y x end
+        let m = maybe.some(y)
+    end)
+let pairF: All(A::TYPE x: A y: A) Dynamic.T = {array of pair end}[0]
+check("generic, reals" pairF(:Real 1.5 ~2.5))
+check("generic, chars" pairF(:Char 'a' 'b'))
+check("generic, bools" pairF(:Bool true false))
+check("generic, records" pairF(:Small big small))
+check("generic, tuples" pairF(:S s t))
+check("generic, specialized" pair(:Real 0.5 0.25))
+let cell(A::TYPE x: A): Dynamic.T = dynamic.new(:Record var held: A count: Int end record var held = x count = 1 end)
+let cellF: All(A::TYPE x: A) Dynamic.T = {array of cell end}[0]
+check("a generic record, real" cellF(:Real 2.0))
+check("a generic record, option" cellF(:O2 ou))
+
+(* 5. The library's abstract types *)
+let v = vector.new(:Mid)
+vector.append(v mid)
+vector.append(v record b = "b" c = 0.5 end)
+vector.append(v mid)
+check("vector" dynamic.new(:vector.T(Mid) v))
+check("list" dynamic.new(:list.T(Real) list.cons(1.0 list.cons(2.0 list.nil(:Real)))))
+check("maybe" dynamic.new(:Array(maybe.T(Int)) array of maybe.some(3) maybe.none(:Int) end))
+
+(* 6. Auto values: a bound, nested parameters, a witness built in generic code, a dynamic value inside *)
+Let Named = Auto A <: Record c: Real end with x: A var y: A end
+check("bounded" dynamic.new(:Named auto :Mid with let x = mid let var y = mid end))
+Let Nest = Auto A::TYPE with a: A inner: Auto B::TYPE with b: B back: A all: Array(A) end end
+check("nested" dynamic.new(:Nest auto :Real with 1.5 auto :String with "s" 2.5 array of 3.5 end end end))
+Let Two = Auto A::TYPE with a: A b: A end
+let mk(A::TYPE x: A): Two = auto :A with x x end
+let mkF: All(A::TYPE x: A) Two = {array of mk end}[0]
+check("generic witnesses" dynamic.new(:Array(Two) array of mkF(:Real 1.0) mkF(:Small big) mk(:S t) end))
+check("dynamic inside" dynamic.new(:Array(Dynamic.T) array of dynamic.new(:Big big) dynamic.new(:Small small) end))
+
+(* 7. Sharing and cycles *)
+Let Rec Ring = Record id: Int var others: Array(Ring) end
+let ring1: Ring = record id = 1 var others = array of :Ring end end
+let ring2: Ring = record id = 2 var others = array of ring1 ring1 end end
+ring1.others := array of ring2 ring1 end
+check("a cycle" dynamic.new(:Ring ring1))
+let many = array of(300 small)
+check("an object many times" dynamic.new(:Array(Small) many))
+Let Rec Chain = Option nil cons with head: Int tail: Chain end end
+let rec chain(n: Int): Chain =
+    if n is 0 then option nil of Chain end else option cons of Chain with let head = n let tail = chain(n - 1) end end
+let long = dw.toString(dynamic.new(:Chain chain(2000)))
+print("a long list: " <> conv.int(string.length(long)) <> " characters, the same: "
+    <> conv.bool(string.equal(long theirs(dynamic.new(:Chain chain(2000))))))
+check("empty"
+        dynamic.new(:Tuple :Tuple end :Array(Int) :Record end end tuple tuple end array of :Int end record end end))
+
+(* 8. What neither writes: a function, an exception, a polymorphic function's type, a reader *)
+check("a function" dynamic.new(:Tuple :Int f: All(x: Int) Int end tuple 1 let f = fun(x: Int): Int x end))
+check("an exception" dynamic.new(:Array(Exception) array of dynamic.error end))
+check("a polymorphic type" dynamic.new(:Array(All(A::TYPE x: A) A) array of :All(A::TYPE x: A) A end))
+check("a reader" dynamic.new(:reader.T reader.input))
+(* Types the value does not use are written, and its document with them *)
+Let Unused = Variant none: Ok f: All(x: Int var y: Real) Bool e: Exception end
+check("unused cases" dynamic.new(:Unused variant none of Unused with ok end))
+
+files.remove(scratch)

@@ -4372,3 +4372,30 @@ Three of them are not what a serializer in C would be expected to cost:
 The plan's targets stay as they were set (user, 2026-12-01): tree, records, and plain no slower than this, and shared,
 small, and types at least twice as fast. The question they answer is whether the serializer in Quest is at least as good
 as the C, whatever the C's faults.
+
+## 54. `dynamic.extern` in Quest beside the C (2026-12-02)
+
+[dynamic-in-quest.md](dynamic-in-quest.md) step 4: `dynamic/valueWriter`, the writer in Quest, in `dynamic.extern`'s
+place (`benchmarks/dynamic/run.py --writer quest`), against the C of §53 measured again the same hour. Both write the
+same bytes, and `intern`, the C's in both, reads them back. The seconds were taken with the one-minute load between 3
+and 5, the first run of the two before it had been so for three minutes.
+
+| Workload | N | C s | Quest s | C instr/N | Quest instr/N | Quest by the C backend, s | instr/N |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| tree | 1,000,000 | 0.199 | 0.192 | 2,995 | 2,822 | 0.174 | 2,406 |
+| records | 1,000,000 | 34.4 | 6.69 | 111,576 | 94,998 | 4.82 | 80,728 |
+| plain | 1,000,000 | 31.1 | 0.281 | 9,200 | 2,877 | 0.293 | 2,888 |
+| shared | 100,000 | 0.983 | 0.661 | 109,597 | 93,973 | 0.476 | 80,017 |
+| small | 100,000 | 0.307 | 0.137 | 27,299 | 22,709 | 0.147 | 23,126 |
+| types | 200 | 0.073 | 0.049 | 4,789,294 | 3,713,963 | 0.054 | 3,926,369 |
+
+- **The large values are no slower,** which was their target: tree by 4%, plain 110 times faster and records 5 times,
+  the C's table of objects being what §53 found it to be and the writer's growing as it fills.
+- **A `Real` is nearly all of records and shared:** about 92,000 of records' 94,998 instructions are
+  `realConv.toString` on the one `Real` (plain is the same record without it), as about 100,000 of the C's are
+  `quest_shortest_digits`. The conversion is the same algorithm in both, exact digits by bignum arithmetic at each
+  precision, and the arm64 backend's code for it is 18% more instructions than the C backend's.
+- **shared is 1.5 times faster where the target was 2,** because of that `Real`. With the field an `Int`, by hand, the
+  C takes 11,854 instructions an object and the writer 6,284, and 0.193 s against 0.048 s (taken at load).
+- **small is 2.2 times faster, and types 1.5.** Both are a type table made for each document, which step 6's caches
+  are for; they are judged there.

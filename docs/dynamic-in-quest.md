@@ -299,8 +299,8 @@ There is no hold. This is the design's largest change to how the runtime behaves
 | `dynamic/plans` | no | plans from descriptors, the cache, nodes from descriptors |
 | `util/json` | yes | its scanner exported (§2.4) |
 | `dynamic/text` | yes | the output buffer, and numbers and strings written into it |
-| `dynamic/writer` | no | the scan for sharing, `extern` |
-| `dynamic/reader` | no | descriptors from nodes, `intern` |
+| `dynamic/valueWriter` | no | the scan for sharing, `extern` |
+| `dynamic/valueReader` | no | descriptors from nodes, `intern` |
 | `lib/dynamic` | no | `new`, `be`, `copy`, `error`; `extern` and `intern` from the two above |
 
 A directory `lib/dynamic/` beside `lib/dynamic.mod.quest` is as `questlang/syntax/parser/` is beside
@@ -361,7 +361,7 @@ tests.
    dictionary. Descriptors made and the objects' constructors come with step 5, whose reader says what they must
    be, with their tests (each kind made, a recursive one among them, compared by what `dynamic.be` then accepts)
    and a second ABI bump.
-4. **Plans and `extern`.** `dynamic/plans`, `dynamic/text`'s writing half, and `dynamic/writer`.
+4. **Plans and `extern`.** `dynamic/plans`, `dynamic/text`'s writing half, and `dynamic/valueWriter`.
    - Its tests call it beside the C on every value in the dynamic tests and compare the bytes, and on values a
      generator makes: types and values at random, with views, proxies, stored types, sharing, and cycles.
    - Run step 1's benchmark, and review the numbers with the user whichever way they fall. The plans' cache is part of
@@ -369,7 +369,7 @@ tests.
      there. **This is the place to stop:** if the first two come out more than 1.5 times the C's time with nothing left
      to try, the plan ends here, with steps 0 and 2 kept and the reason written into
      [optimization-experiments.md](optimization-experiments.md).
-5. **`intern`.** `util/json`'s scanner exported (a library change, released first) and `dynamic/reader`, with no
+5. **`intern`.** `util/json`'s scanner exported (a library change, released first) and `dynamic/valueReader`, with no
    hold.
    - Tests: every document the tests have, step 0's malformed ones, and step 4's generator's values written and
      read back; each read also under `QUEST_GC_CHECK=stress,barriers,incremental,sites`, which is what finds a
@@ -404,7 +404,8 @@ Steps 3, 5, and 7 change the runtime or the ABI. None before step 9 changes WebA
 | 1 | measured 2026-12-01 at load, the seconds to be taken again ([benchmarks.md](benchmarks.md) §53) |
 | 2 | done 2026-12-02 (below) |
 | 3 | done 2026-12-02 (below), its making half moved to step 5 |
-| 4 to 9 | not started |
+| 4 | written and tested 2026-12-02 (below); its numbers await the user's review |
+| 5 to 9 | not started |
 
 **Step 0.** `tests/source/stdlib/dynamic_malformed.quest` (22 documents from standard input) and
 `tests/differential/dynamic_malformed.quest` (30 documents and 9 reals, each from a file of its own) agree in all twelve
@@ -462,6 +463,29 @@ were not as the plan had them:
 - **The two compilers describe a type parameter's argument differently** inside generic code: the bootstrap as stored
   (in the parameter's bound, where it has one), the self-hosted compiler as the type itself where it knows it. Both are
   right, and a walk reads the same value by either; a plan's maker must take both.
+
+**Step 4.** `dynamic/plans`, `dynamic/text`, and `dynamic/valueWriter` are in the library, and nothing calls them
+but their tests and the benchmark. The writer is `valueWriter` and the reader will be `valueReader`: a module of
+`lib/dynamic/` named `writer` is found in place of the library's `writer` by its neighbours. The numbers are in
+[benchmarks.md](benchmarks.md) §54: no workload is slower than the C, the large values meet their target, and shared
+is 1.5 times faster where 2 was asked, a `Real`'s digits being most of its time in either writer.
+
+- **Its tests.** Every test that has a dynamic value in it (59 programs) gives its golden output with `lib/dynamic`'s
+  `extern` made the writer's, by a copy of the module found before the library's, which is how the benchmark times it
+  too. `tests/source/stdlib/dynamic_value_writer.quest` writes the values only a program's own types make (views,
+  proxies, generic code's stored values, the library's abstract types, bounded and nested auto values, cycles, the
+  values refused) by both writers and compares the bytes; `dynamic_value_writer_random.quest` generates 1,000
+  documents of random types and values, with objects shared at their types and at supertypes, has `dynamic.intern`
+  read them, and compares the two writers' documents of each of the 777 it reads.
+- **The C refused a value it should write,** which the first of those found: generic code that gives its own type
+  parameter to an abstract type operator (`dynamic.new(:maybe.T(A) ...)` in a function not specialized) makes a
+  stored descriptor of a stored descriptor, and `quest_unstore` took off one. It takes off all of them now.
+- **`sb.int` writes a negative number with `~`,** Quest's sign and not JSON's, which no test with the writer in
+  `extern`'s place had in it; `text.int` writes the sign itself.
+- **The walk recurses,** as the C's does, and a value nested deep enough ends the program as it does in C. §2.6's loop
+  over a last part is not made.
+- **The C backend's two calls a word** (step 3) do not show: its instructions are fewer than arm64's on tree,
+  records, and shared, and within 6% of them on the others.
 
 Three things every reader does alike were found, and left, for the user to decide
 ([questlang-review.md](questlang-review.md) §2.24): an integer past an `Int`'s range is read as the nearest `Int`; a

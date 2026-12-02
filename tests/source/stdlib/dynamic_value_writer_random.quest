@@ -1,0 +1,484 @@
+(* dynamic/valueWriter beside the runtime's dynamic.extern on values a generator makes. Types cannot be made at run time
+   but by dynamic.intern, so the generator writes documents: a type table of random nodes, which may refer to each other
+   in cycles, and a value of its first type, with objects shared ("@id", "@ref") at their own types and at supertypes
+   (a record at one with fewer fields, which makes a view; a tuple at a prefix, which makes a proxy), and so in cycles.
+   dynamic.intern reads each, and the two writers' documents of what it read must be the same bytes. A document the
+   reader refuses is passed over (the generator knows only roughly what is a value of a type). Neither interpreter runs
+   os/descriptor, which the writer is made of. *)
+(* @skip-phase: interpret, run_ir_core, run_ir_simplified, run_ir_specialized, run_ir_closed, run_ir_represented, run_ir_described *)
+
+import ascii : Ascii
+import conv : Conv
+import dynamic : Dynamic
+import reader : Reader
+import string : StringOp
+import writer : Writer
+
+import collections/vector : collections/Vector
+import text = dynamic/text : dynamic/Text
+import dw = dynamic/valueWriter : dynamic/ValueWriter
+import os/files : os/Files
+import util/random : util/Random
+import sb = util/stringBuilder : util/StringBuilder
+import util/strutil : util/Strutil
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+
+let kRecord = 0
+let kTuple = 1
+let kVariant = 2
+let kOption = 3
+let kArray = 4
+let kAuto = 5
+let kParam = 6
+let kAbstract = 7
+let kExternal = 8
+let kFun = 9
+let kException = 10
+
+(* A reference to a type: a node's index, or one of these *)
+let tInt = ~1
+let tReal = ~2
+let tBool = ~3
+let tChar = ~4
+let tString = ~5
+let tOk = ~6
+let tDynamic = ~7
+(* A case with no payload *)
+let tNone = ~8
+
+(* A type node. A record or a tuple that is another's with fields or components left off has that one as its parent,
+   and may share the parent's objects. An option's case's reference is to the tuple node of its components. *)
+Let Node = Tuple
+    kind: Int
+    var labels: Array(String)
+    var vars: Array(Bool)
+    var refs: Array(Int)
+    var parent: Int
+    (* The "@id"s of the objects of this type in the value so far *)
+    ids: vector.T(Int)
+end
+
+let giveUp: Exception = exception giveUp: Ok end
+
+let names = array of "a" "b" "c" "d" "e" end
+
+let newNode(kind: Int count: Int): Node =
+    tuple
+        let kind = kind
+        let var labels = array of(count "")
+        let var vars = array of(count false)
+        let var refs = array of(count tInt)
+        let var parent = ~1
+        let ids = vector.new(:Int)
+    end
+
+(* A table's nodes: the first is the document's type *)
+let makeTypes(r: random.T): vector.T(Node) =
+    begin
+        let nodes = vector.new(:Node)
+        let count = random.between(r 1 6)
+        let pick = array of
+            kRecord kRecord kRecord kTuple kTuple kTuple kVariant kVariant kOption kOption kArray kArray kAuto kAbstract
+            kExternal kFun kException
+        end
+        for i = 0 upto count - 1 do
+            let kind = random.choice(r pick)
+            let n =
+                if {kind is kArray} orif {kind is kAbstract} orif {kind is kException} then 1
+                elsif kind is kExternal then 0
+                elsif {kind is kVariant} orif {kind is kOption} then random.between(r 1 3)
+                else random.between(r 0 4)
+                end
+            let node = newNode(kind n)
+            for j = 0 upto n - 1 do
+                node.labels[j] := if {kind is kTuple} andif random.bool(r) then "" else names[j] end
+                node.vars[j] := {kind isnot kOption} andif {kind isnot kFun} andif {random.below(r 4) is 0}
+            end
+            vector.append(nodes node)
+        end
+        (* The components of each option's cases, and a type parameter for the auto types *)
+        for i = 0 upto count - 1 do
+            let node = vector.get(nodes i)
+            if node.kind is kOption then
+                for j = 0 upto extent node.refs - 1 do
+                    if random.below(r 3) is 0 then
+                        node.refs[j] := tNone
+                    else
+                        let parts = newNode(kTuple random.between(r 1 3))
+                        for k = 0 upto extent parts.labels - 1 do parts.labels[k] := names[k] end
+                        node.refs[j] := vector.length(nodes)
+                        vector.append(nodes parts)
+                    end
+                end
+            end
+        end
+        let param = vector.length(nodes)
+        vector.append(nodes newNode(kParam 0))
+        (* The supertypes: a record with some fields left off, a tuple's prefix *)
+        let base = vector.length(nodes)
+        for i = 0 upto base - 1 do
+            let node = vector.get(nodes i)
+            let n = extent node.labels
+            if {{node.kind is kRecord} orif {node.kind is kTuple}} andif {n >= 2} andif random.bool(r) then
+                let keep = random.between(r 1 n - 1)
+                let drop = if node.kind is kRecord then random.below(r {n - keep} + 1) else 0 end
+                let above = newNode(node.kind keep)
+                above.parent := i
+                for j = 0 upto keep - 1 do
+                    above.labels[j] := node.labels[drop + j]
+                    above.vars[j] := node.vars[drop + j]
+                    (* Filled from the parent's below *)
+                    above.refs[j] := drop + j
+                end
+                vector.append(nodes above)
+            end
+        end
+        let total = vector.length(nodes)
+        let anyRef(): Int = if random.bool(r) then {0 - random.between(r 1 7)} else random.below(r total) end
+        (* Not the parameter, which only an auto type's components may mention, nor an option's components *)
+        let closedRef(): Int =
+            begin
+                let var t = anyRef()
+                while {t >= count} andif {t < base} do t := anyRef() end
+                t
+            end
+        for i = 0 upto base - 1 do
+            let node = vector.get(nodes i)
+            for j = 0 upto extent node.refs - 1 do
+                if node.kind is kOption then
+                    ok
+                elsif {node.kind is kVariant} andif {random.below(r 4) is 0} then
+                    node.refs[j] := tNone
+                elsif {node.kind is kAuto} andif random.bool(r) then
+                    node.refs[j] := param
+                else
+                    node.refs[j] := closedRef()
+                end
+            end
+        end
+        for i = base upto total - 1 do
+            let node = vector.get(nodes i)
+            let from = vector.get(nodes node.parent)
+            for j = 0 upto extent node.refs - 1 do node.refs[j] := from.refs[node.refs[j]] end
+        end
+        nodes
+    end
+
+let putRef(b: sb.T t: Int): Ok =
+    if t >= 0 then sb.int(b t)
+    elsif t is tInt then sb.str(b "\"Int\"")
+    elsif t is tReal then sb.str(b "\"Real\"")
+    elsif t is tBool then sb.str(b "\"Bool\"")
+    elsif t is tChar then sb.str(b "\"Char\"")
+    elsif t is tString then sb.str(b "\"String\"")
+    elsif t is tOk then sb.str(b "\"Ok\"")
+    elsif t is tDynamic then sb.str(b "\"Dynamic\"")
+    else sb.str(b "null")
+    end
+
+let label(node: Node j: Int): String =
+    if not(node.vars[j]) then node.labels[j]
+    elsif string.isEmpty(node.labels[j]) then "var"
+    else "var " <> node.labels[j]
+    end
+
+let putNode(b: sb.T node: Node index: Int): Ok =
+    begin
+        let k = node.kind
+        let n = extent node.refs
+        (* {"a":ref,...} *)
+        let keyed(): Ok =
+            begin
+                sb.char(b '{')
+                for j = 0 upto n - 1 do
+                    if j > 0 then sb.char(b ',') end
+                    text.string(b if k is kOption then node.labels[j] else label(node j) end)
+                    sb.char(b ':')
+                    putRef(b node.refs[j])
+                end
+                sb.char(b '}')
+            end
+        (* [["a",ref],...] *)
+        let listed(): Ok =
+            begin
+                sb.char(b '[')
+                for j = 0 upto n - 1 do
+                    if j > 0 then sb.char(b ',') end
+                    sb.char(b '[')
+                    text.string(b if k is kFun then if node.vars[j] then "var" else "" end else label(node j) end)
+                    sb.char(b ',')
+                    putRef(b node.refs[j])
+                    sb.char(b ']')
+                end
+                sb.char(b ']')
+            end
+        if k is kRecord then
+            sb.str(b "{\"record\":")
+            keyed()
+        elsif k is kTuple then
+            sb.str(b "{\"tuple\":")
+            listed()
+        elsif k is kVariant then
+            sb.str(b "{\"variant\":")
+            keyed()
+        elsif k is kOption then
+            sb.str(b "{\"option\":")
+            keyed()
+        elsif k is kArray then
+            sb.str(b "{\"array\":")
+            putRef(b node.refs[0])
+        elsif k is kAuto then
+            sb.str(b "{\"auto\":{\"bound\":null,\"components\":")
+            listed()
+            sb.char(b '}')
+        elsif k is kParam then
+            sb.str(b "{\"param\":0")
+        elsif k is kAbstract then
+            sb.str(b "{\"abstract\":\"generated/types.T")
+            sb.int(b index)
+            sb.str(b "\",\"rep\":")
+            putRef(b node.refs[0])
+        elsif k is kExternal then
+            sb.str(b "{\"external\":\"uint64_t\"")
+        elsif k is kFun then
+            sb.str(b "{\"fun\":{\"params\":")
+            listed()
+            sb.str(b ",\"result\":\"Int\"}")
+        else
+            sb.str(b "{\"exception\":")
+            putRef(b node.refs[0])
+        end
+        sb.char(b '}')
+    end
+
+let reals =
+    array of
+        "0.0" "-1.5" "0.1" "1e+300" "2.5e-10" "123456789.125" "3" "-0.0" "\"Infinity\"" "\"-Infinity\"" "1e22"
+        "5e-324" "0.30000000000000004"
+    end
+let words = array of "0" "1" "18446744073709551615" "9223372036854775808" "4096" end
+
+let randomString(r: random.T): String =
+    begin
+        let s = sb.new()
+        for i = 1 upto random.below(r 6) do
+            sb.char(s ascii.char(if random.below(r 3) is 0 then random.below(r 256) else random.between(r 32 126) end))
+        end
+        sb.toString(s)
+    end
+
+(* A value of t, written to b. counter has the last "@id"; witnesses are the witnesses of the auto values the value is
+   inside. *)
+let rec putValue(
+        r: random.T b: sb.T nodes: vector.T(Node) counter: Tuple var last: Int end witnesses: vector.T(Int) t: Int
+        depth: Int
+        ): Ok =
+    if depth > 30 then
+        raise giveUp end
+    elsif t is tInt then
+        text.int(b if random.below(r 4) is 0 then random.anyInt(r) else random.between(r ~100 100) end)
+    elsif t is tReal then
+        sb.str(b random.choice(r reals))
+    elsif t is tBool then
+        sb.str(b if random.bool(r) then "true" else "false" end)
+    elsif t is tChar then
+        text.char(b ascii.char(random.below(r 256)))
+    elsif t is tString then
+        text.string(b randomString(r))
+    elsif t is tOk then
+        sb.str(b "null")
+    elsif t is tDynamic then
+        let inside = if random.bool(r) then {0 - random.between(r 1 6)} else 0 end
+        sb.str(b "{\"@type\":")
+        putRef(b inside)
+        sb.str(b ",\"@value\":")
+        putValue(r b nodes counter witnesses inside depth + 1)
+        sb.char(b '}')
+    else
+        let node = vector.get(nodes t)
+        let k = node.kind
+        let n = extent node.refs
+        let deep = depth > 4
+        let part(j: Int): Ok = putValue(r b nodes counter witnesses node.refs[j] depth + 1)
+        (* An object that may be shared: one written before, of this type or of one below it, or a new one *)
+        let shared(open: String close: String): Ok =
+            begin
+                let below = if node.parent >= 0 then vector.get(nodes node.parent).ids else node.ids end
+                let from = if {node.parent >= 0} andif random.bool(r) then below else node.ids end
+                let known = if vector.empty(from) then if vector.empty(below) then node.ids else below end else from end
+                if not(vector.empty(known)) andif {deep orif {random.below(r 3) is 0}} then
+                    sb.str(b "{\"@ref\":")
+                    sb.int(b vector.get(known random.below(r vector.length(known))))
+                    sb.char(b '}')
+                else
+                    let named = deep orif random.bool(r)
+                    if named then
+                        counter.last := counter.last + 1
+                        vector.append(node.ids counter.last)
+                        sb.str(b "{\"@id\":")
+                        sb.int(b counter.last)
+                        if k is kRecord then
+                            if n > 0 then sb.char(b ',') end
+                        else
+                            sb.str(b ",\"@items\":[")
+                        end
+                    else
+                        sb.str(b open)
+                    end
+                    let length = if k is kArray then if deep then 0 else random.below(r 4) end else n end
+                    for j = 0 upto length - 1 do
+                        if j > 0 then sb.char(b ',') end
+                        if k is kRecord then
+                            text.string(b node.labels[j])
+                            sb.char(b ':')
+                        end
+                        part(if k is kArray then 0 else j end)
+                    end
+                    sb.str(b if named andif {k isnot kRecord} then "]}" else close end)
+                end
+            end
+        if k is kRecord then
+            shared("{" "}")
+        elsif k is kTuple then
+            if n is 0 then sb.str(b "[]") else shared("[" "]") end
+        elsif k is kArray then
+            shared("[" "]")
+        elsif {k is kVariant} orif {k is kOption} then
+            let var j = random.below(r n)
+            (* Far down, a case with nothing in it, if there is one *)
+            if deep then
+                for i = 0 upto n - 1 do if node.refs[i] is tNone then j := i end end
+            end
+            let c = node.refs[j]
+            if {c is tNone} orif {c is tOk} then
+                text.string(b node.labels[j])
+            else
+                sb.char(b '{')
+                text.string(b node.labels[j])
+                sb.char(b ':')
+                if k is kVariant then
+                    part(j)
+                else
+                    let parts = vector.get(nodes c)
+                    sb.char(b '[')
+                    for i = 0 upto extent parts.refs - 1 do
+                        if i > 0 then sb.char(b ',') end
+                        putValue(r b nodes counter witnesses parts.refs[i] depth + 1)
+                    end
+                    sb.char(b ']')
+                end
+                sb.char(b '}')
+            end
+        elsif k is kAuto then
+            let witness = if random.bool(r) then {0 - random.between(r 1 7)} else 0 end
+            sb.str(b "{\"@type\":")
+            putRef(b witness)
+            sb.str(b ",\"@value\":[")
+            vector.append(witnesses witness)
+            for j = 0 upto n - 1 do
+                if j > 0 then sb.char(b ',') end
+                part(j)
+            end
+            vector.pop(witnesses)
+            sb.str(b "]}")
+        elsif k is kParam then
+            if vector.empty(witnesses) then raise giveUp end end
+            putValue(r b nodes counter witnesses vector.last(witnesses) depth + 1)
+        elsif k is kAbstract then
+            part(0)
+        elsif k is kExternal then
+            sb.str(b random.choice(r words))
+        else
+            (* No function or exception can be read *)
+            raise giveUp end
+        end
+    end
+
+let document(r: random.T): String =
+    begin
+        let nodes = makeTypes(r)
+        let b = sb.new()
+        sb.str(b "{\"quest\":1,\"types\":[")
+        for i = 0 upto vector.length(nodes) - 1 do
+            if i > 0 then sb.char(b ',') end
+            putNode(b vector.get(nodes i) i)
+        end
+        sb.str(b "],\"type\":0,\"value\":")
+        putValue(r b nodes tuple let var last = 0 end vector.new(:Int) 0 0)
+        sb.char(b '}')
+        sb.toString(b)
+    end
+
+let scratch = files.makeTempFile("dynamic-value-writer" ".json")
+let save(s: String): Ok =
+    begin
+        let w = writer.file(scratch)
+        writer.putString(w s)
+        writer.close(w)
+    end
+let saved(): String =
+    begin
+        let rd = reader.file(scratch)
+        let b = sb.new()
+        while reader.more(rd) do sb.char(b reader.getChar(rd)) end
+        reader.close(rd)
+        sb.toString(b)
+    end
+
+let counts = tuple
+    let var made = 0
+    let var read = 0
+    let var written = 0
+    let var shared = 0
+    let var different = 0
+end
+
+let r = random.new(20261202)
+for round = 1 upto 1000 do
+    try
+        let text = document(r)
+        counts.made := counts.made + 1
+        save(text)
+        let rd = reader.file(scratch)
+        let d =
+            try dynamic.intern(rd) when dynamic.error then
+                begin
+                    reader.close(rd)
+                    raise giveUp end
+                end
+            end
+        reader.close(rd)
+        counts.read := counts.read + 1
+        let w = writer.file(scratch)
+        let theirs =
+            try
+                dynamic.extern(w d)
+                writer.close(w)
+                saved()
+            when dynamic.error then
+                begin
+                    writer.close(w)
+                    "dynamic.error"
+                end
+            end
+        let ours = try dw.toString(d) when dw.error then "dynamic.error" end
+        if string.equal(theirs ours) then
+            if not(string.equal(ours "dynamic.error")) then counts.written := counts.written + 1 end
+            if strutil.find(ours "\"@ref\"") >= 0 then counts.shared := counts.shared + 1 end
+        else
+            counts.different := counts.different + 1
+            print("DIFFERENT for " <> text)
+            print("  the runtime: " <> theirs)
+            print("  the writer:  " <> ours)
+        end
+    when giveUp then ok
+    end
+end
+files.remove(scratch)
+
+print("documents made: " <> conv.int(counts.made))
+print("read: " <> conv.int(counts.read))
+print("written the same by both: " <> conv.int(counts.written))
+print("with shared objects: " <> conv.int(counts.shared))
+print("different: " <> conv.int(counts.different))

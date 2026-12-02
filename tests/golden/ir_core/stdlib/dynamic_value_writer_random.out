@@ -1,0 +1,1474 @@
+import ascii = "ascii" : Ascii
+import conv = "conv" : Conv
+import dynamic = "dynamic" : Dynamic
+import reader = "reader" : Reader
+import string = "string" : StringOp
+import writer = "writer" : Writer
+import vector = "collections/vector" : collections/Vector
+import text = "dynamic/text" : dynamic/Text
+import dw = "dynamic/valueWriter" : dynamic/ValueWriter
+import files = "os/files" : os/Files
+import random = "util/random" : util/Random
+import sb = "util/stringBuilder" : util/StringBuilder
+import strutil = "util/strutil" : util/Strutil
+main {
+  funs {
+    fun print(s: String): Ok {
+      let %1: writer.T = member writer.output @25:45
+      let %2: String = prim <>(s, "\n") @25:59
+      let %3: Ok = call writer.putString(%1, %2) @25:28
+      return %3
+    }
+  }
+  let kRecord: Int = 0 @27:15
+  let kTuple: Int = 1 @28:14
+  let kVariant: Int = 2 @29:16
+  let kOption: Int = 3 @30:15
+  let kArray: Int = 4 @31:14
+  let kAuto: Int = 5 @32:13
+  let kParam: Int = 6 @33:14
+  let kAbstract: Int = 7 @34:17
+  let kExternal: Int = 8 @35:17
+  let kFun: Int = 9 @36:12
+  let kException: Int = 10 @37:18
+  let tInt: Int = -1 @40:12
+  let tReal: Int = -2 @41:13
+  let tBool: Int = -3 @42:13
+  let tChar: Int = -4 @43:13
+  let tString: Int = -5 @44:15
+  let tOk: Int = -6 @45:11
+  let tDynamic: Int = -7 @46:16
+  let tNone: Int = -8 @48:13
+  let giveUp: Exception = exception giveUp @62:25
+  let names: Array(String) = array("a", "b", "c", "d", "e") @64:13
+  funs {
+    fun newNode(kind: Int, count: Int): Node {
+      let kind.1: Int = kind @68:20
+      let labels: Array(String) = array_rep(count, "") @69:26
+      let vars: Array(Bool) = array_rep(count, false) @70:24
+      let refs: Array(Int) = array_rep(count, tInt) @71:24
+      let parent: Int = -1 @72:26
+      let ids: vector.T(Int) = type_app vector.new [Int] @73:19
+      let %4: Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end = tuple(kind.1, labels, vars, refs, parent, ids) @67:5
+      return %4
+    }
+  }
+  funs {
+    fun makeTypes(r: random.T): vector.T(Node) {
+      let nodes: vector.T(Node) = type_app vector.new [Node] @79:21
+      let count.1: Int = call random.between(r, 1, 6) @80:21
+      let pick: Array(Int) = array(kRecord, kRecord, kRecord, kTuple, kTuple, kTuple, kVariant, kVariant, kOption, kOption, kArray, kArray, kAuto, kAbstract, kExternal, kFun, kException) @81:20
+      let %5: Int = prim -(count.1, 1) @85:24
+      var i: Int = 0 @85:9
+      let %6: Bool = prim <=(i, %5) @85:9
+      if %6 { @85:9
+        loop L1 {
+          let i.1: Int = i @85:9
+          let kind.2: Int = call random.choice [Int](r, pick) @86:24
+          join k1(n: Int) {
+            let node: Node = call newNode(kind.2, n) @93:24
+            let %7: Int = prim -(n, 1) @94:28
+            var j: Int = 0 @94:13
+            let %8: Bool = prim <=(j, %7) @94:13
+            if %8 { @94:13
+              loop L2 {
+                let j.1: Int = j @94:13
+                let %9: Array(String) = tuple_field(node, 1) @95:17
+                join k7(r.1: String) {
+                  store %9[j.1] := r.1 @95:17
+                  let %10: Array(Bool) = tuple_field(node, 2) @96:17
+                  join k9(r.2: Bool) {
+                    store %10[j.1] := r.2 @96:17
+                    let %11: Bool = prim is(j, %7) @94:13
+                    if %11 { @94:13
+                      break L2 @94:13
+                    }
+                    let %12: Int = prim +(j, 1) @94:13
+                    j := %12 @94:13
+                  } in {
+                    let %13: Bool = prim isnot(kind.2, kOption) @96:34
+                    if %13 { @96:34
+                      join k10(r.3: Bool) {
+                        jump k9(r.3) @96:34
+                      } in {
+                        let %14: Bool = prim isnot(kind.2, kFun) @96:61
+                        if %14 { @96:61
+                          let %15: Int = call random.below(r, 4) @96:85
+                          let %16: Bool = prim is(%15, 0) @96:85
+                          jump k10(%16) @96:61
+                        } else {
+                          jump k10(false) @96:61
+                        }
+                      }
+                    } else {
+                      jump k9(false) @96:34
+                    }
+                  }
+                } in {
+                  join k8(r.4: Bool) {
+                    if r.4 { @95:35
+                      jump k7("") @95:35
+                    } else {
+                      let %17: String = index(names, j.1) @95:89
+                      jump k7(%17) @95:35
+                    }
+                  } in {
+                    let %18: Bool = prim is(kind.2, kTuple) @95:39
+                    if %18 { @95:39
+                      let %19: Bool = call random.bool(r) @95:61
+                      jump k8(%19) @95:39
+                    } else {
+                      jump k8(false) @95:39
+                    }
+                  }
+                }
+              }
+            }
+            do call vector.append [Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end](nodes, node) @98:13
+            let %20: Bool = prim is(i, %5) @85:9
+            if %20 { @85:9
+              break L1 @85:9
+            }
+            let %21: Int = prim +(i, 1) @85:9
+            i := %21 @85:9
+          } in {
+            join k2(r.5: Bool) {
+              if r.5 { @88:17
+                jump k1(1) @88:17
+              } else {
+                join k4(r.6: Int) {
+                  jump k1(r.6) @88:17
+                } in {
+                  let %22: Bool = prim is(kind.2, kExternal) @89:23
+                  if %22 { @89:23
+                    jump k4(0) @89:23
+                  } else {
+                    join k5(r.7: Int) {
+                      jump k4(r.7) @89:23
+                    } in {
+                      join k6(r.8: Bool) {
+                        if r.8 { @90:24
+                          let %23: Int = call random.between(r, 1, 3) @90:70
+                          jump k5(%23) @90:24
+                        } else {
+                          let %24: Int = call random.between(r, 0, 4) @91:22
+                          jump k5(%24) @90:24
+                        }
+                      } in {
+                        let %25: Bool = prim is(kind.2, kVariant) @90:24
+                        if %25 { @90:24
+                          jump k6(true) @90:24
+                        } else {
+                          let %26: Bool = prim is(kind.2, kOption) @90:48
+                          jump k6(%26) @90:24
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            } in {
+              let %27: Bool = prim is(kind.2, kArray) @88:21
+              if %27 { @88:21
+                jump k2(true) @88:21
+              } else {
+                join k3(r.9: Bool) {
+                  jump k2(r.9) @88:21
+                } in {
+                  let %28: Bool = prim is(kind.2, kAbstract) @88:43
+                  if %28 { @88:43
+                    jump k3(true) @88:43
+                  } else {
+                    let %29: Bool = prim is(kind.2, kException) @88:68
+                    jump k3(%29) @88:43
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      let %30: Int = prim -(count.1, 1) @101:24
+      var i.2: Int = 0 @101:9
+      let %31: Bool = prim <=(i.2, %30) @101:9
+      if %31 { @101:9
+        loop L3 {
+          let i.3: Int = i.2 @101:9
+          let node.1: Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end = call vector.get [Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end](nodes, i.3) @102:24
+          let %32: Int = tuple_field(node.1, 0) @103:16
+          let %33: Bool = prim is(%32, kOption) @103:16
+          if %33 { @103:13
+            let %34: Array(Int) = tuple_field(node.1, 3) @104:39
+            let %35: Int = prim extent(%34) @104:32
+            let %36: Int = prim -(%35, 1) @104:32
+            var j.2: Int = 0 @104:17
+            let %37: Bool = prim <=(j.2, %36) @104:17
+            if %37 { @104:17
+              loop L4 {
+                let j.3: Int = j.2 @104:17
+                let %38: Int = call random.below(r, 3) @105:24
+                let %39: Bool = prim is(%38, 0) @105:24
+                if %39 { @105:21
+                  let %40: Array(Int) = tuple_field(node.1, 3) @106:25
+                  store %40[j.3] := tNone @106:25
+                } else {
+                  let %41: Int = call random.between(r, 1, 3) @108:52
+                  let parts: Node = call newNode(kTuple, %41) @108:37
+                  let %42: Array(String) = tuple_field(parts, 1) @109:47
+                  let %43: Int = prim extent(%42) @109:40
+                  let %44: Int = prim -(%43, 1) @109:40
+                  var k: Int = 0 @109:25
+                  let %45: Bool = prim <=(k, %44) @109:25
+                  if %45 { @109:25
+                    loop L5 {
+                      let k.1: Int = k @109:25
+                      let %46: Array(String) = tuple_field(parts, 1) @109:67
+                      let %47: String = index(names, k.1) @109:86
+                      store %46[k.1] := %47 @109:67
+                      let %48: Bool = prim is(k, %44) @109:25
+                      if %48 { @109:25
+                        break L5 @109:25
+                      }
+                      let %49: Int = prim +(k, 1) @109:25
+                      k := %49 @109:25
+                    }
+                  }
+                  let %50: Array(Int) = tuple_field(node.1, 3) @110:25
+                  let %51: Int = call vector.length [Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end](nodes) @110:41
+                  store %50[j.3] := %51 @110:25
+                  do call vector.append [Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end](nodes, parts) @111:25
+                }
+                let %52: Bool = prim is(j.2, %36) @104:17
+                if %52 { @104:17
+                  break L4 @104:17
+                }
+                let %53: Int = prim +(j.2, 1) @104:17
+                j.2 := %53 @104:17
+              }
+            }
+          }
+          let %54: Bool = prim is(i.2, %30) @101:9
+          if %54 { @101:9
+            break L3 @101:9
+          }
+          let %55: Int = prim +(i.2, 1) @101:9
+          i.2 := %55 @101:9
+        }
+      }
+      let param: Int = call vector.length [Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end](nodes) @116:21
+      let %56: Node = call newNode(kParam, 0) @117:29
+      do call vector.append [Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end](nodes, %56) @117:9
+      let base: Int = call vector.length [Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end](nodes) @119:20
+      let %57: Int = prim -(base, 1) @120:24
+      var i.4: Int = 0 @120:9
+      let %58: Bool = prim <=(i.4, %57) @120:9
+      if %58 { @120:9
+        loop L6 {
+          let i.5: Int = i.4 @120:9
+          let node.2: Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end = call vector.get [Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end](nodes, i.5) @121:24
+          let %59: Array(String) = tuple_field(node.2, 1) @122:28
+          let n.1: Int = prim extent(%59) @122:21
+          join k11(r.10: Bool) {
+            if r.10 { @123:13
+              let %60: Int = prim -(n.1, 1) @124:47
+              let keep: Int = call random.between(r, 1, %60) @124:28
+              join k14(drop: Int) {
+                let %61: Int = tuple_field(node.2, 0) @126:37
+                let above: Node = call newNode(%61, keep) @126:29
+                store above.#4 := i.5 @127:17
+                let %62: Int = prim -(keep, 1) @128:32
+                var j.4: Int = 0 @128:17
+                let %63: Bool = prim <=(j.4, %62) @128:17
+                if %63 { @128:17
+                  loop L7 {
+                    let j.5: Int = j.4 @128:17
+                    let %64: Array(String) = tuple_field(above, 1) @129:21
+                    let %65: Array(String) = tuple_field(node.2, 1) @129:40
+                    let %66: Int = prim +(drop, j.5) @129:52
+                    let %67: String = index(%65, %66) @129:40
+                    store %64[j.5] := %67 @129:21
+                    let %68: Array(Bool) = tuple_field(above, 2) @130:21
+                    let %69: Array(Bool) = tuple_field(node.2, 2) @130:38
+                    let %70: Int = prim +(drop, j.5) @130:48
+                    let %71: Bool = index(%69, %70) @130:38
+                    store %68[j.5] := %71 @130:21
+                    let %72: Array(Int) = tuple_field(above, 3) @132:21
+                    let %73: Int = prim +(drop, j.5) @132:38
+                    store %72[j.5] := %73 @132:21
+                    let %74: Bool = prim is(j.4, %62) @128:17
+                    if %74 { @128:17
+                      break L7 @128:17
+                    }
+                    let %75: Int = prim +(j.4, 1) @128:17
+                    j.4 := %75 @128:17
+                  }
+                }
+                do call vector.append [Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end](nodes, above) @134:17
+              } in {
+                let %76: Int = tuple_field(node.2, 0) @125:31
+                let %77: Bool = prim is(%76, kRecord) @125:31
+                if %77 { @125:28
+                  let %78: Int = prim -(n.1, keep) @125:73
+                  let %79: Int = prim +(%78, 1) @125:73
+                  let %80: Int = call random.below(r, %79) @125:57
+                  jump k14(%80) @125:28
+                } else {
+                  jump k14(0) @125:28
+                }
+              }
+            }
+            let %81: Bool = prim is(i.4, %57) @120:9
+            if %81 { @120:9
+              break L6 @120:9
+            }
+            let %82: Int = prim +(i.4, 1) @120:9
+            i.4 := %82 @120:9
+          } in {
+            join k12(r.11: Bool) {
+              if r.11 { @123:18
+                join k13(r.12: Bool) {
+                  jump k11(r.12) @123:18
+                } in {
+                  let %83: Bool = prim >=(n.1, 2) @123:75
+                  if %83 { @123:75
+                    let %84: Bool = call random.bool(r) @123:89
+                    jump k13(%84) @123:75
+                  } else {
+                    jump k13(false) @123:75
+                  }
+                }
+              } else {
+                jump k11(false) @123:18
+              }
+            } in {
+              let %85: Int = tuple_field(node.2, 0) @123:18
+              let %86: Bool = prim is(%85, kRecord) @123:18
+              if %86 { @123:18
+                jump k12(true) @123:18
+              } else {
+                let %87: Int = tuple_field(node.2, 0) @123:46
+                let %88: Bool = prim is(%87, kTuple) @123:46
+                jump k12(%88) @123:18
+              }
+            }
+          }
+        }
+      }
+      let total: Int = call vector.length [Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end](nodes) @137:21
+      funs {
+        fun anyRef(): Int {
+          join k15(r.13: Int) {
+            return r.13
+          } in {
+            let %89: Bool = call random.bool(r) @138:32
+            if %89 { @138:29
+              let %90: Int = call random.between(r, 1, 7) @138:57
+              let %91: Int = prim -(0, %90) @138:53
+              jump k15(%91) @138:29
+            } else {
+              let %92: Int = call random.below(r, total) @138:85
+              jump k15(%92) @138:29
+            }
+          }
+        }
+      }
+      funs {
+        fun closedRef(): Int {
+          let %93: Int = call anyRef() @142:29
+          var t: Int = %93 @142:17
+          loop L8 {
+            join k16(r.14: Bool) {
+              if r.14 { @143:17
+                let %94: Int = call anyRef() @143:61
+                t := %94 @143:56
+              } else {
+                break L8 @143:17
+              }
+            } in {
+              let %95: Int = t @143:24
+              let %96: Bool = prim >=(%95, count.1) @143:24
+              if %96 { @143:24
+                let %97: Int = t @143:43
+                let %98: Bool = prim <(%97, base) @143:43
+                jump k16(%98) @143:24
+              } else {
+                jump k16(false) @143:24
+              }
+            }
+          }
+          let %99: Int = t @144:17
+          return %99
+        }
+      }
+      let %100: Int = prim -(base, 1) @146:24
+      var i.6: Int = 0 @146:9
+      let %101: Bool = prim <=(i.6, %100) @146:9
+      if %101 { @146:9
+        loop L9 {
+          let i.7: Int = i.6 @146:9
+          let node.3: Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end = call vector.get [Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end](nodes, i.7) @147:24
+          let %102: Array(Int) = tuple_field(node.3, 3) @148:35
+          let %103: Int = prim extent(%102) @148:28
+          let %104: Int = prim -(%103, 1) @148:28
+          var j.6: Int = 0 @148:13
+          let %105: Bool = prim <=(j.6, %104) @148:13
+          if %105 { @148:13
+            loop L10 {
+              let j.7: Int = j.6 @148:13
+              let %106: Int = tuple_field(node.3, 0) @149:20
+              let %107: Bool = prim is(%106, kOption) @149:20
+              if %107 { @149:17
+              } else {
+                join k17(r.15: Bool) {
+                  if r.15 { @151:24
+                    let %108: Array(Int) = tuple_field(node.3, 3) @152:21
+                    store %108[j.7] := tNone @152:21
+                  } else {
+                    join k18(r.16: Bool) {
+                      if r.16 { @153:24
+                        let %109: Array(Int) = tuple_field(node.3, 3) @154:21
+                        store %109[j.7] := param @154:21
+                      } else {
+                        let %110: Array(Int) = tuple_field(node.3, 3) @156:21
+                        let %111: Int = call closedRef() @156:37
+                        store %110[j.7] := %111 @156:21
+                      }
+                    } in {
+                      let %112: Int = tuple_field(node.3, 0) @153:24
+                      let %113: Bool = prim is(%112, kAuto) @153:24
+                      if %113 { @153:24
+                        let %114: Bool = call random.bool(r) @153:50
+                        jump k18(%114) @153:24
+                      } else {
+                        jump k18(false) @153:24
+                      }
+                    }
+                  }
+                } in {
+                  let %115: Int = tuple_field(node.3, 0) @151:24
+                  let %116: Bool = prim is(%115, kVariant) @151:24
+                  if %116 { @151:24
+                    let %117: Int = call random.below(r, 4) @151:54
+                    let %118: Bool = prim is(%117, 0) @151:54
+                    jump k17(%118) @151:24
+                  } else {
+                    jump k17(false) @151:24
+                  }
+                }
+              }
+              let %119: Bool = prim is(j.6, %104) @148:13
+              if %119 { @148:13
+                break L10 @148:13
+              }
+              let %120: Int = prim +(j.6, 1) @148:13
+              j.6 := %120 @148:13
+            }
+          }
+          let %121: Bool = prim is(i.6, %100) @146:9
+          if %121 { @146:9
+            break L9 @146:9
+          }
+          let %122: Int = prim +(i.6, 1) @146:9
+          i.6 := %122 @146:9
+        }
+      }
+      let %123: Int = prim -(total, 1) @160:27
+      var i.8: Int = base @160:9
+      let %124: Bool = prim <=(i.8, %123) @160:9
+      if %124 { @160:9
+        loop L11 {
+          let i.9: Int = i.8 @160:9
+          let node.4: Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end = call vector.get [Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end](nodes, i.9) @161:24
+          let %125: Int = tuple_field(node.4, 4) @162:41
+          let from: Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end = call vector.get [Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end](nodes, %125) @162:24
+          let %126: Array(Int) = tuple_field(node.4, 3) @163:35
+          let %127: Int = prim extent(%126) @163:28
+          let %128: Int = prim -(%127, 1) @163:28
+          var j.8: Int = 0 @163:13
+          let %129: Bool = prim <=(j.8, %128) @163:13
+          if %129 { @163:13
+            loop L12 {
+              let j.9: Int = j.8 @163:13
+              let %130: Array(Int) = tuple_field(node.4, 3) @163:52
+              let %131: Array(Int) = tuple_field(from, 3) @163:68
+              let %132: Array(Int) = tuple_field(node.4, 3) @163:78
+              let %133: Int = index(%132, j.9) @163:78
+              let %134: Int = index(%131, %133) @163:68
+              store %130[j.9] := %134 @163:52
+              let %135: Bool = prim is(j.8, %128) @163:13
+              if %135 { @163:13
+                break L12 @163:13
+              }
+              let %136: Int = prim +(j.8, 1) @163:13
+              j.8 := %136 @163:13
+            }
+          }
+          let %137: Bool = prim is(i.8, %123) @160:9
+          if %137 { @160:9
+            break L11 @160:9
+          }
+          let %138: Int = prim +(i.8, 1) @160:9
+          i.8 := %138 @160:9
+        }
+      }
+      return nodes
+    }
+  }
+  funs {
+    fun putRef(b: sb.T, t.1: Int): Ok {
+      let %139: Bool = prim >=(t.1, 0) @169:8
+      if %139 { @169:5
+        do call sb.int(b, t.1) @169:20
+      } else {
+        let %140: Bool = prim is(t.1, tInt) @170:11
+        if %140 { @170:11
+          do call sb.str(b, "\"Int\"") @170:26
+        } else {
+          let %141: Bool = prim is(t.1, tReal) @171:11
+          if %141 { @171:11
+            do call sb.str(b, "\"Real\"") @171:27
+          } else {
+            let %142: Bool = prim is(t.1, tBool) @172:11
+            if %142 { @172:11
+              do call sb.str(b, "\"Bool\"") @172:27
+            } else {
+              let %143: Bool = prim is(t.1, tChar) @173:11
+              if %143 { @173:11
+                do call sb.str(b, "\"Char\"") @173:27
+              } else {
+                let %144: Bool = prim is(t.1, tString) @174:11
+                if %144 { @174:11
+                  do call sb.str(b, "\"String\"") @174:29
+                } else {
+                  let %145: Bool = prim is(t.1, tOk) @175:11
+                  if %145 { @175:11
+                    do call sb.str(b, "\"Ok\"") @175:25
+                  } else {
+                    let %146: Bool = prim is(t.1, tDynamic) @176:11
+                    if %146 { @176:11
+                      do call sb.str(b, "\"Dynamic\"") @176:30
+                    } else {
+                      do call sb.str(b, "null") @177:10
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      return ok
+    }
+  }
+  funs {
+    fun label(node.5: Node, j.10: Int): String {
+      join k19(r.17: String) {
+        return r.17
+      } in {
+        let %147: Array(Bool) = tuple_field(node.5, 2) @181:12
+        let %148: Bool = index(%147, j.10) @181:12
+        let %149: Bool = prim not(%148) @181:8
+        if %149 { @181:5
+          let %150: Array(String) = tuple_field(node.5, 1) @181:31
+          let %151: String = index(%150, j.10) @181:31
+          jump k19(%151) @181:5
+        } else {
+          join k20(r.18: String) {
+            jump k19(r.18) @181:5
+          } in {
+            let %152: Array(String) = tuple_field(node.5, 1) @182:26
+            let %153: String = index(%152, j.10) @182:26
+            let %154: Bool = call string.isEmpty(%153) @182:11
+            if %154 { @182:11
+              jump k20("var") @182:11
+            } else {
+              let %155: Array(String) = tuple_field(node.5, 1) @183:20
+              let %156: String = index(%155, j.10) @183:20
+              let %157: String = prim <>("var ", %156) @183:10
+              jump k20(%157) @182:11
+            }
+          }
+        }
+      }
+    }
+  }
+  funs {
+    fun putNode(b.1: sb.T, node.6: Node, index: Int): Ok {
+      let k.2: Int = tuple_field(node.6, 0) @188:17
+      let %158: Array(Int) = tuple_field(node.6, 3) @189:24
+      let n.2: Int = prim extent(%158) @189:17
+      funs {
+        fun keyed(): Ok {
+          do call sb.char(b.1, '{') @193:17
+          let %159: Int = prim -(n.2, 1) @194:32
+          var j.11: Int = 0 @194:17
+          let %160: Bool = prim <=(j.11, %159) @194:17
+          if %160 { @194:17
+            loop L13 {
+              let j.12: Int = j.11 @194:17
+              let %161: Bool = prim >(j.12, 0) @195:24
+              if %161 { @195:21
+                do call sb.char(b.1, ',') @195:35
+              }
+              join k21(r.19: String) {
+                do call text.string(b.1, r.19) @196:21
+                do call sb.char(b.1, ':') @197:21
+                let %162: Array(Int) = tuple_field(node.6, 3) @198:30
+                let %163: Int = index(%162, j.12) @198:30
+                do call putRef(b.1, %163) @198:21
+                let %164: Bool = prim is(j.11, %159) @194:17
+                if %164 { @194:17
+                  break L13 @194:17
+                }
+                let %165: Int = prim +(j.11, 1) @194:17
+                j.11 := %165 @194:17
+              } in {
+                let %166: Bool = prim is(k.2, kOption) @196:38
+                if %166 { @196:35
+                  let %167: Array(String) = tuple_field(node.6, 1) @196:56
+                  let %168: String = index(%167, j.12) @196:56
+                  jump k21(%168) @196:35
+                } else {
+                  let %169: String = call label(node.6, j.12) @196:76
+                  jump k21(%169) @196:35
+                }
+              }
+            }
+          }
+          let %170: Ok = call sb.char(b.1, '}') @200:17
+          return %170
+        }
+      }
+      funs {
+        fun listed(): Ok {
+          do call sb.char(b.1, '[') @205:17
+          let %171: Int = prim -(n.2, 1) @206:32
+          var j.13: Int = 0 @206:17
+          let %172: Bool = prim <=(j.13, %171) @206:17
+          if %172 { @206:17
+            loop L14 {
+              let j.14: Int = j.13 @206:17
+              let %173: Bool = prim >(j.14, 0) @207:24
+              if %173 { @207:21
+                do call sb.char(b.1, ',') @207:35
+              }
+              do call sb.char(b.1, '[') @208:21
+              join k22(r.20: String) {
+                do call text.string(b.1, r.20) @209:21
+                do call sb.char(b.1, ',') @210:21
+                let %174: Array(Int) = tuple_field(node.6, 3) @211:30
+                let %175: Int = index(%174, j.14) @211:30
+                do call putRef(b.1, %175) @211:21
+                do call sb.char(b.1, ']') @212:21
+                let %176: Bool = prim is(j.13, %171) @206:17
+                if %176 { @206:17
+                  break L14 @206:17
+                }
+                let %177: Int = prim +(j.13, 1) @206:17
+                j.13 := %177 @206:17
+              } in {
+                let %178: Bool = prim is(k.2, kFun) @209:38
+                if %178 { @209:35
+                  join k23(r.21: String) {
+                    jump k22(r.21) @209:35
+                  } in {
+                    let %179: Array(Bool) = tuple_field(node.6, 2) @209:56
+                    let %180: Bool = index(%179, j.14) @209:56
+                    if %180 { @209:53
+                      jump k23("var") @209:53
+                    } else {
+                      jump k23("") @209:53
+                    }
+                  }
+                } else {
+                  let %181: String = call label(node.6, j.14) @209:97
+                  jump k22(%181) @209:35
+                }
+              }
+            }
+          }
+          let %182: Ok = call sb.char(b.1, ']') @214:17
+          return %182
+        }
+      }
+      let %183: Bool = prim is(k.2, kRecord) @216:12
+      if %183 { @216:9
+        do call sb.str(b.1, "{\"record\":") @217:13
+        do call keyed() @218:13
+      } else {
+        let %184: Bool = prim is(k.2, kTuple) @219:15
+        if %184 { @219:15
+          do call sb.str(b.1, "{\"tuple\":") @220:13
+          do call listed() @221:13
+        } else {
+          let %185: Bool = prim is(k.2, kVariant) @222:15
+          if %185 { @222:15
+            do call sb.str(b.1, "{\"variant\":") @223:13
+            do call keyed() @224:13
+          } else {
+            let %186: Bool = prim is(k.2, kOption) @225:15
+            if %186 { @225:15
+              do call sb.str(b.1, "{\"option\":") @226:13
+              do call keyed() @227:13
+            } else {
+              let %187: Bool = prim is(k.2, kArray) @228:15
+              if %187 { @228:15
+                do call sb.str(b.1, "{\"array\":") @229:13
+                let %188: Array(Int) = tuple_field(node.6, 3) @230:22
+                let %189: Int = index(%188, 0) @230:22
+                do call putRef(b.1, %189) @230:13
+              } else {
+                let %190: Bool = prim is(k.2, kAuto) @231:15
+                if %190 { @231:15
+                  do call sb.str(b.1, "{\"auto\":{\"bound\":null,\"components\":") @232:13
+                  do call listed() @233:13
+                  do call sb.char(b.1, '}') @234:13
+                } else {
+                  let %191: Bool = prim is(k.2, kParam) @235:15
+                  if %191 { @235:15
+                    do call sb.str(b.1, "{\"param\":0") @236:13
+                  } else {
+                    let %192: Bool = prim is(k.2, kAbstract) @237:15
+                    if %192 { @237:15
+                      do call sb.str(b.1, "{\"abstract\":\"generated/types.T") @238:13
+                      do call sb.int(b.1, index) @239:13
+                      do call sb.str(b.1, "\",\"rep\":") @240:13
+                      let %193: Array(Int) = tuple_field(node.6, 3) @241:22
+                      let %194: Int = index(%193, 0) @241:22
+                      do call putRef(b.1, %194) @241:13
+                    } else {
+                      let %195: Bool = prim is(k.2, kExternal) @242:15
+                      if %195 { @242:15
+                        do call sb.str(b.1, "{\"external\":\"uint64_t\"") @243:13
+                      } else {
+                        let %196: Bool = prim is(k.2, kFun) @244:15
+                        if %196 { @244:15
+                          do call sb.str(b.1, "{\"fun\":{\"params\":") @245:13
+                          do call listed() @246:13
+                          do call sb.str(b.1, ",\"result\":\"Int\"}") @247:13
+                        } else {
+                          do call sb.str(b.1, "{\"exception\":") @249:13
+                          let %197: Array(Int) = tuple_field(node.6, 3) @250:22
+                          let %198: Int = index(%197, 0) @250:22
+                          do call putRef(b.1, %198) @250:13
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      let %199: Ok = call sb.char(b.1, '}') @252:9
+      return %199
+    }
+  }
+  let reals: Array(String) = array("0.0", "-1.5", "0.1", "1e+300", "2.5e-10", "123456789.125", "3", "-0.0", "\"Infinity\"", "\"-Infinity\"", "1e22", "5e-324", "0.30000000000000004") @256:5
+  let words: Array(String) = array("0", "1", "18446744073709551615", "9223372036854775808", "4096") @260:13
+  funs {
+    fun randomString(r.22: random.T): String {
+      let s.1: stringBuilder.T = call sb.new() @264:17
+      let %200: Int = call random.below(r.22, 6) @265:24
+      var i.10: Int = 1 @265:9
+      let %201: Bool = prim <=(i.10, %200) @265:9
+      if %201 { @265:9
+        loop L15 {
+          let i.11: Int = i.10 @265:9
+          join k24(r.23: Int) {
+            let %202: Char = call ascii.char(r.23) @266:23
+            do call sb.char(s.1, %202) @266:13
+            let %203: Bool = prim is(i.10, %200) @265:9
+            if %203 { @265:9
+              break L15 @265:9
+            }
+            let %204: Int = prim +(i.10, 1) @265:9
+            i.10 := %204 @265:9
+          } in {
+            let %205: Int = call random.below(r.22, 3) @266:37
+            let %206: Bool = prim is(%205, 0) @266:37
+            if %206 { @266:34
+              let %207: Int = call random.below(r.22, 256) @266:65
+              jump k24(%207) @266:34
+            } else {
+              let %208: Int = call random.between(r.22, 32, 126) @266:90
+              jump k24(%208) @266:34
+            }
+          }
+        }
+      }
+      let %209: String = call sb.toString(s.1) @268:9
+      return %209
+    }
+  }
+  funs rec {
+    fun putValue(r.24: random.T, b.2: sb.T, nodes.1: vector.T(Node), counter: Tuple var last: Int end, witnesses: vector.T(Int), t.2: Int, depth: Int): Ok {
+      let %210: Bool = prim >(depth, 30) @277:8
+      if %210 { @277:5
+        raise giveUp @278:9
+      } else {
+        let %211: Bool = prim is(t.2, tInt) @279:11
+        if %211 { @279:11
+          join k25(r.25: Int) {
+            do call text.int(b.2, r.25) @280:9
+          } in {
+            let %212: Int = call random.below(r.24, 4) @280:23
+            let %213: Bool = prim is(%212, 0) @280:23
+            if %213 { @280:20
+              let %214: Int = call random.anyInt(r.24) @280:51
+              jump k25(%214) @280:20
+            } else {
+              let %215: Int = call random.between(r.24, -100, 100) @280:73
+              jump k25(%215) @280:20
+            }
+          }
+        } else {
+          let %216: Bool = prim is(t.2, tReal) @281:11
+          if %216 { @281:11
+            let %217: String = call random.choice [String](r.24, reals) @282:18
+            do call sb.str(b.2, %217) @282:9
+          } else {
+            let %218: Bool = prim is(t.2, tBool) @283:11
+            if %218 { @283:11
+              join k26(r.26: String) {
+                do call sb.str(b.2, r.26) @284:9
+              } in {
+                let %219: Bool = call random.bool(r.24) @284:21
+                if %219 { @284:18
+                  jump k26("true") @284:18
+                } else {
+                  jump k26("false") @284:18
+                }
+              }
+            } else {
+              let %220: Bool = prim is(t.2, tChar) @285:11
+              if %220 { @285:11
+                let %221: Int = call random.below(r.24, 256) @286:32
+                let %222: Char = call ascii.char(%221) @286:21
+                do call text.char(b.2, %222) @286:9
+              } else {
+                let %223: Bool = prim is(t.2, tString) @287:11
+                if %223 { @287:11
+                  let %224: String = call randomString(r.24) @288:23
+                  do call text.string(b.2, %224) @288:9
+                } else {
+                  let %225: Bool = prim is(t.2, tOk) @289:11
+                  if %225 { @289:11
+                    do call sb.str(b.2, "null") @290:9
+                  } else {
+                    let %226: Bool = prim is(t.2, tDynamic) @291:11
+                    if %226 { @291:11
+                      join k27(inside: Int) {
+                        do call sb.str(b.2, "{\"@type\":") @293:9
+                        do call putRef(b.2, inside) @294:9
+                        do call sb.str(b.2, ",\"@value\":") @295:9
+                        let %227: Int = prim +(depth, 1) @296:53
+                        do call putValue(r.24, b.2, nodes.1, counter, witnesses, inside, %227) @296:9
+                        do call sb.char(b.2, '}') @297:9
+                      } in {
+                        let %228: Bool = call random.bool(r.24) @292:25
+                        if %228 { @292:22
+                          let %229: Int = call random.between(r.24, 1, 6) @292:50
+                          let %230: Int = prim -(0, %229) @292:46
+                          jump k27(%230) @292:22
+                        } else {
+                          jump k27(0) @292:22
+                        }
+                      }
+                    } else {
+                      let node.7: Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end = call vector.get [Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end](nodes.1, t.2) @299:20
+                      let k.3: Int = tuple_field(node.7, 0) @300:17
+                      let %231: Array(Int) = tuple_field(node.7, 3) @301:24
+                      let n.3: Int = prim extent(%231) @301:17
+                      let deep: Bool = prim >(depth, 4) @302:20
+                      funs {
+                        fun part(j.15: Int): Ok {
+                          let %232: Array(Int) = tuple_field(node.7, 3) @303:69
+                          let %233: Int = index(%232, j.15) @303:69
+                          let %234: Int = prim +(depth, 1) @303:82
+                          let %235: Ok = call putValue(r.24, b.2, nodes.1, counter, witnesses, %233, %234) @303:32
+                          return %235
+                        }
+                      }
+                      funs {
+                        fun shared(open: String, close: String): Ok {
+                          join k28(below: vector.T(Int)) {
+                            join k29(from.1: vector.T(Int)) {
+                              join k31(known: vector.T(Int)) {
+                                join k33(r.27: Bool) {
+                                  if r.27 { @310:17
+                                    do call sb.str(b.2, "{\"@ref\":") @311:21
+                                    let %236: Int = call vector.length [Int](known) @312:62
+                                    let %237: Int = call random.below(r.24, %236) @312:47
+                                    let %238: Int = call vector.get [Int](known, %237) @312:30
+                                    do call sb.int(b.2, %238) @312:21
+                                    do call sb.char(b.2, '}') @313:21
+                                  } else {
+                                    join k35(named: Bool) {
+                                      if named { @316:21
+                                        let %239: Int = tuple_field(counter, 0) @317:41
+                                        let %240: Int = prim +(%239, 1) @317:41
+                                        store counter.#0 := %240 @317:25
+                                        let %241: vector.T(Int) = tuple_field(node.7, 5) @318:39
+                                        let %242: Int = tuple_field(counter, 0) @318:48
+                                        do call vector.append [Int](%241, %242) @318:25
+                                        do call sb.str(b.2, "{\"@id\":") @319:25
+                                        let %243: Int = tuple_field(counter, 0) @320:34
+                                        do call sb.int(b.2, %243) @320:25
+                                        let %244: Bool = prim is(k.3, kRecord) @321:28
+                                        if %244 { @321:25
+                                          let %245: Bool = prim >(n.3, 0) @322:32
+                                          if %245 { @322:29
+                                            do call sb.char(b.2, ',') @322:43
+                                          }
+                                        } else {
+                                          do call sb.str(b.2, ",\"@items\":[") @324:29
+                                        }
+                                      } else {
+                                        do call sb.str(b.2, open) @327:25
+                                      }
+                                      join k36(length: Int) {
+                                        let %246: Int = prim -(length, 1) @330:36
+                                        var j.16: Int = 0 @330:21
+                                        let %247: Bool = prim <=(j.16, %246) @330:21
+                                        if %247 { @330:21
+                                          loop L16 {
+                                            let j.17: Int = j.16 @330:21
+                                            let %248: Bool = prim >(j.17, 0) @331:28
+                                            if %248 { @331:25
+                                              do call sb.char(b.2, ',') @331:39
+                                            }
+                                            let %249: Bool = prim is(k.3, kRecord) @332:28
+                                            if %249 { @332:25
+                                              let %250: Array(String) = tuple_field(node.7, 1) @333:43
+                                              let %251: String = index(%250, j.17) @333:43
+                                              do call text.string(b.2, %251) @333:29
+                                              do call sb.char(b.2, ':') @334:29
+                                            }
+                                            join k38(r.28: Int) {
+                                              do call part(r.28) @336:25
+                                              let %252: Bool = prim is(j.16, %246) @330:21
+                                              if %252 { @330:21
+                                                break L16 @330:21
+                                              }
+                                              let %253: Int = prim +(j.16, 1) @330:21
+                                              j.16 := %253 @330:21
+                                            } in {
+                                              let %254: Bool = prim is(k.3, kArray) @336:33
+                                              if %254 { @336:30
+                                                jump k38(0) @336:30
+                                              } else {
+                                                jump k38(j.17) @336:30
+                                              }
+                                            }
+                                          }
+                                        }
+                                        join k39(r.29: String) {
+                                          do call sb.str(b.2, r.29) @338:21
+                                        } in {
+                                          join k40(r.30: Bool) {
+                                            if r.30 { @338:30
+                                              jump k39("]}") @338:30
+                                            } else {
+                                              jump k39(close) @338:30
+                                            }
+                                          } in {
+                                            if named { @338:33
+                                              let %255: Bool = prim isnot(k.3, kRecord) @338:46
+                                              jump k40(%255) @338:33
+                                            } else {
+                                              jump k40(false) @338:33
+                                            }
+                                          }
+                                        }
+                                      } in {
+                                        let %256: Bool = prim is(k.3, kArray) @329:37
+                                        if %256 { @329:34
+                                          join k37(r.31: Int) {
+                                            jump k36(r.31) @329:34
+                                          } in {
+                                            if deep { @329:54
+                                              jump k37(0) @329:54
+                                            } else {
+                                              let %257: Int = call random.below(r.24, 4) @329:74
+                                              jump k37(%257) @329:54
+                                            }
+                                          }
+                                        } else {
+                                          jump k36(n.3) @329:34
+                                        }
+                                      }
+                                    } in {
+                                      if deep { @315:33
+                                        jump k35(true) @315:33
+                                      } else {
+                                        let %258: Bool = call random.bool(r.24) @315:43
+                                        jump k35(%258) @315:33
+                                      }
+                                    }
+                                  }
+                                  return ok
+                                } in {
+                                  let %259: Bool = call vector.empty [Int](known) @310:24
+                                  let %260: Bool = prim not(%259) @310:20
+                                  if %260 { @310:20
+                                    join k34(r.32: Bool) {
+                                      jump k33(r.32) @310:20
+                                    } in {
+                                      if deep { @310:52
+                                        jump k34(true) @310:52
+                                      } else {
+                                        let %261: Int = call random.below(r.24, 3) @310:63
+                                        let %262: Bool = prim is(%261, 0) @310:63
+                                        jump k34(%262) @310:52
+                                      }
+                                    }
+                                  } else {
+                                    jump k33(false) @310:20
+                                  }
+                                }
+                              } in {
+                                let %263: Bool = call vector.empty [Int](from.1) @309:32
+                                if %263 { @309:29
+                                  join k32(r.33: vector.T(Int)) {
+                                    jump k31(r.33) @309:29
+                                  } in {
+                                    let %264: Bool = call vector.empty [Int](below) @309:59
+                                    if %264 { @309:56
+                                      let %265: vector.T(Int) = tuple_field(node.7, 5) @309:84
+                                      jump k32(%265) @309:56
+                                    } else {
+                                      jump k32(below) @309:56
+                                    }
+                                  }
+                                } else {
+                                  jump k31(from.1) @309:29
+                                }
+                              }
+                            } in {
+                              join k30(r.34: Bool) {
+                                if r.34 { @308:28
+                                  jump k29(below) @308:28
+                                } else {
+                                  let %266: vector.T(Int) = tuple_field(node.7, 5) @308:87
+                                  jump k29(%266) @308:28
+                                }
+                              } in {
+                                let %267: Int = tuple_field(node.7, 4) @308:32
+                                let %268: Bool = prim >=(%267, 0) @308:32
+                                if %268 { @308:32
+                                  let %269: Bool = call random.bool(r.24) @308:56
+                                  jump k30(%269) @308:32
+                                } else {
+                                  jump k30(false) @308:32
+                                }
+                              }
+                            }
+                          } in {
+                            let %270: Int = tuple_field(node.7, 4) @307:32
+                            let %271: Bool = prim >=(%270, 0) @307:32
+                            if %271 { @307:29
+                              let %272: Int = tuple_field(node.7, 4) @307:71
+                              let %273: Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end = call vector.get [Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end](nodes.1, %272) @307:54
+                              let %274: vector.T(Int) = tuple_field(%273, 5) @307:54
+                              jump k28(%274) @307:29
+                            } else {
+                              let %275: vector.T(Int) = tuple_field(node.7, 5) @307:93
+                              jump k28(%275) @307:29
+                            }
+                          }
+                        }
+                      }
+                      let %276: Bool = prim is(k.3, kRecord) @341:12
+                      if %276 { @341:9
+                        do call shared("{", "}") @342:13
+                      } else {
+                        let %277: Bool = prim is(k.3, kTuple) @343:15
+                        if %277 { @343:15
+                          let %278: Bool = prim is(n.3, 0) @344:16
+                          if %278 { @344:13
+                            do call sb.str(b.2, "[]") @344:28
+                          } else {
+                            do call shared("[", "]") @344:48
+                          }
+                        } else {
+                          let %279: Bool = prim is(k.3, kArray) @345:15
+                          if %279 { @345:15
+                            do call shared("[", "]") @346:13
+                          } else {
+                            join k41(r.35: Bool) {
+                              if r.35 { @347:16
+                                let %280: Int = call random.below(r.24, n.3) @348:25
+                                var j.18: Int = %280 @348:13
+                                if deep { @350:13
+                                  let %281: Int = prim -(n.3, 1) @351:32
+                                  var i.12: Int = 0 @351:17
+                                  let %282: Bool = prim <=(i.12, %281) @351:17
+                                  if %282 { @351:17
+                                    loop L17 {
+                                      let i.13: Int = i.12 @351:17
+                                      let %283: Array(Int) = tuple_field(node.7, 3) @351:44
+                                      let %284: Int = index(%283, i.13) @351:44
+                                      let %285: Bool = prim is(%284, tNone) @351:44
+                                      if %285 { @351:41
+                                        j.18 := i.13 @351:71
+                                      }
+                                      let %286: Bool = prim is(i.12, %281) @351:17
+                                      if %286 { @351:17
+                                        break L17 @351:17
+                                      }
+                                      let %287: Int = prim +(i.12, 1) @351:17
+                                      i.12 := %287 @351:17
+                                    }
+                                  }
+                                }
+                                let %288: Array(Int) = tuple_field(node.7, 3) @353:21
+                                let %289: Int = j.18 @353:31
+                                let c: Int = index(%288, %289) @353:21
+                                join k42(r.36: Bool) {
+                                  if r.36 { @354:13
+                                    let %290: Array(String) = tuple_field(node.7, 1) @355:31
+                                    let %291: Int = j.18 @355:43
+                                    let %292: String = index(%290, %291) @355:31
+                                    do call text.string(b.2, %292) @355:17
+                                  } else {
+                                    do call sb.char(b.2, '{') @357:17
+                                    let %293: Array(String) = tuple_field(node.7, 1) @358:31
+                                    let %294: Int = j.18 @358:43
+                                    let %295: String = index(%293, %294) @358:31
+                                    do call text.string(b.2, %295) @358:17
+                                    do call sb.char(b.2, ':') @359:17
+                                    let %296: Bool = prim is(k.3, kVariant) @360:20
+                                    if %296 { @360:17
+                                      let %297: Int = j.18 @361:26
+                                      do call part(%297) @361:21
+                                    } else {
+                                      let parts.1: Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end = call vector.get [Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end](nodes.1, c) @363:33
+                                      do call sb.char(b.2, '[') @364:21
+                                      let %298: Array(Int) = tuple_field(parts.1, 3) @365:43
+                                      let %299: Int = prim extent(%298) @365:36
+                                      let %300: Int = prim -(%299, 1) @365:36
+                                      var i.14: Int = 0 @365:21
+                                      let %301: Bool = prim <=(i.14, %300) @365:21
+                                      if %301 { @365:21
+                                        loop L18 {
+                                          let i.15: Int = i.14 @365:21
+                                          let %302: Bool = prim >(i.15, 0) @366:28
+                                          if %302 { @366:25
+                                            do call sb.char(b.2, ',') @366:39
+                                          }
+                                          let %303: Array(Int) = tuple_field(parts.1, 3) @367:62
+                                          let %304: Int = index(%303, i.15) @367:62
+                                          let %305: Int = prim +(depth, 1) @367:76
+                                          do call putValue(r.24, b.2, nodes.1, counter, witnesses, %304, %305) @367:25
+                                          let %306: Bool = prim is(i.14, %300) @365:21
+                                          if %306 { @365:21
+                                            break L18 @365:21
+                                          }
+                                          let %307: Int = prim +(i.14, 1) @365:21
+                                          i.14 := %307 @365:21
+                                        }
+                                      }
+                                      do call sb.char(b.2, ']') @369:21
+                                    }
+                                    do call sb.char(b.2, '}') @371:17
+                                  }
+                                } in {
+                                  let %308: Bool = prim is(c, tNone) @354:17
+                                  if %308 { @354:17
+                                    jump k42(true) @354:17
+                                  } else {
+                                    let %309: Bool = prim is(c, tOk) @354:35
+                                    jump k42(%309) @354:17
+                                  }
+                                }
+                              } else {
+                                let %310: Bool = prim is(k.3, kAuto) @373:15
+                                if %310 { @373:15
+                                  join k43(witness: Int) {
+                                    do call sb.str(b.2, "{\"@type\":") @375:13
+                                    do call putRef(b.2, witness) @376:13
+                                    do call sb.str(b.2, ",\"@value\":[") @377:13
+                                    do call vector.append [Int](witnesses, witness) @378:13
+                                    let %311: Int = prim -(n.3, 1) @379:28
+                                    var j.19: Int = 0 @379:13
+                                    let %312: Bool = prim <=(j.19, %311) @379:13
+                                    if %312 { @379:13
+                                      loop L19 {
+                                        let j.20: Int = j.19 @379:13
+                                        let %313: Bool = prim >(j.20, 0) @380:20
+                                        if %313 { @380:17
+                                          do call sb.char(b.2, ',') @380:31
+                                        }
+                                        do call part(j.20) @381:17
+                                        let %314: Bool = prim is(j.19, %311) @379:13
+                                        if %314 { @379:13
+                                          break L19 @379:13
+                                        }
+                                        let %315: Int = prim +(j.19, 1) @379:13
+                                        j.19 := %315 @379:13
+                                      }
+                                    }
+                                    let %316: Int = call vector.pop [Int](witnesses) @383:13
+                                    do call sb.str(b.2, "]}") @384:13
+                                  } in {
+                                    let %317: Bool = call random.bool(r.24) @374:30
+                                    if %317 { @374:27
+                                      let %318: Int = call random.between(r.24, 1, 7) @374:55
+                                      let %319: Int = prim -(0, %318) @374:51
+                                      jump k43(%319) @374:27
+                                    } else {
+                                      jump k43(0) @374:27
+                                    }
+                                  }
+                                } else {
+                                  let %320: Bool = prim is(k.3, kParam) @385:15
+                                  if %320 { @385:15
+                                    let %321: Bool = call vector.empty [Int](witnesses) @386:16
+                                    if %321 { @386:13
+                                      raise giveUp @386:45
+                                    }
+                                    let %322: Int = call vector.last [Int](witnesses) @387:50
+                                    let %323: Int = prim +(depth, 1) @387:73
+                                    do call putValue(r.24, b.2, nodes.1, counter, witnesses, %322, %323) @387:13
+                                  } else {
+                                    let %324: Bool = prim is(k.3, kAbstract) @388:15
+                                    if %324 { @388:15
+                                      do call part(0) @389:13
+                                    } else {
+                                      let %325: Bool = prim is(k.3, kExternal) @390:15
+                                      if %325 { @390:15
+                                        let %326: String = call random.choice [String](r.24, words) @391:22
+                                        do call sb.str(b.2, %326) @391:13
+                                      } else {
+                                        raise giveUp @394:13
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            } in {
+                              let %327: Bool = prim is(k.3, kVariant) @347:16
+                              if %327 { @347:16
+                                jump k41(true) @347:16
+                              } else {
+                                let %328: Bool = prim is(k.3, kOption) @347:37
+                                jump k41(%328) @347:16
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      return ok
+    }
+  }
+  funs {
+    fun document(r.37: random.T): String {
+      let nodes.2: vector.T(Node) = call makeTypes(r.37) @400:21
+      let b.3: stringBuilder.T = call sb.new() @401:17
+      do call sb.str(b.3, "{\"quest\":1,\"types\":[") @402:9
+      let %329: Int = call vector.length [Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end](nodes.2) @403:24
+      let %330: Int = prim -(%329, 1) @403:24
+      var i.16: Int = 0 @403:9
+      let %331: Bool = prim <=(i.16, %330) @403:9
+      if %331 { @403:9
+        loop L20 {
+          let i.17: Int = i.16 @403:9
+          let %332: Bool = prim >(i.17, 0) @404:16
+          if %332 { @404:13
+            do call sb.char(b.3, ',') @404:27
+          }
+          let %333: Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end = call vector.get [Tuple kind: Int var labels: Array(String) var vars: Array(Bool) var refs: Array(Int) var parent: Int ids: vector.T(Int) end](nodes.2, i.17) @405:23
+          do call putNode(b.3, %333, i.17) @405:13
+          let %334: Bool = prim is(i.16, %330) @403:9
+          if %334 { @403:9
+            break L20 @403:9
+          }
+          let %335: Int = prim +(i.16, 1) @403:9
+          i.16 := %335 @403:9
+        }
+      }
+      do call sb.str(b.3, "],\"type\":0,\"value\":") @407:9
+      let last: Int = 0 @408:49
+      let %336: Tuple var last: Int end = tuple(last) @408:28
+      let %337: vector.T(Int) = type_app vector.new [Int] @408:55
+      do call putValue(r.37, b.3, nodes.2, %336, %337, 0, 0) @408:9
+      do call sb.char(b.3, '}') @409:9
+      let %338: String = call sb.toString(b.3) @410:9
+      return %338
+    }
+  }
+  let scratch: String = call files.makeTempFile("dynamic-value-writer", ".json") @413:15
+  funs {
+    fun save(s.2: String): Ok {
+      let w: writer.T = call writer.file(scratch) @416:17
+      do call writer.putString(w, s.2) @417:9
+      let %339: Ok = call writer.close(w) @418:9
+      return %339
+    }
+  }
+  funs {
+    fun saved(): String {
+      let rd: reader.T = call reader.file(scratch) @422:18
+      let b.4: stringBuilder.T = call sb.new() @423:17
+      loop L21 {
+        let %340: Bool = call reader.more(rd) @424:15
+        if %340 { @424:9
+          let %341: Char = call reader.getChar(rd) @424:44
+          do call sb.char(b.4, %341) @424:34
+        } else {
+          break L21 @424:9
+        }
+      }
+      do call reader.close(rd) @425:9
+      let %342: String = call sb.toString(b.4) @426:9
+      return %342
+    }
+  }
+  let made: Int = 0 @430:20
+  let read: Int = 0 @431:20
+  let written: Int = 0 @432:23
+  let shared.1: Int = 0 @433:22
+  let different: Int = 0 @434:25
+  let counts: Tuple var made: Int var read: Int var written: Int var shared: Int var different: Int end = tuple(made, read, written, shared.1, different) @429:14
+  let r.38: random.T = call random.new(20261202) @437:9
+  var round: Int = 1 @438:1
+  let %343: Bool = prim <=(round, 1000) @438:1
+  if %343 { @438:1
+    loop L22 {
+      let round.1: Int = round @438:1
+      try catching (giveUp) {
+        let text: String = call document(r.38) @440:20
+        let %344: Int = tuple_field(counts, 0) @441:24
+        let %345: Int = prim +(%344, 1) @441:24
+        store counts.#0 := %345 @441:9
+        do call save(text) @442:9
+        let rd.1: reader.T = call reader.file(scratch) @443:18
+        join k44(d: T) {
+          do call reader.close(rd.1) @451:9
+          let %346: Int = tuple_field(counts, 1) @452:24
+          let %347: Int = prim +(%346, 1) @452:24
+          store counts.#1 := %347 @452:9
+          let w.1: writer.T = call writer.file(scratch) @453:17
+          join k45(theirs: String) {
+            join k46(ours: String) {
+              let %348: Bool = call string.equal(theirs, ours) @466:12
+              if %348 { @466:9
+                let %349: Bool = call string.equal(ours, "dynamic.error") @467:20
+                let %350: Bool = prim not(%349) @467:16
+                if %350 { @467:13
+                  let %351: Int = tuple_field(counts, 2) @467:79
+                  let %352: Int = prim +(%351, 1) @467:79
+                  store counts.#2 := %352 @467:61
+                }
+                let %353: Int = call strutil.find(ours, "\"@ref\"") @468:16
+                let %354: Bool = prim >=(%353, 0) @468:16
+                if %354 { @468:13
+                  let %355: Int = tuple_field(counts, 3) @468:73
+                  let %356: Int = prim +(%355, 1) @468:73
+                  store counts.#3 := %356 @468:56
+                }
+              } else {
+                let %357: Int = tuple_field(counts, 4) @470:33
+                let %358: Int = prim +(%357, 1) @470:33
+                store counts.#4 := %358 @470:13
+                let %359: String = prim <>("DIFFERENT for ", text) @471:19
+                do call print(%359) @471:13
+                let %360: String = prim <>("  the runtime: ", theirs) @472:19
+                do call print(%360) @472:13
+                let %361: String = prim <>("  the writer:  ", ours) @473:19
+                do call print(%361) @473:13
+              }
+            } in {
+              let %362: Exception = member dw.error @465:44
+              try catching (%362) {
+                let %363: String = call dw.toString(d) @465:24
+                jump k46(%363) @465:20
+              } handle (e: Exception) {
+                let %364: Bool = prim is(e, %362) @465:20
+                if %364 { @465:20
+                  jump k46("dynamic.error") @465:20
+                } else {
+                  reraise e @465:20
+                }
+              }
+            }
+          } in {
+            let %365: Exception = member dynamic.error @459:18
+            try catching (%365) {
+              do call dynamic.extern(w.1, d) @456:17
+              do call writer.close(w.1) @457:17
+              let %366: String = call saved() @458:17
+              jump k45(%366) @455:13
+            } handle (e.1: Exception) {
+              let %367: Bool = prim is(e.1, %365) @455:13
+              if %367 { @455:13
+                do call writer.close(w.1) @461:21
+                jump k45("dynamic.error") @455:13
+              } else {
+                reraise e.1 @455:13
+              }
+            }
+          }
+        } in {
+          let %368: Exception = member dynamic.error @445:41
+          try catching (%368) {
+            let %369: T = call dynamic.intern(rd.1) @445:17
+            jump k44(%369) @445:13
+          } handle (e.2: Exception) {
+            let %370: Bool = prim is(e.2, %368) @445:13
+            if %370 { @445:13
+              do call reader.close(rd.1) @447:21
+              raise giveUp @448:21
+            } else {
+              reraise e.2 @445:13
+            }
+          }
+        }
+      } handle (e.3: Exception) {
+        let %371: Bool = prim is(e.3, giveUp) @439:5
+        if %371 { @439:5
+        } else {
+          reraise e.3 @439:5
+        }
+      }
+      let %372: Bool = prim is(round, 1000) @438:1
+      if %372 { @438:1
+        break L22 @438:1
+      }
+      let %373: Int = prim +(round, 1) @438:1
+      round := %373 @438:1
+    }
+  }
+  do call files.remove(scratch) @478:1
+  let %374: Int = tuple_field(counts, 0) @480:38
+  let %375: String = call conv.int(%374) @480:29
+  let %376: String = prim <>("documents made: ", %375) @480:7
+  do call print(%376) @480:1
+  let %377: Int = tuple_field(counts, 1) @481:28
+  let %378: String = call conv.int(%377) @481:19
+  let %379: String = prim <>("read: ", %378) @481:7
+  do call print(%379) @481:1
+  let %380: Int = tuple_field(counts, 2) @482:48
+  let %381: String = call conv.int(%380) @482:39
+  let %382: String = prim <>("written the same by both: ", %381) @482:7
+  do call print(%382) @482:1
+  let %383: Int = tuple_field(counts, 3) @483:43
+  let %384: String = call conv.int(%383) @483:34
+  let %385: String = prim <>("with shared objects: ", %384) @483:7
+  do call print(%385) @483:1
+  let %386: Int = tuple_field(counts, 4) @484:33
+  let %387: String = call conv.int(%386) @484:24
+  let %388: String = prim <>("different: ", %387) @484:7
+  do call print(%388) @484:1
+}
+

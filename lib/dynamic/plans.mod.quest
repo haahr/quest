@@ -1,0 +1,316 @@
+(* Standard Library: Plans for Walking Values of a Type, Implementation *)
+
+unsound module plans : Plans
+import
+    stringOp = string : StringOp
+
+    collections/hashMap : collections/HashMap
+    text = dynamic/text : dynamic/Text
+    os/descriptor : os/Descriptor
+    os/value : os/Value
+    dt = util/dynamicTypes : util/DynamicTypes
+    util/hash : util/Hash
+    util/maybe : util/Maybe
+export
+    let error: Exception = external "(&quest_exc_dynamic_error)"
+    let fail(A::TYPE): A = raise error end
+
+    let kInt = 0
+    let kReal = 1
+    let kBool = 2
+    let kChar = 3
+    let kString = 4
+    let kOkay = 5
+    let kWord = 6
+    let kRecord = 7
+    let kTuple = 8
+    let kVariant = 9
+    let kOption = 10
+    let kArray = 11
+    let kAuto = 12
+    let kDynamic = 13
+    let kParam = 14
+    let kStored = 15
+    let kAbstract = 16
+    let kUnwritten = 17
+
+    let noStrings = array of :String end
+    let noInts = array of :Int end
+    let noBools = array of :Bool end
+    let noPlans = array of :Plan end
+    let noTypes = array of :descriptor.T end
+    let noShape = dt.shape("" noStrings noBools "" 0)
+
+    let new(d: descriptor.T k: Int): Plan =
+        tuple
+            let desc = d
+            let var kind = k
+            let var labels = noStrings
+            let var offsets = noInts
+            let var bare = noBools
+            let var parts = noPlans
+            let var types = noTypes
+            let var from = d
+            let var to = d
+            let var depth = 0
+            let var builtin = ""
+            let var shape = noShape
+            let var children = noPlans
+            let var seen = 0
+            let var index = 0
+        end
+
+    let rec typeOf(p: Plan): Plan = if p.kind is kStored then typeOf(p.parts[0]) else p end
+
+    (* The plans by their descriptors' addresses. An entry's plan refers to
+     * its descriptor, so the descriptor is alive, and its address is no
+     * other's, while the entry is there. Descriptors made at run time
+     * (generic code's, dynamic.intern's) are never freed by anything else,
+     * so the cache is emptied when it reaches its limit, and a type met
+     * again is planned again: a plan refers to its parts' plans directly,
+     * and those in use lose nothing. *)
+    let limit = 4096
+    let cache = hashMap.new(:Int :Plan fun(a: Int b: Int): Bool a is b hash.int)
+    (* Whether a plan is being made, or one was given up when a type could
+     * not be planned: the cache may then hold plans half filled *)
+    let state = tuple let var making = false end
+
+    let keyOf(d: descriptor.T): Int = value.be(:Int descriptor.word(d))
+    let enter(d: descriptor.T p: Plan): Plan =
+        begin
+            if hashMap.size(cache) >= limit then hashMap.clear(cache) end
+            hashMap.insert(cache keyOf(d) p)
+            p
+        end
+    let scalar(d: descriptor.T k: Int name: String): Plan =
+        begin
+            let p = enter(d new(d k))
+            p.builtin := name
+            p
+        end
+    (* The plan of a case with no payload, which is never walked *)
+    let nothing = new(descriptor.ofWord(value.new(:Int 0)) kOkay)
+
+    (* Auto A::TYPE with a: A end *)
+    let isDynamic(d: descriptor.T): Bool =
+        descriptor.isNull(descriptor.inner(d)) andif {descriptor.count(d) is 1}
+            andif stringOp.equal(descriptor.partName(d 0) "a") andif not(descriptor.partIsVar(d 0))
+            andif {descriptor.kind(descriptor.partType(d 0)) is descriptor.kindBoundVar}
+            andif {descriptor.boundIndex(descriptor.partType(d 0)) is 0}
+
+    let rec find(d: descriptor.T): Plan =
+        begin
+            if descriptor.isNull(d) then fail(:Ok) end
+            let found = hashMap.get(cache keyOf(d))
+            if maybe.isSome(found) then maybe.unwrap(found) else make(d) end
+        end
+    (* A plan is entered in the cache before its parts are planned, since a
+     * part's type may be the type itself *)
+    and make(d: descriptor.T): Plan =
+        begin
+            let k = descriptor.kind(d)
+            let n = descriptor.count(d)
+            (* The parts' labels as a table writes them: a name, marked var *)
+            let names(): Array(String) =
+                begin
+                    let a = array of(n "")
+                    for i = 0 upto n - 1 do
+                        a[i] := dt.varLabel(descriptor.partName(d i) descriptor.partIsVar(d i))
+                    end
+                    a
+                end
+            let partPlans(): Array(Plan) =
+                begin
+                    let a = array of(n nothing)
+                    for i = 0 upto n - 1 do a[i] := find(descriptor.partType(d i)) end
+                    a
+                end
+            let partOffsets(): Array(Int) =
+                begin
+                    let a = array of(n 0)
+                    for i = 0 upto n - 1 do a[i] := descriptor.partOffset(d i) end
+                    a
+                end
+            if k is descriptor.kindInt then scalar(d kInt "Int")
+            elsif k is descriptor.kindReal then scalar(d kReal "Real")
+            elsif k is descriptor.kindBool then scalar(d kBool "Bool")
+            elsif k is descriptor.kindChar then scalar(d kChar "Char")
+            elsif k is descriptor.kindString then scalar(d kString "String")
+            elsif k is descriptor.kindOk then scalar(d kOkay "Ok")
+            elsif k is descriptor.kindStored then
+                begin
+                    let storage = descriptor.storage(d)
+                    if descriptor.isNull(storage) then
+                        (* Held as its own word: its type's plan serves *)
+                        find(descriptor.inner(d))
+                    else
+                        let p = enter(d new(d kStored))
+                        p.from := storage
+                        p.to := descriptor.inner(d)
+                        p.parts := array of find(descriptor.inner(d)) end
+                        p
+                    end
+                end
+            elsif k is descriptor.kindRecord then
+                begin
+                    let p = enter(d new(d kRecord))
+                    let labels = array of(n "")
+                    let types = array of(n d)
+                    for i = 0 upto n - 1 do
+                        labels[i] := text.quoted(descriptor.partName(d i)) <> ":"
+                        types[i] := descriptor.partType(d i)
+                    end
+                    p.labels := labels
+                    p.types := types
+                    p.parts := partPlans()
+                    p.children := p.parts
+                    p.shape := dt.shape("record" names() noBools "" 0)
+                    p
+                end
+            elsif k is descriptor.kindTuple then
+                begin
+                    let p = enter(d new(d kTuple))
+                    p.offsets := partOffsets()
+                    p.parts := partPlans()
+                    p.children := p.parts
+                    p.shape := dt.shape("tuple" names() noBools "" 0)
+                    p
+                end
+            elsif {k is descriptor.kindVariant} orif {k is descriptor.kindOption} then
+                begin
+                    let isVariant = k is descriptor.kindVariant
+                    let p = enter(d new(d if isVariant then kVariant else kOption end))
+                    let labels = array of(n "")
+                    let written = array of(n "")
+                    let bare = array of(n true)
+                    let has = array of(n false)
+                    let parts = array of(n nothing)
+                    let var payloads = 0
+                    for i = 0 upto n - 1 do
+                        let t = descriptor.partType(d i)
+                        let name = descriptor.partName(d i)
+                        labels[i] := if isVariant then dt.varLabel(name descriptor.partIsVar(d i)) else name end
+                        written[i] := text.quoted(name)
+                        if not(descriptor.isNull(t)) then
+                            has[i] := true
+                            payloads := payloads + 1
+                            parts[i] := find(t)
+                            bare[i] := descriptor.kind(t) is descriptor.kindOk
+                        end
+                    end
+                    let children = array of(payloads nothing)
+                    let var next = 0
+                    for i = 0 upto n - 1 do
+                        if has[i] then
+                            children[next] := parts[i]
+                            next := next + 1
+                        end
+                    end
+                    p.labels := written
+                    p.bare := bare
+                    p.parts := parts
+                    p.children := children
+                    p.shape := dt.shape(if isVariant then "variant" else "option" end labels has "" 0)
+                    p
+                end
+            elsif k is descriptor.kindArray then
+                begin
+                    let p = enter(d new(d kArray))
+                    p.parts := array of find(descriptor.inner(d)) end
+                    p.children := p.parts
+                    p.shape := dt.shape("array" noStrings noBools "" 0)
+                    p
+                end
+            elsif k is descriptor.kindFun then
+                begin
+                    if descriptor.quantifiers(d) > 0 then fail(:Ok) end
+                    let p = enter(d new(d kUnwritten))
+                    let modes = array of(n "")
+                    let children = array of(n + 1 nothing)
+                    for i = 0 upto n - 1 do
+                        modes[i] :=
+                            if descriptor.partIsVar(d i) then
+                                "var"
+                            elsif descriptor.partIsOut(d i) then
+                                "out"
+                            else
+                                ""
+                            end
+                        children[i] := find(descriptor.partType(d i))
+                    end
+                    children[n] := find(descriptor.inner(d))
+                    p.children := children
+                    p.shape := dt.shape("fun" modes noBools "" 0)
+                    p
+                end
+            elsif k is descriptor.kindException then
+                begin
+                    let p = enter(d new(d kUnwritten))
+                    let payload = descriptor.inner(d)
+                    p.children :=
+                            array of find(if descriptor.isNull(payload) then
+                                descriptor.ofType(:Ok)
+                            else
+                                payload
+                            end) end
+                    p.shape := dt.shape("exception" noStrings noBools "" 0)
+                    p
+                end
+            elsif k is descriptor.kindOpaque then
+                if descriptor.isWord(d) then
+                    let p = enter(d new(d kWord))
+                    p.shape := dt.shape("external" noStrings noBools dt.wordType 0)
+                    p
+                else
+                    (* A module's abstract type: its arguments, then its
+                     * representation, by which its values are walked *)
+                    let rep = descriptor.inner(d)
+                    if descriptor.isNull(rep) then fail(:Ok) end
+                    let p = enter(d new(d kAbstract))
+                    let children = array of(n + 1 nothing)
+                    for i = 0 upto n - 1 do children[i] := find(descriptor.partType(d i)) end
+                    children[n] := find(rep)
+                    p.parts := array of children[n] end
+                    p.children := children
+                    p.shape := dt.shape("abstract" noStrings noBools descriptor.name(d) n)
+                    p
+                end
+            elsif k is descriptor.kindAuto then
+                if isDynamic(d) then
+                    scalar(d kDynamic "Dynamic")
+                else
+                    (* Its bound, if it has one, then its components *)
+                    let p = enter(d new(d kAuto))
+                    let bound = descriptor.inner(d)
+                    let b = if descriptor.isNull(bound) then 0 else 1 end
+                    let parts = partPlans()
+                    let children = array of(n + b nothing)
+                    if b is 1 then children[0] := find(bound) end
+                    for i = 0 upto n - 1 do children[b + i] := parts[i] end
+                    p.offsets := partOffsets()
+                    p.parts := parts
+                    p.children := children
+                    p.shape := dt.shape("auto" names() array of b is 1 end "" 0)
+                    p
+                end
+            elsif k is descriptor.kindBoundVar then
+                begin
+                    let p = enter(d new(d kParam))
+                    p.depth := descriptor.boundIndex(d)
+                    p.shape := dt.shape("param" noStrings noBools "" p.depth)
+                    p
+                end
+            else
+                fail()
+            end
+        end
+
+    let planOf(d: descriptor.T): Plan =
+        begin
+            if state.making then hashMap.clear(cache) end
+            state.making := true
+            let p = find(d)
+            state.making := false
+            p
+        end
+end

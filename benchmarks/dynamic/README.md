@@ -13,7 +13,9 @@ is measured against.
 benchmarks/dynamic/run.py
 ```
 
-`--backends arm64,c` chooses the backends, `--only NAME,...` the workloads, and `--scale X` multiplies each N. The
+`--backends arm64,c` chooses the backends, `--only NAME,...` the workloads, and `--scale X` multiplies each N.
+`--writer quest` times `dynamic/valueWriter` in `dynamic.extern`'s place, by building the programs with a copy of
+`lib/dynamic` whose `extern` is the writer's. The
 instructions come from `/usr/bin/time -l`, as the difference between a run that stops before a phase and one that
 stops after it, and load barely changes them; the seconds need a quiet machine (load under 5 for 3 minutes).
 

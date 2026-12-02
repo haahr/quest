@@ -2844,3 +2844,20 @@ page.
 make, since it truncates; hard links (`link`); and a native `copy` (`copyfile`, `copy_file_range`) in place of the
 Quest loop, which could replace it without changing the interface if large copies prove slow.
 
+---
+
+## 5. Dynamic Values (`lib/dynamic/`)
+
+The dynamic format's writer in Quest ([dynamic.md](dynamic.md) §2), which is to take the place of the runtime's C
+([dynamic-in-quest.md](dynamic-in-quest.md)). `dynamic.extern` is still the C's; these modules are called by their
+tests and by `benchmarks/dynamic`. None is compiled for WebAssembly, which has no `os/descriptor`.
+
+| Module | What |
+|---|---|
+| `dynamic/valueWriter : dynamic/ValueWriter` | `toString(d)`, the document of a dynamic value, and `extern(wr d)`, the same written to a writer, byte for byte `dynamic.extern`'s; `error` is `dynamic.error` |
+| `dynamic/plans : dynamic/Plans` (unsound) | `planOf(d)`: what a type's descriptor says, read once and kept by the descriptor's address, by which a value of the type is walked with `os/value`'s words, and its node for the type table |
+| `dynamic/text : dynamic/Text` | JSON's scalars appended to a string builder: `int`, `real`, `char`, `string`, and `quoted` |
+
+A value is walked twice by its type's plan, once to find the records, tuples, and arrays reached more than once and
+the types of the auto values inside, and once to write. The document reaches its writer only when it is whole, so a
+value that can't be written writes nothing.

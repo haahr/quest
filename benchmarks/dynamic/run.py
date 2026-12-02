@@ -2,7 +2,7 @@
 """Times dynamic.extern and dynamic.intern (benchmarks/dynamic/README.md,
 docs/dynamic-in-quest.md section 3, step 1).
 
-    benchmarks/dynamic/run.py [--backends arm64,c] [--only NAME,...] [--scale X]
+    benchmarks/dynamic/run.py [--backends arm64,c] [--only NAME,...] [--scale X] [--writer quest]
 
 It builds dynamic.quest, and a program it generates for the workload of many
 types, with ./quest compile for each backend, and runs each workload three
@@ -12,6 +12,10 @@ seconds the program measured around the phase by the monotonic clock, and
 the instructions retired, which are the difference between two runs and
 which load barely changes. The seconds need a quiet machine (load under 5
 for 3 minutes).
+
+--writer quest times dynamic/valueWriter in dynamic.extern's place: the
+programs are built with a copy of lib/dynamic whose extern is the writer's,
+found before the library's.
 """
 
 import argparse
@@ -71,17 +75,36 @@ def types_program() -> str:
     return "\n".join(lines)
 
 
-def build(backends: list[str]) -> dict[tuple[str, str], Path]:
+def quest_writer_library() -> Path:
+    """A directory with lib/dynamic as it is but for extern, which is
+    dynamic/valueWriter's"""
+    shadow = WORK / "quest-writer"
+    shadow.mkdir(exist_ok=True)
+    (shadow / "dynamic.int.quest").write_text((ROOT / "lib" / "dynamic.int.quest").read_text())
+    module = (ROOT / "lib" / "dynamic.mod.quest").read_text()
+    imports = "    writer : Writer\nexport"
+    extern = 'let extern(wr: writer.T d: T): Ok = external "quest_dynamic_extern"'
+    if imports not in module or extern not in module:
+        sys.exit("run.py: lib/dynamic.mod.quest is not as --writer quest expects")
+    module = module.replace(imports, "    writer : Writer\n\n    dynamic/valueWriter : dynamic/ValueWriter\nexport")
+    module = module.replace(extern, "let extern(wr: writer.T d: T): Ok = valueWriter.extern(wr d)")
+    (shadow / "dynamic.mod.quest").write_text(module)
+    return shadow
+
+
+def build(backends: list[str], writer: str) -> dict[tuple[str, str], Path]:
     """The programs, by program name and backend"""
     generated = WORK / "types.quest"
     generated.write_text(types_program())
     sources = {"dynamic": HERE / "dynamic.quest", "types": generated}
+    library = ["-I", str(quest_writer_library())] if writer == "quest" else []
+    tag = "" if writer == "c" else f"-{writer}"
     programs = {}
     for backend in backends:
         for name, source in sources.items():
-            program = WORK / f"{name}-{backend}"
-            done = subprocess.run([str(ROOT / "quest"), "compile", "--backend", backend, "--build-dir",
-                                   str(WORK / f"build-{name}-{backend}"), "-o", str(program), str(source)],
+            program = WORK / f"{name}-{backend}{tag}"
+            done = subprocess.run([str(ROOT / "quest"), "compile", "--backend", backend, *library, "--build-dir",
+                                   str(WORK / f"build-{name}-{backend}{tag}"), "-o", str(program), str(source)],
                                   capture_output=True, text=True)
             if done.returncode != 0:
                 sys.exit(f"run.py: {source.name} did not compile ({backend}):\n{done.stdout}{done.stderr}")
@@ -107,10 +130,12 @@ def main() -> None:
     parser.add_argument("--backends", default="arm64,c", help="the backends to build with, comma-separated")
     parser.add_argument("--only", help="the workloads to run, comma-separated")
     parser.add_argument("--scale", type=float, default=1.0, help="multiplies each workload's N")
+    parser.add_argument("--writer", choices=["c", "quest"], default="c",
+                        help="dynamic.extern: the runtime's (the default) or dynamic/valueWriter")
     options = parser.parse_args()
     WORK.mkdir(parents=True, exist_ok=True)
     backends = options.backends.split(",")
-    programs = build(backends)
+    programs = build(backends, options.writer)
     chosen = [w for w in WORKLOADS if not options.only or w[0] in options.only.split(",")]
     print(f"{'workload':<9} {'backend':<7} {'N':>9} {'extern s':>9} {'intern s':>9} {'extern instr/N':>15} "
           f"{'intern instr/N':>15} {'bytes':>11}  sum")

@@ -1,0 +1,316 @@
+import dynamic = "dynamic" : Dynamic
+import list = "list" : List
+import reader = "reader" : Reader
+import string = "string" : StringOp
+import word = "word" : Word
+import writer = "writer" : Writer
+import vector = "collections/vector" : collections/Vector
+import dw = "dynamic/valueWriter" : dynamic/ValueWriter
+import files = "os/files" : os/Files
+import maybe = "util/maybe" : util/Maybe
+import sb = "util/stringBuilder" : util/StringBuilder
+import conv = "conv" : Conv
+main {
+  funs {
+    fun print(s: String): Ok {
+      let %1: writer.T = member writer.output @22:45
+      let %2: String = prim <>(s, "\n") @22:59
+      let %3: Ok = call writer.putString(%1, %2) @22:28
+      return %3
+    }
+  }
+  let scratch: String = call files.makeTempFile("dynamic-value-writer", ".json") @25:15
+  funs {
+    fun theirs(d: Dynamic.T): String {
+      let w: writer.T = call writer.file(scratch) @28:17
+      join k1(raised: Bool) {
+        do call writer.close(w) @35:9
+        let rd: reader.T = call reader.file(scratch) @36:18
+        let b: stringBuilder.T = call sb.new() @37:17
+        loop L1 {
+          let %4: Bool = call reader.more(rd) @38:15
+          if %4 { @38:9
+            let %5: Char = call reader.getChar(rd) @38:44
+            do call sb.char(b, %5) @38:34
+          } else {
+            break L1 @38:9
+          }
+        }
+        do call reader.close(rd) @39:9
+        join k2(r: String) {
+          return r
+        } in {
+          if raised { @40:9
+            jump k2("dynamic.error") @40:9
+          } else {
+            let %6: String = call sb.toString(b) @40:45
+            jump k2(%6) @40:9
+          }
+        }
+      } in {
+        let %7: Exception = member dynamic.error @33:18
+        try catching (%7) {
+          do call dynamic.extern(w, d) @31:17
+          jump k1(false) @30:13
+        } handle (e: Exception) {
+          let %8: Bool = prim is(e, %7) @30:13
+          if %8 { @30:13
+            jump k1(true) @30:13
+          } else {
+            reraise e @30:13
+          }
+        }
+      }
+    }
+  }
+  funs {
+    fun check(label: String, d.1: Dynamic.T): Ok {
+      join k3(ours: String) {
+        let %9: String = prim <>(": ", ours) @45:24
+        let %10: String = prim <>(label, %9) @45:15
+        do call print(%10) @45:9
+        let %11: String = call theirs(d.1) @46:34
+        let %12: Bool = call string.equal(ours, %11) @46:16
+        let %13: Bool = prim not(%12) @46:12
+        if %13 { @46:9
+          let %14: String = call theirs(d.1) @46:91
+          let %15: String = prim <>("  DIFFERENT, the runtime's: ", %14) @46:57
+          do call print(%15) @46:51
+        }
+        return ok
+      } in {
+        let %16: Exception = member dw.error @44:44
+        try catching (%16) {
+          let %17: String = call dw.toString(d.1) @44:24
+          jump k3(%17) @44:20
+        } handle (e.1: Exception) {
+          let %18: Bool = prim is(e.1, %16) @44:20
+          if %18 { @44:20
+            jump k3("dynamic.error") @44:20
+          } else {
+            reraise e.1 @44:20
+          }
+        }
+      }
+    }
+  }
+  let %19: Int = prim -(-9223372036854775807, 1) @50:30
+  let %20: T = call dynamic.new [Int](%19) @50:13
+  do call check("int", %20) @50:1
+  let %21: T = call dynamic.new [Real](-0.1) @51:14
+  do call check("real", %21) @51:1
+  let %22: T = call dynamic.new [Bool](false) @52:14
+  do call check("bool", %22) @52:1
+  let %23: T = call dynamic.new [Char]('\x7f') @53:14
+  do call check("char", %23) @53:1
+  let %24: T = call dynamic.new [String]("q\"b\\s/\n\r\t\b\f\u0000\u001f\u007f\u0080\u00ff end") @54:16
+  do call check("string", %24) @54:1
+  let %25: T = call dynamic.new [Ok](ok) @55:12
+  do call check("ok", %25) @55:1
+  let %26: word.T = call word.fromInt(0) @56:47
+  let %27: word.T = call word.notBits(%26) @56:34
+  let %28: T = call dynamic.new [word.T](%27) @56:14
+  do call check("word", %28) @56:1
+  let big: Big = record(a = 1, b = "two", c = 3.0) @63:16
+  let mid: Mid = big @64:16
+  let small: Small = mid @65:20
+  let %29: Tuple Big Mid Small end = tuple(big, mid, small) @66:55
+  let %30: T = call dynamic.new [Tuple Big Mid Small end](%29) @66:15
+  do call check("views", %30) @66:1
+  let %31: Tuple Small Big end = tuple(small, big) @67:70
+  let %32: T = call dynamic.new [Tuple Small Big end](%31) @67:35
+  do call check("views, the smallest first", %32) @67:1
+  let outer: Outer = record(name = "o", inner = big) @70:20
+  let %33: Array(OuterSmall) = array(outer, outer) @71:57
+  let %34: T = call dynamic.new [Array(OuterSmall)](%33) @71:26
+  do call check("a view of a view", %34) @71:1
+  let x: Big = big @76:26
+  let n: Int = 7 @76:42
+  let t: T = tuple(x, n) @76:12
+  let s.1: S = t @77:12
+  let %35: Tuple S T S end = tuple(s.1, t, s.1) @78:63
+  let %36: T = call dynamic.new [Tuple S T S end](%35) @78:31
+  do call check("a tuple and its proxy", %36) @78:1
+  let k: Int = 4 @81:41
+  let r.1: Big = big @81:51
+  let %37: Tuple k: Int r: Big end = tuple(k, r.1) @81:13
+  let o: O1 = option(b, %37) @81:13
+  let ou: O2 = o @82:14
+  let %38: O2 = option(c) @83:79
+  let %39: Tuple O2 O1 O2 end = tuple(ou, o, %38) @83:68
+  let %40: T = call dynamic.new [Tuple O2 O1 O2 end](%39) @83:33
+  do call check("an option and its proxy", %40) @83:1
+  let v1: V1 = variant(p, big) @86:14
+  let v2: V2 = v1 @87:14
+  let %41: V2 = variant(q, ok) @88:53
+  let %42: V2 = variant(r, 3) @88:81
+  let %43: Array(V2) = array(v2, %41, %42) @88:41
+  let %44: T = call dynamic.new [Array(V2)](%43) @88:18
+  do call check("variants", %44) @88:1
+  funs {
+    fun pair [A::TYPE](x.1: A, y: A): Dynamic.T {
+      let fst: A = x.1 @93:19
+      let snd: Array(A) = array(x.1, y, x.1) @94:19
+      let m: maybe.T(A) = call maybe.some [A](y) @95:17
+      let %45: Tuple fst: A snd: Array(A) m: maybe.T(A) end = tuple(fst, snd, m) @92:63
+      let %46: T = call dynamic.new [Tuple fst: A snd: Array(A) m: maybe.T(A) end](%45) @92:5
+      return %46
+    }
+  }
+  let %47: Array(All(A :: TYPE) Fun(x: A y: A): Dynamic.T) = array(pair) @97:48
+  let pairF: All(A :: TYPE) Fun(x: A y: A): Dynamic.T = index(%47, 0) @97:48
+  let %48: Dynamic.T = call pairF [Real](1.5, -2.5) @98:24
+  do call check("generic, reals", %48) @98:1
+  let %49: Dynamic.T = call pairF [Char]('a', 'b') @99:24
+  do call check("generic, chars", %49) @99:1
+  let %50: Dynamic.T = call pairF [Bool](true, false) @100:24
+  do call check("generic, bools", %50) @100:1
+  let %51: Dynamic.T = call pairF [Small](big, small) @101:26
+  do call check("generic, records", %51) @101:1
+  let %52: Dynamic.T = call pairF [S](s.1, t) @102:25
+  do call check("generic, tuples", %52) @102:1
+  let %53: Dynamic.T = call pair [Real](0.5, 0.25) @103:30
+  do call check("generic, specialized", %53) @103:1
+  funs {
+    fun cell [A::TYPE](x.2: A): Dynamic.T {
+      let %54: Record var held: A count: Int end = record(var held = x.2, count = 1) @104:84
+      let %55: T = call dynamic.new [Record var held: A count: Int end](%54) @104:37
+      return %55
+    }
+  }
+  let %56: Array(All(A :: TYPE) Fun(x: A): Dynamic.T) = array(cell) @105:43
+  let cellF: All(A :: TYPE) Fun(x: A): Dynamic.T = index(%56, 0) @105:43
+  let %57: Dynamic.T = call cellF [Real](2.0) @106:32
+  do call check("a generic record, real", %57) @106:1
+  let %58: Dynamic.T = call cellF [O2](ou) @107:34
+  do call check("a generic record, option", %58) @107:1
+  let v: vector.T(Mid) = type_app vector.new [Mid] @110:9
+  do call vector.append [Record b: String c: Real end](v, mid) @111:1
+  let %59: Record b: String c: Real end = record(b = "b", c = 0.5) @112:17
+  do call vector.append [Record b: String c: Real end](v, %59) @112:1
+  do call vector.append [Record b: String c: Real end](v, mid) @113:1
+  let %60: T = call dynamic.new [vector.T(Mid)](v) @114:16
+  do call check("vector", %60) @114:1
+  let %61: list.T(Real) = type_app list.nil [Real] @115:68
+  let %62: list.T(Real) = call list.cons [Real](2.0, %61) @115:54
+  let %63: list.T(Real) = call list.cons [Real](1.0, %62) @115:40
+  let %64: T = call dynamic.new [list.T(Real)](%63) @115:14
+  do call check("list", %64) @115:1
+  let %65: maybe.T(Int) = call maybe.some [Int](3) @116:57
+  let %66: maybe.T(Int) = type_app maybe.none [Int] @116:71
+  let %67: Array(maybe.T(Int)) = array(%65, %66) @116:48
+  let %68: T = call dynamic.new [Array(maybe.T(Int))](%67) @116:15
+  do call check("maybe", %68) @116:1
+  let x.3: Mid = mid @120:59
+  let y.1: Mid = mid @120:75
+  let %69: Tuple x: Mid var y: Mid end = tuple(x.3, y.1) @120:46
+  let %70: Named = auto[Mid](%69) @120:36
+  let %71: T = call dynamic.new [Named](%70) @120:17
+  do call check("bounded", %71) @120:1
+  let a: Real = 1.5 @122:50
+  let b.1: String = "s" @122:72
+  let back: Real = 2.5 @122:76
+  let all: Array(Real) = array(3.5) @122:80
+  let %72: Tuple b: String back: Real all: Array(Real) end = tuple(b.1, back, all) @122:67
+  let inner: Auto B :: TYPE with b: B back: Real all: Array(Real) end = auto[String](%72) @122:54
+  let %73: Tuple a: Real inner: Auto B :: TYPE with b: B back: Real all: Array(Real) end end = tuple(a, inner) @122:45
+  let %74: Nest = auto[Real](%73) @122:34
+  let %75: T = call dynamic.new [Nest](%74) @122:16
+  do call check("nested", %75) @122:1
+  funs {
+    fun mk [A::TYPE](x.4: A): Two {
+      let a.1: A = x.4 @124:42
+      let b.2: A = x.4 @124:44
+      let %76: Tuple a: A b: A end = tuple(a.1, b.2) @124:37
+      let %77: Two = auto[A](%76) @124:29
+      return %77
+    }
+  }
+  let %78: Array(All(A :: TYPE) Fun(x: A): Two) = array(mk) @125:35
+  let mkF: All(A :: TYPE) Fun(x: A): Two = index(%78, 0) @125:35
+  let %79: Two = call mkF [Real](1.0) @126:60
+  let %80: Two = call mkF [Small](big) @126:75
+  let %81: Two = call mk [S](t) @126:91
+  let %82: Array(Two) = array(%79, %80, %81) @126:51
+  let %83: T = call dynamic.new [Array(Two)](%82) @126:27
+  do call check("generic witnesses", %83) @126:1
+  let %84: T = call dynamic.new [Big](big) @127:63
+  let %85: T = call dynamic.new [Small](small) @127:85
+  let %86: Array(Dynamic.T) = array(%84, %85) @127:54
+  let %87: T = call dynamic.new [Array(Dynamic.T)](%86) @127:24
+  do call check("dynamic inside", %87) @127:1
+  let %88: Array(Ring) = array() @131:46
+  let ring1: Ring = record(id = 1, var others = %88) @131:19
+  let %89: Array(Ring) = array(ring1, ring1) @132:46
+  let ring2: Ring = record(id = 2, var others = %89) @132:19
+  let %90: Array(Ring) = array(ring2, ring1) @133:17
+  store ring1.others := %90 @133:1
+  let %91: T = call dynamic.new [Ring](ring1) @134:17
+  do call check("a cycle", %91) @134:1
+  let many: Array(Small) = array_rep(300, small) @135:12
+  let %92: T = call dynamic.new [Array(Small)](many) @136:30
+  do call check("an object many times", %92) @136:1
+  funs rec {
+    fun chain(n.1: Int): Chain {
+      join k4(r.2: Chain) {
+        return r.2
+      } in {
+        let %93: Bool = prim is(n.1, 0) @139:8
+        if %93 { @139:5
+          let %94: Chain = option(nil) @139:20
+          jump k4(%94) @139:5
+        } else {
+          let head: Int = n.1 @139:86
+          let %95: Int = prim -(n.1, 1) @139:105
+          let tail: Chain = call chain(%95) @139:99
+          let %96: Tuple head: Int tail: Chain end = tuple(head, tail) @139:49
+          let %97: Chain = option(cons, %96) @139:49
+          jump k4(%97) @139:5
+        }
+      }
+    }
+  }
+  let %98: Chain = call chain(2000) @140:43
+  let %99: T = call dynamic.new [Chain](%98) @140:24
+  let long: String = call dw.toString(%99) @140:12
+  let %100: Int = call string.length(long) @141:35
+  let %101: String = call conv.int(%100) @141:26
+  let %102: Chain = call chain(2000) @142:62
+  let %103: T = call dynamic.new [Chain](%102) @142:43
+  let %104: String = call theirs(%103) @142:36
+  let %105: Bool = call string.equal(long, %104) @142:18
+  let %106: String = call conv.bool(%105) @142:8
+  let %107: String = prim <>(" characters, the same: ", %106) @141:59
+  let %108: String = prim <>(%101, %107) @141:26
+  let %109: String = prim <>("a long list: ", %108) @141:7
+  do call print(%109) @141:1
+  let %110: Tuple end = tuple() @144:73
+  let %111: Array(Int) = array() @144:83
+  let %112: Record end = record() @144:101
+  let %113: Tuple Tuple end Array(Int) Record end end = tuple(%110, %111, %112) @144:67
+  let %114: T = call dynamic.new [Tuple Tuple end Array(Int) Record end end](%113) @144:9
+  do call check("empty", %114) @143:1
+  funs {
+    fun f(x.5: Int): Int {
+      return x.5
+    }
+  }
+  let %115: Tuple Int f: Fun(x: Int): Int end = tuple(1, f) @147:67
+  let %116: T = call dynamic.new [Tuple Int f: Fun(x: Int): Int end](%115) @147:20
+  do call check("a function", %116) @147:1
+  let %117: Exception = member dynamic.error @148:61
+  let %118: Array(Exception) = array(%117) @148:52
+  let %119: T = call dynamic.new [Array(Exception)](%118) @148:22
+  do call check("an exception", %119) @148:1
+  let %120: Array(All(A :: TYPE) Fun(x: A): A) = array() @149:68
+  let %121: T = call dynamic.new [Array(All(A :: TYPE) Fun(x: A): A)](%120) @149:28
+  do call check("a polymorphic type", %121) @149:1
+  let %122: reader.T = member reader.input @150:40
+  let %123: T = call dynamic.new [reader.T](%122) @150:18
+  do call check("a reader", %123) @150:1
+  let %124: Unused = variant(none, ok) @153:42
+  let %125: T = call dynamic.new [Unused](%124) @153:22
+  do call check("unused cases", %125) @153:1
+  do call files.remove(scratch) @155:1
+}
+

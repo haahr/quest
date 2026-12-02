@@ -1,0 +1,92 @@
+(* Standard Library: Plans for Walking Values of a Type
+ *
+ * A plan is what a type's descriptor says, read once: where each part of a
+ * value is and how it is written. dynamic/valueWriter walks a value by its
+ * type's plan with os/value's words, and reads no descriptor as it goes but
+ * a record's own offset table and an auto value's witness
+ * (docs/dynamic-in-quest.md section 2.1). A plan also holds its type's node
+ * for the document's type table (util/dynamicTypes), so that the table is
+ * made from plans.
+ *
+ * A plan is made the first time its descriptor is met, and kept by the
+ * descriptor's address in a cache of bounded size, which holds each
+ * descriptor it has a plan for (section 2.2). A recursive type's plan is
+ * cyclic. *)
+
+unsound interface Plans
+import
+    os/descriptor : os/Descriptor
+    dt = util/dynamicTypes : util/DynamicTypes
+export
+    (* dynamic.error, the runtime's *)
+    error: Exception
+
+    (* What a value of the type is, to a walk *)
+    kInt: Int
+    kReal: Int
+    kBool: Int
+    kChar: Int
+    kString: Int
+    kOkay: Int
+    kWord: Int
+    (* A box of the payload and the view's offset table: labels and parts by
+     * field, each field's descriptor in types *)
+    kRecord: Int
+    (* An object, or a proxy of one: offsets and parts by component *)
+    kTuple: Int
+    (* A box of the tag and the payload's word; labels, bare, and parts by tag *)
+    kVariant: Int
+    (* An object of the tag and the case's components, or a proxy of one:
+     * labels, bare, and parts by tag, a part being the plan of the case's
+     * tuple of components *)
+    kOption: Int
+    (* Its length and elements: parts has the element's plan *)
+    kArray: Int
+    (* The witness's descriptor and the components' object: offsets and parts
+     * by component *)
+    kAuto: Int
+    (* An auto value of one component a of the type parameter: a dynamic
+     * value *)
+    kDynamic: Int
+    (* A value of the type parameter of the auto type depth auto types out:
+     * walked by that auto value's witness's plan *)
+    kParam: Int
+    (* A value held in the representation of another type (from), to be
+     * converted to its own (to) and walked by parts[0] *)
+    kStored: Int
+    (* A value of an abstract type, walked by its representation's plan,
+     * parts[0] *)
+    kAbstract: Int
+    (* A function or an exception: its type is written, and no value of it *)
+    kUnwritten: Int
+
+    Def Rec Plan = Tuple
+        desc: descriptor.T
+        var kind: Int
+        var labels: Array(String)
+        var offsets: Array(Int)
+        var bare: Array(Bool)
+        var parts: Array(Plan)
+        var types: Array(descriptor.T)
+        var from: descriptor.T
+        var to: descriptor.T
+        var depth: Int
+        (* The type's ref if it is a built-in type, and otherwise its node's
+         * shape and the plans of the node's children *)
+        var builtin: String
+        var shape: dt.Shape
+        var children: Array(Plan)
+        (* For the maker of a table: the walk that last numbered this plan's
+         * node, and the number *)
+        var seen: Int
+        var index: Int
+    end
+
+    (* The plan of a descriptor's type. Raises error for a type the format
+     * has no node for: a polymorphic function type, an abstract type no
+     * module registered, an external type other than word.T. *)
+    planOf(d: descriptor.T): Plan
+    (* The plan whose node stands for p's type: p, or what a stored plan
+     * stores *)
+    typeOf(p: Plan): Plan
+end

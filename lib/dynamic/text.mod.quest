@@ -1,0 +1,99 @@
+module text : Text
+import
+    ascii : Ascii
+    realOp = real : RealOp
+    stringOp = string : StringOp
+
+    realConv = util/realconv : util/RealConv
+    sb = util/stringBuilder : util/StringBuilder
+export
+    let hexDigit(n: Int): Char = stringOp.getChar("0123456789abcdef" n)
+
+    (* Whether a byte is written as itself: printable ASCII but for the quote
+     * and the backslash *)
+    let plain(v: Int): Bool = {v >= 32} andif {v <= 126} andif {v isnot 34} andif {v isnot 92}
+
+    let escaped(b: sb.T c: Char): Ok =
+        begin
+            let v = ascii.val(c)
+            if c is '"' then sb.str(b "\\\"")
+            elsif c is '\\' then sb.str(b "\\\\")
+            elsif c is '\n' then sb.str(b "\\n")
+            elsif c is '\r' then sb.str(b "\\r")
+            elsif c is '\t' then sb.str(b "\\t")
+            elsif v is 8 then sb.str(b "\\b")
+            elsif v is 12 then sb.str(b "\\f")
+            else
+                sb.str(b "\\u00")
+                sb.char(b hexDigit(v / 16))
+                sb.char(b hexDigit(v % 16))
+            end
+        end
+
+    (* Most strings have nothing to escape, and are appended whole; one that
+     * has is appended in the runs between its escapes *)
+    let string(b: sb.T s: String): Ok =
+        begin
+            let n = stringOp.length(s)
+            let var start = 0
+            let var i = 0
+            sb.char(b '"')
+            while i < n do
+                let c = stringOp.getChar(s i)
+                if not(plain(ascii.val(c))) then
+                    if i > start then sb.sub(b s start i - start) end
+                    escaped(b c)
+                    start := i + 1
+                end
+                i := i + 1
+            end
+            if start is 0 then sb.str(b s) elsif n > start then sb.sub(b s start n - start) end
+            sb.char(b '"')
+        end
+
+    (* sb.int's sign is ~, and the least Int has no negation *)
+    let int(b: sb.T n: Int): Ok =
+        if n >= 0 then
+            sb.int(b n)
+        elsif n is {~9223372036854775807 - 1} then
+            sb.str(b "-9223372036854775808")
+        else
+            sb.char(b '-')
+            sb.int(b 0 - n)
+        end
+
+    let quoted(s: String): String =
+        begin
+            let b = sb.new()
+            string(b s)
+            sb.toString(b)
+        end
+
+    let char(b: sb.T c: Char): Ok =
+        begin
+            sb.char(b '"')
+            if plain(ascii.val(c)) then sb.char(b c) else escaped(b c) end
+            sb.char(b '"')
+        end
+
+    let real(b: sb.T r: Real): Bool =
+        if not(realOp.smallerEq(r r)) then
+            false
+        elsif realOp.greater(r realOp.maxReal) then
+            begin sb.str(b "\"Infinity\"") true end
+        elsif realOp.smaller(r realOp.minReal) then
+            begin sb.str(b "\"-Infinity\"") true end
+        else
+            begin
+                (* conv.real's text, whose sign is ~ *)
+                let s = realConv.toString(r)
+                if stringOp.getChar(s 0) is '~' then
+                    sb.char(b '-')
+                    sb.sub(b s 1 stringOp.length(s) - 1)
+                else
+                    sb.str(b s)
+                end
+                true
+            end
+        end
+end

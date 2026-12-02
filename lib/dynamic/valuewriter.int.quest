@@ -1,0 +1,22 @@
+(* Standard Library: Dynamic Values Written (dynamic.extern)
+ *
+ * A dynamic value as a document of the dynamic format (docs/dynamic.md
+ * section 2), byte for byte what every implementation writes. The value is
+ * walked twice by its type's plan (dynamic/plans): once to find the records,
+ * tuples, and arrays reached more than once and the types of the auto values
+ * inside, and once to write. The document is written to its writer only when
+ * it is whole, so a value that can't be written writes nothing. *)
+
+interface ValueWriter
+import
+    writerLib = writer : Writer
+export
+    (* dynamic.error, the runtime's: a value with a function, an exception,
+     * or a NaN in it, or a type the format has no node for *)
+    error: Exception
+
+    (* The document of d *)
+    toString(d: Auto A::TYPE with a: A end): String
+    (* The same, written to wr *)
+    extern(wr: writerLib.T d: Auto A::TYPE with a: A end): Ok
+end

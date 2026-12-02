@@ -768,10 +768,14 @@ static const QVariantCaseDescriptor *quest_variant_case(const QTypeDescriptor *d
 /* A value stored as a type parameter (read from its slot in its QVal form, or
  * as a value of the parameter's bound): the value at its own type */
 static const QTypeDescriptor *quest_unstore(const QTypeDescriptor *desc, QVal *val) {
-    if (desc == NULL || desc->kind != QTYPE_KIND_STORED) return desc;
-    const QStoredDescriptor *st = (const QStoredDescriptor *)desc->extra;
-    if (st->storage != NULL) *val = quest_convert(*val, st->storage, st->type);
-    return st->type;
+    /* Generic code that gives its own type parameter, itself stored, to an
+     * abstract type operator makes a stored descriptor of a stored one */
+    while (desc != NULL && desc->kind == QTYPE_KIND_STORED) {
+        const QStoredDescriptor *st = (const QStoredDescriptor *)desc->extra;
+        if (st->storage != NULL) *val = quest_convert(*val, st->storage, st->type);
+        desc = st->type;
+    }
+    return desc;
 }
 
 /* The type a value is written at: its own type (quest_unstore); for a value of
