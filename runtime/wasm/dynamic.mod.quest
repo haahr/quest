@@ -12,13 +12,15 @@
 
 unsound module dynamic : Dynamic
 import
-    wasm/core : wasm/Core
-    util/realconv : util/RealConv
-    reader : Reader
-    writer : Writer
-    stringOp = string : StringOp
     ascii : Ascii
+    reader : Reader
+    stringOp = string : StringOp
+    writer : Writer
+
     util/maybe : util/Maybe
+    util/realconv : util/RealConv
+
+    wasm/core : wasm/Core
 export
     Let Any = core.Any
     Let Desc = core.Desc
@@ -43,8 +45,6 @@ export
     let fromOk(o: Ok): Any = external "wasm.toAny"
     let fromArray(a: Array(Any)): Any = external "wasm.toAny"
     let descAny(d: Desc): Any = external "wasm.toAny"
-    let readerAny(r: reader.T): Any = external "wasm.toAny"
-    let asReader(x: Any): core.Reader = external "wasm.fromAny"
     let same(a: Any b: Any): Bool = external "wasm.same"
     let shrU(n: Int k: Int): Int = external "wasm.shrU"
     let addWrap(a: Int b: Int): Int = external "wasm.addWrap"
@@ -113,7 +113,8 @@ export
             if i >= witnesses.count then
                 fail()
                 none()
-            else witnesses.items[{witnesses.count - 1} - i]
+            else
+                witnesses.items[{witnesses.count - 1} - i]
             end
         end
 
@@ -142,10 +143,13 @@ export
                     if rep.kind is core.kindNone then
                         fail()
                         going := false
-                    else d := core.storedType(rep)
+                    else
+                        d := core.storedType(rep)
                     end
-                elsif d.kind is core.kindBoundVar then d := core.storedType(witnessOf(d))
-                else going := false
+                elsif d.kind is core.kindBoundVar then
+                    d := core.storedType(witnessOf(d))
+                else
+                    going := false
                 end
             end
             d
@@ -210,7 +214,8 @@ export
 
     (* A word's bits, unsigned, in decimal *)
     let unsigned(n: Int): String =
-        if n >= 0 then decimal(n)
+        if n >= 0 then
+            decimal(n)
         else
             (* Read as unsigned, n is 2h + low, with h the non-negative n
              * shifted right a bit; so n / 10 is h / 5, and the last digit is
@@ -257,7 +262,8 @@ export
                         put(o ".")
                         if {x + 1} < n then
                             for i = x + 1 upto n - 1 do put(o digit(i)) end
-                        else put(o "0")
+                        else
+                            put(o "0")
                         end
                     end
                 else
@@ -328,9 +334,15 @@ export
     end
     let newGraph(): Graph =
         tuple
-            let var nodes = array of :Node end let var descs = array of :Desc end let var count = 0
-            let var roots = array of :Int end let var rootCount = 0 let var cls = array of :Int end
-            let var number = array of :Int end let var order = array of :Int end let var orderCount = 0
+            let var nodes = array of :Node end
+            let var descs = array of :Desc end
+            let var count = 0
+            let var roots = array of :Int end
+            let var rootCount = 0
+            let var cls = array of :Int end
+            let var number = array of :Int end
+            let var order = array of :Int end
+            let var orderCount = 0
         end
 
     let varLabel(name: String isVar: Bool): String =
@@ -338,7 +350,9 @@ export
 
     let emptyNode(): Node =
         tuple
-            let var kind = 0 let var labels = array of :String end let var hasPayload = array of :Bool end
+            let var kind = 0
+            let var labels = array of :String end
+            let var hasPayload = array of :Bool end
             let var children = array of :Int end
         end
 
@@ -455,7 +469,8 @@ export
                 node.children := array of ref(g if n > 0 then d.parts[0] else core.base(core.kindOk) end) end
             elsif k is core.kindOpaque then
                 node.labels := array of if isWord(d) then "uint64_t" else d.name end end
-                if isWord(d) then node.kind := nodeExternal
+                if isWord(d) then
+                    node.kind := nodeExternal
                 else
                     (* a module's abstract type: its global name, its
                      * arguments, its representation (parts flagged 16 are a
@@ -485,7 +500,8 @@ export
             elsif k is core.kindWord then
                 node.kind := nodeExternal
                 node.labels := array of "uint64_t" end
-            else fail()
+            else
+                fail()
             end
             index
         end
@@ -575,7 +591,8 @@ export
                         nextClasses := nextClasses + 1
                     end
                 end
-                if nextClasses is classes then refining := false
+                if nextClasses is classes then
+                    refining := false
                 else
                     cls := next
                     classes := nextClasses
@@ -606,7 +623,8 @@ export
                     put(o "{\"external\":")
                     jsonString(o node.labels[0])
                     put(o "}")
-                elsif k is nodeParam then put(o "{\"param\":" <> {node.labels[0] <> "}"})
+                elsif k is nodeParam then
+                    put(o "{\"param\":" <> {node.labels[0] <> "}"})
                 elsif k is nodeAuto then
                     let b = extent node.children - extent node.labels
                     put(o "{\"auto\":{\"bound\":")
@@ -668,11 +686,13 @@ export
                             if node.hasPayload[i] then
                                 writeRef(o g node.children[child])
                                 child := child + 1
-                            else put(o "null")
+                            else
+                                put(o "null")
                             end
                         end
                         put(o "}")
-                    elsif {k is nodeArray} orif {k is nodeException} then writeRef(o g node.children[0])
+                    elsif {k is nodeArray} orif {k is nodeException} then
+                        writeRef(o g node.children[0])
                     elsif k is nodeFun then
                         put(o "{\"params\":[")
                         for i = 0 upto extent node.labels - 1 do
@@ -772,14 +792,15 @@ export
             let d = concrete(d0)
             let k = d.kind
             if {k is core.kindInt} orif {k is core.kindReal} orif {k is core.kindBool} orif {k is core.kindChar}
-                orif {k is core.kindString} orif {k is core.kindOk} orif {k is core.kindWord}
-                orif {k is core.kindOpaque}
-            then ok
+                    orif {k is core.kindString} orif {k is core.kindOk} orif {k is core.kindWord}
+                    orif {k is core.kindOpaque} then
+                ok
             elsif k is core.kindAuto then
                 let w = core.autoWitness(v)
                 addRoot(g ref(g w))
                 let payload = autoPayload(v)
-                if isDynamic(d) then scan(w core.elementAt(payload 0) t g)
+                if isDynamic(d) then
+                    scan(w core.elementAt(payload 0) t g)
                 else
                     pushWitness(w)
                     for i = 0 upto core.autoComponents(d) - 1 do scan(d.parts[i] core.elementAt(payload i) t g) end
@@ -800,13 +821,15 @@ export
             elsif {k is core.kindVariant} orif {k is core.kindOption} then
                 let tag = caseOf(d v)
                 if not(isBare(d.parts[tag])) then
-                    if k is core.kindVariant then scan(d.parts[tag] variantPayload(v) t g)
+                    if k is core.kindVariant then
+                        scan(d.parts[tag] variantPayload(v) t g)
                     else
                         let ps = payloadParts(d tag)
                         for i = 0 upto extent ps - 1 do scan(ps[i] core.optionElementAt(v i) t g) end
                     end
                 end
-            else fail()
+            else
+                fail()
             end
         end
 
@@ -857,7 +880,8 @@ export
                 writeRef(o g ref(g w))
                 put(o ",\"@value\":")
                 let payload = autoPayload(v)
-                if isDynamic(d) then emit(o w core.elementAt(payload 0) t g ids)
+                if isDynamic(d) then
+                    emit(o w core.elementAt(payload 0) t g ids)
                 else
                     pushWitness(w)
                     put(o "[")
@@ -888,7 +912,8 @@ export
                     put(o "}")
                 end
             elsif {k is core.kindArray} orif {k is core.kindTuple} then
-                if {k is core.kindTuple} andif {extent d.parts is 0} then put(o "[]")
+                if {k is core.kindTuple} andif {extent d.parts is 0} then
+                    put(o "[]")
                 else
                     let s = startShared(o t ids if k is core.kindTuple then core.unproxy(v) else v end)
                     if not(s.written) then
@@ -911,12 +936,14 @@ export
                 end
             elsif {k is core.kindVariant} orif {k is core.kindOption} then
                 let tag = caseOf(d v)
-                if isBare(d.parts[tag]) then jsonString(o d.labels[tag])
+                if isBare(d.parts[tag]) then
+                    jsonString(o d.labels[tag])
                 else
                     put(o "{")
                     jsonString(o d.labels[tag])
                     put(o ":")
-                    if k is core.kindVariant then emit(o d.parts[tag] variantPayload(v) t g ids)
+                    if k is core.kindVariant then
+                        emit(o d.parts[tag] variantPayload(v) t g ids)
                     else
                         let ps = payloadParts(d tag)
                         put(o "[")
@@ -975,26 +1002,24 @@ export
         jObject with keys: Array(String) values: Array(J) end
     end
 
-    (* The characters of rd, with one character of lookahead put back on the
-     * reader. refused notes a refusal of well-formed JSON (a repeated key, an
-     * escape that gives no character) found mid-parse: the parse goes on to
-     * the value's end, so that a refused document is consumed whole and the
-     * next read starts at the next one (QJsonReader's refused, docs/dynamic.md
-     * section 2.1), and intern raises only then *)
-    Def Source = Tuple rd: reader.T var refused: Bool end
-    (* Whether the reader has more; a closed one has none, as C's reader takes
-     * it, so that intern of one raises dynamic.error *)
-    let more(src: Source): Bool = try reader.more(src.rd) when reader.error then false end
+    (* A document's text, taken whole from its reader before any of it is
+     * parsed (take), and how far the parse has come. refused notes a refusal
+     * of well-formed JSON (a repeated key, an escape that gives no character)
+     * found mid-parse: the parse goes on to the value's end, and intern
+     * raises only then (QJsonReader's refused, docs/dynamic.md section
+     * 2.1) *)
+    Def Source = Tuple text: String var pos: Int var refused: Bool end
+    let more(src: Source): Bool = src.pos < stringOp.length(src.text)
     (* The next character's code without consuming it, or ~1 at the end
      * (quest_json_peek); next consumes it *)
-    let peek(src: Source): Int =
-        if not(more(src)) then ~1
+    let peek(src: Source): Int = if not(more(src)) then ~1 else ascii.val(stringOp.getChar(src.text src.pos)) end
+    let next(src: Source): Int =
+        if not(more(src)) then
+            ~1
         else
-            let c = reader.getChar(src.rd)
-            core.readerUnget(asReader(readerAny(src.rd)))
-            ascii.val(c)
+            src.pos := src.pos + 1
+            ascii.val(stringOp.getChar(src.text src.pos - 1))
         end
-    let next(src: Source): Int = if not(more(src)) then ~1 else ascii.val(reader.getChar(src.rd)) end
     let skip(src: Source): Ok =
         begin
             next(src)
@@ -1029,8 +1054,14 @@ export
                 elsif c is 34 then going := false
                 elsif c is 92 then
                     let e = next(src)
-                    let byte = if e is 34 then 34 elsif e is 92 then 92 elsif e is 47 then 47 elsif e is 98 then 8
-                        elsif e is 102 then 12 elsif e is 110 then 10 elsif e is 114 then 13 elsif e is 116 then 9
+                    let byte = if e is 34 then 34
+                        elsif e is 92 then 92
+                        elsif e is 47 then 47
+                        elsif e is 98 then 8
+                        elsif e is 102 then 12
+                        elsif e is 110 then 10
+                        elsif e is 114 then 13
+                        elsif e is 116 then 9
                         elsif e is 117 then
                             let var u = 0
                             for i = 0 upto 3 do u := {u * 16} + hexValue(next(src)) end
@@ -1157,7 +1188,8 @@ export
                 let var vs = values
                 let var count = 0
                 skipSpace(src)
-                if peek(src) is 125 then skip(src)
+                if peek(src) is 125 then
+                    skip(src)
                 else
                     let var going = true
                     while going do
@@ -1196,7 +1228,8 @@ export
                 let var items = array of(16 option jNull of J end)
                 let var count = 0
                 skipSpace(src)
-                if peek(src) is 93 then skip(src)
+                if peek(src) is 93 then
+                    skip(src)
                 else
                     let var going = true
                     while going do
@@ -1250,7 +1283,8 @@ export
             else maybe.none(:J)
         end
     let must(x: maybe.T(J)): J =
-        if maybe.isSome(:J x) then maybe.unwrap(:J x)
+        if maybe.isSome(:J x) then
+            maybe.unwrap(:J x)
         else
             fail()
             option jNull of J end
@@ -1366,7 +1400,8 @@ export
                     let e = entryOf(node)
                     let key = e.key
                     let v = e.value
-                    descs[i] := if stringOp.equal(key "param") then
+                    descs[i] :=
+                        if stringOp.equal(key "param") then
                             case v
                                 when jInt with x then
                                     if {x.n < 0} orif {x.n >= 64} then fail() end
@@ -1381,12 +1416,18 @@ export
                         elsif stringOp.equal(key "auto") then
                             let bounded = case must(get(v "bound")) when jNull then 0 else 1 end
                             core.newDesc(core.kindAuto "Auto" size(must(get(v "components"))) + bounded 0)
-                        elsif stringOp.equal(key "record") then core.newDesc(core.kindRecord "Record" size(v) 0)
-                        elsif stringOp.equal(key "tuple") then core.newDesc(core.kindTuple "Tuple" size(v) 0)
-                        elsif stringOp.equal(key "variant") then core.newDesc(core.kindVariant "Variant" size(v) 0)
-                        elsif stringOp.equal(key "option") then core.newDesc(core.kindOption "Option" size(v) 0)
-                        elsif stringOp.equal(key "array") then core.newDesc(core.kindArray "Array" 1 0)
-                        elsif stringOp.equal(key "exception") then core.newDesc(core.kindException "Exception" 1 0)
+                        elsif stringOp.equal(key "record") then
+                            core.newDesc(core.kindRecord "Record" size(v) 0)
+                        elsif stringOp.equal(key "tuple") then
+                            core.newDesc(core.kindTuple "Tuple" size(v) 0)
+                        elsif stringOp.equal(key "variant") then
+                            core.newDesc(core.kindVariant "Variant" size(v) 0)
+                        elsif stringOp.equal(key "option") then
+                            core.newDesc(core.kindOption "Option" size(v) 0)
+                        elsif stringOp.equal(key "array") then
+                            core.newDesc(core.kindArray "Array" 1 0)
+                        elsif stringOp.equal(key "exception") then
+                            core.newDesc(core.kindException "Exception" 1 0)
                         elsif stringOp.equal(key "fun") then
                             core.newDesc(core.kindFun "Fun" size(must(get(v "params"))) + 1 0)
                         else
@@ -1436,7 +1477,7 @@ export
                                     core.setPart(d a part name)
                                     if {k isnot core.kindOption} andif labelVar(label) then core.setFlags(d a 1) end
                                     if {k is core.kindOption} andif {part.kind isnot core.kindNone}
-                                        andif {core.storedType(part).kind isnot core.kindTuple} then fail() end
+                                            andif {core.storedType(part).kind isnot core.kindTuple} then fail() end
                                 end
                             else fail()
                         end
@@ -1459,7 +1500,8 @@ export
                                 core.setPart(d extent ps tableRef(t must(get(v "bound"))) "")
                                 core.setFlags(d extent ps 32)
                         end
-                    elsif {k is core.kindArray} orif {k is core.kindException} then core.setPart(d 0 tableRef(t v) "")
+                    elsif {k is core.kindArray} orif {k is core.kindException} then
+                        core.setPart(d 0 tableRef(t v) "")
                     elsif k is core.kindFun then
                         let ps = pairs(must(get(v "params")))
                         for a = 0 upto extent ps - 1 do
@@ -1485,7 +1527,9 @@ export
                      * representation, is refused (quest_check_abstract_desc) *)
                     if core.isRegistered(d.name) then
                         let registered = core.registeredRep(d)
-                        if {registered.kind is core.kindNone} orif not(core.sameType(registered recorded)) then fail() end
+                        if {registered.kind is core.kindNone} orif not(core.sameType(registered recorded)) then
+                            fail()
+                        end
                     end
                 end
             end
@@ -1529,13 +1573,15 @@ export
     let readRef(cx: Context node: J d: Desc): maybe.T(Any) =
         begin
             let r = get(node "@ref")
-            if maybe.isNone(:J r) then maybe.none(:Any)
+            if maybe.isNone(:J r) then
+                maybe.none(:Any)
             else
                 if size(node) isnot 1 then fail() end
                 let i = case maybe.unwrap(:J r) when jInt with x then findId(cx x.n) else ~1 end
                 if i < 0 then fail() end
                 let e = cx.ids[i]
-                if e.desc is d then maybe.some(:Any e.value)
+                if e.desc is d then
+                    maybe.some(:Any e.value)
                 else
                     if not(core.isSubtype(e.desc d)) then fail() end
                     maybe.some(:Any core.convert(e.value e.desc d))
@@ -1561,7 +1607,9 @@ export
                         (* at most 2^64 - 1 *)
                         let most = "18446744073709551615"
                         if {stringOp.length(x.text) > 20} orif {{stringOp.length(x.text) is 20}
-                            andif not(stringOp.equal(most x.text)) andif stringOp.precedes(most x.text)} then fail() end
+                                andif not(stringOp.equal(most x.text)) andif stringOp.precedes(most x.text)} then
+                            fail()
+                        end
                         (* its bits from its text, as C's strtoull reads it: an
                          * Int's value saturates past 2^63 - 1 *)
                         let var bits = 0
@@ -1608,7 +1656,8 @@ export
                 let s = stringOf(node)
                 if stringOp.length(s) isnot 1 then fail() end
                 fromChar(stringOp.getChar(s 0))
-            elsif k is core.kindString then fromString(stringOf(node))
+            elsif k is core.kindString then
+                fromString(stringOf(node))
             elsif k is core.kindOk then
                 case node
                     when jNull then fromOk(ok)
@@ -1621,7 +1670,8 @@ export
                 let typeNode = must(get(node "@type"))
                 let valueNode = must(get(node "@value"))
                 let w = tableRef(cx.types typeNode)
-                if isDynamic(d) then newAuto(descAny(w) newTuple(array of readValue(cx valueNode w) end))
+                if isDynamic(d) then
+                    newAuto(descAny(w) newTuple(array of readValue(cx valueNode w) end))
                 else
                     let vs = items(valueNode)
                     if extent vs isnot core.autoComponents(d) then fail() end
@@ -1635,7 +1685,8 @@ export
                 end
             elsif k is core.kindRecord then
                 let shared = case node when jObject then readRef(cx node d) else maybe.none(:Any) end
-                if maybe.isSome(:Any shared) then maybe.unwrap(:Any shared)
+                if maybe.isSome(:Any shared) then
+                    maybe.unwrap(:Any shared)
                 else
                     let idNode = get(node "@id")
                     let n = extent d.parts
@@ -1651,7 +1702,8 @@ export
                 let var list = node
                 let var idNode = maybe.none(:J)
                 let shared = case node when jObject then readRef(cx node d) else maybe.none(:Any) end
-                if maybe.isSome(:Any shared) then maybe.unwrap(:Any shared)
+                if maybe.isSome(:Any shared) then
+                    maybe.unwrap(:Any shared)
                 else
                     case node
                         when jObject then
@@ -1688,7 +1740,8 @@ export
                 if bare isnot maybe.isNone(:J payload) then fail() end
                 if k is core.kindVariant then
                     newVarBox(c if bare then fromOk(ok) else readValue(cx maybe.unwrap(:J payload) d.parts[c]) end)
-                elsif bare then newOption(c array of :Any end)
+                elsif bare then
+                    newOption(c array of :Any end)
                 else
                     let ps = payloadParts(d c)
                     let xs = items(maybe.unwrap(:J payload))
@@ -1706,19 +1759,75 @@ export
     (* quest_dynamic_intern: a document of exactly the keys "quest" (version
      * 1), "types", "type", and "value", whose value is read at its type and
      * made a dynamic value *)
+    let isSpace(c: Int): Bool = {c is 32} orif {c is 9} orif {c is 10} orif {c is 13}
+    (* One JSON value's text from rd, read to its end and no further
+     * (quest_json_take, as util/json's read does), so that every reader
+     * leaves a stream at the same place whatever it then makes of the text:
+     * an object or array to the bracket that closes it, counting the
+     * brackets it nests and ignoring those in strings; a string to its
+     * closing quote; anything else to whitespace, a comma, or a closing
+     * bracket, which is read too. Raises dynamic.error if the stream ends
+     * first; a closed reader has no more, as C's reader takes it *)
+    let take(rd: reader.T): String =
+        begin
+            let has(): Bool = try reader.more(rd) when reader.error then false end
+            let get(): Int =
+                begin
+                    if not(has()) then fail() end
+                    ascii.val(reader.getChar(rd))
+                end
+            let o = newOut()
+            let keep(c: Int): Ok = put(o stringOp.new(1 ascii.char(c)))
+            let var c = get()
+            while isSpace(c) do c := get() end
+            keep(c)
+            if {c is 123} orif {c is 91} orif {c is 34} then
+                let var depth = if c is 34 then 0 else 1 end
+                let var inString = c is 34
+                let var escaped = false
+                while {depth > 0} orif inString do
+                    let d = get()
+                    keep(d)
+                    if inString then
+                        if escaped then escaped := false
+                        elsif d is 92 then escaped := true
+                        elsif d is 34 then inString := false
+                        end
+                    elsif d is 34 then
+                        inString := true
+                    elsif {d is 123} orif {d is 91} then
+                        depth := depth + 1
+                    elsif {d is 125} orif {d is 93} then
+                        depth := depth - 1
+                    end
+                end
+            else
+                let var done = false
+                while not(done) andif has() do
+                    let d = get()
+                    if isSpace(d) orif {d is 44} orif {d is 93} orif {d is 125} then done := true else keep(d) end
+                end
+            end
+            text(o)
+        end
+
     let intern(rd: reader.T): Any =
         begin
-            let src = tuple let rd = rd let var refused = false end
+            let src = tuple let text = take(rd) let var pos = 0 let var refused = false end
             let root = readJson(src)
-            if src.refused orif {size(root) isnot 4} then fail() end
+            while isSpace(peek(src)) do next(src) end
+            if src.refused orif more(src) orif {size(root) isnot 4} then fail() end
             let version = must(get(root "quest"))
             case version
                 when jInt with x then if x.n isnot 1 then fail() end
                 else fail()
             end
             witnesses.count := 0
-            let cx = tuple let types = readTypes(must(get(root "types"))) let var ids = array of :IdEntry end
-                let var count = 0 end
+            let cx = tuple
+                let types = readTypes(must(get(root "types")))
+                let var ids = array of :IdEntry end
+                let var count = 0
+            end
             let w = tableRef(cx.types must(get(root "type")))
             newAuto(descAny(w) newTuple(array of readValue(cx must(get(root "value")) w) end))
         end
