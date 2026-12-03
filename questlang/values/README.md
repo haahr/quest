@@ -6,8 +6,8 @@ it, and how such values are written to and read from text in the *dynamic format
 [`questlang/interpreter`](../interpreter/README.md) compute these values; the interface compiler
 (`questlang/modules/artifacts/interfacecompiler`) uses them too, because a compiled interface, a `.qi` file, is a
 document in the dynamic format whose value is a record describing the interface. Compiled programs never see these
-modules: in compiled code a value is its C representation, and the same format is written and read by the runtime
-(`runtime/quest_serialization.c`).
+modules: in compiled code a value is its C representation, and the same format is written and read by the library
+(`lib/dynamic/valueWriter` and `valueReader`).
 
 ## Values
 
@@ -70,8 +70,8 @@ reading its components so that references inside it resolve.
 `questlang/interpreter/builtins` calls `encode` and `decode` for `dynamic.extern` and `dynamic.intern`; the interface
 compiler writes `.qi` files with `encode` and loads them with `decode`; the types come from
 [`questlang/types`](../types/README.md). The bootstrap's counterpart is
-[`bootstrap/python/quest/values`](../../bootstrap/python/quest/values/README.md), and the C runtime's writer and
-reader are in [`runtime/quest_serialization.c`](../../runtime/quest_serialization.c); the three must agree byte for
+[`bootstrap/python/quest/values`](../../bootstrap/python/quest/values/README.md), and compiled code's writer and
+reader are [`lib/dynamic/valueWriter` and `valueReader`](../../lib/dynamic); the three must agree byte for
 byte.
 
 ## Further reading

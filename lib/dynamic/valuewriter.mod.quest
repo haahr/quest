@@ -492,5 +492,11 @@ export
             sb.toString(w.b)
         end
 
-    let extern(wr: writerLib.T d: Auto A::TYPE with a: A end): Ok = writerLib.putString(wr toString(d))
+    (* A writer that is closed, or fails, is dynamic.error too, as it was the
+     * runtime's writer's *)
+    let extern(wr: writerLib.T d: Auto A::TYPE with a: A end): Ok =
+        begin
+            let text = toString(d)
+            try writerLib.putString(wr text) when writerLib.error then fail() end
+        end
 end

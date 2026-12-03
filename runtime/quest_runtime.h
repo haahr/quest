@@ -3,7 +3,7 @@
  *
  * The C representation of Quest values and types and the runtime's interface:
  * what generated code and the runtime's own files (quest_runtime.c, quest_gc.c,
- * quest_serialization.c, ...) agree on. The C that both compilers generate
+ * quest_stdlib.c, ...) agree on. The C that both compilers generate
  * includes this header; the self-hosted compiler's arm64 backend and JIT, which
  * emit machine code, mirror its structs and constants in repr/runtimeLayout,
  * which a test checks against this header (docs/arm64.md §3.3).
@@ -1275,7 +1275,5 @@ void         quest_code_set_args(QArray *args);
 /* The GDB JIT interface's descriptor and the function a debugger breaks on (quest_code.c) */
 extern struct jit_descriptor __jit_debug_descriptor;
 void __jit_debug_register_code(void);
-
-#include "quest_serialization.h"
 
 #endif /* QUEST_RUNTIME_H */

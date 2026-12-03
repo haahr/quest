@@ -1,14 +1,16 @@
-(* dynamic/valueWriter beside the runtime's dynamic.extern on values a generator makes. Types cannot be made at run time
-   but by dynamic.intern, so the generator writes documents: a type table of random nodes, which may refer to each other
-   in cycles, and a value of its first type, with objects shared ("@id", "@ref") at their own types and at supertypes
-   (a record at one with fewer fields, which makes a view; a tuple at a prefix, which makes a proxy), and so in cycles.
-   dynamic.intern reads each, and the two writers' documents of what it read must be the same bytes. A document the
-   reader refuses is passed over (the generator knows only roughly what is a value of a type).
+(* dynamic.extern and dynamic.intern (dynamic/valueWriter and dynamic/valueReader) on values a generator makes. Types
+   cannot be made at run time but by dynamic.intern, so the generator writes documents: a type table of random nodes,
+   which may refer to each other in cycles, and a value of its first type, with objects shared ("@id", "@ref") at their
+   own types and at supertypes (a record at one with fewer fields, which makes a view; a tuple at a prefix, which makes
+   a proxy), and so in cycles. A document the reader refuses is counted (the generator knows only roughly what is a
+   value of a type).
 
-   And dynamic/valueReader beside the runtime's dynamic.intern on the same documents: each reader's value of a
-   document, written by the one writer, must be the same bytes, or both must refuse it; so too of the document with
-   whitespace added, and with every object's members in the opposite order, which no writer writes. Neither
-   interpreter runs os/descriptor, which the writer and the reader are made of. *)
+   Each document is read and what was read is written. The document written must be read as itself; dynamic.extern
+   must write to a writer what the writer makes as a string; and the document with whitespace added, and with every
+   object's members in the opposite order, which no writer writes, must be read as the same value. A digest of every
+   document written is printed, which holds every backend to the same bytes for all of them: the bytes the runtime's
+   writer and reader in C, which these replaced, wrote of the same documents. The interpreters' own reader refuses
+   some of these that compiled code reads (docs/dynamic.md section 3.5's difference among them), so they do not run. *)
 (* @skip-phase: interpret, run_ir_core, run_ir_simplified, run_ir_specialized, run_ir_closed, run_ir_represented, run_ir_described *)
 
 import ascii : Ascii
@@ -23,6 +25,7 @@ import text = dynamic/text : dynamic/Text
 import dr = dynamic/valueReader : dynamic/ValueReader
 import dw = dynamic/valueWriter : dynamic/ValueWriter
 import os/files : os/Files
+import util/digest : util/Digest
 import util/json : util/JSON
 import util/maybe : util/Maybe
 import util/random : util/Random
@@ -436,57 +439,13 @@ let saved(): String =
 let counts = tuple
     let var made = 0
     let var read = 0
-    let var written = 0
-    let var shared = 0
-    let var different = 0
-    let var readers = 0
     let var refused = 0
+    let var shared = 0
+    let var again = 0
+    let var externed = 0
     let var respelled = 0
-    let var endless = 0
+    let var different = 0
 end
-
-(* Whether a document's table has an abstract type that is its own
- * representation, through the abstract types between. A value read at one
- * would be read without end, and every reader refuses that; the runtime's
- * refuses it only there, and takes a document in which no value is, where
- * the reader in Quest, as the interpreters' readers, refuses a document that
- * reads at a type which reaches one. *)
-let endless(text: String): Bool =
-    case json.parse(text)
-        when jObject with d then
-            case maybe.unwrap(json.get(d.o "types"))
-                when jArray with t then
-                    let n = vector.length(t.items)
-                    (* The node that is node i's representation, if both are
-                     * abstract types; ~1 otherwise *)
-                    let rep(i: Int): Int =
-                        case vector.get(t.items i)
-                            when jObject with node then
-                                if maybe.isSome(json.get(node.o "abstract")) then
-                                    case maybe.unwrap(json.get(node.o "rep"))
-                                        when jNumber with x then strutil.toInt(x.text)
-                                        else ~1
-                                    end
-                                else
-                                    ~1
-                                end
-                            else ~1
-                        end
-                    let var found = false
-                    for i = 0 upto n - 1 do
-                        let var at = i
-                        let var steps = 0
-                        while {at >= 0} andif {steps <= n} do
-                            at := rep(at)
-                            steps := steps + 1
-                        end
-                        if at >= 0 then found := true end
-                    end
-                    found
-                else false
-            end
-        else false
-    end
 
 (* A document's text with a space after each comma and colon outside its
  * strings, and a newline at each end: the same document, which no writer
@@ -534,8 +493,8 @@ let rec reversed(v: json.Value): json.Value =
         else v
     end
 
-(* What the runtime's reader makes of a text, as the writer writes it *)
-let theirs(text: String): String =
+(* What a text read from a file is, as the writer writes it *)
+let read(text: String): String =
     begin
         save(text)
         let rd = reader.file(scratch)
@@ -543,79 +502,58 @@ let theirs(text: String): String =
         reader.close(rd)
         shown
     end
-(* And what the reader in Quest makes of it *)
-let ours(text: String): String = try dw.toString(dr.ofString(text)) when dr.error then "dynamic.error" end
-
-(* Both readers on one text; whether they agree *)
-let agree(what: String text: String): Bool =
-    begin
-        let a = theirs(text)
-        let b = ours(text)
-        if string.equal(a b) then
-            true
-        elsif string.equal(b "dynamic.error") andif endless(text) then
-            counts.endless := counts.endless + 1
-            false
-        else
-            counts.different := counts.different + 1
-            print("DIFFERENT, " <> what <> ", for " <> text)
-            print("  the runtime's reader: " <> a)
-            print("  the reader in Quest:  " <> b)
-            false
+(* The same of a text in a string *)
+let ofString(text: String): String = try dw.toString(dr.ofString(text)) when dr.error then "dynamic.error" end
+(* And what dynamic.extern writes of it to a file *)
+let externed(text: String): String =
+    try
+        let d = dr.ofString(text)
+        let w = writer.file(scratch)
+        try
+            dynamic.extern(w d)
+            writer.close(w)
+            saved()
+        when dynamic.error then
+            begin
+                writer.close(w)
+                "dynamic.error"
+            end
         end
+    when dr.error then "dynamic.error"
     end
 
+let differs(what: String text: String a: String b: String): Ok =
+    begin
+        counts.different := counts.different + 1
+        print("DIFFERENT, " <> what <> ", for " <> text)
+        print("  " <> a)
+        print("  " <> b)
+    end
+
+let all = digest.sha256()
 let r = random.new(20261202)
 for round = 1 upto 1000 do
     try
         let text = document(r)
         counts.made := counts.made + 1
-        (* The two readers, on the document as generated and spelled two other
-         * ways *)
-        if agree("as written" text) then
-            if string.equal(ours(text) "dynamic.error") then counts.refused := counts.refused + 1
-            else counts.readers := counts.readers + 1
-            end
-        end
-        if agree("spaced" spaced(text)) andif agree("reversed" json.dump(reversed(json.parse(text)))) then
-            counts.respelled := counts.respelled + 1
-        end
-        (* The two writers, on what the runtime's reader read *)
-        try
-            save(text)
-            let rd = reader.file(scratch)
-            let d =
-                try dynamic.intern(rd) when dynamic.error then
-                    begin
-                        reader.close(rd)
-                        raise giveUp end
-                    end
-                end
-            reader.close(rd)
+        let a = read(text)
+        digest.add(all a)
+        digest.addChar(all '\n')
+        if string.equal(a "dynamic.error") then
+            counts.refused := counts.refused + 1
+        else
             counts.read := counts.read + 1
-            let w = writer.file(scratch)
-            let c =
-                try
-                    dynamic.extern(w d)
-                    writer.close(w)
-                    saved()
-                when dynamic.error then
-                    begin
-                        writer.close(w)
-                        "dynamic.error"
-                    end
-                end
-            let q = try dw.toString(d) when dw.error then "dynamic.error" end
-            if string.equal(c q) then
-                if not(string.equal(q "dynamic.error")) then counts.written := counts.written + 1 end
-                if strutil.find(q "\"@ref\"") >= 0 then counts.shared := counts.shared + 1 end
-            else
-                counts.different := counts.different + 1
-                print("DIFFERENT for " <> text)
-                print("  the runtime: " <> c)
-                print("  the writer:  " <> q)
-            end
-        when giveUp then ok
+            if strutil.find(a "\"@ref\"") >= 0 then counts.shared := counts.shared + 1 end
+            let b = read(a)
+            if string.equal(a b) then counts.again := counts.again + 1 else differs("read again" text a b) end
+            let c = externed(text)
+            if string.equal(a c) then counts.externed := counts.externed + 1 else differs("externed" text a c) end
+        end
+        let s = ofString(spaced(text))
+        let v = ofString(json.dump(reversed(json.parse(text))))
+        if not(string.equal(a s)) then differs("spaced" text a s)
+        elsif not(string.equal(a v)) then differs("reversed" text a v)
+        else counts.respelled := counts.respelled + 1
         end
     when giveUp then ok
     end
@@ -624,10 +562,10 @@ files.remove(scratch)
 
 print("documents made: " <> conv.int(counts.made))
 print("read: " <> conv.int(counts.read))
-print("written the same by both: " <> conv.int(counts.written))
+print("refused: " <> conv.int(counts.refused))
 print("with shared objects: " <> conv.int(counts.shared))
-print("read the same by both readers: " <> conv.int(counts.readers))
-print("refused by both readers: " <> conv.int(counts.refused))
+print("written and read as themselves: " <> conv.int(counts.again))
+print("written the same to a writer: " <> conv.int(counts.externed))
 print("the same spaced and reversed: " <> conv.int(counts.respelled))
-print("refused for an abstract type without end, which the runtime's reader took: " <> conv.int(counts.endless))
 print("different: " <> conv.int(counts.different))
+print("every document written: " <> digest.hex(digest.finish(all)))

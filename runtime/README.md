@@ -98,9 +98,11 @@ uncaught `stack.overflow`, with the frames running.
 ## Dynamic values and printing
 
 A dynamic value is an auto value (`QAuto`): a descriptor paired with its components.
-[`quest_serialization.c`](quest_serialization.c) writes and reads them in the dynamic format, a JSON document of a
-type table and a value, following the descriptors, with shared and cyclic objects written once. Its type table is
-canonical, so its text is byte for byte what the interpreters' writers produce
+The library writes and reads them in the dynamic format, a JSON document of a
+type table and a value, following the descriptors, with shared and cyclic objects written once
+(`lib/dynamic/valueWriter` and `valueReader`, [docs/dynamic.md](../docs/dynamic.md) §3); the runtime's part is the
+descriptors' readers and makers in [`quest_code.c`](quest_code.c). The type table is
+canonical, so the text is byte for byte what the interpreters' writers produce
 ([`questlang/values`](../questlang/values/README.md)). [`quest_print.c`](quest_print.c) prints a value by its
 descriptor as the interpreters print it, for echoed results and uncaught exceptions' payloads, and formats reals with
 the shortest digits that read back as the same value.

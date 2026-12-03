@@ -19,7 +19,6 @@
  *   - quest_stdlib.c: the rest of the standard library's primitives (writers
  *     and readers, conversions, strings, ascii, reals, words, and hashing);
  *   - quest_gc.c: the collector (docs/collector.md);
- *   - quest_serialization.c: dynamic.extern and dynamic.intern;
  *   - quest_code.c: the JIT's primitives (docs/jit.md);
  *   - quest_readline.c: io/readline;
  *   - quest_inline.c: external definitions of the header's inline helpers.

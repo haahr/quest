@@ -73,6 +73,7 @@ from quest.values.model import (
     QProcess,
     QRaised,
     QReader,
+    QRecord,
     QReal,
     QString,
     QStringBuilder,
@@ -1323,8 +1324,6 @@ EXTERNAL_FUNCTIONS: dict[str, Callable[..., QValue]] = {
 
     # Dynamic
     "quest_dynamic_copy": _dynamic_copy,
-    "quest_dynamic_intern": _dynamic_intern,
-    "quest_dynamic_extern": _dynamic_extern,
 }
 
 
@@ -1413,6 +1412,31 @@ def resolve_external_symbol(symbol: str) -> QValue:
         if name in EXTERNAL_VALUES:
             return EXTERNAL_VALUES[name]
     raise QuestRuntimeError(f"Undefined external symbol '{symbol}' in interpreter")
+
+
+def builtin_module(canonical_name: str) -> Optional[QRecord]:
+    """The value of a library module the interpreters supply themselves, or
+    None for any other.
+
+    dynamic/valueWriter and dynamic/valueReader are dynamic.extern and
+    dynamic.intern in Quest. They are made of os/descriptor, which reads the
+    runtime's type descriptors, and an interpreted value has none: its type is
+    with it. So the two modules' members are builtins over the interpreter's
+    own writer and reader of the format (quest.values.dynamic_writer and
+    dynamic_reader). A canonical name is its file's, which is in lower case."""
+    if canonical_name.lower() == "dynamic/valuewriter":
+        return QRecord({
+            "error": DYNAMIC_ERROR_EXC,
+            "toString": QBuiltinFun("dynamic/valueWriter.toString", lambda d: QString(jsog_encode(d))),
+            "extern": QBuiltinFun("dynamic/valueWriter.extern", _dynamic_extern),
+        })
+    if canonical_name.lower() == "dynamic/valuereader":
+        return QRecord({
+            "error": DYNAMIC_ERROR_EXC,
+            "ofString": QBuiltinFun("dynamic/valueReader.ofString", lambda text: jsog_decode(text.value)),
+            "intern": QBuiltinFun("dynamic/valueReader.intern", _dynamic_intern),
+        })
+    return None
 
 
 def set_system_args(args: list[str]) -> None:

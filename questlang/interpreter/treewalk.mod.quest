@@ -1356,7 +1356,9 @@ export
     (* Whether a module is one of the library's that neither interpreter runs:
      * the unsound primitives, which read and write native memory and the
      * runtime's descriptors (docs/jit.md section 3.11), refused by name since
-     * there are no builtins for them *)
+     * there are no builtins for them. dynamic/valueWriter and
+     * dynamic/valueReader, which are made of os/descriptor, are the
+     * interpreter's own (builtins.builtinModule). *)
     let uninterpreted(canon: String): Bool =
         stringOp.equal(canon "os/value") orif stringOp.equal(canon "os/code") orif stringOp.equal(canon "os/descriptor")
 
@@ -1390,6 +1392,10 @@ export
                 elsif uninterpreted(canon) then
                     model.internalError("'" <> canon <> "' cannot be interpreted: compile the program instead"
                             maybe.none())
+                elsif maybe.isSome(builtins.builtinModule(canon)) then
+                    let supplied = maybe.unwrap(builtins.builtinModule(canon))
+                    hashMap.insert(root.moduleValues canon supplied)
+                    supplied
                 else
                     let var typedMod = graph.typedModule(g canon)
                     if maybe.isNone(typedMod) then

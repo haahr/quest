@@ -1,9 +1,9 @@
-(* dynamic/valueWriter, the dynamic format's writer in Quest (docs/dynamic-in-quest.md), beside the runtime's
-   dynamic.extern: each value's document is printed, and whether the runtime's is the same bytes. The values here are
-   the ones only a program's own types make (dynamic_value_writer_random.quest has those dynamic.intern can): records
-   seen through views, tuples and options through proxies, values held in generic code's representation, the
-   library's abstract types, auto values with bounds and witnesses built in generic code, and the values neither
-   writer writes. Neither interpreter runs os/descriptor, which the writer is made of. *)
+(* dynamic/valueWriter, the dynamic format's writer for compiled code (docs/dynamic.md): each value's document is
+   printed, and whether dynamic.extern writes the same bytes to a writer. The values here are the ones only a
+   program's own types make (dynamic_value_writer_random.quest has those dynamic.intern can): records seen through
+   views, tuples and options through proxies, values held in generic code's representation, the library's abstract
+   types, auto values with bounds and witnesses built in generic code, and the values it does not write. The
+   interpreters have a writer of their own, which other tests are of. *)
 (* @skip-phase: interpret, run_ir_core, run_ir_simplified, run_ir_specialized, run_ir_closed, run_ir_represented, run_ir_described *)
 
 import dynamic : Dynamic
@@ -21,7 +21,7 @@ import sb = util/stringBuilder : util/StringBuilder
 
 let print(s: String): Ok = writer.putString(writer.output s <> "\n")
 
-(* The runtime's document of d, by way of a file *)
+(* dynamic.extern's document of d, by way of a file *)
 let scratch = files.makeTempFile("dynamic-value-writer" ".json")
 let theirs(d: Dynamic.T): String =
     begin
@@ -43,7 +43,7 @@ let check(label: String d: Dynamic.T): Ok =
     begin
         let ours = try dw.toString(d) when dw.error then "dynamic.error" end
         print(label <> ": " <> ours)
-        if not(string.equal(ours theirs(d))) then print("  DIFFERENT, the runtime's: " <> theirs(d)) end
+        if not(string.equal(ours theirs(d))) then print("  DIFFERENT, dynamic.extern's: " <> theirs(d)) end
     end
 
 (* 1. Scalars *)
@@ -143,7 +143,7 @@ print("a long list: " <> conv.int(string.length(long)) <> " characters, the same
 check("empty"
         dynamic.new(:Tuple :Tuple end :Array(Int) :Record end end tuple tuple end array of :Int end record end end))
 
-(* 8. What neither writes: a function, an exception, a polymorphic function's type, a reader *)
+(* 8. What is not written: a function, an exception, a polymorphic function's type, a reader *)
 check("a function" dynamic.new(:Tuple :Int f: All(x: Int) Int end tuple 1 let f = fun(x: Int): Int x end))
 check("an exception" dynamic.new(:Array(Exception) array of dynamic.error end))
 check("a polymorphic type" dynamic.new(:Array(All(A::TYPE x: A) A) array of :All(A::TYPE x: A) A end))

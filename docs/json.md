@@ -123,7 +123,7 @@ Each implementation of `dynamic.extern` and `dynamic.intern` has its own JSON la
 |---|---|
 | The bootstrap | Python's `json`, the reference that rule 3 matches |
 | The self-hosted interpreter | `util/json` |
-| Compiled code on C, ssac, arm64, and the JIT | `runtime/quest_serialization.c`'s own writer and parser |
+| Compiled code on C, ssac, arm64, and the JIT | `util/json`'s scanner (`take`, and the `Scanner`'s operations) for reading, with the type table as a tree; `dynamic/text` for writing |
 | WebAssembly | `runtime/wasm/dynamic`'s own, in Quest |
 
 - **The self-hosted interpreter.** `dynamic.intern` reads with `json.read(rd parsingDynamic)`, and

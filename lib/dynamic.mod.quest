@@ -1,15 +1,19 @@
 (* Standard library: dynamic values (Cardelli, Typeful Programming section 9.1)
 
    A dynamic value is an auto value whose one component is the value; new and be
-   are the auto operations, and the operations that need to traverse values
-   generically are implemented by the runtime. *)
+   are the auto operations. extern and intern are dynamic/valueWriter's and
+   dynamic/valueReader's, which traverse a value by its type's descriptor; copy
+   is the runtime's. *)
 
 unsound module dynamic : Dynamic
 import
     reader : Reader
     writer : Writer
+
+    dynamic/valueReader : dynamic/ValueReader
+    dynamic/valueWriter : dynamic/ValueWriter
 export
-    (* Raised by the runtime operations as well, so it is the runtime's
+    (* Raised by the runtime's copy as well, so it is the runtime's
      * exception *)
     let error: Exception = external "(&quest_exc_dynamic_error)"
 
@@ -23,7 +27,7 @@ export
 
     let copy(d: T): T = external "quest_dynamic_copy"
 
-    let intern(rd: reader.T): T = external "quest_dynamic_intern"
+    let intern(rd: reader.T): T = valueReader.intern(rd)
 
-    let extern(wr: writer.T d: T): Ok = external "quest_dynamic_extern"
+    let extern(wr: writer.T d: T): Ok = valueWriter.extern(wr d)
 end

@@ -29,7 +29,7 @@ write identical text for the same value. It also holds `parse_type_string`, whic
 [`dynamic_writer.py`](dynamic_writer.py) (`jsog_encode`) and [`dynamic_reader.py`](dynamic_reader.py)
 (`jsog_decode`) write and read documents, sharing and cycles included, through `"@id"` and `{"@ref": n}`.
 
-The writer here, the self-hosted one, and the C runtime's (`runtime/quest_serialization.c`) must agree byte for
+The writer here, the self-hosted one, and compiled code's (`lib/dynamic/valueWriter`) must agree byte for
 byte; the run goldens of the programs that call `dynamic.extern` check it.
 
 ## Further reading

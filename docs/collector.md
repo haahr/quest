@@ -44,8 +44,8 @@ From `runtime/quest_runtime.h`, [c-representation.md](c-representation.md), and 
   do anything.
 - **No finalizers, no weak references.** Files are `FILE *`s closed by the program; processes are reaped on wait.
 - **Identity** is the address: `is` compares words (originals, through proxies), and `quest_identity_hash` mixes the
-  word (`util/hash.identityHash`, which the library's hash maps keyed by identity use). `quest_serialization.c`
-  shares cyclic data through a table keyed by address (`quest_ptr_hash`), live across the allocations it makes. Both
+  word (`util/hash.identityHash`, which the library's hash maps keyed by identity use). `dynamic/valueWriter`
+  shares cyclic data through a table keyed by address, live across the allocations it makes. Both
   rely on objects not moving.
 - **Runtime metadata lives in the collected heap:** instantiated descriptors (`quest_instantiate_descriptor`), the
   instantiation and view-map caches, record dictionaries, variant adapters, abstract type entries, all allocated with
@@ -400,8 +400,8 @@ serialization would need, are in §9.2.
   `quest_register_roots`, in both C printers and the SSA's builder. The JIT never unmaps a unit's data, so its tables
   stay registered.
 - **The runtime's statics** holding heap pointers are listed by each runtime file through a callback
-  (`quest_runtime_roots`, `quest_code_roots`, `quest_serialization_roots`): the descriptor and view-map caches, the
-  dictionaries, the abstract types, the adapters, the program's arguments, serialization's witness stack, through
+  (`quest_runtime_roots`, `quest_code_roots`): the descriptor and view-map caches, the
+  dictionaries, the abstract types, the adapters, the program's arguments, through
   which the metadata of §3.1 is reached.
 - **The JIT:** its data regions are ambiguous roots, registered with `quest_gc_add_roots`; its inputs' module
   records are reached through them, which is right (their addresses are in JIT code's GOT).
@@ -539,7 +539,7 @@ to an unsound module over a C core of a few hundred lines would be a real option
 |---|---|
 | `runtime/quest_gc.c` | The heap, the allocation slow path, the barriers' slow paths, marking, sweeping, the stack walk by frame tables, incremental cycles, holds, the statistics, the checking modes, and the runtime's own layouts |
 | `runtime/quest_gc.h` (included by `quest_runtime.h`) | `QLayout` and the header's bits; the barriers' inline fast paths; root and frame table registration; `quest_gc_hold`; inline allocation (`quest_alloc`, `quest_alloc_sized`, `quest_alloc_bytes`, `quest_alloc_words`) |
-| `runtime/quest_runtime.c` and the files beside it | Allocations by layout; barriers on their stores into existing objects; holds around descriptors' instantiation, dynamic values, directory listings, and the arguments; their roots (`quest_runtime_roots`, `quest_serialization_roots`) |
+| `runtime/quest_runtime.c` and the files beside it | Allocations by layout; barriers on their stores into existing objects; holds around descriptors' instantiation, directory listings, and the arguments; their roots (`quest_runtime_roots`) |
 | `runtime/quest_code.c` | The JIT's data regions as ambiguous roots (`quest_gc_add_roots`) and its own statics (`quest_code_roots`); `quest_value_store`'s card; code regions placed within reach of the heap's tables (`quest_code_reserve`) |
 | `repr/objectLayout` (bootstrap: `quest/repr/objectlayout.py`) | The layout of every object generated code allocates |
 | `codegen/c/printer` (both compilers) | Layouts as static data, the barriers after stores and around initializing stores (`beginInit`, `begin_init`), the root table |

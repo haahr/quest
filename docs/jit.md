@@ -464,7 +464,9 @@ function into a code region and calls it):
 
 Neither interpreter runs them: interpreting a program that imports `os/value` or `os/code`, in the bootstrap or in
 the self-hosted interpreter, is an error, given by the module's name (`tests/errors/run/os_value_interpreted`), not
-by builtins that name the natives, so that a release's interpreter needs none of them. The bootstrap's C backend
+by builtins that name the natives, so that a release's interpreter needs none of them. `os/descriptor` is refused
+the same way; `dynamic/valueWriter` and `dynamic/valueReader`, which are made of it and which `lib/dynamic` imports,
+are the interpreters' own in its place ([interpreter.md](interpreter.md) §1). The bootstrap's C backend
 compiles them, since it builds stage 1, which contains the JIT, though stage 1 cannot run it (§3.10).
 
 ### 3.12. Debugging

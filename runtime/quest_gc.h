@@ -196,7 +196,6 @@ void     quest_register_frames(const void *table);
 typedef void (*QRootVisitor)(void *slot, size_t words);
 void     quest_runtime_roots(QRootVisitor add);
 void     quest_code_roots(QRootVisitor add);
-void     quest_serialization_roots(QRootVisitor add);
 
 /* The checking modes of QUEST_GC_CHECK (docs/collector.md section 7), as bits
  * of quest_gc_check_flags, and the allocation hook of those that count

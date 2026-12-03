@@ -213,7 +213,7 @@ class TestModuleCompiler(unittest.TestCase):
         bin_file = self.dir_path / "test_driver_bin"
         runtime_cs = [str(self.runtime_dir / name) for name in (
             "quest_runtime.c", "quest_exceptions.c", "quest_print.c", "quest_types.c", "quest_views.c", "quest_os.c",
-            "quest_stdlib.c", "quest_serialization.c", "quest_gc.c", "quest_code.c")]
+            "quest_stdlib.c", "quest_gc.c", "quest_code.c")]
 
         cmd = [
             compiler,

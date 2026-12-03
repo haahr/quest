@@ -2,10 +2,10 @@
 
 This document specifies the design, runtime representation, and JSON serialization format for Quest dynamic
 types (`Dynamic.T`, also named `Dynamic`). The `dynamic` module is an ordinary library module,
-`lib/dynamic.mod.quest`: `new` and `be` are written in Quest, and `copy`, `extern`, and `intern` are runtime
-operations declared `external`, implemented for the interpreter in `bootstrap/python/quest/values/` (`dynamic_json.py`,
-`dynamic_writer.py`, and `dynamic_reader.py`) and `bootstrap/python/quest/interpreter/builtins.py`, and for compiled
-code in `runtime/quest_serialization.c`.
+`lib/dynamic.mod.quest`: `new` and `be` are written in Quest, `copy` is a runtime operation declared `external`, and
+`extern` and `intern` are two library modules' (`lib/dynamic/valueWriter` and `valueReader`), which are Quest in
+compiled code (§3.6) and the interpreters' own for a program interpreted: `bootstrap/python/quest/values/`
+(`dynamic_json.py`, `dynamic_writer.py`, and `dynamic_reader.py`) and `questlang/values/`.
 
 ---
 
@@ -52,8 +52,9 @@ component cannot be selected, which would leave an `inspect` binder no way to re
 
 ## 2. Wire Format, Version 1
 
-The interpreter (`bootstrap/python/quest/values/dynamic_json.py` and its writer and reader) and compiled code
-(`runtime/quest_serialization.c`) implement it. Types are structured nodes in a table, not Quest type expressions
+The interpreters (`bootstrap/python/quest/values/dynamic_json.py` and its writer and reader, and
+`questlang/values/`), compiled code (`lib/dynamic/`), and WebAssembly's runtime (`runtime/wasm/dynamic`) implement
+it. Types are structured nodes in a table, not Quest type expressions
 printed as strings, because printing a recursive type shares nothing (a single `syntax_ast` type printed as 5 MB),
 reading one would need a Quest type parser in every reader, and nested dynamics would repeat their whole type.
 
@@ -277,10 +278,10 @@ the interpreter and compiled code.
 ## 3. Implementation Architecture
 
 The JSON text itself is `util/json`'s ([libraries.md](libraries.md) §1.13) in the self-hosted interpreter, Python's
-`json` in the bootstrap's, and the runtimes' own in compiled code (`runtime/quest_serialization.c`, and
-`runtime/wasm/dynamic` on WebAssembly). All write the same bytes for the same document, which
-`tests/source/stdlib/json_dynamic.quest` checks. A plan not yet started replaces compiled code's C with a
-serializer in Quest, and shares the type table with the interpreter: [dynamic-in-quest.md](dynamic-in-quest.md).
+`json` in the bootstrap's, `util/json`'s scanner and `dynamic/text` in compiled code (§3.6), and
+`runtime/wasm/dynamic`'s own on WebAssembly. All write the same bytes for the same document, which
+`tests/source/stdlib/json_dynamic.quest` checks. The self-hosted interpreter and compiled code share the type
+table's canonical form and its checks (`util/dynamicTypes`, [libraries.md](libraries.md) §1.24).
 
 ### 3.1. Writing
 
@@ -297,20 +298,19 @@ allocated and registered before its components are read, so `@ref`s inside it an
 - **Interpreter** (`bootstrap/python/quest/values/dynamic_reader.py`): builds `QType`s from the graph. A node reached
   again while it is still being built is a back edge, so the node becomes a recursive type `Rec(X) ...` and the
   back edge becomes `X`; any choice of binder places gives an equal type. No Quest parser is involved.
-- **C runtime** (`runtime/quest_serialization.c`): builds `QTypeDescriptor`s directly, since descriptors are
-  already graphs: allocate one descriptor per node, then fill in their references. `dynamic.be` keeps comparing
-  descriptors structurally (`quest_is_subtype`).
+- **Compiled code** (`lib/dynamic/valueReader`): builds `QTypeDescriptor`s directly, since descriptors are
+  already graphs: one descriptor is reserved per node, and their references are then filled in (`os/descriptor`).
+  `dynamic.be` keeps comparing descriptors structurally (`quest_is_subtype`).
 
-The readers that parse as they read (the C runtime's `quest_parse_json_value`, the wasm runtime's `readJson`) note a
-refusal of well-formed JSON found mid-parse (a repeated key, a `\u` escape above `\u00ff`, a number too long to
-read) and keep parsing, raising `dynamic.error` only once the value's end has been read (§2.1). The interpreters
-read the whole value before they decode it, the bootstrap by the same bracket count and the self-hosted one with
-`util/json`'s `json.read`, so their refusals come after the document is consumed.
+Every reader takes the whole value from its reader before it decodes any of it, so a refusal comes after the
+document is consumed and leaves the reader just after it (§2.1): the bootstrap by a count of brackets, the
+self-hosted interpreter with `util/json`'s `json.read`, compiled code with `json.take`, which is that function's
+scan, and the wasm runtime with its own.
 
 ### 3.3. Descriptors in Generated C
 
 Static descriptors carry the full structure of their type (record and tuple labels with `var` flags, case
-payloads, function parameters and results), so the C writer produces the type table from them. The opaque
+payloads, function parameters and results), so compiled code's writer produces the type table from them. The opaque
 descriptor of a module's abstract type is named by its global name (§2.3), and its representation is found
 through the module's registration (§3.5). A descriptor's `.name` is used only in diagnostics (and, for
 opaque types, in comparisons), so it is the type printed and cut off at 80 characters (`short_type_name` in
@@ -350,6 +350,97 @@ variables and path types.
   recorded representation. `word.T` has its own descriptor, `quest_type_Word`.
 - **A difference between the backends.** Compiled code does not check that two documents read with the same
   unlinked name agree on its representation, which the interpreter does.
+
+### 3.6. Compiled Code: Plans
+
+In compiled code on the native targets (C, ssac, arm64, and the JIT), `extern` and `intern` are Quest:
+
+| Module | Sound | What |
+|---|---|---|
+| `util/dynamicTypes` | yes | The type table: nodes, the canonical table of a graph of them, and a document's `"types"` read and checked. The self-hosted interpreter's is the same module |
+| `os/descriptor` | no | A descriptor read part by part, descriptors made from parts, objects made of a descriptor, proxies and views ([libraries.md](libraries.md) §4.4.1) |
+| `os/value` | no | A word loaded or stored at an address: `load`, `put` (with the collector's barrier), `putScalar` (without) |
+| `dynamic/plans` | no | A type's plan from its descriptor, the plans' cache, a type's node |
+| `dynamic/text` | yes | JSON's scalars written into a buffer |
+| `dynamic/valueWriter` | no | The scan for sharing, and `extern` |
+| `dynamic/valueReader` | no | Descriptors from nodes, and `intern` |
+
+The interpreters run no unsound module, and an interpreted value has no descriptor, so they supply the last two
+themselves, over their own writer and reader ([interpreter.md](interpreter.md) §1). WebAssembly has no addresses, and
+has its own variant of `lib/dynamic` over `runtime/wasm/dynamic`.
+
+**A plan** is data made from a descriptor the first time it is met, by which a value of the type is walked:
+
+| Type | Its plan |
+|---|---|
+| A scalar | one of a few leaves: `Int`, `Real`, `Bool`, `Char`, `String`, `Ok`, `word.T` |
+| A record | an array of entries, a field each in name order: its label already escaped (`"name":`), whether it is `var`, and the field's plan |
+| A tuple | the same, with each component's offset |
+| A variant or option | an array by tag: the case's name escaped, whether it is bare, and its payload's plan or plans |
+| An array | its element's plan |
+| An auto type | its components' entries and offsets; the witness's plan is found for each value |
+| An auto type's parameter | a leaf holding its depth: the plan is that of the witness that many auto values out, which the walk keeps on a stack of its own |
+| An abstract type, a stored type | its representation's plan, with the conversion to make first |
+
+A walk is a loop over a plan's entries with a branch on the child's kind, and reads no descriptor, with three
+exceptions the representation makes ([c-representation.md](c-representation.md) §5):
+
+- **a record's field** is at the payload plus the entry of the value's own dictionary, since a record may be a
+  subtype's seen at this type;
+- **an auto value's witness** is in the value, and its plan is looked up;
+- **a tuple or an option may be a proxy,** a tagged pointer to a view of another object, whose tag and components
+  are read through the runtime and not at the plan's offsets. Proxies are rare, and `intern` makes none.
+
+A recursive type's plan is cyclic: it is entered in the cache before its entries are filled. Plans are data, and not
+closures or generated code, so that one plan serves the three walks (the scan for sharing, the writer, the reader),
+a type that `intern` made from a document gets one as any other does, and nothing is asked of the compiler.
+
+**Plans are kept** for the process, by their descriptors' addresses, in a cache of 4,096 entries that evicts when it
+is full: `intern` and instantiation make descriptors on the heap, and the runtime has no weak references, so a map
+of every descriptor ever seen would hold each for good. An entry refers to its descriptor, which is therefore alive
+and its address not another's while the entry is there. A plan refers to its children's plans directly, so an
+eviction breaks nothing, and a type met again gets a second plan.
+
+**Writing** walks the value twice by its plan: once to find the records, tuples, and arrays reached more than once
+(a table by address, open addressing, a record entered by its payload, which its views share, and a tuple by its
+original and not a proxy) and the witnesses of the auto values inside; and once to append the document to one
+buffer, which reaches the writer only when it is whole, so a value that can't be written writes nothing. A label is
+copied from the plan, already escaped. Between the two the canonical table is made from the plans' nodes
+(`dynamicTypes.canonicalTable`). Where the first walk meets no auto value, the table is the witness's type's alone,
+and the document's text up to its value is kept with the witness's plan: a second value of the type has no table
+made.
+
+**Reading** takes the document's text from the reader (`json.take`), finds its four members, reads `"types"` as a
+tree (`dynamicTypes.readTable`, which checks it), makes a descriptor of each node, and reads `"value"` a token at a
+time, the plan saying which token comes next. No tree of the value is built.
+
+- **A record's fields** are read by comparing the bytes that come next with `"@id":` and then with each entry's
+  label, which is how every writer writes one. A record written another way is read by finding its members. An
+  object whose `"@id"` is not its first member can be referred to by an `"@ref"` before the id in the text, so a
+  value whose first reading is refused is read once more, with those objects found first.
+- **An array with no `"@id"`** grows as it is read and is copied once to its length; one with an `"@id"` must exist
+  before its elements are read, since an element may refer to it, so its elements are counted first.
+- **Ids** are numbered from 1 in order by every writer, so an array by id serves; a document that numbers them
+  otherwise falls back to a map.
+- **The last 8 type tables read are kept,** by their text, each with its nodes and the descriptors made of it, so
+  documents of one type make them once; the table read last is passed over by one comparison of its text. A table
+  with an abstract type keeps its nodes and not its descriptors, which are made again for each document: a module
+  loaded later may register the type, and a descriptor made before that would be stale.
+- **An abstract type that is its own representation** is refused when a type a value is read at reaches it, whether
+  or not a value is read at it, as the interpreters refuse it.
+
+**The collector** may run at any point of either walk: there is no hold. An object read is allocated zeroed, with
+the layout of words, under which a zero and a scalar are both passed over and every word is taken ambiguously, and
+is filled through `put`, whose barrier a store of a pointer needs. A descriptor is reserved, valid to the collector
+from that moment, and then filled. The writer's table by address is sound because the heap does not move
+([collector.md](collector.md)).
+
+**Depth.** Both walks recurse a level of the value, and a value nested deep enough ends with
+`runtime.stackOverflow`, which the stack guard raises and a program can catch.
+
+[benchmarks.md](benchmarks.md) §53 to §57 measure these modules against the serializer in C they replaced
+(2,252 lines of `runtime/`, whose tables of objects and of ids did not grow, and which held the collector off for
+the length of a call).
 
 ---
 

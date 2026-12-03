@@ -1,6 +1,6 @@
-(* dynamic/valueReader, the reader of dynamic documents in Quest, beside the
- * runtime's own (dynamic.intern): each document is read by both, and what
- * each read is written by dynamic/valueWriter, or it is refused. The two
+(* dynamic/valueReader, the reader of dynamic documents for compiled code
+ * (dynamic.intern): each document is read from a file and from a string, and
+ * what was read is written by dynamic/valueWriter, or it is refused. The two
  * must agree. The documents are the ones no generator makes
  * (dynamic_value_writer_random has those): members in an order no writer
  * uses, keys spelled with escapes, whitespace, an "@id" after the fields
@@ -8,8 +8,8 @@
  * way a value can fail to fit its type; and values of the program's own
  * types, the library's abstract types among them, written and read back.
  * Then several documents from one reader, a refused one among them, which
- * must leave the reader at the next. Neither interpreter runs os/descriptor,
- * which the reader is made of. *)
+ * must leave the reader at the next. The interpreters have a reader of their
+ * own, which other tests are of. *)
 (* @skip-phase: interpret, run_ir_core, run_ir_simplified, run_ir_specialized, run_ir_closed, run_ir_represented, run_ir_described *)
 
 (* @skip-phase: run_ir_core *)
@@ -43,18 +43,16 @@ let save(s: String): Ok =
 
 let shown(read: All() dynamic.T): String = try dw.toString(read()) when dynamic.error then "dynamic.error" end
 
-(* One text, read by each reader from a file of its own *)
+(* One text, read from a file by dynamic.intern and as a string *)
 let check(label: String text: String): Ok =
     begin
         save(text)
         let rd = reader.file(scratch)
-        let theirs = shown(fun(): dynamic.T dynamic.intern(rd))
+        let ours = shown(fun(): dynamic.T dynamic.intern(rd))
         reader.close(rd)
-        let again = reader.file(scratch)
-        let ours = shown(fun(): dynamic.T dr.intern(again))
-        reader.close(again)
+        let whole = shown(fun(): dynamic.T dr.ofString(text))
         print(label <> ": " <> ours)
-        if not(string.equal(theirs ours)) then print("  DIFFERENT, the runtime's reader: " <> theirs) end
+        if not(string.equal(whole ours)) then print("  DIFFERENT, as a string: " <> whole) end
     end
 
 let doc(types: String value: String): String =
@@ -86,6 +84,7 @@ check("no character for a Char" at("Char" "\"\""))
 check("a String" at("String" "\"a\\\"b\\\\c\\n\\u0041\\/\""))
 check("an unknown escape" at("String" "\"\\q\""))
 check("an escape past a byte" at("String" "\"\\u0100\""))
+check("bytes past 127" at("String" "\"\\u00e9\xc3\xa9\xff\""))
 check("a control character in a string" at("String" "\"a\tb\""))
 check("a string not closed" at("String" "\"abc"))
 check("Ok" at("Ok" "null"))
@@ -243,9 +242,8 @@ check("an abstract type that is its own representation" doc("{\"abstract\":\"m.T
 check("two that are each other's" doc("{\"abstract\":\"m.T\",\"rep\":1},{\"abstract\":\"m.U\",\"rep\":0}" "1"))
 check("such a type that nothing reads at"
         "{\"quest\":1,\"types\":[{\"abstract\":\"m.T\",\"rep\":0}],\"type\":\"Int\",\"value\":7}")
-(* The runtime's reader follows such a chain only where a value is read at
- * it, and takes this document; the interpreters' readers refuse it, as this
- * one does *)
+(* Such a chain is refused though no value is read at it, as the
+ * interpreters' readers refuse it *)
 print("such a type as an element, of no elements: "
     <> shown(fun(): dynamic.T dr.ofString(doc("{\"array\":1},{\"abstract\":\"m.T\",\"rep\":1}" "[]"))))
 check("an abstract type of a module not linked" doc("{\"abstract\":\"m.T\",\"rep\":\"Int\"}" "7"))
@@ -317,6 +315,6 @@ let several(label: String read: All(rd: reader.T) dynamic.T): Ok =
         for i = 0 upto vector.length(b) - 1 do line := line <> " " <> vector.get(b i) end
         print(line)
     end
-several("the runtime's reader" dynamic.intern)
-several("the reader in Quest " dr.intern)
+several("dynamic.intern    " dynamic.intern)
+several("valueReader.intern" dr.intern)
 files.remove(scratch)

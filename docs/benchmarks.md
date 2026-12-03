@@ -4470,3 +4470,28 @@ and intern 0.299, 0.655, 0.402, 0.092, 0.077, and 0.027 s.
 - **shared's writing is 1.55 times faster,** as at step 4 (§54): its `Real`.
 - **types' reading** is 2.2 times faster with a seventh of each document's instructions the benchmark's own
   `dynamic.be`, which checks the 300 types read against the program's, and is the same for both.
+
+## 57. What a program that imports `dynamic` costs, the serializer in Quest (2026-12-02)
+
+[dynamic-in-quest.md](dynamic-in-quest.md) step 7: `lib/dynamic` imports `dynamic/valueWriter` and
+`dynamic/valueReader`, and `runtime/quest_serialization.c` is gone. Two programs, one that writes a line and one
+that writes `dynamic.new(:Int 1)` with `dynamic.extern`, by the release before the switch (`0799b3c1`, with its
+library and runtime) and by the tree after it. Instructions are of the whole run (`/usr/bin/time -l`), the least of
+three.
+
+| Program | | Before | After |
+|---|---|--:|--:|
+| a line | `quest FILE` (the JIT), instructions | 70.9 M | 69.3 M |
+| a line | compiled, arm64, bytes | 277,328 | 242,384 |
+| a line | compiled, C, bytes | 272,888 | 238,008 |
+| `dynamic.extern` | `quest FILE` (the JIT), instructions | 128.5 M | 126.3 M |
+| `dynamic.extern` | compiled, arm64, bytes | 292,456 | 1,487,512 |
+| `dynamic.extern` | compiled, C, bytes | 279,816 | 1,068,520 |
+
+- **Every program is 35 KB smaller,** the C serializer having been linked into each.
+- **A program that imports `dynamic` is 1.2 MB larger** on arm64 and 0.8 MB with the C backend: it links 22 library
+  modules more, each whole. The largest objects are `util/json` (243 KB), `util/iter` (188 KB),
+  `dynamic/valueReader` (160 KB), `collections/hashMap` (135 KB), `util/dynamicTypes` (123 KB), `util/realconv`
+  (99 KB), `collections/vector` (97 KB), and `util/strutil` (91 KB); the five modules of the serializer itself are
+  390 KB. Nothing takes out the functions of a module that a program does not call.
+- **The JIT's run is no longer:** importing `dynamic` costs it 57 M instructions before and after.

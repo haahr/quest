@@ -15,7 +15,6 @@ from quest.build.compiler_runner import compile_c_source, run_binary
 
 C_PROGRAM = r"""
 #include "quest_runtime.h"
-#include "quest_serialization.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -55,22 +54,6 @@ static bool raises(const QException *exc, void (*f)(void)) {
     return quest_current_exception.exc == exc;
 }
 
-static void intern(void) { quest_dynamic_intern(rd); }
-
-/* Whether dynamic.extern of the document's value writes it */
-static bool extern_writes(const char *document) {
-    char out_name[1024];
-    snprintf(out_name, sizeof(out_name), "%s.out", file_name);
-    QWriter *w = quest_writer_file(quest_string_new(out_name, (int64_t)strlen(out_name)));
-    quest_dynamic_extern(w, quest_dynamic_intern(rd));
-    quest_writer_close(w);
-    char buf[1024] = { 0 };
-    FILE *f = fopen(out_name, "rb");
-    fread(buf, 1, sizeof(buf) - 1, f);
-    fclose(f);
-    return strcmp(buf, document) == 0;
-}
-
 int main(int argc, char **argv) {
     quest_gc_init();
     quest_register_roots(roots);
@@ -83,13 +66,6 @@ int main(int argc, char **argv) {
     open_file("a\xc3\xa9\xff");
     check("reader.getChar", quest_reader_get_char(rd) == 'a');
     check("reader.getString", equal(quest_reader_get_string(rd, 3), "\xc3\xa9\xff"));
-
-    /* A byte above 127 is read raw or as a \u escape, and written as a \u escape */
-    open_file("{\"quest\":1,\"types\":[],\"type\":\"String\",\"value\":\"\\u00e9\xc3\xa9\xff\"}");
-    check("dynamic.intern and extern",
-          extern_writes("{\"quest\":1,\"types\":[],\"type\":\"String\",\"value\":\"\\u00e9\\u00c3\\u00a9\\u00ff\"}"));
-    open_file("{\"quest\":1,\"types\":[],\"type\":\"String\",\"value\":\"\\u0100\"}");
-    check("dynamic.intern of \\u0100", raises(&quest_exc_dynamic_error, intern));
 
     setenv("QUEST_TEST_BYTES", "na\xc3\xafve", 1);
     check("system.getEnv", equal(quest_system_getenv(quest_string_new("QUEST_TEST_BYTES", 16)), "na\xc3\xafve"));
@@ -111,8 +87,6 @@ class TestRuntimeBytes(unittest.TestCase):
             "ascii.char(256): ok",
             "reader.getChar: ok",
             "reader.getString: ok",
-            "dynamic.intern and extern: ok",
-            "dynamic.intern of \\u0100: ok",
             "system.getEnv: ok",
             "system.args: ok",
         ])

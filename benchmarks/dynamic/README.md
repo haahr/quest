@@ -1,8 +1,8 @@
 # `dynamic`'s Benchmark
 
-What `dynamic.extern` and `dynamic.intern` cost in compiled code
-([docs/dynamic-in-quest.md](../../docs/dynamic-in-quest.md) §3, step 1): the numbers the plan's serializer in Quest
-is measured against.
+What `dynamic.extern` and `dynamic.intern` cost in compiled code, where they are `lib/dynamic/valueWriter` and
+`lib/dynamic/valueReader` ([docs/dynamic.md](../../docs/dynamic.md)). [docs/benchmarks.md](../../docs/benchmarks.md)
+§53 to §57 have the numbers, with those of the runtime's serializer in C that these replaced.
 
 | Path | What |
 |---|---|
@@ -13,10 +13,8 @@ is measured against.
 benchmarks/dynamic/run.py
 ```
 
-`--backends arm64,c` chooses the backends, `--only NAME,...` the workloads, and `--scale X` multiplies each N.
-`--writer quest` times `dynamic/valueWriter` in `dynamic.extern`'s place, by building the programs with a copy of
-`lib/dynamic` whose `extern` is the writer's, and `--reader quest` times `dynamic/valueReader` in `dynamic.intern`'s
-place the same way. The instructions come from `/usr/bin/time -l`, as the difference between a run that stops before a phase and one that
+`--backends arm64,c` chooses the backends, `--only NAME,...` the workloads, and `--scale X` multiplies each N. The
+instructions come from `/usr/bin/time -l`, as the difference between a run that stops before a phase and one that
 stops after it, and load barely changes them; the seconds need a quiet machine (load under 5 for 3 minutes).
 
 | Workload | N | What it is | What it shows |

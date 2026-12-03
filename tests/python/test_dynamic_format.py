@@ -183,12 +183,13 @@ class TestDynamicFormat(unittest.TestCase):
     def test_extern_and_intern_through_streams(self) -> None:
         """dynamic.extern writes the JSON format of docs/dynamic.md §2 and
         dynamic.intern reads it."""
-        from quest.interpreter.builtins import resolve_external_symbol
+        from quest.interpreter.builtins import builtin_module
 
-        # The runtime operations of lib/dynamic.mod.quest, by the C symbols it
-        # declares them with
-        extern_fn = resolve_external_symbol("quest_dynamic_extern").fn
-        intern_fn = resolve_external_symbol("quest_dynamic_intern").fn
+        # What lib/dynamic.mod.quest's extern and intern call: the members of
+        # dynamic/valueWriter and dynamic/valueReader, which the interpreter
+        # supplies
+        extern_fn = builtin_module("dynamic/valuewriter").fields["extern"].fn
+        intern_fn = builtin_module("dynamic/valuereader").fields["intern"].fn
 
         def new_dynamic(value, type_str):
             """A dynamic value: an auto value whose one component a is the

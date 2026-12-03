@@ -1348,7 +1348,8 @@ def eval_program(program: TypedProgram, env: Optional[RuntimeEnvironment] = None
 # The library's modules that neither interpreter runs: the unsound primitives,
 # which read and write native memory and the runtime's descriptors (docs/jit.md
 # §3.11). They are refused by name, since the self-hosted interpreter has no
-# builtins for them.
+# builtins for them. dynamic/valueWriter and dynamic/valueReader, which are
+# made of os/descriptor, are the interpreter's own (builtin_module).
 UNINTERPRETED_MODULES = frozenset({"os/value", "os/code", "os/descriptor"})
 
 
@@ -1385,6 +1386,12 @@ def load_module_for_interpreter(
         return r_env.module_values[canon_name]
     if canon_name in UNINTERPRETED_MODULES:
         raise QuestRuntimeError(f"'{canon_name}' cannot be interpreted: compile the program instead")
+    from quest.interpreter.builtins import builtin_module
+
+    supplied = builtin_module(canon_name)
+    if supplied is not None:
+        r_env.module_values[canon_name] = supplied
+        return supplied
 
     typed_mod = graph.typed_module(canon_name)
     if typed_mod is None:

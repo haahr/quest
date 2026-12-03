@@ -1349,5 +1349,8 @@ export
             fail()
         end)
 
-    let intern(rd: readerLib.T): Dynamic = ofString(try json.take(rd) when json.error then fail() end)
+    (* A reader that is closed, or fails, is dynamic.error too, as it was the
+     * runtime's reader's *)
+    let intern(rd: readerLib.T): Dynamic =
+        ofString(try json.take(rd) when json.error then fail() when readerLib.error then fail() end)
 end

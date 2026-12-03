@@ -13,6 +13,8 @@
 
 interface Builtins
 import
+    util/maybe : util/Maybe
+
     tm = questlang/types/model : questlang/types/Model
     questlang/values/model : questlang/values/Model
 export
@@ -24,6 +26,14 @@ export
      * type, as the runtime's does with its descriptor. A symbol bound to a
      * value is that value. *)
     callExternal(symbol: String types: Array(tm.Type) args: Array(model.Value)): model.Value
+    (* The value of a library module the interpreter supplies itself, by its
+     * canonical name, if it is one: dynamic/valueWriter and
+     * dynamic/valueReader, which are dynamic.extern and dynamic.intern in
+     * Quest. They are made of os/descriptor, which reads the runtime's type
+     * descriptors, and an interpreted value has none (its type is with it),
+     * so the two modules' members are builtins over the interpreter's own
+     * writer and reader of the format (questlang/values). *)
+    builtinModule(canon: String): maybe.T(model.Value)
     (* Sets system.args: the program's name and its arguments *)
     setSystemArgs(args: Array(String)): Ok
 end

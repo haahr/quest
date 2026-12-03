@@ -407,7 +407,9 @@ Steps 3, 5, and 7 change the runtime or the ABI. None before step 9 changes WebA
 | 4 | done 2026-12-02 (below); shared at 1.5 times accepted (user) |
 | 5 | done 2026-12-02 (below); records and plain 1.3 times the C's time, the collector's work, accepted (user) |
 | 6 | done 2026-12-02 (below): every target met with both halves in Quest |
-| 7 to 9 | not started |
+| 7 | done 2026-12-02 (below): the C serializer deleted whole (ABI 105) |
+| 8 | done 2026-12-02: [dynamic.md](dynamic.md) §3.6 has §2 as it was built |
+| 9 | not started |
 
 **Step 0.** `tests/source/stdlib/dynamic_malformed.quest` (22 documents from standard input) and
 `tests/differential/dynamic_malformed.quest` (30 documents and 9 reals, each from a file of its own) agree in all twelve
@@ -547,6 +549,30 @@ plain slower. Every target is met but shared's writing, at 1.55 times, which the
 - **`intern`'s instructions depend on which writer ran before it** in the benchmark's process, by the heap it
   leaves: the reader after the C's writer takes 10,913 instructions a record on records, and after the writer in
   Quest 7,966. §55's figures are after the C's writer, and step 7's configuration is the other.
+
+**Step 7.** `lib/dynamic`'s `extern` and `intern` are `valueWriter.extern` and `valueReader.intern` (ABI 105), and
+`runtime/quest_serialization.c` and its header are deleted whole, 2,252 lines and not the 1,700 this plan counted:
+`os/descriptor`'s C went into `quest_code.c` at steps 3 and 5 and `dynamic.copy` was never in the file, so nothing
+stood on what was left. [benchmarks.md](benchmarks.md) §57 has what a program that imports `dynamic` costs.
+
+- **The interpreters supply `dynamic/valueWriter` and `dynamic/valueReader` themselves.** Both load a module's
+  imports when they load it, and refuse `os/descriptor` by name, so `lib/dynamic` importing the two would have
+  ended every interpreted program that imports `dynamic`. An import of either is given a record of builtins over
+  the interpreter's own writer and reader (`builtin_module`, `builtins.builtinModule`), and the builtins by the C's
+  symbols are gone. A variant of `lib/dynamic` would not do: variants are a backend's, and the bootstrap has none.
+- **A reader or writer that is closed or fails is `dynamic.error`,** as the C had it; the modules had let
+  `reader.error` through, which `tests/source/language/dynamic_runtime_ports.quest` found.
+- **The tests that compared the two implementations** compare what is left to compare. `dynamic_value_writer`
+  has `dynamic.extern` to a file against the writer's string, and `dynamic_value_reader` `dynamic.intern` from a
+  file against the reader's of the string. `dynamic_value_writer_random` reads each generated document, writes
+  it, reads what it wrote, and reads the document respelled two ways, and prints a digest of all 787 documents
+  written: 776 are read and 11 refused, which is what the C and the reader in Quest agreed on at step 6, the two
+  the C alone read (§3.1, step 0's difference) now refused.
+- **The interpreters refuse 43 of those documents that compiled code reads,** and both give one digest. The ones
+  looked at are [dynamic.md](dynamic.md) §3.5's difference, an abstract type's name with a representation other
+  than an earlier document's, and a table with a param node that nothing refers to, which the interpreters check
+  and compiled code never reaches. The test does not run interpreted.
+- **`benchmarks/dynamic/run.py`** has no `--writer` and `--reader`: there is one of each.
 
 ## 4. Risks
 

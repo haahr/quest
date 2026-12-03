@@ -20,12 +20,7 @@ TABLE = ROOT / "questlang" / "wasm" / "externals.mod.quest"
 CODEGEN = ROOT / "questlang" / "wasm" / "codegen.mod.quest"
 
 # The externals of lib/ the table does not compile, each with why
-LACKING = {
-    # dynamic's serialization, bound in lib/dynamic.mod.quest; on this target
-    # lib/dynamic.wasm.mod.quest, the module's wasm variant, replaces it and
-    # writes them in Quest (runtime/wasm/dynamic), so the table never sees them
-    "quest_dynamic_extern", "quest_dynamic_intern",
-}
+LACKING: set[str] = set()
 
 EXTERNAL = re.compile(r'\blet\s+\w+[^=]*=\s*external\s+"([^"]+)"')
 

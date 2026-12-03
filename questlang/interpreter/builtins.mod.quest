@@ -484,14 +484,35 @@ export
             (* Dynamic *)
             exc("quest_exc_dynamic_error" model.dynamicError)
             fn("quest_dynamic_copy" fun(a: Args): Value dynamicCopy(a[0]))
-            fn("quest_dynamic_intern" fun(a: Args): Value dynamicIntern(rd(a[0])))
-            fn("quest_dynamic_extern" fun(a: Args): Value dynamicExtern(wr(a[0]) a[1]))
 
             (* Runtime *)
             exc("quest_exc_runtime_tagMismatch" primitives.variantError)
             exc("quest_exc_runtime_ordinalOutOfBounds" primitives.optionOrdinalError)
             exc("quest_exc_runtime_stackOverflow" primitives.stackOverflow)
             ok
+        end
+
+    (* A canonical name is its file's, which is in lower case *)
+    let builtinModule(canon: String): maybe.T(Value) =
+        begin
+            let member(name: String f: All(args: Args) Value): Value =
+                model.builtinValue(canon <> "." <> name guarded(f))
+            if stringOp.equal(canon "dynamic/valuewriter") then
+                let fields = model.newFields()
+                hashMap.insert(fields "error" vException(model.dynamicError))
+                hashMap.insert(fields "toString"
+                        member("toString" fun(a: Args): Value vString(dynamicWriter.encode(a[0]))))
+                hashMap.insert(fields "extern" member("extern" fun(a: Args): Value dynamicExtern(wr(a[0]) a[1])))
+                maybe.some(model.recordValue(fields))
+            elsif stringOp.equal(canon "dynamic/valuereader") then
+                let fields = model.newFields()
+                hashMap.insert(fields "error" vException(model.dynamicError))
+                hashMap.insert(fields "ofString" member("ofString" fun(a: Args): Value dynamicReader.decode(str(a[0]))))
+                hashMap.insert(fields "intern" member("intern" fun(a: Args): Value dynamicIntern(rd(a[0]))))
+                maybe.some(model.recordValue(fields))
+            else
+                maybe.none()
+            end
         end
 
     let resolveExternal(symbol: String): Value =

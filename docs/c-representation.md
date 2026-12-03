@@ -1388,9 +1388,10 @@ typedef struct QAuto {
 - `dynamic.new` and `dynamic.be` are Quest code in `lib/dynamic.mod.quest` (`auto :A with a end` and an `inspect`
   at `A`), compiled like any other library module; inside them `A`'s descriptor is the one passed for the type
   parameter.
-- `dynamic.copy`, `dynamic.extern`, and `dynamic.intern` are declared `external` in the module and implemented by
-  `quest_dynamic_copy`, `quest_dynamic_extern`, and `quest_dynamic_intern`, which rely on `Dynamic.T`'s stored layout:
-  one component, a `QVal`.
+- `dynamic.copy` is declared `external` in the module and implemented by `quest_dynamic_copy`, which relies on
+  `Dynamic.T`'s stored layout: one component, a `QVal`.
+- `dynamic.extern` and `dynamic.intern` are Quest too, `lib/dynamic/valueWriter` and `lib/dynamic/valueReader`
+  (§11), which read and make values through the unsound `os/value` and `os/descriptor`.
 - `dynamic.error` is `(&quest_exc_dynamic_error)`, which `inspect` also raises when no branch matches.
 
 ### 8.1. Auto Values
@@ -1527,8 +1528,6 @@ runtime/
 ├── quest_os.c                /* system, os, and process primitives */
 ├── quest_stdlib.c            /* Writers, readers, conv, strutil, string builders, ascii, reals, words, hashing */
 ├── quest_gc.c                /* The collector (docs/collector.md) */
-├── quest_serialization.h     /* Dynamic serialization & deserialization API */
-├── quest_serialization.c     /* dynamic.extern & dynamic.intern (docs/dynamic.md §2) */
 ├── quest_code.c              /* The JIT's primitives (docs/jit.md) */
 ├── quest_readline.c          /* io/readline: line editing and history (docs/libraries.md §3.1) */
 └── quest_inline.c            /* External definitions of the header's Q_INLINE helpers (docs/arm64.md §7.5) */
@@ -1589,29 +1588,22 @@ runtime/
 
 ---
 
-## 11. Dynamic Serialization (`runtime/quest_serialization.c`)
+## 11. Dynamic Serialization (`lib/dynamic/`)
 
-Quest supports graph serialization and deserialization of dynamically typed values via `dynamic.extern(w d)` and
-`dynamic.intern(r)`, in the format of [dynamic.md](dynamic.md) §2:
-- **Format Parity:** The output is byte-for-byte that of the interpreter (`dynamic_json.py`): the type table is
-  canonical (structurally equivalent nodes merged by partition refinement, the rest numbered depth-first from the
-  roots), record fields and cases are written by name (the reader accepts cases in any order, numbering them by name),
-  and reals as Python's `repr` writes them.
-- **Type Tables from Descriptors:** The writer walks the descriptors of the value's type and of every nested dynamic
-  value's type; recursive types, whose descriptors are cyclic, become cycles in the table.
-- **Cycle & Multi-Reference Detection:** A pre-scan traversal with an address hash table finds records, arrays, and
-  nonempty tuples reached more than once, which are written once with an integer `@id`. Option components are stored
-  in the option value itself, so they are never shared.
-- **Streaming Single-Value Parser:** `quest_dynamic_intern` streams characters from `QReader`, parsing exactly one JSON
-  object/array/value while preserving unread stream characters in `peek_char` so consecutive objects can be read
-  sequentially from a single stream.
-- **Descriptors from Tables:** The reader allocates a descriptor for every table entry, then fills them in, so they may
-  refer to each other cyclically. Static descriptors are not registered or looked up by name; `dynamic.be` compares
-  descriptors structurally.
-- **Single-Pass Decoding:** An object with an `@id` is allocated and registered before its components are decoded, so
-  `@ref`s inside it (cycles) and after it (sharing) resolve to the same block.
-- **Struct Layout:** Records and tuples read from a table lay out one 8-byte slot per field (§5.1, Slots), after the
-  record header for a record, as compiled structs do; an option is its tag followed by its case's components.
+`dynamic.extern(w d)` and `dynamic.intern(r)` write and read graphs of values in the format of
+[dynamic.md](dynamic.md) §2. In compiled code they are library modules in Quest, `dynamic/valueWriter` and
+`dynamic/valueReader`, and no C of their own: [dynamic.md](dynamic.md) §3 describes them. What they need of this
+representation they reach through two unsound modules ([libraries.md](libraries.md) §4.4):
+- **Words** of a value, loaded and stored at offsets (`os/value`'s `load`, `put`, and `putScalar`), which compile in
+  line; a store of a pointer has its barrier.
+- **Descriptors** (`os/descriptor`), read part by part to make a type's plan, and made from a document's type table:
+  one reserved for every entry and then filled, so they may refer to each other cyclically
+  (`quest_descriptor_reserve` and the functions beside it in `quest_code.c`). Static descriptors are not registered
+  or looked up by name; `dynamic.be` compares descriptors structurally.
+- **Objects** made for a value read: records and tuples of a table's types lay out one 8-byte slot per field (§5.1,
+  Slots), after the record header for a record, as compiled structs do; an option is its tag followed by its case's
+  components. Each is allocated zeroed with the layout of words, under which the collector takes every word
+  ambiguously, and filled as its parts are read, so a collection may run at any point of a read.
 
 ---
 

@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "bootstra
 from quest.interpreter.builtins import (
     EXTERNAL_FUNCTIONS,
     EXTERNAL_VALUES,
+    builtin_module,
     qchecked,
     resolve_external_symbol,
     set_system_args,
@@ -178,6 +179,7 @@ class TestByteCharacters(unittest.TestCase):
     def test_dynamic_strings_are_bytes(self):
         document = '{"quest":1,"types":[],"type":"String","value":%s}'
         path = os.path.join(self.directory(), "document.json")
+        intern = builtin_module("dynamic/valuereader").fields["intern"].fn
         for value, expected in (('"\\u00e9\xe9"', "\xe9\xc3\xa9"), ('"\\u0100"', None)):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(document % value)
@@ -185,10 +187,10 @@ class TestByteCharacters(unittest.TestCase):
             self.addCleanup(self.call, "quest_reader_close", rd)
             if expected is None:
                 with self.assertRaises(QuestException) as ctx:
-                    self.call("quest_dynamic_intern", rd)
+                    intern(rd)
                 self.assertEqual(ctx.exception.exc_val, EXTERNAL_VALUES["quest_exc_dynamic_error"])
             else:
-                self.assertEqual(self.call("quest_dynamic_intern", rd).value.elements[0].value, expected)
+                self.assertEqual(intern(rd).value.elements[0].value, expected)
 
 
 if __name__ == "__main__":

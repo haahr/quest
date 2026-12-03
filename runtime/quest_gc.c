@@ -1373,7 +1373,6 @@ static void quest_gc_mark_roots(void) {
     }
     quest_runtime_roots(quest_gc_mark_root);
     quest_code_roots(quest_gc_mark_root);
-    quest_serialization_roots(quest_gc_mark_root);
     for (size_t i = 0; i < quest_gc_region_n; ++i) {
         quest_gc_scan_range((const uintptr_t *)quest_gc_regions[i].low, (const uintptr_t *)quest_gc_regions[i].high);
     }
@@ -2348,7 +2347,6 @@ static void quest_gc_check_roots(void) {
     }
     quest_runtime_roots(quest_gc_cover);
     quest_code_roots(quest_gc_cover);
-    quest_serialization_roots(quest_gc_cover);
 #if defined(__APPLE__)
     unsigned long size = 0;
     const uint8_t *data = getsegmentdata(&_mh_execute_header, "__DATA", &size);

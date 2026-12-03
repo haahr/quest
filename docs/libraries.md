@@ -2303,7 +2303,7 @@ does nothing if the file does not exist, and `writeHistory` writes the history's
   neither, `-DQUEST_NOREADLINE`, when `editing` is false. The runtime keeps the two libraries' differences (signal
   handling, history truncation) behind that flag. GNU readline is GPL, which binds the programs linked with it; that
   is the user's choice when they install it.
-- **Linking.** `quest_readline.c` is compiled and linked with every program, as `quest_serialization.c` is. Linking
+- **Linking.** `quest_readline.c` is compiled and linked with every program, as the rest of the runtime is. Linking
   only the programs that import `io/readline` would need the build to know a module's link flags, which it does not;
   libedit is a system library, so linking it always costs little.
 - **Editing.** `readLine` uses readline's callback interface, waiting for input with `select`, as CPython's `readline`
@@ -2891,15 +2891,15 @@ Quest loop, which could replace it without changing the interface if large copie
 
 ## 5. Dynamic Values (`lib/dynamic/`)
 
-The dynamic format's writer and reader in Quest ([dynamic.md](dynamic.md) §2), which are to take the place of the
-runtime's C ([dynamic-in-quest.md](dynamic-in-quest.md)). `dynamic.extern` and `dynamic.intern` are still the C's;
-these modules are called by their tests and by `benchmarks/dynamic`. None is compiled for WebAssembly, which has no
-`os/descriptor`.
+The dynamic format's writer and reader for compiled code ([dynamic.md](dynamic.md) §2 and §3): `dynamic.extern` is
+`valueWriter.extern` and `dynamic.intern` is `valueReader.intern`. None is compiled for WebAssembly, which has no
+`os/descriptor` and its own variant of `lib/dynamic`, and the interpreters, which have none either, supply the first
+two modules themselves ([interpreter.md](interpreter.md) §1).
 
 | Module | What |
 |---|---|
-| `dynamic/valueWriter : dynamic/ValueWriter` | `toString(d)`, the document of a dynamic value, and `extern(wr d)`, the same written to a writer, byte for byte `dynamic.extern`'s; `error` is `dynamic.error` |
-| `dynamic/valueReader : dynamic/ValueReader` | `ofString(text)`, the dynamic value of a document, and `intern(rd)`, the same of the one value next in a reader, which is left just after it whatever the text holds; `error` is `dynamic.error` |
+| `dynamic/valueWriter : dynamic/ValueWriter` | `toString(d)`, the document of a dynamic value, and `extern(wr d)`, the same written to a writer, which is `dynamic.extern`; `error` is `dynamic.error` |
+| `dynamic/valueReader : dynamic/ValueReader` | `ofString(text)`, the dynamic value of a document, and `intern(rd)`, the same of the one value next in a reader, which is left just after it whatever the text holds, and which is `dynamic.intern`; `error` is `dynamic.error` |
 | `dynamic/plans : dynamic/Plans` (unsound) | `planOf(d)`: what a type's descriptor says, read once and kept by the descriptor's address, by which a value of the type is walked with `os/value`'s words, and its node for the type table |
 | `dynamic/text : dynamic/Text` | JSON's scalars appended to a string builder: `int`, `real`, `char`, `string`, and `quoted` |
 

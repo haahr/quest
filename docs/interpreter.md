@@ -39,8 +39,12 @@ is in [compiler-organization.md](compiler-organization.md) §6.
   result, so its semantics are compiled code's. A library function raises its module's native exception
   (`stringOp.error`); the implementation catches it and raises the interpreted one, which the interpreted library binds
   to `error` through the same table, so the program's `try` catches it. Only what acts on interpreted values
-  themselves is the interpreter's own: `dynamic.copy`, `extern`, and `intern`, the identity hash of what `is`
-  compares, and `system.args`. The identity hash takes its type argument, as compiled code's takes a descriptor
+  themselves is the interpreter's own: `dynamic.copy`, the identity hash of what `is`
+  compares, `system.args`, and two of the library's modules whole, `dynamic/valueWriter` and `dynamic/valueReader`,
+  which are `dynamic.extern` and `dynamic.intern`. Compiled code's are made of `os/descriptor`, which reads the
+  runtime's type descriptors, and an interpreted value has none, so an import of either is given a record of
+  builtins over the interpreter's own writer and reader of the format (`builtinModule` in the self-hosted
+  interpreters' `builtins`, `builtin_module` in the bootstrap's), and the library's module is never loaded. The identity hash takes its type argument, as compiled code's takes a descriptor
   (`callExternal` in the self-hosted interpreters, `call_external` in the bootstrap's), so that it hashes options and
   variants under the rule `is` uses at that type.
 
