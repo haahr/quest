@@ -2,10 +2,10 @@
 
 A list of future improvements, from two independent reviews of the self-hosted
 compiler (`questlang/`, 113,000 lines) and the library (`lib/`, 21,000 lines)
-at `0b3dd6f74`, combined into one report. Nothing here has been changed in the
-tree. §1 says how the reviews were made and what they covered. §2 has the bugs
-found, §3 code that is right today but fragile, and §4 optimizations that are
-missed. §5 to §8 are about how the code reads: repeated patterns and the
+at `0b3dd6f74`, combined into one report. What has been done since is said
+where it was listed. §1 says how the reviews were made and what they covered.
+§2 has the bugs found, §3 code that is right today but fragile, and §4
+optimizations that are missed. §5 to §8 are about how the code reads: repeated patterns and the
 abstractions that would replace them, what the code wants of the language, the
 largest functions and files, and the library. §9 lists tests to add.
 
@@ -217,72 +217,18 @@ and decided (user, 2026-12-02):
 
 ## 3. Fragile code
 
-Right today, by a condition somewhere else that nothing checks.
+Right today, by a condition somewhere else that nothing checks. The items in
+`codegen/`, `ssa/` and `ir/` were done in `c3546f01`, checked or said where
+they are relied on, but for four left here: `ssa/runtimeFunctions`'s
+effects and `ssa/barriers`'s values of type `val`, which want a design for
+what would check them; `codegen/c/printer`'s calls, which want every
+operation that emits C to say whether it calls; and `ssa/build/unit`'s
+initialized flag, now said where it is set, where whether the JIT's REPL
+can catch an initializer's exception and go on is still to be checked.
 
-- **`codegen/arm64/select`, `addConst`.** Its third case, `{0 - n} < 4096`,
-  is true of every positive `n` that reaches it, and would emit a `sub` of a
-  negative immediate. Both callers test `immediate` first, which keeps such
-  an `n` out. The case should say `{n < 0} andif {{0 - n} < 4096}`.
-- **`codegen/arm64/encode`, `opCmpImm`, `opCcmpImm`, `opShiftImm`, `opMovImm`.**
-  No range check on `opCmpImm` (an immediate of 4,096 or more that isn't a
-  multiple of 4,096 overflows into the next field), `opCcmpImm` (`0..31`),
-  `opShiftImm` (`0..63`), or the pair forms' offset (`field(n / 8 7)`). `add`
-  and `sub` go through `addSubImmediate`, which raises `unencodable`; these
-  should validate too. Also `opMovImm` (line 272) computes `{0 - x.imm} - 1`
-  (signed negation overflow on `minInt`) instead of `words.notBits`.
-- **`ssa/passes/valuenumbers`, `removable`.** `opDiv` and `opRem` have
-  `effect = effectPure` and `traps = true`, but `removable(i)` checks only
-  `numbered(i)` (`effectPure`), not `not(ssa.info(i.op).traps)`. Masked today
-  because divide-by-zero branches precede `opDiv`/`opRem`.
-- **`codegen/c/ssac` arithmetic UB.** `opShl` and `opLshr` cast through
-  `uint64_t`, but `opAdd`, `opSub`, and `opMul` (lines 181–183) emit plain
-  signed `int64_t` arithmetic (C UB when `word.add`/`word.sub`/`word.mul`
-  wraps), and `opDiv`/`opRem` emit raw C `/` and `%` (UB on `INT_MIN / -1`).
-  The driver compiles with `-fwrapv`, which defines the first three; the
-  division is the one that stands, and the flag is what the others rest on.
-- **`ssa/passes/escape`, `firstLoadOnly`.** Allows `opLoad` on parameter 0 at
-  any offset without requiring `i.imm >= 0`; a stack-allocated closure has no
-  GC header word at offset `-8`.
-- **`ssa/passes/selects`, `through`.** If a branch's two targets were one
-  block without parameters and the graph listed the predecessor once, the
-  block's instructions would be appended twice. Whether the graph can list it
-  once should be settled and asserted.
-- **`ssa/passes/loops/cells`.** A cell kept in a stack slot across a loop is
-  stored back on each edge that leaves it. A stack overflow raised inside a
-  calm runtime call leaves by no edge, and a handler would read the cell
-  stale.
-- **`ir/simplify`, `letStatement`.** It tests `x.v.isMutable` in places,
-  though a mutable variable is declared by `sVarDecl` and is never an
-  `sLet`'s. The one place that doesn't test it (`copied`) is right for that
-  reason alone. An assertion at the top would say so once.
 - **`ssa/runtimeFunctions`.** A wrong entry in the effects table is wrong
   code in value numbering, cells and constants. The prototypes are checked
   against `quest_runtime.h`; the effects are checked by nothing.
-- **`codegen/machine/regalloc`, `ordinary`.** A result in memory is written
-  to its class's first scratch register, whatever the instruction. One with
-  two virtual results of a class, both in memory, would write both there.
-  None exists today.
-- **`codegen/machine/regalloc`, `homesOf` and `rewrite`.** A move is recorded
-  for a piece that starts in a register inside a block. `rewrite` looks moves
-  up only at instructions' positions, which are even, so one recorded at an
-  odd position (a piece that starts where a coalesced value is defined
-  again) is never made. That is right, since the definition writes the
-  register, but only by the two functions' agreeing without saying so.
-- **`codegen/machine/regalloc`, scratch registers.** `ordinary` takes
-  `lowering.scratch[c][used[c]]` with no check that the class has that many.
-  arm64 gives three integer ones and no instruction reads more than three
-  (`msub`, a store at an index).
-- **`codegen/arm64`, `x9`.** It is the first integer scratch register and
-  also holds an indirect tail call's target (`select.tailCall`). Nothing
-  spills between the move to it and the `br`, which is all that keeps the
-  two uses apart.
-- **`ssa/build/aggregates`, `fieldIndex`.** A field name that isn't found
-  gives index 0, the first field, where an internal error would say so.
-- **`ssa/passes/loops/hoisting` and proxies.** An option's tag is an
-  invariant load behind a test that the pointer is no proxy
-  (`objects.optionTag`). Moved before a loop, it runs for a proxy too, and
-  reads eight bytes at the tagged, odd address. The value is unused, and the
-  bytes are inside the proxy's allocation unless it ends its mapping.
 - **`types/subtyping`, the cache and fuel.** `quantified` answers false when
   the proof has too little fuel left, and a proof that fails caches its
   false results for good (`commitProof`). A pair refused only for depth
@@ -295,9 +241,6 @@ Right today, by a condition somewhere else that nothing checks.
   `repr/layout`'s per-shape caches keep what they computed under the
   earlier set. That is right only if every representation is registered
   before the first transparent shape is asked for, which nothing checks.
-- **`ir/describe`, a stored field's descriptor.** `operation`'s
-  `opRecordField` case starts from `fields[0]` and keeps it when no field
-  has the name, as `fieldIndex` above does.
 - **`codegen/c/printer`, `emit` and `callsFunction`.** Whether a line of C
   may collect, and so whether objects being initialized need a barrier
   before it, is decided by scanning the line's text for an identifier
@@ -305,12 +248,6 @@ Right today, by a condition somewhere else that nothing checks.
   barrier today. A new spelling of a call, through a macro that hides its
   parenthesis or a cast the scan takes for a separator, would drop barriers
   with nothing to notice. The operations that call should say so.
-- **`codegen/c/printer`, `volatileVars`.** What `setjmp` requires of a
-  function's locals is met by three rules (variables a try's body assigns;
-  bases it stores through; every `@x` in a function with a try), each added
-  for a miscompilation clang made. A join's parameters assigned in a try's
-  body are not among them, and are safe only because nothing can raise
-  between the assignment and the jump that leaves.
 - **`wasm/codegen`, `f.after`.** A tail call is made when the statement
   after a call returns its result, and for a body's last statement that is
   `f.after`, which each construct must set to none where control doesn't
@@ -375,16 +312,10 @@ Right today, by a condition somewhere else that nothing checks.
 
 ## 4. Missed optimizations
 
-- **`ssa/passes/conditions`.** Facts are kept in one map by the comparison's
-  text and visited in the graph's order. A branch's false arm overwrites the
-  fact its true arm made, so a block the true arm dominates, visited later,
-  finds a fact from a block that doesn't dominate it and decides nothing. A
-  walk of the dominator tree with the facts scoped to it would keep them.
-- **`codegen/arm64/peephole`, `pairable`.** `b.t isnot a.t` is needed for
-  loads only. For stores it refuses `stp xzr, xzr`, the zeroing of two
-  adjacent words, which escape analysis's slots do word by word.
-- **`codegen/arm64/select`, `addConst`.** A negative multiple of 4,096 takes
-  a `mov` and an `add` where a shifted `sub` would do.
+The three found were made in `fa4edb7b`: the conditions pass walks the
+dominator tree, the arm64 peephole pairs two stores of one register
+(`stp xzr, xzr`), and `addConst` subtracts a negative multiple of 4,096
+with one shifted `sub`.
 
 ## 5. Repeated patterns, and what would replace them
 
