@@ -166,18 +166,21 @@ export
         end
     (* Reports whether b can be paired with a given the registers written and
      * read between them. Both must be the same kind of access (load or store)
-     * with the same register class and base, distinct target registers, and
-     * 8-byte-aligned offsets 8 bytes apart within ldp/stp range (-512..504).
-     * Neither may cross a write to the base; a moved load's register cannot
-     * be read or written in between, and a moved store's register cannot be
-     * written. *)
+     * with the same register class and base, and 8-byte-aligned offsets 8
+     * bytes apart within ldp/stp range (-512..504). A load's two target
+     * registers must differ (ldp of one register is unpredictable); a store's
+     * need not, so stp xzr, xzr zeroes two words, as escape analysis's slots
+     * are zeroed. Neither may cross a write to the base; a moved load's
+     * register cannot be read or written in between, and a moved store's
+     * register cannot be written. *)
     let pairable(a: Access b: Access written: Array(Bool) read: Array(Bool)): Bool =
         begin
             let low = if a.offset < b.offset then a.offset else b.offset end
             let apart = {{a.offset - b.offset} is 8} orif {{b.offset - a.offset} is 8}
             let free = if a.load then not(written[b.t]) andif not(read[b.t]) else not(written[a.t]) end
             {b.load is a.load} andif {b.base is a.base} andif {target.isReal(b.t) is target.isReal(a.t)} andif apart
-                andif {{low % 8} is 0} andif {low >= ~512} andif {low <= 504} andif {b.t isnot a.t}
+                andif {{low % 8} is 0} andif {low >= ~512} andif {low <= 504}
+                andif {not(a.load) orif {b.t isnot a.t}}
                 andif not(written[a.base]) andif free
         end
     (* How many instructions after a load or store its pair is looked for,

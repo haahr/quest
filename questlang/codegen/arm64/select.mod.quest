@@ -261,12 +261,14 @@ export
      * Instructions
      * ====================================================================== *)
 
-    (* Emits d := x + n using an immediate add or sub when n fits, or
-     * materializes n in a temporary otherwise *)
+    (* Emits d := x + n using an immediate add or sub when n or its negation
+     * fits, or materializes n in a temporary otherwise. A sub's immediate
+     * that is a multiple of 4096 is encoded shifted (encode's
+     * addSubImmediate), as an add's is here. *)
     let addConst(s: S d: Int x: Int n: Int): Ok =
         if {n >= 0} andif {n < 4096} then emit(s minst.addImm(d x n 0))
         elsif {n >= 0} andif addable(n) then emit(s minst.addImm(d x n / 4096 12))
-        elsif {0 - n} < 4096 then emit(s minst.subImm(d x 0 - n))
+        elsif {n < 0} andif addable(0 - n) then emit(s minst.subImm(d x 0 - n))
         else
             let t = temp(s ssa.typeInt)
             emit(s minst.movConst(t n))

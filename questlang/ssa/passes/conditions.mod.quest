@@ -16,7 +16,9 @@ import
     questlang/ssa/passes/valueNumbers : questlang/ssa/passes/ValueNumbers
     questlang/ssa/runtimeFunctions : questlang/ssa/RuntimeFunctions
 export
-    Def Fact = Tuple value: Bool block: Int end
+    (* A fact that entering a block put in place of what its key held, to be
+     * put back on leaving it *)
+    Def Replaced = Tuple key: String previous: maybe.T(Bool) end
 
     (* The comparisons a fact is kept for, and the one each equality's
      * negation is *)
@@ -107,50 +109,80 @@ export
                     if maybe.isSome(d) andif compared(maybe.unwrap(d).op) then d else maybe.none(:ssa.Inst) end
                 end
             let g = cfg.graph(f)
-            let facts = maps.newStringMap(:Fact)
+            (* The facts that hold in the block visited: those that the edges
+             * entering its dominators give, by their comparisons' keys. A
+             * walk of the dominator tree in preorder has them all in place
+             * at each block, and no other block's, since leaving a block puts
+             * back what entering it replaced. *)
+            let facts = maps.newStringMap(:Bool)
+            let replaced = vector.new(:Replaced)
+            let put(k: String value: Bool): Ok =
+                begin
+                    vector.append(replaced tuple let key = k let previous = hashMap.get(facts k) end)
+                    let ignored = hashMap.insert(facts k value)
+                end
+            let restore(mark: Int): Ok =
+                while vector.length(replaced) > mark do
+                    let r = vector.pop(replaced)
+                    if maybe.isSome(r.previous) then
+                        let ignored = hashMap.insert(facts r.key maybe.unwrap(r.previous))
+                    else
+                        let gone = hashMap.delete(facts r.key)
+                    end
+                end
             let var decided = false
-            for k = 0 upto {extent g.order - 1} do
-                let b = g.order[k]
-                (* The fact this block's one entering edge gives *)
-                if extent g.preds[b] is 1 then
-                    let p = g.preds[b][0]
-                    case ssa.block(f p).term
+            (* The blocks to enter, and for each block entered, below its
+             * children, ~1 - m: leaving it, restore(m) *)
+            let pending = vector.new(:Int)
+            vector.append(pending g.order[0])
+            while not(vector.empty(pending)) do
+                let b = vector.pop(pending)
+                if b < 0 then
+                    restore(~1 - b)
+                else
+                    vector.append(pending ~1 - vector.length(replaced))
+                    (* The fact this block's one entering edge gives *)
+                    if extent g.preds[b] is 1 then
+                        let p = g.preds[b][0]
+                        case ssa.block(f p).term
+                            when termBranch with x then
+                                let c = comparison(x.cond)
+                                if maybe.isSome(c) andif {x.ifTrue.block isnot x.ifFalse.block} then
+                                    let i = maybe.unwrap(c)
+                                    let value = x.ifTrue.block is b
+                                    put(key(i.op i) value)
+                                    let negated = negation(i.op)
+                                    if maybe.isSome(negated) then put(key(maybe.unwrap(negated) i) not(value)) end
+                                end
+                            else ok
+                        end
+                    end
+                    (* This block's branch, if a fact that holds here decides
+                     * it *)
+                    let blk = ssa.block(f b)
+                    case blk.term
                         when termBranch with x then
                             let c = comparison(x.cond)
-                            if maybe.isSome(c) andif {x.ifTrue.block isnot x.ifFalse.block} then
+                            if maybe.isSome(c) then
                                 let i = maybe.unwrap(c)
-                                let value = x.ifTrue.block is b
-                                let ignored = hashMap.insert(facts key(i.op i)
-                                        tuple let value = value let block = b end)
-                                let negated = negation(i.op)
-                                if maybe.isSome(negated) then
-                                    let alsoIgnored = hashMap.insert(facts key(maybe.unwrap(negated) i)
-                                            tuple let value = not(value) let block = b end)
+                                let known = hashMap.get(facts key(i.op i))
+                                let fixed = againstNull(i)
+                                if maybe.isSome(fixed) then
+                                    let chosen = if maybe.unwrap(fixed) then x.ifTrue else x.ifFalse end
+                                    blk.term := option termJump of ssa.Terminator with let target = chosen end
+                                    decided := true
+                                elsif maybe.isSome(known) then
+                                    let chosen = if maybe.unwrap(known) then x.ifTrue else x.ifFalse end
+                                    blk.term := option termJump of ssa.Terminator with let target = chosen end
+                                    decided := true
                                 end
                             end
                         else ok
                     end
-                end
-                (* This block's branch, if a fact that holds here decides it *)
-                let blk = ssa.block(f b)
-                case blk.term
-                    when termBranch with x then
-                        let c = comparison(x.cond)
-                        if maybe.isSome(c) then
-                            let i = maybe.unwrap(c)
-                            let known = hashMap.get(facts key(i.op i))
-                            let fixed = againstNull(i)
-                            if maybe.isSome(fixed) then
-                                let chosen = if maybe.unwrap(fixed) then x.ifTrue else x.ifFalse end
-                                blk.term := option termJump of ssa.Terminator with let target = chosen end
-                                decided := true
-                            elsif maybe.isSome(known) andif cfg.dominates(g maybe.unwrap(known).block b) then
-                                let chosen = if maybe.unwrap(known).value then x.ifTrue else x.ifFalse end
-                                blk.term := option termJump of ssa.Terminator with let target = chosen end
-                                decided := true
-                            end
-                        end
-                    else ok
+                    (* Children pushed last first, so that they are entered in
+                     * reverse postorder *)
+                    let children = g.children[b]
+                    for j = {extent children - 1} downto 0 do vector.append(pending children[j]) end
                 end
             end
             if decided then cfg.dropUnreached(f) end
