@@ -1569,8 +1569,9 @@ end
 ### 1.24. `util/dynamicTypes : util/DynamicTypes`
 
 The type table of a serialized dynamic value ([dynamic.md](dynamic.md) §2.2) as nodes that name no implementation's
-types, so that the implementations of the format can share its canonical form. It was moved out of the self-hosted
-interpreter's `values/dynamicJson` for [dynamic-in-quest.md](dynamic-in-quest.md) (step 2); nothing imports it yet.
+types, so that the implementations of the format can share its canonical form: the self-hosted interpreter's
+`values/`, compiled code's `lib/dynamic/`, and WebAssembly's `runtime/wasm/dynamic` each make nodes of their own
+types for a writer and their own types of nodes for a reader.
 
 - **A `Node`** is a shape (the constructor, its labels, its flags, a text, a count) and children, which are `Ref`s: a
   built-in type's name or another node's index. The interface's comment lists what each kind holds.

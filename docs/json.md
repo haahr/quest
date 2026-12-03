@@ -124,18 +124,18 @@ Each implementation of `dynamic.extern` and `dynamic.intern` has its own JSON la
 | The bootstrap | Python's `json`, the reference that rule 3 matches |
 | The self-hosted interpreter | `util/json` |
 | Compiled code on C, ssac, arm64, and the JIT | `util/json`'s scanner (`take`, and the `Scanner`'s operations) for reading, with the type table as a tree; `dynamic/text` for writing |
-| WebAssembly | `runtime/wasm/dynamic`'s own, in Quest |
+| WebAssembly | `util/json` for reading (`take`, then `parseWith` with `parsingDynamic`) and for the type table's text; `runtime/wasm/dynamic`'s own writer for the value |
 
 - **The self-hosted interpreter.** `dynamic.intern` reads with `json.read(rd parsingDynamic)`, and
   `dynamicReader.decodeDocument` takes the parsed tree. `dynamicWriter` builds a tree and prints it, rather than
   writing through an emitter. A `.qi` file is written atomically from its whole text (`files.writeAtomically`), and
   extern makes the whole text before it writes any, so that a value it can't extern leaves nothing half-written.
-- **Compiled code** keeps its C, and WebAssembly its Quest port of that C (user, 2026-11-18). Both walk type
-  descriptors, which Quest code can't see. Both follow rules 3 to 5, with `unique`.
+- **Compiled code** reads a value with no tree: the value's type says which of the scanner's operations comes next
+  ([dynamic.md](dynamic.md) §3.6). Only the type table, which is small, is `scanValue`'s tree.
+- **WebAssembly** parses the document whole and reads the value from the tree, as the interpreter does.
 
-A plan in progress moves compiled code's serializer into Quest: the value's type drives `util/json`'s scanner,
-exported, over the value, and the type table is shared with the interpreter as a library module.
-Moving WebAssembly onto `util/json` is left open there: [dynamic-in-quest.md](dynamic-in-quest.md).
+Every implementation but the bootstrap takes a document from its reader with `json.take`, so none can disagree about
+where one ends, and has the type table's canonical form and its checks from `util/dynamicTypes`.
 
 ## 5. Tests
 

@@ -1,14 +1,13 @@
 (* Quest WebAssembly Runtime: Dynamic Values' Serialization
  *
- * quest_serialization.c in Quest, over the core's descriptors (wasm/core's
+ * dynamic.extern and dynamic.intern over the core's descriptors (wasm/core's
  * Desc) and values as slots hold them, read and made by intrinsics (externals
- * named wasm.NAME, which the backend compiles in place). Writing builds the
- * graph of the types met, merges its structurally equivalent nodes, and
- * numbers the rest as a walk from the roots first reaches them, so that the
- * table is canonical; finds the records, tuples, and arrays reached more than
- * once, which it writes with "@id" and "@ref"; and writes the document.
- * Reading parses the document, makes a descriptor for each node of its type
- * table, and makes the value from new objects. *)
+ * named wasm.NAME, which the backend compiles in place). Writing makes a node
+ * of each type met and has util/dynamicTypes make the canonical table of
+ * them; finds the records, tuples, and arrays reached more than once, which
+ * it writes with "@id" and "@ref"; and writes the document. Reading parses
+ * the document (util/json), has util/dynamicTypes check its type table, makes
+ * a descriptor for each node of it, and makes the value from new objects. *)
 
 unsound module dynamic : Dynamic
 import
@@ -17,6 +16,9 @@ import
     stringOp = string : StringOp
     writer : Writer
 
+    collections/vector : collections/Vector
+    dt = util/dynamicTypes : util/DynamicTypes
+    util/json : util/JSON
     util/maybe : util/Maybe
     util/realconv : util/RealConv
 
@@ -75,7 +77,7 @@ export
     let isVarPart(d: Desc i: Int): Bool = {i < extent d.flags} andif {d.flags[i] is 1}
 
     (* Whether d is Auto A::TYPE with a: A end, whose one component is the
-     * value (quest_is_dynamic_type) *)
+     * value *)
     let isDynamic(d: Desc): Bool =
         {d.kind is core.kindAuto} andif {extent d.parts is 1} andif stringOp.equal(d.labels[0] "a")
             andif not(isVarPart(d 0)) andif {d.parts[0].kind is core.kindBoundVar}
@@ -88,7 +90,7 @@ export
             orif {{d.kind is core.kindOpaque} andif {extent d.parts is 0} andif stringOp.equal(d.name "word.T")}
 
     (* The witnesses of the auto values being written or read, innermost
-     * last (quest_witnesses). An auto type's components refer to its type
+     * last. An auto type's components refer to its type
      * parameter as a bound variable whose index i counts auto types outward
      * (docs/dynamic.md section 2.2), so a component of that type is written
      * or read at the witness of the i-th auto value out. extern and intern
@@ -105,7 +107,7 @@ export
             witnesses.count := witnesses.count + 1
         end
     let popWitness(): Ok = witnesses.count := witnesses.count - 1
-    (* The witness for d, a bound variable (quest_witness_of); dynamic.error
+    (* The witness for d, a bound variable; dynamic.error
      * if there is no auto value that far out *)
     let witnessOf(d: Desc): Desc =
         begin
@@ -118,12 +120,11 @@ export
             end
         end
 
-    (* A value held at a stored type's storage, converted to the type itself
-     * (quest_unstore) *)
+    (* A value held at a stored type's storage, converted to the type itself *)
     let unstored(d: Desc v: Any): Any =
         if core.storage(d).kind is core.kindNone then v else core.convert(v core.storage(d) core.storedType(d)) end
 
-    (* The type a value is written or read at (quest_concrete): its stored
+    (* The type a value is written or read at: its stored
      * type's, an abstract type's representation, an auto type's parameter's
      * witness. A cyclic table, whose types never reach one, fails after more
      * steps than any well-formed table needs, instead of looping *)
@@ -234,7 +235,7 @@ export
     (* A real's bits, from which realText tells an infinity or a zero
      * without computing its digits *)
     let realBits(r: Real): Int = external "wasm.realBits"
-    (* A finite real as Python's repr writes it (quest_write_real): the
+    (* A finite real as Python's repr writes it: the
      * shortest digits that read back exactly, positional when the decimal
      * exponent is in [-4, 16) (with ".0" for whole numbers), and otherwise
      * d.ddde+XX; an infinity as the JSON string "Infinity" or "-Infinity" *)
@@ -283,170 +284,94 @@ export
      * Type graphs
      * ====================================================================== *)
 
-    (* A ref: a node's index (>= 0), or a built-in type's *)
-    let refOk = ~1
-    let refBool = ~2
-    let refChar = ~3
-    let refString = ~4
-    let refInt = ~5
-    let refReal = ~6
-    let refDynamic = ~7
-    let builtinNames = array of "" "Ok" "Bool" "Char" "String" "Int" "Real" "Dynamic" end
-
-    (* A node's kind; the first seven are written as {kind: ...} *)
-    let nodeRecord = 0
-    let nodeTuple = 1
-    let nodeVariant = 2
-    let nodeOption = 3
-    let nodeArray = 4
-    let nodeFun = 5
-    let nodeException = 6
-    let nodeExternal = 7
-    let nodeAbstract = 8
-    let nodeAuto = 9
-    let nodeParam = 10
-    let nodeNames = array of "record" "tuple" "variant" "option" "array" "fun" "exception" end
-
-    (* A type node: its kind, labels (fields' names with "var " for var
-     * fields, cases' names, parameters' modes, an external type's C type, an
-     * abstract type's global name, an auto type's components' names, or a
-     * param node's index), whether each case has a payload, and its
-     * children's refs (fields by name, components and parameters in order
-     * then a function's result, the cases with payloads, an abstract type's
-     * arguments then its representation, an auto type's components) *)
-    Def Node = Tuple var kind: Int var labels: Array(String) var hasPayload: Array(Bool) var children: Array(Int) end
-    (* The types met while writing (QTypeGraph): a node for each descriptor,
-     * with the descriptor, so that one met again maps to the same node; and
-     * the roots, the dynamic value's type and the witnesses of the auto
-     * values inside it *)
+    (* The types met while writing: a node for each descriptor
+     * (util/dynamicTypes), with the descriptor, so that one met again maps to
+     * the same node; the roots, the dynamic value's type and the witnesses
+     * of the auto values inside it; and, once the value has been scanned,
+     * each node's number in the canonical table *)
     Def Graph = Tuple
-        var nodes: Array(Node)
-        var descs: Array(Desc)
-        var count: Int
-        var roots: Array(Int)
-        var rootCount: Int
-        (* after canonicalization: each node's class, each class's number in
-         * the table (or ~1), and a node of each class in table order *)
-        var cls: Array(Int)
+        nodes: vector.T(dt.Node)
+        descs: vector.T(Desc)
+        roots: vector.T(dt.Ref)
         var number: Array(Int)
-        var order: Array(Int)
-        var orderCount: Int
     end
     let newGraph(): Graph =
         tuple
-            let var nodes = array of :Node end
-            let var descs = array of :Desc end
-            let var count = 0
-            let var roots = array of :Int end
-            let var rootCount = 0
-            let var cls = array of :Int end
+            let nodes = vector.new(:dt.Node)
+            let descs = vector.new(:Desc)
+            let roots = vector.new(:dt.Ref)
             let var number = array of :Int end
-            let var order = array of :Int end
-            let var orderCount = 0
         end
 
-    let varLabel(name: String isVar: Bool): String =
-        if not(isVar) then name elsif {stringOp.length(name) is 0} then "var" else "var " <> name end
-
-    let emptyNode(): Node =
-        tuple
-            let var kind = 0
-            let var labels = array of :String end
-            let var hasPayload = array of :Bool end
-            let var children = array of :Int end
-        end
-
-    (* Adds an empty node for d, which addNode fills: its index *)
-    let newNode(g: Graph d: Desc): Int =
-        begin
-            if g.count >= extent g.nodes then
-                let n = {2 * g.count} + 16
-                let nodes = array of(n emptyNode())
-                let descs = array of(n d)
-                for i = 0 upto g.count - 1 do
-                    nodes[i] := g.nodes[i]
-                    descs[i] := g.descs[i]
-                end
-                g.nodes := nodes
-                g.descs := descs
-            end
-            g.nodes[g.count] := emptyNode()
-            g.descs[g.count] := d
-            g.count := g.count + 1
-            g.count - 1
-        end
+    let noStrings = array of :String end
+    let noBools = array of :Bool end
+    let noRefs = array of :dt.Ref end
+    let noNode: dt.Node = tuple let shape = dt.shape("" noStrings noBools "" 0) let children = noRefs end
 
     (* The ref of a descriptor's type, adding nodes for it and the types it
-     * mentions (quest_tg_ref); dynamic.error for types the format cannot
-     * express: polymorphic functions, and abstract types other than modules'.
-     * A descriptor has at most one node, found by identity *)
-    let rec ref(g: Graph d0: Desc): Int =
+     * mentions; dynamic.error for types the format cannot express:
+     * polymorphic functions, and abstract types other than modules'. A
+     * descriptor has at most one node, found by identity *)
+    let rec ref(g: Graph d0: Desc): dt.Ref =
         begin
             let d = core.storedType(d0)
             let k = d.kind
-            if k is core.kindOk then refOk
-            elsif k is core.kindBool then refBool
-            elsif k is core.kindChar then refChar
-            elsif k is core.kindString then refString
-            elsif k is core.kindInt then refInt
-            elsif k is core.kindReal then refReal
-            elsif isDynamic(d) then refDynamic
+            if k is core.kindOk then dt.builtin("Ok")
+            elsif k is core.kindBool then dt.builtin("Bool")
+            elsif k is core.kindChar then dt.builtin("Char")
+            elsif k is core.kindString then dt.builtin("String")
+            elsif k is core.kindInt then dt.builtin("Int")
+            elsif k is core.kindReal then dt.builtin("Real")
+            elsif isDynamic(d) then dt.builtin("Dynamic")
             else
                 if {k is core.kindOpaque} andif not(isWord(d)) andif {core.abstractRep(d).kind is core.kindNone} then
                     fail()
                 end
                 let var found = ~1
-                for i = 0 upto g.count - 1 do if {found < 0} andif {g.descs[i] is d} then found := i end end
-                if found >= 0 then found else addNode(g d) end
+                for i = 0 upto vector.length(g.descs) - 1 do
+                    if {found < 0} andif {vector.get(g.descs i) is d} then found := i end
+                end
+                if found >= 0 then dt.nodeRef(found) else addNode(g d) end
             end
         end
 
-    (* Adds and fills d's node: its index. The node is added before its
-     * children's refs are taken, so a recursive type's cycle ends at it *)
-    and addNode(g: Graph d: Desc): Int =
+    (* Adds d's node: its ref. The node has its place before its children's
+     * refs are taken, so a recursive type's cycle ends at it *)
+    and addNode(g: Graph d: Desc): dt.Ref =
         begin
-            let index = newNode(g d)
-            let node = g.nodes[index]
+            let index = vector.length(g.nodes)
+            vector.append(g.nodes noNode)
+            vector.append(g.descs d)
+            let set(shape: dt.Shape children: Array(dt.Ref)): Ok =
+                vector.set(g.nodes index tuple let shape = shape let children = children end)
             let k = d.kind
             let n = extent d.parts
-            if k is core.kindRecord then
-                node.kind := nodeRecord
-                node.labels := array of(n "")
-                node.children := array of(n 0)
+            if {k is core.kindRecord} orif {k is core.kindTuple} then
+                let labels = array of(n "")
+                let children = array of(n dt.nodeRef(0))
                 for i = 0 upto n - 1 do
-                    node.labels[i] := varLabel(d.labels[i] isVarPart(d i))
-                    node.children[i] := ref(g d.parts[i])
+                    labels[i] := dt.varLabel(d.labels[i] isVarPart(d i))
+                    children[i] := ref(g d.parts[i])
                 end
-            elsif k is core.kindTuple then
-                node.kind := nodeTuple
-                node.labels := array of(n "")
-                node.children := array of(n 0)
-                for i = 0 upto n - 1 do
-                    node.labels[i] := varLabel(d.labels[i] isVarPart(d i))
-                    node.children[i] := ref(g d.parts[i])
-                end
+                set(dt.shape(if k is core.kindRecord then "record" else "tuple" end labels noBools "" 0) children)
             elsif {k is core.kindVariant} orif {k is core.kindOption} then
-                node.kind := if k is core.kindVariant then nodeVariant else nodeOption end
-                node.labels := array of(n "")
-                node.hasPayload := array of(n false)
-                let kids = array of(n 0)
-                let var count = 0
+                let labels = array of(n "")
+                let has = array of(n false)
+                let kids = vector.new(:dt.Ref)
                 for i = 0 upto n - 1 do
-                    node.labels[i] := if k is core.kindVariant then varLabel(d.labels[i] isVarPart(d i))
+                    labels[i] := if k is core.kindVariant then dt.varLabel(d.labels[i] isVarPart(d i))
                         else d.labels[i]
                         end
                     if d.parts[i].kind isnot core.kindNone then
-                        node.hasPayload[i] := true
-                        kids[count] := ref(g d.parts[i])
-                        count := count + 1
+                        has[i] := true
+                        vector.append(kids ref(g d.parts[i]))
                     end
                 end
-                node.children := array of(count 0)
-                for i = 0 upto count - 1 do node.children[i] := kids[i] end
+                set(dt.shape(if k is core.kindVariant then "variant" else "option" end labels has "" 0)
+                        vector.toArray(kids))
             elsif k is core.kindArray then
                 if n < 1 then fail() end
-                node.kind := nodeArray
-                node.children := array of ref(g d.parts[0]) end
+                set(dt.shape("array" noStrings noBools "" 0) array of ref(g d.parts[0]) end)
             elsif k is core.kindFun then
                 (* its parameters by mode, then its result; a polymorphic
                  * function's type, one with a quantifier's bound (a part
@@ -456,262 +381,55 @@ export
                     if d.flags[i] is 8 then fail() end
                     if {d.flags[i] isnot 4} andif {d.flags[i] isnot 8} then params := params + 1 end
                 end
-                node.kind := nodeFun
-                node.labels := array of(params "")
-                node.children := array of(params + 1 0)
+                let modes = array of(params "")
+                let children = array of(params + 1 dt.nodeRef(0))
                 for i = 0 upto params - 1 do
-                    node.labels[i] := if d.flags[i] is 1 then "var" elsif d.flags[i] is 2 then "out" else "" end
-                    node.children[i] := ref(g d.parts[i])
+                    modes[i] := if d.flags[i] is 1 then "var" elsif d.flags[i] is 2 then "out" else "" end
+                    children[i] := ref(g d.parts[i])
                 end
-                node.children[params] := ref(g d.parts[params])
+                children[params] := ref(g d.parts[params])
+                set(dt.shape("fun" modes noBools "" 0) children)
             elsif k is core.kindException then
-                node.kind := nodeException
-                node.children := array of ref(g if n > 0 then d.parts[0] else core.base(core.kindOk) end) end
+                set(dt.shape("exception" noStrings noBools "" 0)
+                        array of ref(g if n > 0 then d.parts[0] else core.base(core.kindOk) end) end)
+            elsif {k is core.kindWord} orif {{k is core.kindOpaque} andif isWord(d)} then
+                set(dt.shape("external" noStrings noBools dt.wordType 0) noRefs)
             elsif k is core.kindOpaque then
-                node.labels := array of if isWord(d) then "uint64_t" else d.name end end
-                if isWord(d) then
-                    node.kind := nodeExternal
-                else
-                    (* a module's abstract type: its global name, its
-                     * arguments, its representation (parts flagged 16 are a
-                     * representation a document recorded, not arguments) *)
-                    node.kind := nodeAbstract
-                    let var args = 0
-                    for i = 0 upto n - 1 do if d.flags[i] isnot 16 then args := args + 1 end end
-                    node.children := array of(args + 1 0)
-                    for i = 0 upto args - 1 do node.children[i] := ref(g d.parts[i]) end
-                    node.children[args] := ref(g core.abstractRep(d))
-                end
+                (* a module's abstract type: its global name, its arguments,
+                 * its representation (parts flagged 16 are a representation a
+                 * document recorded, not arguments) *)
+                let var args = 0
+                for i = 0 upto n - 1 do if d.flags[i] isnot 16 then args := args + 1 end end
+                let children = array of(args + 1 dt.nodeRef(0))
+                for i = 0 upto args - 1 do children[i] := ref(g d.parts[i]) end
+                children[args] := ref(g core.abstractRep(d))
+                set(dt.shape("abstract" noStrings noBools d.name args) children)
             elsif k is core.kindAuto then
                 (* its bound, if it has one, then its components *)
-                node.kind := nodeAuto
                 let m = core.autoComponents(d)
                 let b = if core.autoBound(d).kind is core.kindNone then 0 else 1 end
-                node.labels := array of(m "")
-                node.children := array of(m + b 0)
-                if b > 0 then node.children[0] := ref(g core.autoBound(d)) end
+                let labels = array of(m "")
+                let children = array of(m + b dt.nodeRef(0))
+                if b > 0 then children[0] := ref(g core.autoBound(d)) end
                 for i = 0 upto m - 1 do
-                    node.labels[i] := varLabel(d.labels[i] isVarPart(d i))
-                    node.children[b + i] := ref(g d.parts[i])
+                    labels[i] := dt.varLabel(d.labels[i] isVarPart(d i))
+                    children[b + i] := ref(g d.parts[i])
                 end
+                set(dt.shape("auto" labels array of b > 0 end "" 0) children)
             elsif k is core.kindBoundVar then
-                node.kind := nodeParam
-                node.labels := array of decimal(core.boundIndex(d)) end
-            elsif k is core.kindWord then
-                node.kind := nodeExternal
-                node.labels := array of "uint64_t" end
+                set(dt.shape("param" noStrings noBools "" core.boundIndex(d)) noRefs)
             else
                 fail()
             end
-            index
+            dt.nodeRef(index)
         end
 
-    let addRoot(g: Graph r: Int): Ok =
-        begin
-            if g.rootCount >= extent g.roots then
-                let more = array of({2 * g.rootCount} + 8 0)
-                for i = 0 upto g.rootCount - 1 do more[i] := g.roots[i] end
-                g.roots := more
-            end
-            g.roots[g.rootCount] := r
-            g.rootCount := g.rootCount + 1
-        end
-
-    (* Whether a and b agree in all but their children: kind, labels, and
-     * which cases have payloads (quest_tn_same_shape) *)
-    let sameShape(a: Node b: Node): Bool =
-        begin
-            let var same = {a.kind is b.kind} andif {extent a.labels is extent b.labels}
-                andif {extent a.children is extent b.children} andif {extent a.hasPayload is extent b.hasPayload}
-            for i = 0 upto extent a.labels - 1 do
-                if same andif not(stringOp.equal(a.labels[i] b.labels[i])) then same := false end
-            end
-            for i = 0 upto extent a.hasPayload - 1 do
-                if same andif {a.hasPayload[i] isnot b.hasPayload[i]} then same := false end
-            end
-            same
-        end
-
-    (* A ref's class; a built-in type's ref is its own *)
-    let classOf(cls: Array(Int) r: Int): Int = if r < 0 then r else cls[r] end
-
-    (* Numbers r's class and then its children's, each that is not yet
-     * numbered (quest_tg_visit) *)
-    let rec visit(g: Graph r: Int): Ok =
-        if {r >= 0} andif {g.number[g.cls[r]] < 0} then
-            g.number[g.cls[r]] := g.orderCount
-            g.order[g.orderCount] := r
-            g.orderCount := g.orderCount + 1
-            let node = g.nodes[r]
-            for i = 0 upto extent node.children - 1 do visit(g node.children[i]) end
-        end
-
-    (* Merges structurally equivalent nodes and numbers the classes left, so
-     * that equal types always give the same table (quest_tg_canonicalize).
-     * Two nodes are equivalent when they have the same shape and their
-     * children, in order, are equivalent. Types can be cyclic, so this is
-     * found by partition refinement: the classes start as the nodes of each
-     * shape, and are split by their children's classes until a round splits
-     * none, which leaves the coarsest such partition (the coarsest
-     * bisimulation). The classes are numbered in the order a depth-first walk
-     * from the roots first reaches them. Each round is quadratic in the
-     * number of nodes *)
-    let canonicalize(g: Graph): Ok =
-        begin
-            let n = g.count
-            let var cls = array of(n ~1)
-            let var classes = 0
-            for i = 0 upto n - 1 do
-                for j = 0 upto i - 1 do
-                    if {cls[i] < 0} andif sameShape(g.nodes[i] g.nodes[j]) then cls[i] := cls[j] end
-                end
-                if cls[i] < 0 then
-                    cls[i] := classes
-                    classes := classes + 1
-                end
-            end
-            let var refining = true
-            while refining do
-                let next = array of(n ~1)
-                let var nextClasses = 0
-                for i = 0 upto n - 1 do
-                    for j = 0 upto i - 1 do
-                        if {next[i] < 0} andif {cls[j] is cls[i]} then
-                            let var same = true
-                            let ci = g.nodes[i].children
-                            let cj = g.nodes[j].children
-                            for k = 0 upto extent ci - 1 do
-                                if same andif {classOf(cls ci[k]) isnot classOf(cls cj[k])} then same := false end
-                            end
-                            if same then next[i] := next[j] end
-                        end
-                    end
-                    if next[i] < 0 then
-                        next[i] := nextClasses
-                        nextClasses := nextClasses + 1
-                    end
-                end
-                if nextClasses is classes then
-                    refining := false
-                else
-                    cls := next
-                    classes := nextClasses
-                end
-            end
-            g.cls := cls
-            g.number := array of(classes ~1)
-            g.order := array of(classes 0)
-            g.orderCount := 0
-            for r = 0 upto g.rootCount - 1 do visit(g g.roots[r]) end
-        end
+    let addRoot(g: Graph r: dt.Ref): Ok = vector.append(g.roots r)
 
     (* A ref as the table writes it: a built-in type's name, or its node's
-     * class's number *)
-    let writeRef(o: Text g: Graph r: Int): Ok =
-        if r < 0 then jsonString(o builtinNames[0 - r]) else put(o decimal(g.number[g.cls[r]])) end
-
-    (* The type table: a node of each class, in their numbers' order, in the
-     * forms of docs/dynamic.md section 2.2 (quest_write_type_table) *)
-    let writeTable(o: Text g: Graph): Ok =
-        begin
-            put(o "[")
-            for t = 0 upto g.orderCount - 1 do
-                let node = g.nodes[g.order[t]]
-                if t > 0 then put(o ",") end
-                let k = node.kind
-                if k is nodeExternal then
-                    put(o "{\"external\":")
-                    jsonString(o node.labels[0])
-                    put(o "}")
-                elsif k is nodeParam then
-                    put(o "{\"param\":" <> {node.labels[0] <> "}"})
-                elsif k is nodeAuto then
-                    let b = extent node.children - extent node.labels
-                    put(o "{\"auto\":{\"bound\":")
-                    if b > 0 then writeRef(o g node.children[0]) else put(o "null") end
-                    put(o ",\"components\":[")
-                    for i = 0 upto extent node.labels - 1 do
-                        if i > 0 then put(o ",") end
-                        put(o "[")
-                        jsonString(o node.labels[i])
-                        put(o ",")
-                        writeRef(o g node.children[b + i])
-                        put(o "]")
-                    end
-                    put(o "]}}")
-                elsif k is nodeAbstract then
-                    put(o "{\"abstract\":")
-                    jsonString(o node.labels[0])
-                    let m = extent node.children
-                    if m > 1 then
-                        put(o ",\"args\":[")
-                        for i = 0 upto m - 2 do
-                            if i > 0 then put(o ",") end
-                            writeRef(o g node.children[i])
-                        end
-                        put(o "]")
-                    end
-                    put(o ",\"rep\":")
-                    writeRef(o g node.children[m - 1])
-                    put(o "}")
-                else
-                    put(o "{\"" <> {nodeNames[k] <> "\":"})
-                    if k is nodeRecord then
-                        put(o "{")
-                        for i = 0 upto extent node.labels - 1 do
-                            if i > 0 then put(o ",") end
-                            jsonString(o node.labels[i])
-                            put(o ":")
-                            writeRef(o g node.children[i])
-                        end
-                        put(o "}")
-                    elsif k is nodeTuple then
-                        put(o "[")
-                        for i = 0 upto extent node.labels - 1 do
-                            if i > 0 then put(o ",") end
-                            put(o "[")
-                            jsonString(o node.labels[i])
-                            put(o ",")
-                            writeRef(o g node.children[i])
-                            put(o "]")
-                        end
-                        put(o "]")
-                    elsif {k is nodeVariant} orif {k is nodeOption} then
-                        let var child = 0
-                        put(o "{")
-                        for i = 0 upto extent node.labels - 1 do
-                            if i > 0 then put(o ",") end
-                            jsonString(o node.labels[i])
-                            put(o ":")
-                            if node.hasPayload[i] then
-                                writeRef(o g node.children[child])
-                                child := child + 1
-                            else
-                                put(o "null")
-                            end
-                        end
-                        put(o "}")
-                    elsif {k is nodeArray} orif {k is nodeException} then
-                        writeRef(o g node.children[0])
-                    elsif k is nodeFun then
-                        put(o "{\"params\":[")
-                        for i = 0 upto extent node.labels - 1 do
-                            if i > 0 then put(o ",") end
-                            put(o "[")
-                            jsonString(o node.labels[i])
-                            put(o ",")
-                            writeRef(o g node.children[i])
-                            put(o "]")
-                        end
-                        put(o "],\"result\":")
-                        writeRef(o g node.children[extent node.labels])
-                        put(o "}")
-                    end
-                    put(o "}")
-                end
-            end
-            put(o "]")
-        end
+     * number *)
+    let writeRef(o: Text g: Graph r: dt.Ref): Ok =
+        if dt.isBuiltin(r) then jsonString(o r.name) else put(o decimal(g.number[r.index])) end
 
     (* ======================================================================
      * Writing: the sharing scan, then the value
@@ -779,7 +497,7 @@ export
             p.parts
         end
 
-    (* The first pass of writing (quest_scan_value): counts in t the records,
+    (* The first pass of writing: counts in t the records,
      * tuples, and arrays reached in v0, of type d0, so that emit knows which
      * are shared, and adds to g as roots the types of the auto values inside.
      * An object reached again is not entered again, which ends cycles. A
@@ -836,8 +554,8 @@ export
     (* The next "@id" to give, from 1 *)
     Def Ids = Tuple var next: Int end
 
-    (* Starts writing obj, a record's payload, a tuple, or an array
-     * (quest_emit_shared). If it was written before, writes {"@ref":n} for it
+    (* Starts writing obj, a record's payload, a tuple, or an array.
+     * If it was written before, writes {"@ref":n} for it
      * and gives written true; else gives the "@id" it gets now if it is
      * reached more than once, or 0 *)
     Def Start = Tuple written: Bool id: Int end
@@ -855,7 +573,7 @@ export
             end
         end
 
-    (* The second pass of writing (quest_emit_value): v0, of type d0, as JSON
+    (* The second pass of writing: v0, of type d0, as JSON
      * in the forms of docs/dynamic.md section 2.4: a scalar for a base value,
      * an object of its fields for a record, an array for a tuple or an array,
      * a case's name or {name: payload} for a variant or option, and
@@ -959,7 +677,7 @@ export
             end
         end
 
-    (* quest_dynamic_extern: scans d's value, makes the canonical type table,
+    (* dynamic.extern: scans d's value, makes the canonical type table,
      * then builds the document as one string, so that a value that fails
      * writes nothing. The witnesses are reset first, since an earlier call
      * that raised may have left some *)
@@ -973,10 +691,11 @@ export
             let root = ref(g w)
             addRoot(g root)
             scan(w value t g)
-            canonicalize(g)
+            let table = dt.canonicalTable(g.nodes g.roots)
+            g.number := table.number
             let o = newOut()
             put(o "{\"quest\":1,\"types\":")
-            writeTable(o g)
+            put(o json.dump(table.types))
             put(o ",\"type\":")
             writeRef(o g root)
             put(o ",\"value\":")
@@ -989,303 +708,17 @@ export
      * Reading: JSON
      * ====================================================================== *)
 
-    (* A parsed JSON value (QJsonValue). An integer keeps its text: a word.T is
-     * read from it, since a word can exceed an Int's range, and so is a Real
-     * written as an integer *)
-    Def Rec J = Option
-        jNull
-        jBool with b: Bool end
-        jInt with n: Int text: String end
-        (* An integer past an Int's range: a word's value or a real's *)
-        jBig with text: String end
-        jReal with r: Real end
-        jString with s: String end
-        jArray with items: Array(J) end
-        jObject with keys: Array(String) values: Array(J) end
-    end
+    (* A parsed JSON value, util/json's: a number keeps its text, from which
+     * a word.T is read, since a word can exceed an Int's range *)
+    Let J = json.Value
 
-    (* A document's text, taken whole from its reader before any of it is
-     * parsed (take), and how far the parse has come. refused notes a refusal
-     * of well-formed JSON (a repeated key, an escape that gives no character)
-     * found mid-parse: the parse goes on to the value's end, and intern
-     * raises only then (QJsonReader's refused, docs/dynamic.md section
-     * 2.1) *)
-    Def Source = Tuple text: String var pos: Int var refused: Bool end
-    let more(src: Source): Bool = src.pos < stringOp.length(src.text)
-    (* The next character's code without consuming it, or ~1 at the end
-     * (quest_json_peek); next consumes it *)
-    let peek(src: Source): Int = if not(more(src)) then ~1 else ascii.val(stringOp.getChar(src.text src.pos)) end
-    let next(src: Source): Int =
-        if not(more(src)) then
-            ~1
-        else
-            src.pos := src.pos + 1
-            ascii.val(stringOp.getChar(src.text src.pos - 1))
-        end
-    let skip(src: Source): Ok =
-        begin
-            next(src)
-            ok
-        end
-    let skipSpace(src: Source): Ok =
-        while {peek(src) is 32} orif {peek(src) is 9} orif {peek(src) is 10} orif {peek(src) is 13} do skip(src) end
-    let expect(src: Source c: Int): Ok = if next(src) isnot c then fail() end
-
-    (* A hex digit's value; dynamic.error for any other character *)
-    let hexValue(c: Int): Int =
-        if {c >= 48} andif {c <= 57} then c - 48
-        elsif {c >= 97} andif {c <= 102} then c - 87
-        elsif {c >= 65} andif {c <= 70} then c - 55
-        else
-            fail()
-            0
-        end
-
-    (* A JSON string's bytes (quest_parse_json_string): a \u escape of one
-     * below 256 is that byte. dynamic.error for an unterminated string or an
-     * unknown escape; a \u escape above 255, which gives no character since a
-     * character is a byte, refuses the document *)
-    let readString(src: Source): String =
-        begin
-            expect(src 34)
-            let o = newOut()
-            let var going = true
-            while going do
-                let c = next(src)
-                if c < 0 then fail()
-                elsif c is 34 then going := false
-                elsif c is 92 then
-                    let e = next(src)
-                    let byte = if e is 34 then 34
-                        elsif e is 92 then 92
-                        elsif e is 47 then 47
-                        elsif e is 98 then 8
-                        elsif e is 102 then 12
-                        elsif e is 110 then 10
-                        elsif e is 114 then 13
-                        elsif e is 116 then 9
-                        elsif e is 117 then
-                            let var u = 0
-                            for i = 0 upto 3 do u := {u * 16} + hexValue(next(src)) end
-                            if u > 255 then src.refused := true end
-                            u % 256
-                        else
-                            fail()
-                            0
-                        end
-                    put(o stringOp.new(1 ascii.char(byte)))
-                else put(o stringOp.new(1 ascii.char(c)))
-                end
-            end
-            text(o)
-        end
-
-    let isNumberChar(c: Int): Bool =
-        {{c >= 48} andif {c <= 57}} orif {c is 45} orif {c is 43} orif {c is 46} orif {c is 101} orif {c is 69}
-    let isDigitAt(s: String i: Int): Bool =
-        {i < stringOp.length(s)} andif {ascii.val(stringOp.getChar(s i)) >= 48}
-            andif {ascii.val(stringOp.getChar(s i)) <= 57}
-    let isAt(s: String i: Int c: Int): Bool = {i < stringOp.length(s)} andif {ascii.val(stringOp.getChar(s i)) is c}
-
-    (* Whether s is one JSON number and nothing more (quest_json_is_number):
-     * an optional minus; a zero, or digits that begin with none; optionally
-     * a point and digits; optionally an e or E, a sign if any, and digits *)
-    let isNumber(s: String): Bool =
-        begin
-            let var i = if isAt(s 0 45) then 1 else 0 end
-            let var good = isDigitAt(s i)
-            if isAt(s i 48) then i := i + 1 else while isDigitAt(s i) do i := i + 1 end end
-            if isAt(s i 46) then
-                i := i + 1
-                if not(isDigitAt(s i)) then good := false end
-                while isDigitAt(s i) do i := i + 1 end
-            end
-            if isAt(s i 101) orif isAt(s i 69) then
-                i := i + 1
-                if isAt(s i 43) orif isAt(s i 45) then i := i + 1 end
-                if not(isDigitAt(s i)) then good := false end
-                while isDigitAt(s i) do i := i + 1 end
-            end
-            good andif {i is stringOp.length(s)}
-        end
-
-    (* A number, as C's reader takes it (quest_parse_json_number): the
-     * characters a number may hold, which must be one JSON number whole, then
-     * an Int when none is a point or an exponent, else a Real. Characters
-     * that are not one number (1-2, 012, 1.5.2) refuse the document once it
-     * has been read to its end. An integer past an Int's range is a case of
-     * its own, refused wherever an Int is wanted; an integer's text is kept
-     * for a word *)
-    let readNumber(src: Source): J =
-        begin
-            let o = newOut()
-            let var integral = true
-            while isNumberChar(peek(src)) do
-                let c = next(src)
-                if {c is 46} orif {c is 101} orif {c is 69} then integral := false end
-                put(o stringOp.new(1 ascii.char(c)))
-            end
-            let s = text(o)
-            let negative = isAt(s 0 45)
-            let var i = if negative then 1 else 0 end
-            if not(isNumber(s)) then
-                src.refused := true
-                option jInt of J with let n = 0 let text = "0" end
-            elsif integral then
-                let most = 9223372036854775807
-                let var n = 0
-                let var over = false
-                while isDigitAt(s i) do
-                    let c = ascii.val(stringOp.getChar(s i)) - 48
-                    if over orif {n > {{most - c} / 10}} then over := true else n := {n * 10} + c end
-                    i := i + 1
-                end
-                (* The least Int has no positive of its own *)
-                if over andif negative andif stringOp.equal(s "-9223372036854775808") then
-                    option jInt of J with let n = {0 - most} - 1 let text = s end
-                elsif over then
-                    option jBig of J with let text = s end
-                else
-                    option jInt of J with let n = if negative then 0 - n else n end let text = s end
-                end
-            else
-                (* digits, a point and digits, at least one digit in all, and
-                 * an exponent only if its digits follow *)
-                let start = i
-                while isDigitAt(s i) do i := i + 1 end
-                let var digits = i > start
-                if isAt(s i 46) then
-                    i := i + 1
-                    while isDigitAt(s i) do
-                        i := i + 1
-                        digits := true
-                    end
-                end
-                if not(digits) then fail() end
-                if isAt(s i 101) orif isAt(s i 69) then
-                    let var j = i + 1
-                    if isAt(s j 43) orif isAt(s j 45) then j := j + 1 end
-                    if isDigitAt(s j) then
-                        while isDigitAt(s j) do j := j + 1 end
-                        i := j
-                    end
-                end
-                option jReal of J with let r = realconv.toReal(stringOp.getSub(s 0 i)) end
-            end
-        end
-
-    (* The literal word, each of its bytes *)
-    let literal(src: Source word: String): Ok =
-        for i = 0 upto stringOp.length(word) - 1 do
-            if next(src) isnot ascii.val(stringOp.getChar(word i)) then fail() end
-        end
-
-    (* The JSON value at src, after any whitespace (quest_parse_json_value),
-     * leaving src just after it; dynamic.error for malformed JSON *)
-    let rec readJson(src: Source): J =
-        begin
-            skipSpace(src)
-            let c = peek(src)
-            if c is 34 then option jString of J with let s = readString(src) end
-            elsif c is 123 then
-                skip(src)
-                let keys = newOut()
-                let values = array of(16 option jNull of J end)
-                let var vs = values
-                let var count = 0
-                skipSpace(src)
-                if peek(src) is 125 then
-                    skip(src)
-                else
-                    let var going = true
-                    while going do
-                        skipSpace(src)
-                        let key = readString(src)
-                        (* a key given twice is refused, as every reader
-                         * refuses it (docs/dynamic.md) *)
-                        for i = 0 upto count - 1 do
-                            if stringOp.equal(keys.pieces[i] key) then src.refused := true end
-                        end
-                        put(keys key)
-                        skipSpace(src)
-                        expect(src 58)
-                        let v = readJson(src)
-                        if count >= extent vs then
-                            let more = array of(2 * count option jNull of J end)
-                            for i = 0 upto count - 1 do more[i] := vs[i] end
-                            vs := more
-                        end
-                        vs[count] := v
-                        count := count + 1
-                        skipSpace(src)
-                        let d = next(src)
-                        if d is 125 then going := false elsif d isnot 44 then fail() end
-                    end
-                end
-                let ks = array of(count "")
-                let js = array of(count option jNull of J end)
-                for i = 0 upto count - 1 do
-                    ks[i] := keys.pieces[i]
-                    js[i] := vs[i]
-                end
-                option jObject of J with let keys = ks let values = js end
-            elsif c is 91 then
-                skip(src)
-                let var items = array of(16 option jNull of J end)
-                let var count = 0
-                skipSpace(src)
-                if peek(src) is 93 then
-                    skip(src)
-                else
-                    let var going = true
-                    while going do
-                        let v = readJson(src)
-                        if count >= extent items then
-                            let more = array of(2 * count option jNull of J end)
-                            for i = 0 upto count - 1 do more[i] := items[i] end
-                            items := more
-                        end
-                        items[count] := v
-                        count := count + 1
-                        skipSpace(src)
-                        let d = next(src)
-                        if d is 93 then going := false elsif d isnot 44 then fail() end
-                    end
-                end
-                let js = array of(count option jNull of J end)
-                for i = 0 upto count - 1 do js[i] := items[i] end
-                option jArray of J with let items = js end
-            elsif c is 116 then
-                literal(src "true")
-                option jBool of J with let b = true end
-            elsif c is 102 then
-                literal(src "false")
-                option jBool of J with let b = false end
-            elsif c is 110 then
-                literal(src "null")
-                option jNull of J end
-            elsif {c is 45} orif {{c >= 48} andif {c <= 57}} then readNumber(src)
-            else
-                fail()
-                option jNull of J end
-            end
-        end
-
-    (* Access to JSON values, raising dynamic.error where the shape is wrong:
-     * get gives an object's value for a key (none for a missing key or a
+    (* get gives an object's value for a key (none for a missing key or a
      * non-object), must requires one, size counts an object's keys or an
-     * array's items (0 for anything else), items gives an array's, and
-     * stringOf a string's text *)
+     * array's items (0 for anything else), items gives an array's, stringOf
+     * a string's text, and intOf an integer's value, which must fit an Int *)
     let get(j: J key: String): maybe.T(J) =
         case j
-            when jObject with o then
-                let var found = maybe.none(:J)
-                for i = 0 upto extent o.keys - 1 do
-                    if maybe.isNone(:J found) andif stringOp.equal(o.keys[i] key) then
-                        found := maybe.some(:J o.values[i])
-                    end
-                end
-                found
+            when jObject with x then json.get(x.o key)
             else maybe.none(:J)
         end
     let must(x: maybe.T(J)): J =
@@ -1293,13 +726,13 @@ export
             maybe.unwrap(:J x)
         else
             fail()
-            option jNull of J end
+            json.null
         end
     let size(j: J): Int =
-        case j when jObject with o then extent o.keys when jArray with a then extent a.items else 0 end
+        case j when jObject with x then json.size(x.o) when jArray with a then vector.length(a.items) else 0 end
     let items(j: J): Array(J) =
         case j
-            when jArray with a then a.items
+            when jArray with a then vector.toArray(a.items)
             else
                 fail()
                 array of :J end
@@ -1311,20 +744,17 @@ export
                 fail()
                 ""
         end
+    let intOf(j: J): Int =
+        try json.toInt(j) when json.error then
+            begin
+                fail()
+                0
+            end
+        end
 
     (* ======================================================================
      * Reading: type tables
      * ====================================================================== *)
-
-    (* A label's name, and whether it says var *)
-    let labelVar(label: String): Bool =
-        stringOp.equal(label "var")
-            orif {{stringOp.length(label) > 4} andif stringOp.equal(stringOp.getSub(label 0 4) "var ")}
-    let labelName(label: String): String =
-        if stringOp.equal(label "var") then ""
-        elsif labelVar(label) then stringOp.getSub(label 4 stringOp.length(label) - 4)
-        else label
-        end
 
     (* Auto A::TYPE with a: A end, as values read back have it *)
     let dynamicType: Desc =
@@ -1337,204 +767,181 @@ export
     (* A document's type table: a descriptor for each node, by index *)
     Def Types = Tuple descs: Array(Desc) end
 
-    (* The descriptor of a type reference: a node's index in t, or a built-in
-     * type's name (quest_table_ref) *)
+    (* A built-in type's descriptor, by its name *)
+    let builtinDesc(s: String): Desc =
+        if stringOp.equal(s "Ok") then core.base(core.kindOk)
+        elsif stringOp.equal(s "Bool") then core.base(core.kindBool)
+        elsif stringOp.equal(s "Char") then core.base(core.kindChar)
+        elsif stringOp.equal(s "String") then core.base(core.kindString)
+        elsif stringOp.equal(s "Int") then core.base(core.kindInt)
+        elsif stringOp.equal(s "Real") then core.base(core.kindReal)
+        elsif stringOp.equal(s "Dynamic") then dynamicType
+        else
+            fail()
+            none()
+        end
+
+    (* The descriptor of a type reference in a document: a node's index in t,
+     * or a built-in type's name *)
     let tableRef(t: Types r: J): Desc =
         case r
-            when jInt with x then
-                if {x.n < 0} orif {x.n >= extent t.descs} then fail() end
-                t.descs[x.n]
-            when jString with x then
-                let s = x.s
-                if stringOp.equal(s "Ok") then core.base(core.kindOk)
-                elsif stringOp.equal(s "Bool") then core.base(core.kindBool)
-                elsif stringOp.equal(s "Char") then core.base(core.kindChar)
-                elsif stringOp.equal(s "String") then core.base(core.kindString)
-                elsif stringOp.equal(s "Int") then core.base(core.kindInt)
-                elsif stringOp.equal(s "Real") then core.base(core.kindReal)
-                elsif stringOp.equal(s "Dynamic") then dynamicType
-                else
-                    fail()
-                    none()
-                end
+            when jNumber then
+                let n = intOf(r)
+                if {n < 0} orif {n >= extent t.descs} then fail() end
+                t.descs[n]
+            when jString with x then builtinDesc(x.s)
             else
                 fail()
                 none()
         end
 
-    (* The one key and value of a type node *)
-    let entryOf(node: J): Tuple key: String value: J end =
-        case node
-            when jObject with o then
-                if extent o.keys isnot 1 then fail() end
-                tuple let key = o.keys[0] let value = o.values[0] end
-            else
-                fail()
-                tuple let key = "" let value = option jNull of J end end
-        end
-
-    (* Each pair [label, ref] of an array *)
-    let pairs(j: J): Array(Tuple label: String ref: J end) =
-        begin
-            let xs = items(j)
-            let ps = array of(extent xs tuple let label = "" let ref = option jNull of J end end)
-            for i = 0 upto extent xs - 1 do
-                let p = items(xs[i])
-                if extent p isnot 2 then fail() end
-                ps[i] := tuple let label = stringOf(p[0]) let ref = p[1] end
-            end
-            ps
-        end
-
     (* dynamic.error if two of a tuple's or an auto type's components have
      * one name, var or not *)
-    let distinct(ps: Array(Tuple label: String ref: J end)): Ok =
-        for i = 1 upto extent ps - 1 do
-            let name = labelName(ps[i].label)
+    let distinct(labels: Array(String)): Ok =
+        for i = 1 upto extent labels - 1 do
+            let name = dt.fieldName(labels[i])
             if stringOp.length(name) > 0 then
                 for j = 0 upto i - 1 do
-                    if stringOp.equal(labelName(ps[j].label) name) then fail() end
+                    if stringOp.equal(dt.fieldName(labels[j]) name) then fail() end
                 end
             end
         end
 
-    (* A descriptor for every node of the table: first each node's kind and
-     * its parts' count, then the parts, which may refer to any node; then
-     * the representations of abstract types checked against the ones their
-     * modules register (quest_read_type_table) *)
+    (* The indices of labels in the order of the names they give, as compiled
+     * code orders a record's fields and numbers a variant's cases *)
+    let byName(labels: Array(String) name: All(label: String) String): Array(Int) =
+        begin
+            let n = extent labels
+            let order = array of(n 0)
+            for a = 1 upto n - 1 do
+                let key = name(labels[a])
+                let var b = a
+                while {b > 0} andif stringOp.precedes(key name(labels[order[b - 1]])) do
+                    order[b] := order[b - 1]
+                    b := b - 1
+                end
+                order[b] := a
+            end
+            order
+        end
+
+    (* A descriptor for every node of the table, which util/dynamicTypes
+     * reads and checks: first each node's kind and its parts' count, then
+     * the parts, which may refer to any node; then the representations of
+     * abstract types checked against the ones their modules register *)
     let readTypes(j: J): Types =
         begin
-            let nodes = items(j)
+            let nodes =
+                try dt.readTable(j) when dt.error then
+                    begin
+                        fail()
+                        array of :dt.Node end
+                    end
+                end
             let n = extent nodes
             let descs = array of(n none())
             let t = tuple let descs = descs end
+            let isKind(node: dt.Node kind: String): Bool = stringOp.equal(node.shape.kind kind)
             for i = 0 upto n - 1 do
                 let node = nodes[i]
-                if maybe.isSome(:J get(node "abstract")) then
-                    let args = get(node "args")
-                    let count = if maybe.isSome(:J args) then size(maybe.unwrap(:J args)) else 0 end
-                    descs[i] := core.newDesc(core.kindOpaque stringOf(must(get(node "abstract"))) count + 1 0)
-                else
-                    let e = entryOf(node)
-                    let key = e.key
-                    let v = e.value
-                    descs[i] :=
-                        if stringOp.equal(key "param") then
-                            case v
-                                when jInt with x then
-                                    if {x.n < 0} orif {x.n >= 64} then fail() end
-                                    core.boundVar(x.n)
-                                else
-                                    fail()
-                                    none()
-                            end
-                        elsif stringOp.equal(key "external") then
-                            if not(stringOp.equal(stringOf(v) "uint64_t")) then fail() end
-                            core.base(core.kindWord)
-                        elsif stringOp.equal(key "auto") then
-                            let bounded = case must(get(v "bound")) when jNull then 0 else 1 end
-                            core.newDesc(core.kindAuto "Auto" size(must(get(v "components"))) + bounded 0)
-                        elsif stringOp.equal(key "record") then
-                            core.newDesc(core.kindRecord "Record" size(v) 0)
-                        elsif stringOp.equal(key "tuple") then
-                            core.newDesc(core.kindTuple "Tuple" size(v) 0)
-                        elsif stringOp.equal(key "variant") then
-                            core.newDesc(core.kindVariant "Variant" size(v) 0)
-                        elsif stringOp.equal(key "option") then
-                            core.newDesc(core.kindOption "Option" size(v) 0)
-                        elsif stringOp.equal(key "array") then
-                            core.newDesc(core.kindArray "Array" 1 0)
-                        elsif stringOp.equal(key "exception") then
-                            core.newDesc(core.kindException "Exception" 1 0)
-                        elsif stringOp.equal(key "fun") then
-                            core.newDesc(core.kindFun "Fun" size(must(get(v "params"))) + 1 0)
-                        else
-                            fail()
-                            none()
-                        end
-                end
+                let sh = node.shape
+                let parts = extent sh.labels
+                descs[i] :=
+                    if isKind(node "abstract") then core.newDesc(core.kindOpaque sh.text sh.count + 1 0)
+                    elsif isKind(node "param") then
+                        if sh.count >= 64 then fail() end
+                        core.boundVar(sh.count)
+                    elsif isKind(node "external") then
+                        if not(stringOp.equal(sh.text dt.wordType)) then fail() end
+                        core.base(core.kindWord)
+                    elsif isKind(node "auto") then
+                        core.newDesc(core.kindAuto "Auto" parts + if sh.flags[0] then 1 else 0 end 0)
+                    elsif isKind(node "record") then core.newDesc(core.kindRecord "Record" parts 0)
+                    elsif isKind(node "tuple") then core.newDesc(core.kindTuple "Tuple" parts 0)
+                    elsif isKind(node "variant") then core.newDesc(core.kindVariant "Variant" parts 0)
+                    elsif isKind(node "option") then core.newDesc(core.kindOption "Option" parts 0)
+                    elsif isKind(node "array") then core.newDesc(core.kindArray "Array" 1 0)
+                    elsif isKind(node "exception") then core.newDesc(core.kindException "Exception" 1 0)
+                    elsif isKind(node "fun") then core.newDesc(core.kindFun "Fun" parts + 1 0)
+                    else
+                        fail()
+                        none()
+                    end
             end
+            let refOf(x: dt.Ref): Desc = if dt.isBuiltin(x) then builtinDesc(x.name) else descs[x.index] end
             for i = 0 upto n - 1 do
                 let d = descs[i]
                 let node = nodes[i]
-                let k = d.kind
-                if {k is core.kindBoundVar} orif {k is core.kindWord} then ok
-                elsif k is core.kindOpaque then
-                    let args = get(node "args")
-                    let xs = if maybe.isSome(:J args) then items(maybe.unwrap(:J args)) else array of :J end end
+                let sh = node.shape
+                let labels = sh.labels
+                let children = node.children
+                if isKind(node "abstract") then
                     (* its arguments, then the representation the document
                      * records, flagged 16 so that it is not taken for one *)
-                    for a = 0 upto extent xs - 1 do core.setPart(d a tableRef(t xs[a]) "") end
-                    core.setPart(d extent xs tableRef(t must(get(node "rep"))) "rep")
-                    core.setFlags(d extent xs 16)
-                else
-                    let v = entryOf(node).value
-                    if {k is core.kindRecord} orif {k is core.kindVariant} orif {k is core.kindOption} then
-                        (* by name, as compiled code numbers them *)
-                        case v
-                            when jObject with o then
-                                let m = extent o.keys
-                                let order = array of(m 0)
-                                for a = 0 upto m - 1 do order[a] := a end
-                                for a = 1 upto m - 1 do
-                                    let x = order[a]
-                                    let var b = a
-                                    let before = fun(i: Int j: Int): Bool
-                                        stringOp.precedes(labelName(o.keys[i]) labelName(o.keys[j]))
-                                    while {b > 0} andif before(x order[b - 1]) do
-                                        order[b] := order[b - 1]
-                                        b := b - 1
-                                    end
-                                    order[b] := x
-                                end
-                                for a = 0 upto m - 1 do
-                                    let label = o.keys[order[a]]
-                                    let r = o.values[order[a]]
-                                    let part = case r when jNull then none() else tableRef(t r) end
-                                    let name = if k is core.kindOption then label else labelName(label) end
-                                    core.setPart(d a part name)
-                                    if {k isnot core.kindOption} andif labelVar(label) then core.setFlags(d a 1) end
-                                    if {k is core.kindOption} andif {part.kind isnot core.kindNone}
-                                            andif {core.storedType(part).kind isnot core.kindTuple} then fail() end
-                                end
-                            else fail()
-                        end
-                    elsif k is core.kindTuple then
-                        let ps = pairs(v)
-                        distinct(ps)
-                        for a = 0 upto extent ps - 1 do
-                            core.setPart(d a tableRef(t ps[a].ref) labelName(ps[a].label))
-                            if labelVar(ps[a].label) then core.setFlags(d a 1) end
-                        end
-                    elsif k is core.kindAuto then
-                        let ps = pairs(must(get(v "components")))
-                        distinct(ps)
-                        for a = 0 upto extent ps - 1 do
-                            core.setPart(d a tableRef(t ps[a].ref) labelName(ps[a].label))
-                            if labelVar(ps[a].label) then core.setFlags(d a 1) end
-                        end
-                        (* its bound, if it has one, a last part flagged 32 *)
-                        case must(get(v "bound"))
-                            when jNull then ok
-                            else
-                                core.setPart(d extent ps tableRef(t must(get(v "bound"))) "")
-                                core.setFlags(d extent ps 32)
-                        end
-                    elsif {k is core.kindArray} orif {k is core.kindException} then
-                        core.setPart(d 0 tableRef(t v) "")
-                    elsif k is core.kindFun then
-                        let ps = pairs(must(get(v "params")))
-                        for a = 0 upto extent ps - 1 do
-                            core.setPart(d a tableRef(t ps[a].ref) "")
-                            let mode = ps[a].label
-                            if stringOp.equal(mode "var") then core.setFlags(d a 1)
-                            elsif stringOp.equal(mode "out") then core.setFlags(d a 2)
-                            elsif {stringOp.length(mode) > 0} then fail()
-                            end
-                        end
-                        core.setPart(d extent ps tableRef(t must(get(v "result"))) "")
-                        core.setFlags(d extent ps 4)
+                    for a = 0 upto sh.count - 1 do core.setPart(d a refOf(children[a]) "") end
+                    core.setPart(d sh.count refOf(children[sh.count]) "rep")
+                    core.setFlags(d sh.count 16)
+                elsif isKind(node "record") then
+                    (* by name, as compiled code numbers them *)
+                    let order = byName(labels dt.fieldName)
+                    for a = 0 upto extent labels - 1 do
+                        let label = labels[order[a]]
+                        core.setPart(d a refOf(children[order[a]]) dt.fieldName(label))
+                        if dt.isVarLabel(label) then core.setFlags(d a 1) end
                     end
+                elsif isKind(node "variant") orif isKind(node "option") then
+                    let isOption = isKind(node "option")
+                    let name(label: String): String = if isOption then label else dt.fieldName(label) end
+                    (* The payloads are the children, of the cases that have
+                     * one, in the cases' order *)
+                    let payload = array of(extent labels ~1)
+                    let var next = 0
+                    for a = 0 upto extent labels - 1 do
+                        if sh.flags[a] then
+                            payload[a] := next
+                            next := next + 1
+                        end
+                    end
+                    let order = byName(labels name)
+                    for a = 0 upto extent labels - 1 do
+                        let c = order[a]
+                        let part = if payload[c] < 0 then none() else refOf(children[payload[c]]) end
+                        core.setPart(d a part name(labels[c]))
+                        if not(isOption) andif dt.isVarLabel(labels[c]) then core.setFlags(d a 1) end
+                        if isOption andif {part.kind isnot core.kindNone}
+                                andif {core.storedType(part).kind isnot core.kindTuple} then fail() end
+                    end
+                elsif isKind(node "tuple") then
+                    distinct(labels)
+                    for a = 0 upto extent labels - 1 do
+                        core.setPart(d a refOf(children[a]) dt.fieldName(labels[a]))
+                        if dt.isVarLabel(labels[a]) then core.setFlags(d a 1) end
+                    end
+                elsif isKind(node "auto") then
+                    distinct(labels)
+                    let b = if sh.flags[0] then 1 else 0 end
+                    for a = 0 upto extent labels - 1 do
+                        core.setPart(d a refOf(children[b + a]) dt.fieldName(labels[a]))
+                        if dt.isVarLabel(labels[a]) then core.setFlags(d a 1) end
+                    end
+                    (* its bound, if it has one, a last part flagged 32 *)
+                    if b > 0 then
+                        core.setPart(d extent labels refOf(children[0]) "")
+                        core.setFlags(d extent labels 32)
+                    end
+                elsif isKind(node "array") orif isKind(node "exception") then
+                    core.setPart(d 0 refOf(children[0]) "")
+                elsif isKind(node "fun") then
+                    for a = 0 upto extent labels - 1 do
+                        core.setPart(d a refOf(children[a]) "")
+                        let mode = labels[a]
+                        if stringOp.equal(mode "var") then core.setFlags(d a 1)
+                        elsif stringOp.equal(mode "out") then core.setFlags(d a 2)
+                        elsif {stringOp.length(mode) > 0} then fail()
+                        end
+                    end
+                    core.setPart(d extent labels refOf(children[extent labels]) "")
+                    core.setFlags(d extent labels 4)
                 end
             end
             (* A linked module's abstract type must have the representation it
@@ -1544,7 +951,7 @@ export
                 if d.kind is core.kindOpaque then
                     let recorded = d.parts[extent d.parts - 1]
                     (* a name registered at another arity, or with another
-                     * representation, is refused (quest_check_abstract_desc) *)
+                     * representation, is refused *)
                     if core.isRegistered(d.name) then
                         let registered = core.registeredRep(d)
                         if {registered.kind is core.kindNone} orif not(core.sameType(registered recorded)) then
@@ -1571,13 +978,14 @@ export
             for i = 0 upto cx.count - 1 do if {found < 0} andif {cx.ids[i].id is id} then found := i end end
             found
         end
-    (* Enters value, of type d, under the id idNode (quest_id_insert);
-     * dynamic.error for an id that is not an integer or is given twice *)
+    (* Enters value, of type d, under the id idNode; dynamic.error for an id
+     * that is not an integer or is given twice *)
     let insertId(cx: Context idNode: J value: Any d: Desc): Ok =
         case idNode
-            when jInt with x then
-                if findId(cx x.n) >= 0 then fail() end
-                let e = tuple let id = x.n let value = value let desc = d end
+            when jNumber then
+                let id = intOf(idNode)
+                if findId(cx id) >= 0 then fail() end
+                let e = tuple let id = id let value = value let desc = d end
                 if cx.count >= extent cx.ids then
                     let more = array of({2 * cx.count} + 8 e)
                     for i = 0 upto cx.count - 1 do more[i] := cx.ids[i] end
@@ -1589,7 +997,7 @@ export
         end
 
     (* {"@ref": n}: the object, at d, from the type it was read at, which must
-     * be a subtype of d (quest_read_ref); none if node has no "@ref" *)
+     * be a subtype of d; none if node has no "@ref" *)
     let readRef(cx: Context node: J d: Desc): maybe.T(Any) =
         begin
             let r = get(node "@ref")
@@ -1597,7 +1005,7 @@ export
                 maybe.none(:Any)
             else
                 if size(node) isnot 1 then fail() end
-                let i = case maybe.unwrap(:J r) when jInt with x then findId(cx x.n) else ~1 end
+                let i = case maybe.unwrap(:J r) when jNumber then findId(cx intOf(maybe.unwrap(:J r))) else ~1 end
                 if i < 0 then fail() end
                 let e = cx.ids[i]
                 if e.desc is d then
@@ -1610,7 +1018,7 @@ export
         end
 
     (* The value of type d0 that node writes, as slots hold it
-     * (quest_read_value). A record, tuple, or array with an "@id" is made
+     *. A record, tuple, or array with an "@id" is made
      * with its slots unfilled and entered in cx before its components are
      * read, so that an "@ref" to it inside it, a cycle, finds it.
      * dynamic.error when node does not fit d0: the wrong JSON kind, a missing
@@ -1621,9 +1029,9 @@ export
             let d = concrete(d0)
             let k = d.kind
             if isWord(d) then
-                case case node when jBig with b then option jInt of J with let n = 0 let text = b.text end else node end
-                    when jInt with x then
-                        if ascii.val(stringOp.getChar(x.text 0)) is 45 then fail() end
+                case node
+                    when jNumber with x then
+                        if not(x.isInteger) orif {ascii.val(stringOp.getChar(x.text 0)) is 45} then fail() end
                         (* at most 2^64 - 1 *)
                         let most = "18446744073709551615"
                         if {stringOp.length(x.text) > 20} orif {{stringOp.length(x.text) is 20}
@@ -1644,16 +1052,14 @@ export
                 end
             elsif k is core.kindInt then
                 case node
-                    when jInt with x then fromInt(x.n)
+                    when jNumber then fromInt(intOf(node))
                     else
                         fail()
                         fromOk(ok)
                 end
             elsif k is core.kindReal then
                 case node
-                    when jReal with x then fromReal(x.r)
-                    when jInt with x then fromReal(realconv.toReal(x.text))
-                    when jBig with x then fromReal(realconv.toReal(x.text))
+                    when jNumber then fromReal(json.toReal(node))
                     when jString with x then
                         if stringOp.equal(x.s "Infinity") then fromReal(realconv.fromFields(false 2047 0))
                         elsif stringOp.equal(x.s "-Infinity") then fromReal(realconv.fromFields(true 2047 0))
@@ -1747,10 +1153,10 @@ export
                 let var payload = maybe.none(:J)
                 case node
                     when jString with x then tag := x.s
-                    when jObject with o then
-                        if extent o.keys isnot 1 then fail() end
-                        tag := o.keys[0]
-                        payload := maybe.some(:J o.values[0])
+                    when jObject with x then
+                        if json.size(x.o) isnot 1 then fail() end
+                        tag := json.names(x.o)[0]
+                        payload := json.get(x.o tag)
                     else fail()
                 end
                 let var c = ~1
@@ -1776,70 +1182,30 @@ export
             end
         end
 
-    (* quest_dynamic_intern: a document of exactly the keys "quest" (version
-     * 1), "types", "type", and "value", whose value is read at its type and
-     * made a dynamic value *)
-    let isSpace(c: Int): Bool = {c is 32} orif {c is 9} orif {c is 10} orif {c is 13}
-    (* One JSON value's text from rd, read to its end and no further
-     * (quest_json_take, as util/json's read does), so that every reader
-     * leaves a stream at the same place whatever it then makes of the text:
-     * an object or array to the bracket that closes it, counting the
-     * brackets it nests and ignoring those in strings; a string to its
-     * closing quote; anything else to whitespace, a comma, or a closing
-     * bracket, which is read too. Raises dynamic.error if the stream ends
-     * first; a closed reader has no more, as C's reader takes it *)
-    let take(rd: reader.T): String =
-        begin
-            let has(): Bool = try reader.more(rd) when reader.error then false end
-            let get(): Int =
-                begin
-                    if not(has()) then fail() end
-                    ascii.val(reader.getChar(rd))
-                end
-            let o = newOut()
-            let keep(c: Int): Ok = put(o stringOp.new(1 ascii.char(c)))
-            let var c = get()
-            while isSpace(c) do c := get() end
-            keep(c)
-            if {c is 123} orif {c is 91} orif {c is 34} then
-                let var depth = if c is 34 then 0 else 1 end
-                let var inString = c is 34
-                let var escaped = false
-                while {depth > 0} orif inString do
-                    let d = get()
-                    keep(d)
-                    if inString then
-                        if escaped then escaped := false
-                        elsif d is 92 then escaped := true
-                        elsif d is 34 then inString := false
-                        end
-                    elsif d is 34 then
-                        inString := true
-                    elsif {d is 123} orif {d is 91} then
-                        depth := depth + 1
-                    elsif {d is 125} orif {d is 93} then
-                        depth := depth - 1
-                    end
-                end
-            else
-                let var done = false
-                while not(done) andif has() do
-                    let d = get()
-                    if isSpace(d) orif {d is 44} orif {d is 93} orif {d is 125} then done := true else keep(d) end
-                end
-            end
-            text(o)
-        end
-
+    (* dynamic.intern: one JSON value's text taken from rd, read to its end
+     * and no further (json.take, as every reader takes it, so that each
+     * leaves a stream at the same place whatever it then makes of the text);
+     * a document of exactly the keys "quest" (version 1), "types", "type",
+     * and "value", whose value is read at its type and made a dynamic
+     * value. A reader that is closed or fails is dynamic.error too *)
     let intern(rd: reader.T): Any =
         begin
-            let src = tuple let text = take(rd) let var pos = 0 let var refused = false end
-            let root = readJson(src)
-            while isSpace(peek(src)) do next(src) end
-            if src.refused orif more(src) orif {size(root) isnot 4} then fail() end
-            let version = must(get(root "quest"))
-            case version
-                when jInt with x then if x.n isnot 1 then fail() end
+            let root =
+                try json.parseWith(json.take(rd) json.parsingDynamic)
+                when json.error then
+                    begin
+                        fail()
+                        json.null
+                    end
+                when reader.error then
+                    begin
+                        fail()
+                        json.null
+                    end
+                end
+            if size(root) isnot 4 then fail() end
+            case must(get(root "quest"))
+                when jNumber then if intOf(must(get(root "quest"))) isnot dt.formatVersion then fail() end
                 else fail()
             end
             witnesses.count := 0

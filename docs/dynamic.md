@@ -278,10 +278,11 @@ the interpreter and compiled code.
 ## 3. Implementation Architecture
 
 The JSON text itself is `util/json`'s ([libraries.md](libraries.md) §1.13) in the self-hosted interpreter, Python's
-`json` in the bootstrap's, `util/json`'s scanner and `dynamic/text` in compiled code (§3.6), and
-`runtime/wasm/dynamic`'s own on WebAssembly. All write the same bytes for the same document, which
-`tests/source/stdlib/json_dynamic.quest` checks. The self-hosted interpreter and compiled code share the type
-table's canonical form and its checks (`util/dynamicTypes`, [libraries.md](libraries.md) §1.24).
+`json` in the bootstrap's, and `util/json`'s scanner and `dynamic/text` in compiled code (§3.6); WebAssembly's
+runtime parses with `util/json` and writes a value's text itself. All write the same bytes for the same document,
+which `tests/source/stdlib/json_dynamic.quest` checks. The self-hosted interpreter, compiled code, and WebAssembly's
+runtime share the type table's canonical form and its checks (`util/dynamicTypes`,
+[libraries.md](libraries.md) §1.24).
 
 ### 3.1. Writing
 
@@ -304,8 +305,8 @@ allocated and registered before its components are read, so `@ref`s inside it an
 
 Every reader takes the whole value from its reader before it decodes any of it, so a refusal comes after the
 document is consumed and leaves the reader just after it (§2.1): the bootstrap by a count of brackets, the
-self-hosted interpreter with `util/json`'s `json.read`, compiled code with `json.take`, which is that function's
-scan, and the wasm runtime with its own.
+self-hosted interpreter with `util/json`'s `json.read`, and compiled code and the wasm runtime with `json.take`,
+which is that function's scan.
 
 ### 3.3. Descriptors in Generated C
 
@@ -367,7 +368,8 @@ In compiled code on the native targets (C, ssac, arm64, and the JIT), `extern` a
 
 The interpreters run no unsound module, and an interpreted value has no descriptor, so they supply the last two
 themselves, over their own writer and reader ([interpreter.md](interpreter.md) §1). WebAssembly has no addresses, and
-has its own variant of `lib/dynamic` over `runtime/wasm/dynamic`.
+has its own variant of `lib/dynamic` over `runtime/wasm/dynamic`, which walks a value by its descriptor and shares
+only `util/dynamicTypes` and `util/json` with these.
 
 **A plan** is data made from a descriptor the first time it is met, by which a value of the type is walked:
 

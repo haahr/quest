@@ -534,8 +534,8 @@ imports `util/hash`, whose `identityHash` is the runtime's.
   `string`, `system`, `real`, `writer`, and `reader` only for their externals and exceptions, which the backend
   compiles in place (`codegen`'s `isUnitImport`).
 - **Above it**, units that may import the library: `runtime/wasm/print` (printing and echo, `quest_print.c`), and
-  `runtime/wasm/dynamic` (`dynamic`'s serialization, `quest_serialization.c`), which `lib/dynamic.wasm.mod.quest`
-  calls for `intern` and `extern`. `util/realconv` and `util/realmath` (§4.3) serve both, and are compiled as
+  `runtime/wasm/dynamic` (`dynamic`'s serialization, over `util/dynamicTypes`'s type table and `util/json`), which
+  `lib/dynamic.wasm.mod.quest` calls for `intern` and `extern`. `util/realconv` and `util/realmath` (§4.3) serve both, and are compiled as
   ordinary library units. None of the units they import may echo.
 
 **The library's externals.** `lib/` names 174 external values, and the compiler links all of them. Each maps, by
