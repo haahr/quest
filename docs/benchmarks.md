@@ -4341,7 +4341,8 @@ tail call again.
 
 ## 53. `dynamic.extern` and `dynamic.intern` in C, before their move to Quest (2026-12-01)
 
-The baseline for [dynamic-in-quest.md](dynamic-in-quest.md) (step 1), by `benchmarks/dynamic/run.py` at `93bb0955`, the
+The baseline for the move of compiled code's serializer into Quest ([dynamic.md](dynamic.md) §3.6), by
+`benchmarks/dynamic/run.py` at `93bb0955`, the
 C serializer after that plan's step 0. Instructions are the difference between a run that stops before a phase and one
 that stops after it, for each object (N). **The seconds were taken at a load between 30 and 120 and are rough;** they
 are to be taken again on a quiet machine. The C backend's numbers are within 2% of arm64's in instructions, the
@@ -4375,7 +4376,8 @@ as the C, whatever the C's faults.
 
 ## 54. `dynamic.extern` in Quest beside the C (2026-12-02)
 
-[dynamic-in-quest.md](dynamic-in-quest.md) step 4: `dynamic/valueWriter`, the writer in Quest, in `dynamic.extern`'s
+The move of compiled code's serializer into Quest ([dynamic.md](dynamic.md) §3.6), step 4 of 9: `dynamic/valueWriter`,
+the writer in Quest, in `dynamic.extern`'s
 place (`benchmarks/dynamic/run.py --writer quest`), against the C of §53 measured again the same hour. Both write the
 same bytes, and `intern`, the C's in both, reads them back. The seconds were taken with the one-minute load between 3
 and 5, the first run of the two before it had been so for three minutes.
@@ -4402,7 +4404,8 @@ and 5, the first run of the two before it had been so for three minutes.
 
 ## 55. `dynamic.intern` in Quest beside the C (2026-12-02)
 
-[dynamic-in-quest.md](dynamic-in-quest.md) step 5: `dynamic/valueReader`, the reader in Quest, in `dynamic.intern`'s
+The move of compiled code's serializer into Quest ([dynamic.md](dynamic.md) §3.6), step 5 of 9: `dynamic/valueReader`,
+the reader in Quest, in `dynamic.intern`'s
 place (`benchmarks/dynamic/run.py --reader quest`), against the C measured the same hour. `extern` is the C's in
 both. The one-minute load was under 5 for the C's run and between 5 and 9 for the reader's, so its seconds are
 rough; the instructions are not.
@@ -4443,7 +4446,8 @@ rough; the instructions are not.
 
 ## 56. `dynamic.extern` and `dynamic.intern` in Quest, with their tables kept (2026-12-02)
 
-[dynamic-in-quest.md](dynamic-in-quest.md) step 6: the writer keeps a type's table with its plan and the reader the
+The move of compiled code's serializer into Quest ([dynamic.md](dynamic.md) §3.6), step 6 of 9: the writer keeps a
+type's table with its plan and the reader the
 last tables it read, by their text. Both halves in Quest (`benchmarks/dynamic/run.py --writer quest --reader quest`)
 against both in C, each run begun with the one-minute load under 5 for three minutes (2 to 3 during the runs).
 
@@ -4473,7 +4477,8 @@ and intern 0.299, 0.655, 0.402, 0.092, 0.077, and 0.027 s.
 
 ## 57. What a program that imports `dynamic` costs, the serializer in Quest (2026-12-02)
 
-[dynamic-in-quest.md](dynamic-in-quest.md) step 7: `lib/dynamic` imports `dynamic/valueWriter` and
+The move of compiled code's serializer into Quest ([dynamic.md](dynamic.md) §3.6), step 7 of 9: `lib/dynamic` imports
+`dynamic/valueWriter` and
 `dynamic/valueReader`, and `runtime/quest_serialization.c` is gone. Two programs, one that writes a line and one
 that writes `dynamic.new(:Int 1)` with `dynamic.extern`, by the release before the switch (`0799b3c1`, with its
 library and runtime) and by the tree after it. Instructions are of the whole run (`/usr/bin/time -l`), the least of

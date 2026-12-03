@@ -379,3 +379,120 @@ after; they were 1.1% of the suite's samples before, so what is left is under th
   step 5), its loop is 5 instructions for two calls against ssac's 4, the difference clang's folding of the two
   decrements, each `i - 1` tested against 0 in turn, into one `sub #2` tested against 1 and 0. A fold for this
   program's shape, not a rule; not chased.
+
+## 8. Dynamic in Quest: designs not taken (2026-12-03)
+
+Compiled code's `dynamic.extern` and `dynamic.intern` were moved from C in the runtime to Quest in `lib/dynamic/`
+([dynamic.md](dynamic.md) §3.6 describes what was built; benchmarks.md §53 to §57 measure it against the C). These are
+the designs set aside on the way, and at the end three parts of the chosen design that were not made.
+
+### 8.1. A Port of the C over a Reflection Interface
+
+The plan's first form. An unsound interface, `runtime/reflect`, of about fifty operations: reading and making
+descriptors (`kind`, `part`, `newDesc`, `setPart`, `instantiate`), reading and making values of unknown kind
+(`field`, `element`, `caseOf`, `newRecord`, `setSlot`, `newVariant`), and identity (`same`, `identityHash`).
+WebAssembly would implement it over `wasm/core`, native targets over C externals, and `runtime/wasm/dynamic`, moved
+out and renamed, would run on both. Its argument was that this had been done once, on WebAssembly, so only the
+interface was missing.
+
+Not chosen, for what a review of it found:
+
+1. **WebAssembly's serializer is not written to an interface.** It reads `Desc` as a tuple on 116 lines; its
+   reader makes an object *from* an `Array(Any)` and fills that same array with plain stores; and `recPayload`,
+   `recDict`, `dictIndex`, `unproxy`, and `storedField` are in its body. Moving it onto the interface rewrites its
+   whole value layer.
+2. **`identityHash` has nothing under it on WebAssembly,** where a reference has no address. The serializer there
+   searches linearly for shared objects, descriptors, and ids.
+3. **It kept the C's shape.** A read of a descriptor or a slot at every value, each now a call where the C reads
+   in line; a tree of the document; nothing kept between calls. It could only be slower than the C.
+4. **It didn't say that the hold goes,** which is the change the collector notices (the collector may now run at any
+   point of either walk).
+5. **"Every step writes the same bytes" could not hold,** since the implementations disagree about malformed
+   documents (they were made to agree first, by `tests/differential/dynamic_malformed.quest`), and its last step had no
+   number for "close enough".
+
+What was taken from it: the serializer in Quest, and the list of what native code must allow.
+
+### 8.2. One Type Table, and Nothing Else
+
+Share `util/dynamicTypes` between the interpreter and WebAssembly, move WebAssembly's reading onto
+`util/json`, and leave the C alone, or have it call a Quest closure for the canonical table in the middle of
+`extern` (a function value is a `QClosure *`, and C can call one, though none in the runtime does).
+
+Not chosen as the plan, since it leaves every fault of the C but one. Both halves were made all the same, as the plan's
+steps 2 and
+9; the WebAssembly half was:
+
+- **Writing:** `addNode` fills the library's `Node`, and `sameShape`, `classOf`, `visit`, `canonicalize`,
+  `writeRef`, and `writeTable` go (about 190 lines), with a quadratic table gone with them.
+- **Reading:** `intern` reads with `json.read(rd parsingDynamic)`, the module's own JSON goes (about 290 lines),
+  and `readTypes` makes descriptors from `readTable`'s nodes. This is what would make WebAssembly refuse `1-2`.
+
+### 8.3. The Interpreters on the Same Serializer
+
+One serializer for the self-hosted interpreter and compiled code. For it: one of everything, and the same answer
+in every mode. Not chosen:
+
+- **Making types doesn't fit one interface.** Descriptors are reserved and then filled, so a recursive type is a
+  cycle in memory. The interpreter's reader builds `types/model` terms, where recursion is a binder.
+- **Values differ in kind.** The interpreter's say what they are; compiled code's are words read by plans of
+  offsets, which mean nothing to `values/model`.
+- **Two value models in one program.** The self-hosted compiler is compiled code, so its binary would hold both.
+  The library's variants choose a module's implementation by target, not by who imports it, so the serializer
+  would take its operations as a record of functions, and every slot read would be an indirect call.
+- **`.qi` files ride on the interpreter's.** A fault in a shared serializer would break building the compiler.
+- **The bootstrap keeps Python** either way.
+- **Less cross-checking.** Independent implementations hold each other to the format. That is what found that the
+  implementations disagreed about malformed documents.
+- **Neither interpreter runs an unsound module,** so `dynamic` stays a builtin there whatever is shared.
+
+The interpreter does share the type table, which is the part that has no value model in it.
+
+### 8.4. Repairing the C
+
+Give `QPtrTable` buckets that grow, hash `quest_tg_ref`'s and `quest_tg_canonicalize`'s searches and the ids, and
+fix the faults a review of it found. Perhaps 150 lines, no new interface, no risk to the collector.
+
+Not chosen as the whole answer: it leaves the type's work at every value, the tree, the hold, nothing kept between
+calls, and 2,174 lines of C reading untrusted text. The faults were fixed all the same, before the C was measured as the
+baseline
+(benchmarks.md §53), and this was what would have been done had the writer in Quest been slower.
+
+### 8.5. Plans as Closures, or as Generated Code
+
+- **Closures:** a Quest function a type, built by combinators from its parts'. An indirect call a child where data
+  has a load and a branch; a function a walk, so three a type; a cell to tie a recursive type's knot. Neither is
+  clearly faster, and data is simpler.
+- **Generated code:** the compiler emits a writer and a reader for each type. Faster in kind, with offsets as
+  constants. But a dynamic value's type is known where it was packed and not where `extern` is called, and a type
+  from a document has no generated code at all, so plans would remain as the fallback. A compiler feature, worth
+  considering only if a measurement shows the branch; none has (benchmarks.md §54 to §56).
+
+### 8.6. Reading at an Expected Type
+
+`internAs(:A rd)`: the compiler generates a reader for `A`, the document's table is checked against `A`'s nodes,
+and the value is built by ordinary constructors. No unsound code, no plan, and the fastest of all.
+
+Not chosen, since it changes what reading means. `intern` gives a value of the document's own type, which may have
+fields `A` doesn't, and `dynamic.be(:A …)` views it at `A` with those fields still there. Read at `A`, they are
+dropped. It could be added beside `intern` later.
+
+### 8.7. Designed and not made
+
+- **A loop over a value's last part.** No implementation reads or writes a list of a million cells: each recurses a
+  cell. The design had the scan for sharing loop on the last part; `extern` keep the closing brackets it owes on a
+  stack of bytes on the heap; and `intern` read into a place, an object and an offset, so that a last part's read was
+  given its parent's slot and the parent was left only its closers to check. Not made: the walks recurse a level of
+  the value as the C did, and a value nested deep enough ends with `runtime.stackOverflow`, which a program can
+  catch (the user, 2026-12-02). The place and the stack are work at every value for the sake of the deep ones; they
+  would be measured on the benchmark's small values first.
+- **A plan's word in each descriptor.** An earlier form put the plan of a descriptor made at run time in the
+  descriptor. The compiler's descriptors are `static const`, so the word would have added 8 bytes to every one of
+  them for nothing, the runtime would have had to tell the two kinds apart before every write, the descriptor's layout
+  would have had to trace the word, and the ABI would have changed. The cache by address, bounded at 4,096 entries,
+  needs none of that.
+- **Emptying the table caches when an abstract type is registered.** In a session a module may be loaded after a
+  value of its type was read, when the type was unlinked, and a table kept from before would give the unlinked
+  name's descriptor. Not made as designed, since nothing tells Quest code of a registration: the reader keeps a
+  table that has an abstract type without its descriptors, and makes them for each document; the writer keeps a
+  type's table text with its plan, and a descriptor's representation does not change once it is made.

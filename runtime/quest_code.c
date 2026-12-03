@@ -6,7 +6,7 @@
  * which the JIT is built on (docs/jit.md section 3.11); and those of
  * lib/os/descriptor (type descriptors read part by part, and values behind
  * proxies), which lib/dynamic's serializer makes its plans from
- * (docs/dynamic-in-quest.md section 2.3). Executable regions are Darwin
+ * (docs/dynamic.md section 3.6). Executable regions are Darwin
  * arm64's (MAP_JIT); elsewhere reserving one raises value.error. */
 
 #include "quest_runtime.h"

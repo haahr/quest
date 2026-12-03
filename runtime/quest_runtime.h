@@ -1215,7 +1215,7 @@ Q_INLINE void quest_value_put(void *addr, int64_t displ, void *w) {
 Q_INLINE void quest_value_put_scalar(void *addr, int64_t displ, void *w) {
     *(void **)((char *)addr + displ) = w;
 }
-/* lib/os/descriptor (quest_code.c; docs/dynamic-in-quest.md §2.3): a type
+/* lib/os/descriptor (quest_code.c; docs/dynamic.md §3.6): a type
  * descriptor read part by part, and tuples and options that may be proxies.
  * Each raises value.error where the descriptor's kind has no such thing. */
 const QTypeDescriptor *quest_descriptor_of(const QTypeDescriptor *a);

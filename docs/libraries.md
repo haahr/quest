@@ -865,7 +865,7 @@ end
 ```
 
 **The scanner** is the parser's own steps over a text, exported for a reader that knows what comes next and builds no
-tree, which is `lib/dynamic`'s ([dynamic-in-quest.md](dynamic-in-quest.md) §2.4): each takes one token or value at
+tree, which is `lib/dynamic`'s ([dynamic.md](dynamic.md) §3.6): each takes one token or value at
 `pos` and leaves `pos` after it. `scanInt` and `scanReal` give a number with no `Value` made, and `scanInt` raises
 `error` for an integer past an `Int`'s range. `take` is the scan `read` begins with, the text of one value from a
 reader and no more; it keeps the text in pieces that grow, and asks the reader for its end only where a number may
@@ -2587,7 +2587,7 @@ Every slot holds one word, the value's slot representation ([c-representation.md
 pointer to a box of its payload and its view's offset table (§5.2 there).
 
 Beside them are the same words unchecked, for code that walks objects whose layout it already knows (`lib/dynamic`'s
-serializer, [dynamic-in-quest.md](dynamic-in-quest.md) §2.3). Each is an instruction in the SSA on every native
+serializer, [dynamic.md](dynamic.md) §3.6). Each is an instruction in the SSA on every native
 backend, and an inline function in C, where `fetch` and `store` are calls; a null or misaligned address is a fault:
 
 ```quest
@@ -2631,8 +2631,8 @@ walk ([exceptions.md](exceptions.md) §5.3) consults before `dladdr`.
 #### 4.4.1. `os/descriptor : os/Descriptor`
 
 A type's descriptor ([c-representation.md](c-representation.md) §6.4) read part by part, unsound and uninterpreted
-as the two above are, with its externals, `quest_descriptor_*`, in the same file. `lib/dynamic`'s serializer is to
-make its plans from it ([dynamic-in-quest.md](dynamic-in-quest.md) §2.3): a descriptor is read while a plan is made,
+as the two above are, with its externals, `quest_descriptor_*`, in the same file. `lib/dynamic`'s serializer makes
+its plans from it ([dynamic.md](dynamic.md) §3.6): a descriptor is read while a plan is made,
 and a value is then walked by the plan with `os/value`'s words.
 
 ```quest
