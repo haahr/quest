@@ -189,6 +189,7 @@ export
     wordToString(w: word.T): String
     toReal(s: String): Real
     tryToReal(s: String): maybe.T(Real)
+    checkedToReal(s: String): Real      (* of a decimal the caller has checked is one: no check here *)
     toBool(s: String): Bool
     tryToBool(s: String): maybe.T(Bool)
 end
@@ -867,7 +868,8 @@ end
 tree, which is `lib/dynamic`'s ([dynamic-in-quest.md](dynamic-in-quest.md) §2.4): each takes one token or value at
 `pos` and leaves `pos` after it. `scanInt` and `scanReal` give a number with no `Value` made, and `scanInt` raises
 `error` for an integer past an `Int`'s range. `take` is the scan `read` begins with, the text of one value from a
-reader and no more. `tests/source/stdlib/json_scanner.quest` tests them.
+reader and no more; it keeps the text in pieces that grow, and asks the reader for its end only where a number may
+end. `tests/source/stdlib/json_scanner.quest` tests them.
 
 ### 1.14. `util/iter : util/Iter`
 
@@ -2672,8 +2674,31 @@ end
 
 The kinds are the runtime's `QTypeKind` but for those only templates hold. One set of accessors serves every kind's
 parts, since a reader of types does the same with each. Asking a kind for what it lacks, a part past its count, or
-anything of a null descriptor raises `value.error`. Making descriptors, and the objects a reader of values allocates,
-are not here yet: they come with `dynamic.intern`'s move to Quest.
+anything of a null descriptor raises `value.error`.
+
+**Descriptors made, and objects,** for a reader of values (`dynamic/valueReader`, §5), which makes the descriptor of
+each type a document's table names and the objects of its value:
+
+```quest
+    reserve(kind: Int n: Int): T         (* of n parts, none of them set *)
+    reserveAbstract(name: String n: Int): T
+    param(depth: Int): T                 (* the type parameter of the auto type depth out *)
+    setPart(d: T i: Int name: String t: T isVar: Bool isOut: Bool): Ok
+    setInner(d: T t: T): Ok
+    checkAbstract(d: T): Bool            (* false if a linked module has the type with another representation *)
+
+    newRecord(d: T): value.T
+    newObject(bytes: Int): value.T       (* a tuple, an option, an auto value's components *)
+    newArray(n: Int): value.T
+    newVariant(tag: Int payload: value.T): value.T
+    newAuto(witness: T payload: value.T): value.T
+```
+
+A descriptor is reserved with the count of its parts and its parts are set after, so that a recursive type's parts
+can refer to it; it is whole to the collector from the moment it is reserved. Every part of a made type is one word.
+An object is made zeroed, and is then filled with `os/value`'s `put` and `putScalar`, so a collection at any point
+finds it valid. Nothing checks that every part of a descriptor was set, or that an object is filled as its type
+says.
 
 ---
 
@@ -2866,16 +2891,24 @@ Quest loop, which could replace it without changing the interface if large copie
 
 ## 5. Dynamic Values (`lib/dynamic/`)
 
-The dynamic format's writer in Quest ([dynamic.md](dynamic.md) §2), which is to take the place of the runtime's C
-([dynamic-in-quest.md](dynamic-in-quest.md)). `dynamic.extern` is still the C's; these modules are called by their
-tests and by `benchmarks/dynamic`. None is compiled for WebAssembly, which has no `os/descriptor`.
+The dynamic format's writer and reader in Quest ([dynamic.md](dynamic.md) §2), which are to take the place of the
+runtime's C ([dynamic-in-quest.md](dynamic-in-quest.md)). `dynamic.extern` and `dynamic.intern` are still the C's;
+these modules are called by their tests and by `benchmarks/dynamic`. None is compiled for WebAssembly, which has no
+`os/descriptor`.
 
 | Module | What |
 |---|---|
 | `dynamic/valueWriter : dynamic/ValueWriter` | `toString(d)`, the document of a dynamic value, and `extern(wr d)`, the same written to a writer, byte for byte `dynamic.extern`'s; `error` is `dynamic.error` |
+| `dynamic/valueReader : dynamic/ValueReader` | `ofString(text)`, the dynamic value of a document, and `intern(rd)`, the same of the one value next in a reader, which is left just after it whatever the text holds; `error` is `dynamic.error` |
 | `dynamic/plans : dynamic/Plans` (unsound) | `planOf(d)`: what a type's descriptor says, read once and kept by the descriptor's address, by which a value of the type is walked with `os/value`'s words, and its node for the type table |
 | `dynamic/text : dynamic/Text` | JSON's scalars appended to a string builder: `int`, `real`, `char`, `string`, and `quoted` |
 
 A value is walked twice by its type's plan, once to find the records, tuples, and arrays reached more than once and
 the types of the auto values inside, and once to write. The document reaches its writer only when it is whole, so a
 value that can't be written writes nothing.
+
+A document is read from its text, taken whole (`json.take`). The reader makes a descriptor of each node of the type
+table and then reads the value a token at a time by its type's plan, which says what token comes next, so no tree
+of the value is built. Each object is made zeroed and filled as its parts are read, with no hold on the collector.
+A record is read by its plan's labels in order, as writers write one, and by finding its members if it was written
+another way.

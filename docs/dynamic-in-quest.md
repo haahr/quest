@@ -404,8 +404,9 @@ Steps 3, 5, and 7 change the runtime or the ABI. None before step 9 changes WebA
 | 1 | measured 2026-12-01 at load, the seconds to be taken again ([benchmarks.md](benchmarks.md) §53) |
 | 2 | done 2026-12-02 (below) |
 | 3 | done 2026-12-02 (below), its making half moved to step 5 |
-| 4 | written and tested 2026-12-02 (below); its numbers await the user's review |
-| 5 to 9 | not started |
+| 4 | done 2026-12-02 (below); shared at 1.5 times accepted (user) |
+| 5 | done 2026-12-02 (below); records and plain 1.3 times the C's time, the collector's work, accepted (user) |
+| 6 to 9 | not started |
 
 **Step 0.** `tests/source/stdlib/dynamic_malformed.quest` (22 documents from standard input) and
 `tests/differential/dynamic_malformed.quest` (30 documents and 9 reals, each from a file of its own) agree in all twelve
@@ -422,8 +423,8 @@ modes, WebAssembly among them, so `tests/differential/known.txt` has no line for
 
 **One difference is left.** A table whose array's element is an abstract type that is its own representation, with the
 value `[]`, is refused by the interpreters, which make the array's type, and read by compiled code and WebAssembly,
-which never read a value at the element. The document is not in the tests. Step 5's reader
-is to refuse it, by following each abstract node a root reaches when it makes the descriptors.
+which never read a value at the element. Step 5's reader refuses it, by following each abstract node a root
+reaches when it makes the descriptors, and its test has the document.
 
 **Step 1.** The C is far slower than the targets assumed on three workloads: a million records take 40 s to write (a
 table of 1,024 buckets that never grows), a `Real` costs about 100,000 instructions to write, and 100,000 shared objects
@@ -487,10 +488,39 @@ is 1.5 times faster where 2 was asked, a `Real`'s digits being most of its time 
 - **The C backend's two calls a word** (step 3) do not show: its instructions are fewer than arm64's on tree,
   records, and shared, and within 6% of them on the others.
 
-Three things every reader does alike were found, and left, for the user to decide
-([questlang-review.md](questlang-review.md) §2.24): an integer past an `Int`'s range is read as the nearest `Int`; a
-tuple type may name a component twice; and a document nested deep enough ends a compiled program with
-`runtime.stackOverflow`. §2's reader has to do something with each, so they need an answer before step 5.
+Three things every reader did alike were found and decided (user, 2026-12-02): an integer past an `Int`'s range is
+refused, a tuple type or an auto type that names a component twice is refused, and a document nested deep enough
+still ends a compiled program with `runtime.stackOverflow`. Every reader was changed to the first two before step 5.
+
+**Step 5.** `dynamic/valueReader` is in the library (ABI 104), with `os/descriptor`'s making half and the objects'
+constructors, and nothing calls it but its tests and the benchmark. The numbers are in
+[benchmarks.md](benchmarks.md) §55: against the C, `intern` is level on tree and 35 times fewer instructions on
+shared, and takes 1.3 times the C's time on records and plain, 1.55 on small, and 2.3 on types. The first two are
+the collector, which the C holds off for the whole of a read and so never pays for in the benchmark; with no
+collector the reader is 12% to 19% fewer instructions than the C on all three large values. The user accepted
+that (2026-12-02): the hold is one of §1.1's faults. small and types are a type table made for each document, and
+are judged at step 6.
+
+- **Its tests.** `tests/source/stdlib/dynamic_value_reader.quest` reads about 170 documents by both readers and
+  compares the values or the refusals: every kind of type and value, sharing and cycles, members in any order,
+  whitespace, and each malformed document of step 0. `dynamic_value_writer_random.quest` has both read each of its
+  generated documents, and each again with whitespace between its tokens and with every object's members
+  reversed. Both run under both compilers and each native backend, and under
+  `QUEST_GC_CHECK=stress,barriers,incremental,sites` and `layouts,stress`.
+- **A record is read by its plan's labels in their order,** which is how every writer writes one; a record written
+  another way is read by finding its members. An object whose `"@id"` is not its first member can be referred to
+  by an `"@ref"` that comes before the id in the text, so a value whose first reading is refused is read once
+  more, with those objects found first and read by their members. A document no writer makes costs two readings
+  to refuse.
+- **An array with no `"@id"` grows as it is read,** and is copied once to its length; one with an `"@id"` must
+  exist before its elements are read, since an element may refer to it, so its elements are counted first.
+- **An abstract type that is its own representation** is refused when a type a value is read at reaches it,
+  whether or not a value is read at it, as the interpreters refuse it: step 0's one difference, which the C keeps
+  until step 7 deletes it.
+- **The C's strings refuse a raw control character,** as every other reader did; the generator found it.
+- **`json.take` keeps its text in pieces,** not a string builder, and asks a reader for its end only where a
+  number may end: it was a third of a read's time before, and is now what the C's scan costs. The C's scan in its
+  place was tried and was no faster.
 
 ## 4. Risks
 

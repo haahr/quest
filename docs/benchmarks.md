@@ -4399,3 +4399,44 @@ and 5, the first run of the two before it had been so for three minutes.
   C takes 11,854 instructions an object and the writer 6,284, and 0.193 s against 0.048 s (taken at load).
 - **small is 2.2 times faster, and types 1.5.** Both are a type table made for each document, which step 6's caches
   are for; they are judged there.
+
+## 55. `dynamic.intern` in Quest beside the C (2026-12-02)
+
+[dynamic-in-quest.md](dynamic-in-quest.md) step 5: `dynamic/valueReader`, the reader in Quest, in `dynamic.intern`'s
+place (`benchmarks/dynamic/run.py --reader quest`), against the C measured the same hour. `extern` is the C's in
+both. The one-minute load was under 5 for the C's run and between 5 and 9 for the reader's, so its seconds are
+rough; the instructions are not.
+
+| Workload | N | C s | Quest s | C instr/N | Quest instr/N | Quest by the C backend, s | instr/N |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| tree | 1,000,000 | 0.318 | 0.281 | 4,264 | 4,428 | 0.367 | 5,395 |
+| records | 1,000,000 | 0.633 | 0.845 | 9,253 | 11,245 | 0.995 | 11,883 |
+| plain | 1,000,000 | 0.445 | 0.580 | 6,337 | 7,174 | 0.746 | 7,731 |
+| shared | 100,000 | 24.5 | 0.107 | 513,886 | 14,673 | 0.110 | 15,604 |
+| small | 100,000 | 0.220 | 0.340 | 22,410 | 35,059 | 0.431 | 40,989 |
+| types | 200 | 0.056 | 0.130 | 3,874,453 | 8,081,372 | 0.141 | 8,107,580 |
+
+- **tree is level, and records and plain take 1.3 times the C's time,** where the target was no slower. The
+  difference is the collector. The C holds it off for the whole of a read, and the benchmark ends when the read
+  does, so the C's numbers have no collection in them; the reader has no hold (the plan's §2.7), and a read of a
+  million records runs two full cycles and a minor one. With the collector off for both (`QUEST_GC_NEVER=1`), in
+  instructions an object:
+
+  | Workload | C | Quest |
+  |---|--:|--:|
+  | tree | 4,202 | 3,397 |
+  | records | 9,280 | 8,196 |
+  | plain | 6,360 | 5,351 |
+  | small | 23,005 | 34,335 |
+  | types | 3,890,000 | 6,720,000 |
+
+  The user accepted the large values so (2026-12-02): a program that goes on after a read pays for what the read
+  allocated either way, and the hold is one of the C's faults.
+- **shared is 35 times fewer instructions and 230 times faster,** the C's list of ids searched from its start (§53)
+  against a table by id.
+- **small is 1.55 times the C's time and types 2.3,** with or without the collector: the reader parses each
+  document's type table to a tree, checks it (`readTable`), makes a descriptor of each node, registers each record
+  type's dictionary, and makes each type's plan, every document. Step 6's tables kept by their text are for this,
+  and both are judged there.
+- **The text's scan is not the difference.** `json.take` costs what the C's `quest_json_take` does: with the C's
+  in its place the reader took 4,728, 10,904, and 7,194 instructions on tree, records, and plain, no fewer.
