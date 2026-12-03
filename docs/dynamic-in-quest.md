@@ -406,7 +406,8 @@ Steps 3, 5, and 7 change the runtime or the ABI. None before step 9 changes WebA
 | 3 | done 2026-12-02 (below), its making half moved to step 5 |
 | 4 | done 2026-12-02 (below); shared at 1.5 times accepted (user) |
 | 5 | done 2026-12-02 (below); records and plain 1.3 times the C's time, the collector's work, accepted (user) |
-| 6 to 9 | not started |
+| 6 | done 2026-12-02 (below): every target met with both halves in Quest |
+| 7 to 9 | not started |
 
 **Step 0.** `tests/source/stdlib/dynamic_malformed.quest` (22 documents from standard input) and
 `tests/differential/dynamic_malformed.quest` (30 documents and 9 reals, each from a file of its own) agree in all twelve
@@ -521,6 +522,31 @@ are judged at step 6.
 - **`json.take` keeps its text in pieces,** not a string builder, and asks a reader for its end only where a
   number may end: it was a third of a read's time before, and is now what the C's scan costs. The C's scan in its
   place was tried and was no faster.
+
+**Step 6.** Both caches of §2.2 are in, and the numbers are in [benchmarks.md](benchmarks.md) §56, the writer and the
+reader in Quest together against the C's two: small is written 6 times faster and read 4 times, types 6 and 2.2,
+and tree, records, and plain are read 1.2 to 1.4 times faster than the C reads them, where step 5 had records and
+plain slower. Every target is met but shared's writing, at 1.55 times, which the user accepted at step 4.
+
+- **A table by witness** is a string in the witness's plan (`opening`): the document's text up to its value. It
+  is kept when the first walk meets no auto value, since the table is then the witness's type's alone, whatever
+  the type; a value with an auto value in it has its table made as before. It lasts as long as the plan does.
+- **Tables by text** are the last 8 a reader read, each with its nodes and its descriptors, the oldest replaced.
+  The descriptors' plans are in `plans`' cache by their addresses, as any descriptor's are, and not kept apart as
+  §2.2 has it: the tables kept are few, so their descriptors do not crowd the program's out. A reader of documents
+  of more than 8 types in turn makes each one's descriptors again, and fills the plans' cache as it did.
+- **A table with an abstract type keeps its nodes and not its descriptors,** which are made again for each
+  document. §2.2 would empty the caches when an abstract type is registered, and the runtime has no way to say
+  one was without a change to it; a descriptor made of a table has the document's representation only until a
+  module registers the type, so one kept across a module's loading could be stale. Such a table saves its parsing
+  and its checks, and no more. The writer's table needs no such care: its plan is of the program's own descriptor.
+- **The table read last is passed over by one comparison** of its text with the document's, in place of a scan
+  of the document's, and so is each key the reader expects (`stringOp.equalSub`).
+- **A reading makes its table of ids and its second pass's table only when it needs them,** and finds a
+  document's four members without a vector of them.
+- **`intern`'s instructions depend on which writer ran before it** in the benchmark's process, by the heap it
+  leaves: the reader after the C's writer takes 10,913 instructions a record on records, and after the writer in
+  Quest 7,966. §55's figures are after the C's writer, and step 7's configuration is the other.
 
 ## 4. Risks
 

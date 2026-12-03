@@ -4440,3 +4440,33 @@ rough; the instructions are not.
   and both are judged there.
 - **The text's scan is not the difference.** `json.take` costs what the C's `quest_json_take` does: with the C's
   in its place the reader took 4,728, 10,904, and 7,194 instructions on tree, records, and plain, no fewer.
+
+## 56. `dynamic.extern` and `dynamic.intern` in Quest, with their tables kept (2026-12-02)
+
+[dynamic-in-quest.md](dynamic-in-quest.md) step 6: the writer keeps a type's table with its plan and the reader the
+last tables it read, by their text. Both halves in Quest (`benchmarks/dynamic/run.py --writer quest --reader quest`)
+against both in C, each run begun with the one-minute load under 5 for three minutes (2 to 3 during the runs).
+
+| Workload | N | extern C s | Quest s | intern C s | Quest s | extern C instr/N | Quest | intern C instr/N | Quest |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| tree | 1,000,000 | 0.197 | 0.190 | 0.305 | 0.245 | 3,001 | 2,840 | 4,249 | 3,974 |
+| records | 1,000,000 | 31.6 | 6.60 | 0.620 | 0.487 | 111,686 | 95,130 | 9,253 | 7,966 |
+| plain | 1,000,000 | 26.9 | 0.292 | 0.438 | 0.320 | 9,164 | 2,918 | 6,414 | 5,569 |
+| shared | 100,000 | 1.012 | 0.653 | 23.7 | 0.066 | 109,639 | 94,265 | 514,046 | 10,871 |
+| small | 100,000 | 0.309 | 0.051 | 0.271 | 0.066 | 27,608 | 7,213 | 22,478 | 11,100 |
+| types | 200 | 0.069 | 0.011 | 0.054 | 0.025 | 4,792,893 | 659,527 | 3,891,724 | 1,686,129 |
+
+The serializer in Quest built by the C backend, the same run: extern 0.183, 4.79, 0.293, 0.484, 0.073, and 0.015 s,
+and intern 0.299, 0.655, 0.402, 0.092, 0.077, and 0.027 s.
+
+- **small is written 6 times faster and read 4 times; types 6 times and 2.2,** where the target for each was 2. In
+  instructions small is read 2.0 times faster and types 2.3. What is left of a small document's reading is mostly
+  its text taken from the stream a character at a time (about 40% of it), which the C does too.
+- **The large values are read faster than the C reads them,** by 1.24, 1.27, and 1.37 times, where §55 had records
+  and plain at 1.3 times slower. Two things changed. The reader's instructions depend on the heap the writer before
+  it leaves in the benchmark's process: after the C's writer it takes 4,311, 10,913, and 6,945 instructions an
+  object on the three, and after the writer in Quest the table's 3,974, 7,966, and 5,569. And keys are compared by
+  one call each.
+- **shared's writing is 1.55 times faster,** as at step 4 (§54): its `Real`.
+- **types' reading** is 2.2 times faster with a seventh of each document's instructions the benchmark's own
+  `dynamic.be`, which checks the 300 types read against the program's, and is the same for both.

@@ -152,4 +152,18 @@ check("a reader" dynamic.new(:reader.T reader.input))
 Let Unused = Variant none: Ok f: All(x: Int var y: Real) Bool e: Exception end
 check("unused cases" dynamic.new(:Unused variant none of Unused with ok end))
 
+(* 9. A type's table kept: a second value of a type is written with the
+ * table the first made, unless an auto value inside it brings a type of its
+ * own, when the table is made for the value *)
+check("a record again" dynamic.new(:Big record a = 2 b = "three" c = 4.0 end))
+check("and again" dynamic.new(:Big record a = 3 b = "four" c = 5.0 end))
+Let Held = Record n: Int held: Array(Dynamic.T) end
+check("no dynamic value inside" dynamic.new(:Held record n = 0 held = array of :Dynamic.T end end))
+check("one inside" dynamic.new(:Held record n = 1 held = array of dynamic.new(:Int 1) end end))
+check("none again" dynamic.new(:Held record n = 2 held = array of :Dynamic.T end end))
+check("another inside" dynamic.new(:Held record n = 3 held = array of dynamic.new(:Big big) end end))
+check("none once more" dynamic.new(:Held record n = 4 held = array of :Dynamic.T end end))
+check("an Int" dynamic.new(:Int 1))
+check("an Int again" dynamic.new(:Int 2))
+
 files.remove(scratch)

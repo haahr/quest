@@ -8,6 +8,7 @@ import dr = "dynamic/valueReader" : dynamic/ValueReader
 import dw = "dynamic/valueWriter" : dynamic/ValueWriter
 import files = "os/files" : os/Files
 import maybe = "util/maybe" : util/Maybe
+import conv = "conv" : Conv
 main {
   funs {
     fun print(s: String): Ok {
@@ -448,75 +449,122 @@ main {
   let %179: String = record_field(small, name) @282:33
   let %180: String = prim <>("and as a supertype: ", %179) @282:7
   do call print(%180) @282:1
-  funs {
-    fun several(label.2: String, read.1: Fun(rd: reader.T): dynamic.T): Ok {
-      let %181: String = call at("Int", "1") @287:14
-      let %182: String = call at("Int", "1-2") @287:31
-      let %183: String = call at("String", "\"}{\"") @287:58
-      let %184: String = call at("Int", "x") @287:90
-      let %185: String = call at("Int", "4") @287:107
-      let %186: String = prim <>(%184, %185) @287:90
-      let %187: String = prim <>(" ", %186) @287:83
-      let %188: String = prim <>(%183, %187) @287:58
-      let %189: String = prim <>("\n", %188) @287:50
-      let %190: String = prim <>(%182, %189) @287:31
-      let %191: String = prim <>(%181, %190) @287:14
-      do call save(%191) @287:9
-      let rd.1: reader.T = call reader.file(scratch) @288:18
-      let b.1: vector.T(String) = type_app vector.new [String] @289:17
-      var i: Int = 1 @290:9
-      let %192: Bool = prim <=(i, 6) @290:9
-      if %192 { @290:9
-        loop L1 {
-          let i.1: Int = i @290:9
-          funs {
-            fun f.3(): dynamic.T {
-              let %193: dynamic.T = call read.1(rd.1) @290:68
-              return %193
-            }
-          }
-          let %194: String = call shown(f.3) @290:45
-          do call vector.append [String](b.1, %194) @290:29
-          let %195: Bool = prim is(i, 6) @290:9
-          if %195 { @290:9
-            break L1 @290:9
-          }
-          let %196: Int = prim +(i, 1) @290:9
-          i := %196 @290:9
-        }
+  let %181: Record id: Int name: String var x: Real end = record(id = 2, name = "m", var x = 1.5) @288:28
+  do call back [Big]("a record again", %181) @288:1
+  let %182: Record id: Int name: String var x: Real end = record(id = 3, name = "l", var x = 0.5) @289:23
+  do call back [Big]("and again", %182) @289:1
+  let %183: Record id: Int name: String var x: Real end = record(id = 4, name = "k", var x = 0.25) @290:59
+  let %184: maybe.T(Record id: Int name: String var x: Real end) = call maybe.some [Record id: Int name: String var x: Real end](%183) @290:48
+  do call back [maybe.T(Big)]("maybe.T of a record again", %184) @290:1
+  let %185: maybe.T(Record id: Int name: String var x: Real end) = type_app maybe.none [Record id: Int name: String var x: Real end] @291:32
+  do call back [maybe.T(Big)]("and again", %185) @291:1
+  var i: Int = 1 @292:1
+  let %186: Bool = prim <=(i, 12) @292:1
+  if %186 { @292:1
+    loop L1 {
+      let i.1: Int = i @292:1
+      let %187: String = call conv.int(i.1) @293:24
+      let field: String = prim <>("f", %187) @293:17
+      let %188: String = call conv.int(i.1) @295:12
+      let %189: String = prim <>("table ", %188) @294:11
+      let %190: String = prim <>(field, "\":\"Int\"}}") @295:49
+      let %191: String = prim <>("{\"record\":{\"", %190) @295:28
+      let %192: String = call conv.int(i.1) @295:100
+      let %193: String = prim <>(%192, "}") @295:100
+      let %194: String = prim <>("\":", %193) @295:91
+      let %195: String = prim <>(field, %194) @295:82
+      let %196: String = prim <>("{\"", %195) @295:73
+      let %197: String = call doc(%191, %196) @295:24
+      do call check(%189, %197) @294:5
+      let %198: Bool = prim is(i, 12) @292:1
+      if %198 { @292:1
+        break L1 @292:1
       }
-      do call reader.close(rd.1) @291:9
-      let %197: String = prim <>(label.2, ":") @292:24
-      var line: String = %197 @292:9
-      let %198: Int = call vector.length [String](b.1) @293:24
-      let %199: Int = prim -(%198, 1) @293:24
-      var i.2: Int = 0 @293:9
-      let %200: Bool = prim <=(i.2, %199) @293:9
-      if %200 { @293:9
-        loop L2 {
-          let i.3: Int = i.2 @293:9
-          let %201: String = line @293:56
-          let %202: String = call vector.get [String](b.1, i.3) @293:71
-          let %203: String = prim <>(" ", %202) @293:64
-          let %204: String = prim <>(%201, %203) @293:56
-          line := %204 @293:48
-          let %205: Bool = prim is(i.2, %199) @293:9
-          if %205 { @293:9
-            break L2 @293:9
-          }
-          let %206: Int = prim +(i.2, 1) @293:9
-          i.2 := %206 @293:9
-        }
-      }
-      let %207: String = line @294:15
-      let %208: Ok = call print(%207) @294:9
-      return %208
+      let %199: Int = prim +(i, 1) @292:1
+      i := %199 @292:1
     }
   }
-  let %209: Fun(rd: reader.T): T = member dynamic.intern @296:32
-  do call several("the runtime's reader", %209) @296:1
-  let %210: Fun(rd: readerLib.T): Auto A :: TYPE with a: A end = member dr.intern @297:32
-  do call several("the reader in Quest ", %210) @297:1
-  do call files.remove(scratch) @298:1
+  let %200: Record id: Int name: String var x: Real end = record(id = 5, name = "j", var x = 0.125) @297:48
+  do call back [Big]("a record after twelve other tables", %200) @297:1
+  let %201: String = call doc("{\"record\":{\"f1\":\"Int\"}}", "{\"f1\":13}") @298:33
+  do call check("the first of them again", %201) @298:1
+  let %202: String = call doc("{\"record\":{\"a\":7}}", "{\"a\":1}") @300:25
+  do call check("a table refused", %202) @300:1
+  let %203: String = call doc("{\"record\":{\"a\":7}}", "{\"a\":1}") @301:27
+  do call check("and refused again", %203) @301:1
+  do call check("the kept table, spaced", "{ \"quest\" : 1 , \"types\" : [{\"record\":{\"f1\":\"Int\"}}] , \"type\" : 0 , \"value\" : {\"f1\":14} }") @303:1
+  let %204: String = call doc("{\"record\":{\"f1\":\"Int\"}},{\"array\":0}", "{\"f1\":15}") @305:34
+  do call check("the kept table, and more", %204) @305:1
+  do call check("the kept table's beginning", "{\"quest\":1,\"types\":[{\"record\":{\"f1\":\"Int\"}}") @306:1
+  funs {
+    fun several(label.2: String, read.1: Fun(rd: reader.T): dynamic.T): Ok {
+      let %205: String = call at("Int", "1") @311:14
+      let %206: String = call at("Int", "1-2") @311:31
+      let %207: String = call at("String", "\"}{\"") @311:58
+      let %208: String = call at("Int", "x") @311:90
+      let %209: String = call at("Int", "4") @311:107
+      let %210: String = prim <>(%208, %209) @311:90
+      let %211: String = prim <>(" ", %210) @311:83
+      let %212: String = prim <>(%207, %211) @311:58
+      let %213: String = prim <>("\n", %212) @311:50
+      let %214: String = prim <>(%206, %213) @311:31
+      let %215: String = prim <>(%205, %214) @311:14
+      do call save(%215) @311:9
+      let rd.1: reader.T = call reader.file(scratch) @312:18
+      let b.1: vector.T(String) = type_app vector.new [String] @313:17
+      var i.2: Int = 1 @314:9
+      let %216: Bool = prim <=(i.2, 6) @314:9
+      if %216 { @314:9
+        loop L2 {
+          let i.3: Int = i.2 @314:9
+          funs {
+            fun f.3(): dynamic.T {
+              let %217: dynamic.T = call read.1(rd.1) @314:68
+              return %217
+            }
+          }
+          let %218: String = call shown(f.3) @314:45
+          do call vector.append [String](b.1, %218) @314:29
+          let %219: Bool = prim is(i.2, 6) @314:9
+          if %219 { @314:9
+            break L2 @314:9
+          }
+          let %220: Int = prim +(i.2, 1) @314:9
+          i.2 := %220 @314:9
+        }
+      }
+      do call reader.close(rd.1) @315:9
+      let %221: String = prim <>(label.2, ":") @316:24
+      var line: String = %221 @316:9
+      let %222: Int = call vector.length [String](b.1) @317:24
+      let %223: Int = prim -(%222, 1) @317:24
+      var i.4: Int = 0 @317:9
+      let %224: Bool = prim <=(i.4, %223) @317:9
+      if %224 { @317:9
+        loop L3 {
+          let i.5: Int = i.4 @317:9
+          let %225: String = line @317:56
+          let %226: String = call vector.get [String](b.1, i.5) @317:71
+          let %227: String = prim <>(" ", %226) @317:64
+          let %228: String = prim <>(%225, %227) @317:56
+          line := %228 @317:48
+          let %229: Bool = prim is(i.4, %223) @317:9
+          if %229 { @317:9
+            break L3 @317:9
+          }
+          let %230: Int = prim +(i.4, 1) @317:9
+          i.4 := %230 @317:9
+        }
+      }
+      let %231: String = line @318:15
+      let %232: Ok = call print(%231) @318:9
+      return %232
+    }
+  }
+  let %233: Fun(rd: reader.T): T = member dynamic.intern @320:32
+  do call several("the runtime's reader", %233) @320:1
+  let %234: Fun(rd: readerLib.T): Auto A :: TYPE with a: A end = member dr.intern @321:32
+  do call several("the reader in Quest ", %234) @321:1
+  do call files.remove(scratch) @322:1
 }
 

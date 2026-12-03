@@ -281,6 +281,30 @@ print("read back as the program's record: " <> big.name)
 let small = dynamic.be(:Record name: String end again)
 print("and as a supertype: " <> small.name)
 
+(* ---- Tables kept ---- *)
+(* A table read again is the one kept, with the descriptors made of it the
+ * first time, unless it has an abstract type, whose descriptors are made
+ * each time; a table is kept until more others than are kept have been read *)
+back(:Big "a record again" record id = 2 name = "m" var x = 1.5 end)
+back(:Big "and again" record id = 3 name = "l" var x = 0.5 end)
+back(:maybe.T(Big) "maybe.T of a record again" maybe.some(record id = 4 name = "k" var x = 0.25 end))
+back(:maybe.T(Big) "and again" maybe.none())
+for i = 1 upto 12 do
+    let field = "f" <> conv.int(i)
+    check("table "
+        <> conv.int(i) doc("{\"record\":{\"" <> field <> "\":\"Int\"}}" "{\"" <> field <> "\":" <> conv.int(i) <> "}"))
+end
+back(:Big "a record after twelve other tables" record id = 5 name = "j" var x = 0.125 end)
+check("the first of them again" doc("{\"record\":{\"f1\":\"Int\"}}" "{\"f1\":13}"))
+(* A table that is refused is not kept *)
+check("a table refused" doc("{\"record\":{\"a\":7}}" "{\"a\":1}"))
+check("and refused again" doc("{\"record\":{\"a\":7}}" "{\"a\":1}"))
+(* The table kept, with other text around it *)
+check("the kept table, spaced"
+        "{ \"quest\" : 1 , \"types\" : [{\"record\":{\"f1\":\"Int\"}}] , \"type\" : 0 , \"value\" : {\"f1\":14} }")
+check("the kept table, and more" doc("{\"record\":{\"f1\":\"Int\"}},{\"array\":0}" "{\"f1\":15}"))
+check("the kept table's beginning" "{\"quest\":1,\"types\":[{\"record\":{\"f1\":\"Int\"}}")
+
 (* ---- Several documents from one reader ---- *)
 let several(label: String read: All(rd: reader.T) dynamic.T): Ok =
     begin

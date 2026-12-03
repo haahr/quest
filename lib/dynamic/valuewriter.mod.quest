@@ -263,10 +263,10 @@ export
         end
 
     (* A type's ref as the document writes it, once the table is numbered *)
-    let typeRef(w: Walk p0: Plan): Ok =
+    let typeRef(w: Walk b: sb.T p0: Plan): Ok =
         begin
             let p = plans.typeOf(p0)
-            if stringOp.isEmpty(p.builtin) then sb.int(w.b w.number[p.index]) else text.string(w.b p.builtin) end
+            if stringOp.isEmpty(p.builtin) then sb.int(b w.number[p.index]) else text.string(b p.builtin) end
         end
 
     (* ======================================================================
@@ -418,7 +418,7 @@ export
                 let inside = witnessOf(w v)
                 let payload = value.load(v 8)
                 sb.str(b "{\"@type\":")
-                typeRef(w inside)
+                typeRef(w b inside)
                 sb.str(b ",\"@value\":")
                 if k is plans.kDynamic then
                     emit(w inside value.load(payload 0))
@@ -462,18 +462,31 @@ export
             vector.append(w.roots root)
             scan(w root v)
 
-            counter.walks := counter.walks + 1
-            w.serial := counter.walks
-            let refs = vector.new(:dt.Ref)
-            for i = 0 upto vector.length(w.roots) - 1 do vector.append(refs refOf(w vector.get(w.roots i))) end
-            let table = dt.canonicalTable(w.nodes refs)
-            w.number := table.number
+            (* A value with no auto value in it has its type's table, which
+             * is the same for every such value of the type: its text, with
+             * the document's around it, is kept with the type's plan, for as
+             * long as the plan is (docs/dynamic-in-quest.md section 2.2) *)
+            let alone = vector.length(w.roots) is 1
+            if alone andif not(stringOp.isEmpty(root.opening)) then
+                sb.str(w.b root.opening)
+            else
+                counter.walks := counter.walks + 1
+                w.serial := counter.walks
+                let refs = vector.new(:dt.Ref)
+                for i = 0 upto vector.length(w.roots) - 1 do vector.append(refs refOf(w vector.get(w.roots i))) end
+                let table = dt.canonicalTable(w.nodes refs)
+                w.number := table.number
 
-            sb.str(w.b "{\"quest\":1,\"types\":")
-            sb.str(w.b json.dump(table.types))
-            sb.str(w.b ",\"type\":")
-            typeRef(w root)
-            sb.str(w.b ",\"value\":")
+                let o = sb.new()
+                sb.str(o "{\"quest\":1,\"types\":")
+                sb.str(o json.dump(table.types))
+                sb.str(o ",\"type\":")
+                typeRef(w o root)
+                sb.str(o ",\"value\":")
+                let opening = sb.toString(o)
+                if alone then root.opening := opening end
+                sb.str(w.b opening)
+            end
             emit(w root v)
             sb.char(w.b '}')
             sb.toString(w.b)

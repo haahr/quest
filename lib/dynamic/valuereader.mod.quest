@@ -57,20 +57,31 @@ export
         descs: Array(descriptor.T)
         reached: Array(Bool)
         witnesses: vector.T(descriptor.T)
+        (* Whether the table has an abstract type, which visit looks for *)
+        abstract: Bool
         var objects: Array(value.T)
         var types: Array(descriptor.T)
         var ids: Array(Int)
         var used: Int
         var dense: Int
-        sparse: hashMap.T(Int Int)
+        var sparse: hashMap.T(Int Int)
+        (* Whether sparse is this reading's own: it is made when an id is
+         * first entered in it, since most documents enter none *)
+        var mapped: Bool
         (* What a read that may give up (fastRecord) read *)
         var last: value.T
         (* Set for a second reading of a value whose first raised: late has
          * where each object begins whose "@id" is not its first member
          * (lateIds), which is then read by its members *)
         var careful: Bool
-        late: hashMap.T(Int Bool)
+        var late: hashMap.T(Int Bool)
     end
+
+    let newIds(): hashMap.T(Int Int) = hashMap.new(:Int :Int fun(a: Int b: Int): Bool a is b hash.int)
+    let newPlaces(): hashMap.T(Int Bool) = hashMap.new(:Int :Bool fun(a: Int b: Int): Bool a is b hash.int)
+    (* What a reading has until it needs its own: never entered in *)
+    let noIds = newIds()
+    let noPlaces = newPlaces()
 
     (* ======================================================================
      * Text
@@ -123,6 +134,13 @@ export
             s.pos := s.pos + 1
         end
 
+    (* Whether text has all of whole at pos *)
+    let hasAt(text: String pos: Int whole: String): Bool =
+        begin
+            let n = stringOp.length(whole)
+            {{pos + n} <= stringOp.length(text)} andif stringOp.equalSub(text pos n whole 0 n)
+        end
+
     (* Whether the bytes of lit are next, which are then passed. A label as
      * a plan keeps it is a key as every writer writes it, quotes and all, so
      * a document a writer made is read by comparing bytes; a key spelled
@@ -130,20 +148,11 @@ export
      * not matched, and the slower reading takes it. *)
     let matches(s: Scanner lit: String): Bool =
         begin
-            let n = stringOp.length(lit)
-            let text = s.text
-            let pos = s.pos
-            if {pos + n} > stringOp.length(text) then
-                false
+            if hasAt(s.text s.pos lit) then
+                s.pos := s.pos + stringOp.length(lit)
+                true
             else
-                let var i = 0
-                while {i < n} andif {stringOp.getChar(text pos + i) is stringOp.getChar(lit i)} do i := i + 1 end
-                if i is n then
-                    s.pos := pos + n
-                    true
-                else
-                    false
-                end
+                false
             end
         end
 
@@ -287,54 +296,6 @@ export
             ms
         end
 
-    (* A document's members. One written as writers write it is found by
-     * its keys, in their order, with its table's extent and its value's
-     * taken as what lies between them: the value is then not passed over
-     * before it is read, and what it is, and where it ends, is the reading's
-     * to check. Any other is taken apart as any object is. *)
-    let topMembers(s: Scanner): Members =
-        begin
-            let text = s.text
-            let start = s.pos
-            let ms: Members =
-                tuple let keys = vector.new(:String) let starts = vector.new(:Int) let ends = vector.new(:Int) end
-            let member(key: String from: Int to: Int): Ok =
-                begin
-                    vector.append(ms.keys key)
-                    vector.append(ms.starts from)
-                    vector.append(ms.ends to)
-                end
-            let var good = matches(s "{\"quest\":")
-            if good then
-                let from = s.pos
-                skip(s)
-                member("quest" from s.pos)
-                good := matches(s ",\"types\":")
-            end
-            if good then
-                let from = s.pos
-                skip(s)
-                member("types" from s.pos)
-                good := matches(s ",\"type\":")
-            end
-            if good then
-                let from = s.pos
-                skip(s)
-                member("type" from s.pos)
-                good := matches(s ",\"value\":")
-            end
-            (* The value is all that is left but the closing brace *)
-            let last = stringOp.length(text) - 1
-            if good andif {s.pos < last} andif {stringOp.getChar(text last) is '}'} then
-                member("value" s.pos last)
-                s.pos := last + 1
-                ms
-            else
-                s.pos := start
-                members(s)
-            end
-        end
-
     (* The member of the key, or ~1 *)
     let find(ms: Members key: String): Int =
         begin
@@ -345,12 +306,104 @@ export
             found
         end
 
-    (* The integer that is the whole of member i *)
-    let intAt(s: Scanner ms: Members i: Int): Int =
+    (* The text of the type table read last (tableOf), "" before any is: the
+     * next document's is most often the same, and is then passed over by
+     * comparing the two, which is one call *)
+    let recent = tuple let var table = "" end
+
+    (* Where a document's members are: each one's beginning and end *)
+    Let Top = Tuple
+        var quest: Int
+        var questEnd: Int
+        var types: Int
+        var typesEnd: Int
+        var type: Int
+        var typeEnd: Int
+        var value: Int
+        var valueEnd: Int
+    end
+
+    (* A document's members. One written as writers write it is found by
+     * its keys, in their order, with its table's extent and its value's
+     * taken as what lies between them: the value is then not passed over
+     * before it is read, and what it is, and where it ends, is the reading's
+     * to check. Any other is taken apart as any object is, and must have
+     * the four members and no other. *)
+    let top(s: Scanner): Top =
         begin
-            s.pos := vector.get(ms.starts i)
+            let text = s.text
+            let start = s.pos
+            let t: Top =
+                tuple
+                    let var quest = 0
+                    let var questEnd = 0
+                    let var types = 0
+                    let var typesEnd = 0
+                    let var type = 0
+                    let var typeEnd = 0
+                    let var value = 0
+                    let var valueEnd = 0
+                end
+            let var good = matches(s "{\"quest\":")
+            if good then
+                t.quest := s.pos
+                skip(s)
+                t.questEnd := s.pos
+                good := matches(s ",\"types\":")
+            end
+            if good then
+                t.types := s.pos
+                (* A table's text is an array's, which is no part of a
+                 * longer value's *)
+                if not(stringOp.isEmpty(recent.table)) andif hasAt(text s.pos recent.table) then
+                    s.pos := s.pos + stringOp.length(recent.table)
+                else
+                    skip(s)
+                end
+                t.typesEnd := s.pos
+                good := matches(s ",\"type\":")
+            end
+            if good then
+                t.type := s.pos
+                skip(s)
+                t.typeEnd := s.pos
+                good := matches(s ",\"value\":")
+            end
+            (* The value is all that is left but the closing brace *)
+            let last = stringOp.length(text) - 1
+            if good andif {s.pos < last} andif {stringOp.getChar(text last) is '}'} then
+                t.value := s.pos
+                t.valueEnd := last
+                s.pos := last + 1
+            else
+                s.pos := start
+                let ms = members(s)
+                let version = find(ms "quest")
+                let table = find(ms "types")
+                let root = find(ms "type")
+                let v = find(ms "value")
+                if {vector.length(ms.keys) isnot 4} orif {version < 0} orif {table < 0} orif {root < 0}
+                        orif {v < 0} then
+                    fail(:Ok)
+                end
+                t.quest := vector.get(ms.starts version)
+                t.questEnd := vector.get(ms.ends version)
+                t.types := vector.get(ms.starts table)
+                t.typesEnd := vector.get(ms.ends table)
+                t.type := vector.get(ms.starts root)
+                t.typeEnd := vector.get(ms.ends root)
+                t.value := vector.get(ms.starts v)
+                t.valueEnd := vector.get(ms.ends v)
+            end
+            t
+        end
+
+    (* The integer that is the whole of the text from from to to *)
+    let intAt(s: Scanner from: Int to: Int): Int =
+        begin
+            s.pos := from
             let n = int(s)
-            if s.pos isnot vector.get(ms.ends i) then fail(:Ok) end
+            if s.pos isnot to then fail(:Ok) end
             n
         end
 
@@ -391,8 +444,15 @@ export
             r.objects[slot] := w
             r.types[slot] := d
             r.ids[slot] := id
-            if {slot is r.dense} andif {id is slot + 1} then r.dense := slot + 1
-            else begin hashMap.insert(r.sparse id slot) ok end
+            if {slot is r.dense} andif {id is slot + 1} then
+                r.dense := slot + 1
+            else
+                if not(r.mapped) then
+                    r.sparse := newIds()
+                    r.mapped := true
+                end
+                hashMap.insert(r.sparse id slot)
+                ok
             end
             r.used := slot + 1
         end
@@ -638,6 +698,73 @@ export
             end
         end
 
+    (* The tables read last, by their text, each with its nodes and the
+     * descriptors made of them, so that many documents of one type make
+     * their descriptors, and the plans those have, once
+     * (docs/dynamic-in-quest.md section 2.2). The tables are few, since each
+     * holds its descriptors and nothing frees one, and the oldest gives its
+     * place to a new one.
+     *
+     * A table with an abstract type keeps no descriptors, and they are made
+     * of its nodes for each document: an abstract type's descriptor has the
+     * document's representation only while no module registers the type,
+     * and a module may be loaded between two documents. *)
+    Let Table = Tuple text: String nodes: Array(dt.Node) descs: Array(descriptor.T) abstract: Bool end
+    let kept = 8
+    let noTable: Table =
+        tuple
+            let text = ""
+            let nodes = array of :dt.Node end
+            let descs = array of :descriptor.T end
+            let abstract = false
+        end
+    let tables = array of(kept noTable)
+    let turn = tuple let var last = 0 let var next = 0 end
+
+    (* The table whose text is s's from from to to, with its descriptors *)
+    let tableOf(s: Scanner from: Int to: Int): Table =
+        begin
+            let here(t: Table): Bool = {stringOp.length(t.text) is to - from} andif hasAt(s.text from t.text)
+            let var at = if here(tables[turn.last]) then turn.last else ~1 end
+            if at < 0 then
+                for i = 0 upto kept - 1 do
+                    if {at < 0} andif here(tables[i]) then at := i end
+                end
+            end
+            if at >= 0 then
+                let t = tables[at]
+                turn.last := at
+                recent.table := t.text
+                if t.abstract then
+                    tuple let text = t.text let nodes = t.nodes let descs = describe(t.nodes) let abstract = true end
+                else
+                    t
+                end
+            else
+                let text = stringOp.getSub(s.text from to - from)
+                s.pos := from
+                let listed = json.scanValue(s)
+                if s.pos isnot to then fail(:Ok) end
+                let nodes = dt.readTable(listed)
+                let var abstract = false
+                for i = 0 upto extent nodes - 1 do
+                    if isKind(nodes[i] "abstract") then abstract := true end
+                end
+                let t: Table =
+                    tuple let text = text let nodes = nodes let descs = describe(nodes) let abstract = abstract end
+                tables[turn.next] :=
+                    if abstract then
+                        tuple let text = text let nodes = nodes let descs = noTable.descs let abstract = true end
+                    else
+                        t
+                    end
+                turn.last := turn.next
+                recent.table := text
+                turn.next := if turn.next is kept - 1 then 0 else turn.next + 1 end
+                t
+            end
+        end
+
     (* The type a ref at the scanner's position names: a built-in type's
      * name, or a node's index *)
     let typeAt(r: Read): descriptor.T =
@@ -649,7 +776,7 @@ export
             else
                 let i = int(s)
                 if {i < 0} orif {i >= extent r.descs} then fail(:Ok) end
-                visit(r i)
+                if r.abstract then visit(r i) end
                 r.descs[i]
             end
         end
@@ -859,7 +986,7 @@ export
                 let w =
                     if again >= 0 then
                         if count isnot 1 then fail(:Ok) end
-                        shared(r intAt(s ms again) p.desc)
+                        shared(r intAt(s vector.get(ms.starts again) vector.get(ms.ends again)) p.desc)
                     else
                         let id = find(ms "@id")
                         let n = extent p.parts
@@ -868,7 +995,9 @@ export
                         let payload = value.load(made 0)
                         (* Before any field, whichever comes first in the
                          * text: a field may refer to the record *)
-                        if id >= 0 then enter(r intAt(s ms id) made p.desc) end
+                        if id >= 0 then
+                            enter(r intAt(s vector.get(ms.starts id) vector.get(ms.ends id)) made p.desc)
+                        end
                         for i = 0 upto {n - 1} do
                             let m = find(ms descriptor.partName(p.desc i))
                             if m < 0 then fail(:Ok) end
@@ -992,12 +1121,12 @@ export
                     let w =
                         if again >= 0 then
                             if count isnot 1 then fail(:Ok) end
-                            shared(r intAt(s ms again) p.desc)
+                            shared(r intAt(s vector.get(ms.starts again) vector.get(ms.ends again)) p.desc)
                         else
                             let id = find(ms "@id")
                             let items = find(ms "@items")
                             if {count isnot 2} orif {id < 0} orif {items < 0} then fail(:Ok) end
-                            let n = intAt(s ms id)
+                            let n = intAt(s vector.get(ms.starts id) vector.get(ms.ends id))
                             s.pos := vector.get(ms.starts items)
                             let made = readItems(r p true n)
                             if s.pos isnot vector.get(ms.ends items) then fail(:Ok) end
@@ -1157,51 +1286,43 @@ export
         begin
             let s = json.scanner(text json.parsingDynamic)
             space(s)
-            let ms = topMembers(s)
+            let ms = top(s)
             space(s)
             if s.pos isnot stringOp.length(text) then fail(:Ok) end
-            let version = find(ms "quest")
-            let table = find(ms "types")
-            let root = find(ms "type")
-            let v = find(ms "value")
-            if {vector.length(ms.keys) isnot 4} orif {version < 0} orif {table < 0} orif {root < 0} orif {v < 0} then
-                fail(:Ok)
-            end
-            if intAt(s ms version) isnot dt.formatVersion then fail(:Ok) end
-            s.pos := vector.get(ms.starts table)
-            let listed = json.scanValue(s)
-            if s.pos isnot vector.get(ms.ends table) then fail(:Ok) end
-            let nodes = dt.readTable(listed)
+            if intAt(s ms.quest ms.questEnd) isnot dt.formatVersion then fail(:Ok) end
+            let types = tableOf(s ms.types ms.typesEnd)
             let r: Read =
                 tuple
                     let s = s
-                    let nodes = nodes
-                    let descs = describe(nodes)
-                    let reached = array of(extent nodes false)
+                    let nodes = types.nodes
+                    let descs = types.descs
+                    let reached = array of(if types.abstract then extent types.nodes else 0 end false)
                     let witnesses = vector.new(:descriptor.T)
+                    let abstract = types.abstract
                     let var objects = array of :value.T end
                     let var types = array of :descriptor.T end
                     let var ids = array of :Int end
                     let var used = 0
                     let var dense = 0
-                    let sparse = hashMap.new(:Int :Int fun(a: Int b: Int): Bool a is b hash.int)
+                    let var sparse = noIds
+                    let var mapped = false
                     let var last = noValue
                     let var careful = false
-                    let late = hashMap.new(:Int :Bool fun(a: Int b: Int): Bool a is b hash.int)
+                    let var late = noPlaces
                 end
-            s.pos := vector.get(ms.starts root)
+            s.pos := ms.type
             let witness = witnessAt(r)
-            if s.pos isnot vector.get(ms.ends root) then fail(:Ok) end
+            if s.pos isnot ms.typeEnd then fail(:Ok) end
             let inside = plans.planOf(witness)
             let component = descriptor.newObject(value.length)
             (* The value, which topMembers may have given the whitespace
              * after it *)
             let whole(): value.T =
                 begin
-                    s.pos := vector.get(ms.starts v)
+                    s.pos := ms.value
                     let w = read(r inside)
-                    if s.pos < vector.get(ms.ends v) then space(s) end
-                    if s.pos isnot vector.get(ms.ends v) then fail(:Ok) end
+                    if s.pos < ms.valueEnd then space(s) end
+                    if s.pos isnot ms.valueEnd then fail(:Ok) end
                     w
                 end
             let w =
@@ -1211,7 +1332,8 @@ export
                     begin
                         forget(r 0)
                         vector.clear(r.witnesses)
-                        lateIds(r vector.get(ms.starts v) vector.get(ms.ends v))
+                        r.late := newPlaces()
+                        lateIds(r ms.value ms.valueEnd)
                         r.careful := true
                         whole()
                     end

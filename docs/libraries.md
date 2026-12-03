@@ -2905,10 +2905,13 @@ these modules are called by their tests and by `benchmarks/dynamic`. None is com
 
 A value is walked twice by its type's plan, once to find the records, tuples, and arrays reached more than once and
 the types of the auto values inside, and once to write. The document reaches its writer only when it is whole, so a
-value that can't be written writes nothing.
+value that can't be written writes nothing. A type's table is the same for every value of it that has no auto
+value inside, and its text is kept with the type's plan once one is written.
 
 A document is read from its text, taken whole (`json.take`). The reader makes a descriptor of each node of the type
 table and then reads the value a token at a time by its type's plan, which says what token comes next, so no tree
 of the value is built. Each object is made zeroed and filled as its parts are read, with no hold on the collector.
 A record is read by its plan's labels in order, as writers write one, and by finding its members if it was written
-another way.
+another way. The reader keeps the last 8 type tables it read, by their text, with the descriptors made of each, so
+documents of one type make them once; a table with an abstract type keeps only its nodes, since a module loaded
+later may register the type.
