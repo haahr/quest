@@ -1,0 +1,55 @@
+(* An abstract type of a module the program does not link, read from documents (docs/dynamic.md section 3.5): the
+   first document to name it gives its representation, and a later one that gives the name another representation,
+   or another number of arguments, is refused. Two values of the type would otherwise have two representations, and
+   the type is compared by its name. An operator applied to other arguments is another type, with a representation
+   of its own. *)
+
+import dynamic : Dynamic
+import reader : Reader
+import writer : Writer
+
+import os/files : os/Files
+
+let print(s: String): Ok = writer.putString(writer.output s)
+
+let scratch = files.makeTempFile("dynamic-unlinked-abstract" ".json")
+let check(label: String types: String value: String): Ok =
+    begin
+        let w = writer.file(scratch)
+        writer.putString(w "{\"quest\":1,\"types\":[" <> types <> "],\"type\":0,\"value\":" <> value <> "}")
+        writer.close(w)
+        let rd = reader.file(scratch)
+        print(label <> ": ")
+        try dynamic.extern(writer.output dynamic.intern(rd)) when dynamic.error then print("dynamic.error") end
+        print("\n")
+        reader.close(rd)
+    end
+
+let t = "{\"abstract\":\"unlinked/somewhere.T\",\"rep\":"
+check("an abstract type" t <> "\"Int\"}" "1")
+check("the type again" t <> "\"Int\"}" "2")
+check("with another representation" t <> "\"String\"}" "\"three\"")
+check("with a structure for a representation" t <> "1},{\"tuple\":[[\"\",\"Int\"]]}" "[4]")
+check("with an argument" "{\"abstract\":\"unlinked/somewhere.T\",\"args\":[\"Int\"],\"rep\":\"Int\"}" "5")
+check("the type once more" t <> "\"Int\"}" "6")
+
+let pair = ",{\"tuple\":[[\"\",\"Int\"],[\"\",\"Int\"]]}"
+let u(arg: String rep: String): String =
+    "{\"abstract\":\"unlinked/somewhere.U\",\"args\":[\"" <> arg <> "\"],\"rep\":" <> rep <> "}"
+check("an operator applied" u("Int" "1") <> pair "[7,8]")
+check("applied to the same again" u("Int" "1") <> pair "[9,10]")
+check("applied to another argument" u("String" "\"String\"") "\"eleven\"")
+check("the first with the second's representation" u("Int" "\"String\"") "\"twelve\"")
+check("the second with the first's" u("String" "1") <> pair "[13,14]")
+check("the second again" u("String" "\"String\"") "\"fifteen\"")
+check("with no argument" "{\"abstract\":\"unlinked/somewhere.U\",\"rep\":\"Int\"}" "16")
+check("with two" "{\"abstract\":\"unlinked/somewhere.U\",\"args\":[\"Int\",\"Int\"],\"rep\":\"Int\"}" "17")
+
+(* Two types of one document *)
+check("a type and another in one document"
+        "{\"tuple\":[[\"\",1],[\"\",2]]},{\"abstract\":\"unlinked/somewhere.V\",\"rep\":\"Int\"},"
+    <> "{\"abstract\":\"unlinked/somewhere.W\",\"rep\":\"Bool\"}" "[18,true]")
+check("the two exchanged"
+        "{\"tuple\":[[\"\",1],[\"\",2]]},{\"abstract\":\"unlinked/somewhere.V\",\"rep\":\"Bool\"},"
+    <> "{\"abstract\":\"unlinked/somewhere.W\",\"rep\":\"Int\"}" "[true,19]")
+files.remove(scratch)

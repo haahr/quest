@@ -658,6 +658,43 @@ const QTypeDescriptor *quest_registered_abstract_rep(
     return arg_count > 0 ? quest_instantiate_descriptor(e->rep, arg_count, args) : e->rep;
 }
 
+/* The abstract types read from documents whose modules the program does not
+   link, each as the descriptor made of the first document that had it: an
+   entry's rep is that opaque descriptor, which has the arguments and the
+   representation recorded. */
+static QAbstractTypeEntry *quest_unlinked_types = NULL;
+
+static bool quest_same_type(const QTypeDescriptor *a, const QTypeDescriptor *b) {
+    return quest_is_subtype(a, b) && quest_is_subtype(b, a);
+}
+
+/* Whether d, an abstract type of a module the program does not link, made of
+   a document, agrees with the documents read before it: the name has one
+   arity, and applied to equal arguments it has one representation. A type
+   that is new, by its name or by its arguments, is kept for the documents
+   after. Without this two values of one type by its name, which is how
+   quest_is_subtype compares opaque types, could have two representations
+   (docs/dynamic.md section 3.5). */
+bool quest_unlinked_abstract_agrees(const QTypeDescriptor *d) {
+    const QOpaqueTypeDescriptor *m = (const QOpaqueTypeDescriptor *)d->extra;
+    for (const QAbstractTypeEntry *e = quest_unlinked_types; e != NULL; e = e->next) {
+        if (strcmp(e->name, d->name) != 0) continue;
+        if (e->arity != m->arg_count) return false;
+        const QOpaqueTypeDescriptor *seen = (const QOpaqueTypeDescriptor *)e->rep->extra;
+        bool same = true;
+        for (size_t i = 0; same && i < m->arg_count; ++i) same = quest_same_type(seen->args[i], m->args[i]);
+        if (same) return quest_same_type(seen->rep, m->rep);
+    }
+    QAbstractTypeEntry *e =
+        (QAbstractTypeEntry *)quest_alloc(sizeof(QAbstractTypeEntry), &quest_layout_abstract_type_entry);
+    e->name = d->name;
+    e->arity = m->arg_count;
+    e->rep = d;
+    e->next = quest_unlinked_types;
+    quest_unlinked_types = e;
+    return true;
+}
+
 const QTypeDescriptor *quest_abstract_type_rep(const QTypeDescriptor *desc) {
     if (desc == NULL || desc->kind != QTYPE_KIND_OPAQUE) return NULL;
     const QOpaqueTypeDescriptor *m = (const QOpaqueTypeDescriptor *)desc->extra;
@@ -762,4 +799,5 @@ QAuto *quest_dynamic_copy(const QAuto *d) {
 void quest_types_roots(QRootVisitor add) {
     if (quest_subtyping_trail_len > 0) add(quest_subtyping_trail, 2 * quest_subtyping_trail_len);
     add(&quest_abstract_types, 1);
+    add(&quest_unlinked_types, 1);
 }

@@ -2686,7 +2686,8 @@ each type a document's table names and the objects of its value:
     param(depth: Int): T                 (* the type parameter of the auto type depth out *)
     setPart(d: T i: Int name: String t: T isVar: Bool isOut: Bool): Ok
     setInner(d: T t: T): Ok
-    checkAbstract(d: T): Bool            (* false if a linked module has the type with another representation *)
+    checkAbstract(d: T): Bool            (* false if a linked module, or an earlier document for an unlinked
+                                            one, has the type with another representation *)
 
     newRecord(d: T): value.T
     newObject(bytes: Int): value.T       (* a tuple, an option, an auto value's components *)

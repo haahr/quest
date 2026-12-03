@@ -53,6 +53,9 @@ void quest_reader_init_std(void);
 void quest_exceptions_roots(QRootVisitor add);
 void quest_print_roots(QRootVisitor add);
 void quest_types_roots(QRootVisitor add);
+/* Whether an abstract type made of a document, of a module the program does
+ * not link, agrees with the documents read before it (quest_types.c) */
+bool quest_unlinked_abstract_agrees(const QTypeDescriptor *d);
 void quest_views_roots(QRootVisitor add);
 void quest_os_roots(QRootVisitor add);
 

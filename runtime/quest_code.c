@@ -513,15 +513,16 @@ void quest_descriptor_set_inner(const QTypeDescriptor *d, const QTypeDescriptor 
 /* Whether an abstract type made from a document is the program's: a linked
    module's type must have the representation the module registers, and then
    has it, in the layout the program holds its values in; the type of a module
-   the program does not link keeps the representation recorded
-   (docs/dynamic.md §2.3). False for a representation that is not the
-   module's. */
+   the program does not link keeps the representation recorded, which must be
+   the one every document before it recorded for the type (docs/dynamic.md
+   §2.3). False for a representation that is not the module's, or not the
+   earlier documents'. */
 bool quest_descriptor_check_abstract(const QTypeDescriptor *d) {
     QOpaqueTypeDescriptor *meta = (QOpaqueTypeDescriptor *)quest_descriptor_meta(d, QTYPE_KIND_OPAQUE);
     if (meta->rep == NULL) quest_value_fail();
     bool registered;
     const QTypeDescriptor *rep = quest_registered_abstract_rep(d->name, meta->arg_count, meta->args, &registered);
-    if (!registered) return true;
+    if (!registered) return quest_unlinked_abstract_agrees(d);
     if (rep == NULL || !quest_is_subtype(rep, meta->rep) || !quest_is_subtype(meta->rep, rep)) return false;
     meta->rep = NULL;
     return true;

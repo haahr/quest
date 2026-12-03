@@ -1,0 +1,507 @@
+(Program
+  :phrases (
+    (ImportPhrase
+      :items (
+        (ImportItem ('dynamic') 'Dynamic')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('reader') 'Reader')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('writer') 'Writer')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('files') 'Files' ('os/files') 'os/Files')
+      )
+    )
+    (LetValueBinding
+      :name 'print'
+      :value (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'writer')
+          :field 'putString'
+        )
+        :args (
+          (ExprSelect
+            :target (ExprId 'writer')
+            :field 'output'
+          )
+          (ExprId 's')
+        )
+      )
+      :params (
+        (FormalParam
+          :name 's'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Ok'))
+    )
+    (LetValueBinding
+      :name 'scratch'
+      :value (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'files')
+          :field 'makeTempFile'
+        )
+        :args (
+          (ExprString 'dynamic-unlinked-abstract' '"dynamic-unlinked-abstract"')
+          (ExprString '.json' '".json"')
+        )
+      )
+    )
+    (LetValueBinding
+      :name 'check'
+      :value (ExprBlock
+        :bindings (
+          (LetValueBinding
+            :name 'w'
+            :value (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'writer')
+                :field 'file'
+              )
+              :args (
+                (ExprId 'scratch')
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'writer')
+                :field 'putString'
+              )
+              :args (
+                (ExprId 'w')
+                (ExprInfix
+                  :left (ExprString '{"quest":1,"types":[' '"{\\"quest\\":1,\\"types\\":["')
+                  :op '<>'
+                  :right (ExprInfix
+                    :left (ExprId 'types')
+                    :op '<>'
+                    :right (ExprInfix
+                      :left (ExprString '],"type":0,"value":' '"],\\"type\\":0,\\"value\\":"')
+                      :op '<>'
+                      :right (ExprInfix
+                        :left (ExprId 'value')
+                        :op '<>'
+                        :right (ExprString '}' '"}"')
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'writer')
+                :field 'close'
+              )
+              :args (
+                (ExprId 'w')
+              )
+            )
+          )
+          (LetValueBinding
+            :name 'rd'
+            :value (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'reader')
+                :field 'file'
+              )
+              :args (
+                (ExprId 'scratch')
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprId 'print')
+              :args (
+                (ExprInfix
+                  :left (ExprId 'label')
+                  :op '<>'
+                  :right (ExprString ': ' '": "')
+                )
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprTry
+              :body (ExprApp
+                :func (ExprSelect
+                  :target (ExprId 'dynamic')
+                  :field 'extern'
+                )
+                :args (
+                  (ExprSelect
+                    :target (ExprId 'writer')
+                    :field 'output'
+                  )
+                  (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'dynamic')
+                      :field 'intern'
+                    )
+                    :args (
+                      (ExprId 'rd')
+                    )
+                  )
+                )
+              )
+              :branches (
+                (TryBranch
+                  :exc_pattern (ExprSelect
+                    :target (ExprId 'dynamic')
+                    :field 'error'
+                  )
+                  :body (ExprApp
+                    :func (ExprId 'print')
+                    :args (
+                      (ExprString 'dynamic.error' '"dynamic.error"')
+                    )
+                  )
+                )
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprId 'print')
+              :args (
+                (ExprString '\n' '"\\n"')
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'reader')
+                :field 'close'
+              )
+              :args (
+                (ExprId 'rd')
+              )
+            )
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'label'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+        (FormalParam
+          :name 'types'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+        (FormalParam
+          :name 'value'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Ok'))
+    )
+    (LetValueBinding
+      :name 't'
+      :value (ExprString '{"abstract":"unlinked/somewhere.T","rep":' '"{\\"abstract\\":\\"unlinked/somewhere.T\\",\\"rep\\":"')
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'check')
+        :args (
+          (ExprString 'an abstract type' '"an abstract type"')
+          (ExprInfix
+            :left (ExprId 't')
+            :op '<>'
+            :right (ExprString '"Int"}' '"\\"Int\\"}"')
+          )
+          (ExprString '1' '"1"')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'check')
+        :args (
+          (ExprString 'the type again' '"the type again"')
+          (ExprInfix
+            :left (ExprId 't')
+            :op '<>'
+            :right (ExprString '"Int"}' '"\\"Int\\"}"')
+          )
+          (ExprString '2' '"2"')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'check')
+        :args (
+          (ExprString 'with another representation' '"with another representation"')
+          (ExprInfix
+            :left (ExprId 't')
+            :op '<>'
+            :right (ExprString '"String"}' '"\\"String\\"}"')
+          )
+          (ExprString '"three"' '"\\"three\\""')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'check')
+        :args (
+          (ExprString 'with a structure for a representation' '"with a structure for a representation"')
+          (ExprInfix
+            :left (ExprId 't')
+            :op '<>'
+            :right (ExprString '1},{"tuple":[["","Int"]]}' '"1},{\\"tuple\\":[[\\"\\",\\"Int\\"]]}"')
+          )
+          (ExprString '[4]' '"[4]"')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'check')
+        :args (
+          (ExprString 'with an argument' '"with an argument"')
+          (ExprString '{"abstract":"unlinked/somewhere.T","args":["Int"],"rep":"Int"}' '"{\\"abstract\\":\\"unlinked/somewhere.T\\",\\"args\\":[\\"Int\\"],\\"rep\\":\\"Int\\"}"')
+          (ExprString '5' '"5"')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'check')
+        :args (
+          (ExprString 'the type once more' '"the type once more"')
+          (ExprInfix
+            :left (ExprId 't')
+            :op '<>'
+            :right (ExprString '"Int"}' '"\\"Int\\"}"')
+          )
+          (ExprString '6' '"6"')
+        )
+      )
+    )
+    (LetValueBinding
+      :name 'pair'
+      :value (ExprString ',{"tuple":[["","Int"],["","Int"]]}' '",{\\"tuple\\":[[\\"\\",\\"Int\\"],[\\"\\",\\"Int\\"]]}"')
+    )
+    (LetValueBinding
+      :name 'u'
+      :value (ExprInfix
+        :left (ExprString '{"abstract":"unlinked/somewhere.U","args":["' '"{\\"abstract\\":\\"unlinked/somewhere.U\\",\\"args\\":[\\""')
+        :op '<>'
+        :right (ExprInfix
+          :left (ExprId 'arg')
+          :op '<>'
+          :right (ExprInfix
+            :left (ExprString '"],"rep":' '"\\"],\\"rep\\":"')
+            :op '<>'
+            :right (ExprInfix
+              :left (ExprId 'rep')
+              :op '<>'
+              :right (ExprString '}' '"}"')
+            )
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'arg'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+        (FormalParam
+          :name 'rep'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('String'))
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'check')
+        :args (
+          (ExprString 'an operator applied' '"an operator applied"')
+          (ExprInfix
+            :left (ExprApp
+              :func (ExprId 'u')
+              :args (
+                (ExprString 'Int' '"Int"')
+                (ExprString '1' '"1"')
+              )
+            )
+            :op '<>'
+            :right (ExprId 'pair')
+          )
+          (ExprString '[7,8]' '"[7,8]"')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'check')
+        :args (
+          (ExprString 'applied to the same again' '"applied to the same again"')
+          (ExprInfix
+            :left (ExprApp
+              :func (ExprId 'u')
+              :args (
+                (ExprString 'Int' '"Int"')
+                (ExprString '1' '"1"')
+              )
+            )
+            :op '<>'
+            :right (ExprId 'pair')
+          )
+          (ExprString '[9,10]' '"[9,10]"')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'check')
+        :args (
+          (ExprString 'applied to another argument' '"applied to another argument"')
+          (ExprApp
+            :func (ExprId 'u')
+            :args (
+              (ExprString 'String' '"String"')
+              (ExprString '"String"' '"\\"String\\""')
+            )
+          )
+          (ExprString '"eleven"' '"\\"eleven\\""')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'check')
+        :args (
+          (ExprString "the first with the second's representation" '"the first with the second\'s representation"')
+          (ExprApp
+            :func (ExprId 'u')
+            :args (
+              (ExprString 'Int' '"Int"')
+              (ExprString '"String"' '"\\"String\\""')
+            )
+          )
+          (ExprString '"twelve"' '"\\"twelve\\""')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'check')
+        :args (
+          (ExprString "the second with the first's" '"the second with the first\'s"')
+          (ExprInfix
+            :left (ExprApp
+              :func (ExprId 'u')
+              :args (
+                (ExprString 'String' '"String"')
+                (ExprString '1' '"1"')
+              )
+            )
+            :op '<>'
+            :right (ExprId 'pair')
+          )
+          (ExprString '[13,14]' '"[13,14]"')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'check')
+        :args (
+          (ExprString 'the second again' '"the second again"')
+          (ExprApp
+            :func (ExprId 'u')
+            :args (
+              (ExprString 'String' '"String"')
+              (ExprString '"String"' '"\\"String\\""')
+            )
+          )
+          (ExprString '"fifteen"' '"\\"fifteen\\""')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'check')
+        :args (
+          (ExprString 'with no argument' '"with no argument"')
+          (ExprString '{"abstract":"unlinked/somewhere.U","rep":"Int"}' '"{\\"abstract\\":\\"unlinked/somewhere.U\\",\\"rep\\":\\"Int\\"}"')
+          (ExprString '16' '"16"')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'check')
+        :args (
+          (ExprString 'with two' '"with two"')
+          (ExprString '{"abstract":"unlinked/somewhere.U","args":["Int","Int"],"rep":"Int"}' '"{\\"abstract\\":\\"unlinked/somewhere.U\\",\\"args\\":[\\"Int\\",\\"Int\\"],\\"rep\\":\\"Int\\"}"')
+          (ExprString '17' '"17"')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'check')
+        :args (
+          (ExprString 'a type and another in one document' '"a type and another in one document"')
+          (ExprInfix
+            :left (ExprString '{"tuple":[["",1],["",2]]},{"abstract":"unlinked/somewhere.V","rep":"Int"},' '"{\\"tuple\\":[[\\"\\",1],[\\"\\",2]]},{\\"abstract\\":\\"unlinked/somewhere.V\\",\\"rep\\":\\"Int\\"},"')
+            :op '<>'
+            :right (ExprString '{"abstract":"unlinked/somewhere.W","rep":"Bool"}' '"{\\"abstract\\":\\"unlinked/somewhere.W\\",\\"rep\\":\\"Bool\\"}"')
+          )
+          (ExprString '[18,true]' '"[18,true]"')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'check')
+        :args (
+          (ExprString 'the two exchanged' '"the two exchanged"')
+          (ExprInfix
+            :left (ExprString '{"tuple":[["",1],["",2]]},{"abstract":"unlinked/somewhere.V","rep":"Bool"},' '"{\\"tuple\\":[[\\"\\",1],[\\"\\",2]]},{\\"abstract\\":\\"unlinked/somewhere.V\\",\\"rep\\":\\"Bool\\"},"')
+            :op '<>'
+            :right (ExprString '{"abstract":"unlinked/somewhere.W","rep":"Int"}' '"{\\"abstract\\":\\"unlinked/somewhere.W\\",\\"rep\\":\\"Int\\"}"')
+          )
+          (ExprString '[true,19]' '"[true,19]"')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'files')
+          :field 'remove'
+        )
+        :args (
+          (ExprId 'scratch')
+        )
+      )
+    )
+  )
+)

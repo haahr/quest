@@ -1,0 +1,324 @@
+(TypedProgram
+  :phrases (
+    (TypedImport
+      :items (
+        (TypedImportItem ('dynamic') : 'Dynamic')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('reader') : 'Reader')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('writer') : 'Writer')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('files') : 'Files')
+      ))
+    (TypedLetValue 'print' :type Fun(s: String): Ok
+      :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+            :target (TypedVar 'writer' :type Module 'writer'))
+          :args (
+            (TypedSelect 'output' :type writer.T
+              :target (TypedVar 'writer' :type Module 'writer'))
+            (TypedVar 's' :type String)
+          ))))
+    (TypedLetValue 'scratch' :type String
+      :value (TypedApp :type String
+        :func (TypedSelect 'makeTempFile' :type Fun(prefix: String suffix: String): String
+          :target (TypedVar 'files' :type Module 'files'))
+        :args (
+          (TypedString 'dynamic-unlinked-abstract' :type String)
+          (TypedString '.json' :type String)
+        )))
+    (TypedLetValue 'check' :type Fun(label: String types: String value: String): Ok
+      :value (TypedFun :params (('label' : String) ('types' : String) ('value' : String)) :type Fun(label: String types: String value: String): Ok
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedLetValue 'w' :type writer.T
+              :value (TypedApp :type writer.T
+                :func (TypedSelect 'file' :type Fun(name: String): writer.T
+                  :target (TypedVar 'writer' :type Module 'writer'))
+                :args (
+                  (TypedVar 'scratch' :type String)
+                )))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+                  :target (TypedVar 'writer' :type Module 'writer'))
+                :args (
+                  (TypedVar 'w' :type writer.T)
+                  (TypedInfix '<>' :type String
+                    :left (TypedString '{"quest":1,"types":[' :type String)
+                    :right (TypedInfix '<>' :type String
+                      :left (TypedVar 'types' :type String)
+                      :right (TypedInfix '<>' :type String
+                        :left (TypedString '],"type":0,"value":' :type String)
+                        :right (TypedInfix '<>' :type String
+                          :left (TypedVar 'value' :type String)
+                          :right (TypedString '}' :type String)))))
+                )))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedSelect 'close' :type Fun(writer: writer.T): Ok
+                  :target (TypedVar 'writer' :type Module 'writer'))
+                :args (
+                  (TypedVar 'w' :type writer.T)
+                )))
+            (TypedLetValue 'rd' :type reader.T
+              :value (TypedApp :type reader.T
+                :func (TypedSelect 'file' :type Fun(name: String): reader.T
+                  :target (TypedVar 'reader' :type Module 'reader'))
+                :args (
+                  (TypedVar 'scratch' :type String)
+                )))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedVar 'print' :type Fun(s: String): Ok)
+                :args (
+                  (TypedInfix '<>' :type String
+                    :left (TypedVar 'label' :type String)
+                    :right (TypedString ': ' :type String))
+                )))
+            (TypedExprStmt
+              :expr (TypedTry :type Ok
+                :body (TypedApp :type Ok
+                  :func (TypedSelect 'extern' :type Fun(wr: writer.T d: T): Ok
+                    :target (TypedVar 'dynamic' :type Module 'dynamic'))
+                  :args (
+                    (TypedSelect 'output' :type writer.T
+                      :target (TypedVar 'writer' :type Module 'writer'))
+                    (TypedApp :type T
+                      :func (TypedSelect 'intern' :type Fun(rd: reader.T): T
+                        :target (TypedVar 'dynamic' :type Module 'dynamic'))
+                      :args (
+                        (TypedVar 'rd' :type reader.T)
+                      ))
+                  ))
+                :branches (
+                  (TypedTryBranch
+                    :exc_pattern (TypedSelect 'error' :type Exception
+                      :target (TypedVar 'dynamic' :type Module 'dynamic'))
+                    :body (TypedApp :type Ok
+                      :func (TypedVar 'print' :type Fun(s: String): Ok)
+                      :args (
+                        (TypedString 'dynamic.error' :type String)
+                      )))
+                )))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedVar 'print' :type Fun(s: String): Ok)
+                :args (
+                  (TypedString '\n' :type String)
+                )))
+          )
+          :result (TypedApp :type Ok
+            :func (TypedSelect 'close' :type Fun(reader: reader.T): Ok
+              :target (TypedVar 'reader' :type Module 'reader'))
+            :args (
+              (TypedVar 'rd' :type reader.T)
+            )))))
+    (TypedLetValue 't' :type String
+      :value (TypedString '{"abstract":"unlinked/somewhere.T","rep":' :type String))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'check' :type Fun(label: String types: String value: String): Ok)
+        :args (
+          (TypedString 'an abstract type' :type String)
+          (TypedInfix '<>' :type String
+            :left (TypedVar 't' :type String)
+            :right (TypedString '"Int"}' :type String))
+          (TypedString '1' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'check' :type Fun(label: String types: String value: String): Ok)
+        :args (
+          (TypedString 'the type again' :type String)
+          (TypedInfix '<>' :type String
+            :left (TypedVar 't' :type String)
+            :right (TypedString '"Int"}' :type String))
+          (TypedString '2' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'check' :type Fun(label: String types: String value: String): Ok)
+        :args (
+          (TypedString 'with another representation' :type String)
+          (TypedInfix '<>' :type String
+            :left (TypedVar 't' :type String)
+            :right (TypedString '"String"}' :type String))
+          (TypedString '"three"' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'check' :type Fun(label: String types: String value: String): Ok)
+        :args (
+          (TypedString 'with a structure for a representation' :type String)
+          (TypedInfix '<>' :type String
+            :left (TypedVar 't' :type String)
+            :right (TypedString '1},{"tuple":[["","Int"]]}' :type String))
+          (TypedString '[4]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'check' :type Fun(label: String types: String value: String): Ok)
+        :args (
+          (TypedString 'with an argument' :type String)
+          (TypedString '{"abstract":"unlinked/somewhere.T","args":["Int"],"rep":"Int"}' :type String)
+          (TypedString '5' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'check' :type Fun(label: String types: String value: String): Ok)
+        :args (
+          (TypedString 'the type once more' :type String)
+          (TypedInfix '<>' :type String
+            :left (TypedVar 't' :type String)
+            :right (TypedString '"Int"}' :type String))
+          (TypedString '6' :type String)
+        )))
+    (TypedLetValue 'pair' :type String
+      :value (TypedString ',{"tuple":[["","Int"],["","Int"]]}' :type String))
+    (TypedLetValue 'u' :type Fun(arg: String rep: String): String
+      :value (TypedFun :params (('arg' : String) ('rep' : String)) :type Fun(arg: String rep: String): String
+        :body (TypedInfix '<>' :type String
+          :left (TypedString '{"abstract":"unlinked/somewhere.U","args":["' :type String)
+          :right (TypedInfix '<>' :type String
+            :left (TypedVar 'arg' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedString '"],"rep":' :type String)
+              :right (TypedInfix '<>' :type String
+                :left (TypedVar 'rep' :type String)
+                :right (TypedString '}' :type String)))))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'check' :type Fun(label: String types: String value: String): Ok)
+        :args (
+          (TypedString 'an operator applied' :type String)
+          (TypedInfix '<>' :type String
+            :left (TypedApp :type String
+              :func (TypedVar 'u' :type Fun(arg: String rep: String): String)
+              :args (
+                (TypedString 'Int' :type String)
+                (TypedString '1' :type String)
+              ))
+            :right (TypedVar 'pair' :type String))
+          (TypedString '[7,8]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'check' :type Fun(label: String types: String value: String): Ok)
+        :args (
+          (TypedString 'applied to the same again' :type String)
+          (TypedInfix '<>' :type String
+            :left (TypedApp :type String
+              :func (TypedVar 'u' :type Fun(arg: String rep: String): String)
+              :args (
+                (TypedString 'Int' :type String)
+                (TypedString '1' :type String)
+              ))
+            :right (TypedVar 'pair' :type String))
+          (TypedString '[9,10]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'check' :type Fun(label: String types: String value: String): Ok)
+        :args (
+          (TypedString 'applied to another argument' :type String)
+          (TypedApp :type String
+            :func (TypedVar 'u' :type Fun(arg: String rep: String): String)
+            :args (
+              (TypedString 'String' :type String)
+              (TypedString '"String"' :type String)
+            ))
+          (TypedString '"eleven"' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'check' :type Fun(label: String types: String value: String): Ok)
+        :args (
+          (TypedString "the first with the second's representation" :type String)
+          (TypedApp :type String
+            :func (TypedVar 'u' :type Fun(arg: String rep: String): String)
+            :args (
+              (TypedString 'Int' :type String)
+              (TypedString '"String"' :type String)
+            ))
+          (TypedString '"twelve"' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'check' :type Fun(label: String types: String value: String): Ok)
+        :args (
+          (TypedString "the second with the first's" :type String)
+          (TypedInfix '<>' :type String
+            :left (TypedApp :type String
+              :func (TypedVar 'u' :type Fun(arg: String rep: String): String)
+              :args (
+                (TypedString 'String' :type String)
+                (TypedString '1' :type String)
+              ))
+            :right (TypedVar 'pair' :type String))
+          (TypedString '[13,14]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'check' :type Fun(label: String types: String value: String): Ok)
+        :args (
+          (TypedString 'the second again' :type String)
+          (TypedApp :type String
+            :func (TypedVar 'u' :type Fun(arg: String rep: String): String)
+            :args (
+              (TypedString 'String' :type String)
+              (TypedString '"String"' :type String)
+            ))
+          (TypedString '"fifteen"' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'check' :type Fun(label: String types: String value: String): Ok)
+        :args (
+          (TypedString 'with no argument' :type String)
+          (TypedString '{"abstract":"unlinked/somewhere.U","rep":"Int"}' :type String)
+          (TypedString '16' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'check' :type Fun(label: String types: String value: String): Ok)
+        :args (
+          (TypedString 'with two' :type String)
+          (TypedString '{"abstract":"unlinked/somewhere.U","args":["Int","Int"],"rep":"Int"}' :type String)
+          (TypedString '17' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'check' :type Fun(label: String types: String value: String): Ok)
+        :args (
+          (TypedString 'a type and another in one document' :type String)
+          (TypedInfix '<>' :type String
+            :left (TypedString '{"tuple":[["",1],["",2]]},{"abstract":"unlinked/somewhere.V","rep":"Int"},' :type String)
+            :right (TypedString '{"abstract":"unlinked/somewhere.W","rep":"Bool"}' :type String))
+          (TypedString '[18,true]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'check' :type Fun(label: String types: String value: String): Ok)
+        :args (
+          (TypedString 'the two exchanged' :type String)
+          (TypedInfix '<>' :type String
+            :left (TypedString '{"tuple":[["",1],["",2]]},{"abstract":"unlinked/somewhere.V","rep":"Bool"},' :type String)
+            :right (TypedString '{"abstract":"unlinked/somewhere.W","rep":"Int"}' :type String))
+          (TypedString '[true,19]' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedSelect 'remove' :type Fun(path: String): Ok
+          :target (TypedVar 'files' :type Module 'files'))
+        :args (
+          (TypedVar 'scratch' :type String)
+        )))
+  ))

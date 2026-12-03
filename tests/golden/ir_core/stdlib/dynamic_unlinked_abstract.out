@@ -1,0 +1,89 @@
+import dynamic = "dynamic" : Dynamic
+import reader = "reader" : Reader
+import writer = "writer" : Writer
+import files = "os/files" : os/Files
+main {
+  funs {
+    fun print(s: String): Ok {
+      let %1: writer.T = member writer.output @13:45
+      let %2: Ok = call writer.putString(%1, s) @13:28
+      return %2
+    }
+  }
+  let scratch: String = call files.makeTempFile("dynamic-unlinked-abstract", ".json") @15:15
+  funs {
+    fun check(label: String, types: String, value: String): Ok {
+      let w: writer.T = call writer.file(scratch) @18:17
+      let %3: String = prim <>(value, "}") @19:96
+      let %4: String = prim <>("],\"type\":0,\"value\":", %3) @19:67
+      let %5: String = prim <>(types, %4) @19:58
+      let %6: String = prim <>("{\"quest\":1,\"types\":[", %5) @19:28
+      do call writer.putString(w, %6) @19:9
+      do call writer.close(w) @20:9
+      let rd: reader.T = call reader.file(scratch) @21:18
+      let %7: String = prim <>(label, ": ") @22:15
+      do call print(%7) @22:9
+      let %8: Exception = member dynamic.error @23:67
+      try catching (%8) {
+        let %9: writer.T = member writer.output @23:28
+        let %10: T = call dynamic.intern(rd) @23:42
+        do call dynamic.extern(%9, %10) @23:13
+      } handle (e: Exception) {
+        let %11: Bool = prim is(e, %8) @23:9
+        if %11 { @23:9
+          do call print("dynamic.error") @23:86
+        } else {
+          reraise e @23:9
+        }
+      }
+      do call print("\n") @24:9
+      let %12: Ok = call reader.close(rd) @25:9
+      return %12
+    }
+  }
+  let t: String = "{\"abstract\":\"unlinked/somewhere.T\",\"rep\":" @28:9
+  let %13: String = prim <>(t, "\"Int\"}") @29:26
+  do call check("an abstract type", %13, "1") @29:1
+  let %14: String = prim <>(t, "\"Int\"}") @30:24
+  do call check("the type again", %14, "2") @30:1
+  let %15: String = prim <>(t, "\"String\"}") @31:37
+  do call check("with another representation", %15, "\"three\"") @31:1
+  let %16: String = prim <>(t, "1},{\"tuple\":[[\"\",\"Int\"]]}") @32:47
+  do call check("with a structure for a representation", %16, "[4]") @32:1
+  do call check("with an argument", "{\"abstract\":\"unlinked/somewhere.T\",\"args\":[\"Int\"],\"rep\":\"Int\"}", "5") @33:1
+  let %17: String = prim <>(t, "\"Int\"}") @34:28
+  do call check("the type once more", %17, "6") @34:1
+  let pair: String = ",{\"tuple\":[[\"\",\"Int\"],[\"\",\"Int\"]]}" @36:12
+  funs {
+    fun u(arg: String, rep: String): String {
+      let %18: String = prim <>(rep, "}") @38:87
+      let %19: String = prim <>("\"],\"rep\":", %18) @38:69
+      let %20: String = prim <>(arg, %19) @38:62
+      let %21: String = prim <>("{\"abstract\":\"unlinked/somewhere.U\",\"args\":[\"", %20) @38:5
+      return %21
+    }
+  }
+  let %22: String = call u("Int", "1") @39:29
+  let %23: String = prim <>(%22, pair) @39:29
+  do call check("an operator applied", %23, "[7,8]") @39:1
+  let %24: String = call u("Int", "1") @40:35
+  let %25: String = prim <>(%24, pair) @40:35
+  do call check("applied to the same again", %25, "[9,10]") @40:1
+  let %26: String = call u("String", "\"String\"") @41:37
+  do call check("applied to another argument", %26, "\"eleven\"") @41:1
+  let %27: String = call u("Int", "\"String\"") @42:52
+  do call check("the first with the second's representation", %27, "\"twelve\"") @42:1
+  let %28: String = call u("String", "1") @43:37
+  let %29: String = prim <>(%28, pair) @43:37
+  do call check("the second with the first's", %29, "[13,14]") @43:1
+  let %30: String = call u("String", "\"String\"") @44:26
+  do call check("the second again", %30, "\"fifteen\"") @44:1
+  do call check("with no argument", "{\"abstract\":\"unlinked/somewhere.U\",\"rep\":\"Int\"}", "16") @45:1
+  do call check("with two", "{\"abstract\":\"unlinked/somewhere.U\",\"args\":[\"Int\",\"Int\"],\"rep\":\"Int\"}", "17") @46:1
+  let %31: String = prim <>("{\"tuple\":[[\"\",1],[\"\",2]]},{\"abstract\":\"unlinked/somewhere.V\",\"rep\":\"Int\"},", "{\"abstract\":\"unlinked/somewhere.W\",\"rep\":\"Bool\"}") @50:9
+  do call check("a type and another in one document", %31, "[18,true]") @49:1
+  let %32: String = prim <>("{\"tuple\":[[\"\",1],[\"\",2]]},{\"abstract\":\"unlinked/somewhere.V\",\"rep\":\"Bool\"},", "{\"abstract\":\"unlinked/somewhere.W\",\"rep\":\"Int\"}") @53:9
+  do call check("the two exchanged", %32, "[true,19]") @52:1
+  do call files.remove(scratch) @55:1
+}
+

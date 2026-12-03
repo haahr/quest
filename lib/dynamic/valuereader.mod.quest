@@ -667,14 +667,16 @@ export
                     descriptor.setInner(d refOf(children[sh.count]))
                 end
             end
-            for i = 0 upto {n - 1} do
-                if isKind(nodes[i] "abstract") andif not(descriptor.checkAbstract(descs[i])) then fail(:Ok) end
-            end
             descs
         end
 
     (* Node i is one a value is read at, or a part of one. An abstract type
-     * among them must have a representation that is not abstract, through
+     * among them must have the representation its module registers, or the
+     * one the documents before gave it (descriptor.checkAbstract), which an
+     * abstract type no value's type reaches is not held to: it is no type of
+     * the document's value, as the interpreters, which make a node's type
+     * when it is reached, have it. It must also have a representation that
+     * is not abstract, through
      * the abstract types between: a table may make one its own
      * representation, or two each other's, and a value read at it would be
      * read without end. No chain in a table is longer than the table, and
@@ -691,6 +693,9 @@ export
                     steps := steps + 1
                     if descriptor.isNull(d) orif {steps > {extent r.nodes + 1000}} then fail(:Ok) end
                 end
+                (* after that, so that a type refused for it is not kept as
+                 * its name's for the documents after *)
+                if not(descriptor.checkAbstract(r.descs[i])) then fail(:Ok) end
             end
             for c = 0 upto {extent node.children - 1} do
                 let x = node.children[c]

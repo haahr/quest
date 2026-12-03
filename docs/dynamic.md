@@ -200,7 +200,10 @@ value records ([type-system.md](type-system.md) §6.12).
 - **An unlinked module's type stays opaque.** If the reading program does not link the module, the type is
   reconstructed as an opaque nominal type with the same global name and representation. No static type in the
   program names it, so `dynamic.be` can only succeed at `Dynamic`-compatible types, and externing it again
-  writes the same node.
+  writes the same node. The first document a program reads with the name fixes its representation, and its number
+  of arguments, for the program's run: a later document that gives the name another is refused with
+  `dynamic.error`, since the two values would have one type, which is compared by its name, and two
+  representations. An operator applied to other arguments is another type, with a representation of its own.
 
 Within the language, abstraction is preserved: only `dynamic.be(:coord.P d)` yields the value, and only at type
 `coord.P`. The JSON text does expose the representation, as it exposes every value.
@@ -349,8 +352,14 @@ variables and path types.
   need. The reader looks up the name, checks the representation by subtyping in
   both directions, and makes an opaque descriptor of its own for an unlinked name, with the
   recorded representation. `word.T` has its own descriptor, `quest_type_Word`.
-- **A difference between the backends.** Compiled code does not check that two documents read with the same
-  unlinked name agree on its representation, which the interpreter does.
+- **Unlinked names in compiled code.** The runtime keeps the descriptor made of the first document that had each
+  unlinked name at each list of arguments (`quest_unlinked_abstract_agrees`, `quest_types.c`), and
+  `descriptor.checkAbstract` is false for a later one whose arity differs or whose representation, at equal
+  arguments, is not a subtype of the kept one's in both directions. WebAssembly's runtime keeps the same list in
+  `runtime/wasm/dynamic`. Both check the abstract types that the type of a value read reaches, a linked module's
+  too, and not a table's other nodes, which are no types of the document's value; the interpreters make a node's
+  type when it is reached. `tests/source/stdlib/dynamic_unlinked_abstract.quest` holds every implementation to
+  the same answers, and [tasklist.md](tasklist.md) has where they still differ.
 
 ### 3.6. Compiled Code: Plans
 

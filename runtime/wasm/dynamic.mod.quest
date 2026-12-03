@@ -764,8 +764,9 @@ export
             d
         end
 
-    (* A document's type table: a descriptor for each node, by index *)
-    Def Types = Tuple descs: Array(Desc) end
+    (* A document's type table: a descriptor for each node, by index, and
+     * whether the node is one a value is read at, or a part of one *)
+    Def Types = Tuple descs: Array(Desc) nodes: Array(dt.Node) reached: Array(Bool) end
 
     (* A built-in type's descriptor, by its name *)
     let builtinDesc(s: String): Desc =
@@ -825,6 +826,51 @@ export
             order
         end
 
+    (* The abstract types read from documents whose modules the program does
+     * not link, each as the descriptor made of the first document that had
+     * it, with its arguments and the representation recorded *)
+    let unlinked = vector.new(:Desc)
+
+    (* An abstract type's arguments: its parts but the representation a
+     * document recorded, which is flagged 16 *)
+    let argCount(d: Desc): Int =
+        begin
+            let var args = 0
+            for i = 0 upto extent d.flags - 1 do if d.flags[i] isnot 16 then args := args + 1 end end
+            args
+        end
+
+    (* Whether d, an abstract type of a module the program does not link,
+     * agrees with the documents read before it: the name has one arity, and
+     * applied to equal arguments it has one representation. A type that is
+     * new, by its name or by its arguments, is kept for the documents after
+     * (docs/dynamic.md section 3.5) *)
+    let unlinkedAgrees(d: Desc): Bool =
+        begin
+            let n = argCount(d)
+            let var known = false
+            let var agrees = true
+            for i = 0 upto vector.length(unlinked) - 1 do
+                let e = vector.get(unlinked i)
+                if not(known) andif agrees andif stringOp.equal(e.name d.name) then
+                    if argCount(e) isnot n then
+                        agrees := false
+                    else
+                        let var same = true
+                        for a = 0 upto n - 1 do
+                            if same andif not(core.sameType(e.parts[a] d.parts[a])) then same := false end
+                        end
+                        if same then
+                            known := true
+                            agrees := core.sameType(e.parts[n] d.parts[n])
+                        end
+                    end
+                end
+            end
+            if agrees andif not(known) then vector.append(unlinked d) end
+            agrees
+        end
+
     (* A descriptor for every node of the table, which util/dynamicTypes
      * reads and checks: first each node's kind and its parts' count, then
      * the parts, which may refer to any node; then the representations of
@@ -840,7 +886,7 @@ export
                 end
             let n = extent nodes
             let descs = array of(n none())
-            let t = tuple let descs = descs end
+            let t = tuple let descs = descs let nodes = nodes let reached = array of(n false) end
             let isKind(node: dt.Node kind: String): Bool = stringOp.equal(node.shape.kind kind)
             for i = 0 upto n - 1 do
                 let node = nodes[i]
@@ -944,23 +990,43 @@ export
                     core.setFlags(d extent labels 4)
                 end
             end
-            (* A linked module's abstract type must have the representation it
-             * registers, and then has it *)
-            for i = 0 upto n - 1 do
-                let d = descs[i]
-                if d.kind is core.kindOpaque then
-                    let recorded = d.parts[extent d.parts - 1]
-                    (* a name registered at another arity, or with another
-                     * representation, is refused *)
-                    if core.isRegistered(d.name) then
-                        let registered = core.registeredRep(d)
-                        if {registered.kind is core.kindNone} orif not(core.sameType(registered recorded)) then
-                            fail()
-                        end
-                    end
+            t
+        end
+
+    (* Node i is one a value is read at, or a part of one. An abstract type
+     * among them must have the representation a linked module registers,
+     * and then has it, or the one the documents before gave it. An abstract
+     * type no value's type reaches is not held to that: it is no type of the
+     * document's value, as the interpreters, which make a node's type when
+     * it is reached, have it *)
+    let rec reach(t: Types i: Int): Ok =
+        if not(t.reached[i]) then
+            t.reached[i] := true
+            let d = t.descs[i]
+            if d.kind is core.kindOpaque then
+                let recorded = d.parts[extent d.parts - 1]
+                (* a name registered at another arity, or with another
+                 * representation, is refused *)
+                if core.isRegistered(d.name) then
+                    let registered = core.registeredRep(d)
+                    if {registered.kind is core.kindNone} orif not(core.sameType(registered recorded)) then fail() end
+                elsif not(unlinkedAgrees(d)) then
+                    fail()
                 end
             end
-            t
+            let children = t.nodes[i].children
+            for c = 0 upto extent children - 1 do
+                let x = children[c]
+                if not(dt.isBuiltin(x)) then reach(t x.index) end
+            end
+        end
+
+    (* The descriptor of a type reference a value is read at *)
+    let typeAt(t: Types r: J): Desc =
+        begin
+            let d = tableRef(t r)
+            case r when jNumber then reach(t intOf(r)) else ok end
+            d
         end
 
     (* ======================================================================
@@ -1095,7 +1161,7 @@ export
                 if size(node) isnot 2 then fail() end
                 let typeNode = must(get(node "@type"))
                 let valueNode = must(get(node "@value"))
-                let w = tableRef(cx.types typeNode)
+                let w = typeAt(cx.types typeNode)
                 if isDynamic(d) then
                     newAuto(descAny(w) newTuple(array of readValue(cx valueNode w) end))
                 else
@@ -1214,7 +1280,7 @@ export
                 let var ids = array of :IdEntry end
                 let var count = 0
             end
-            let w = tableRef(cx.types must(get(root "type")))
+            let w = typeAt(cx.types must(get(root "type")))
             newAuto(descAny(w) newTuple(array of readValue(cx must(get(root "value")) w) end))
         end
 end

@@ -315,3 +315,23 @@ callable`. The backend exports a function for each function definition, and this
 closure. Found by `wasm_selfcompile` when `values/dynamicJson` forwarded six names to `util/dynamicTypes`
 (2026-12-02); the six are functions that call the library's for now. Either the backend exports a function that
 calls the closure, or the typechecker's view of the export tells importers it is a value.
+
+## Where the interpreters and compiled code still read documents differently
+
+`tests/source/stdlib/dynamic_value_writer_random.quest` makes 787 documents; compiled code refuses 62 of them and the
+interpreters 54, of which 53 are the same (2026-12-03, once compiled code held an unlinked abstract type's name to one
+representation, [dynamic.md](dynamic.md) §3.5). So the test runs compiled alone. What is left:
+
+- **An auto type whose one component is its parameter** (`{"auto":{"bound":null,"components":[["a",1]]}},{"param":0}`),
+  with a value `{"@type":"Int","@value":[26]}`. The interpreters read it, and write it as a `Dynamic` holding 26: they
+  take the type for `Dynamic`'s own, whatever the component is called. Compiled code refuses it, as the serializer in
+  C did. Nine of the documents. Which is right is to be decided first: `Dynamic` is such a type, but its component is
+  not named `a`.
+- **An unlinked abstract type in a cycle of types** (a variant with a case of the abstract type, whose representation
+  is an auto type with a component of the variant). The interpreters refuse an unlinked abstract type whose
+  representation or arguments mention a type still being made (`abstractType` in `values/dynamicReader`, `closed`),
+  which depends on where in the cycle the document's type is; compiled code reads it. One document.
+- **A document refused part way** has given its abstract types' names their representations, or not, by how far each
+  reader had come. No document of the test shows it but the one above.
+- **WebAssembly's runtime** has no check for an abstract type that is its own representation (read from its code, not
+  tried), which `dynamic_value_reader`, pending there, would show.
