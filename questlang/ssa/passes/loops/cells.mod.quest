@@ -17,7 +17,12 @@ export
 
     (* Whether a call i in a loop leaves its memory alone and returns: a direct
      * call of a runtime function that writes no memory, cannot raise, and
-     * returns (quest_alloc writes only the object it makes) *)
+     * returns (quest_alloc writes only the object it makes). Any call can
+     * overflow the stack, which no edge leaving the loop accounts for, so the
+     * cell would be left stale; but compiled code's stack overflow ends the
+     * program, with no handler to read the cell (docs/exceptions.md section
+     * 6). Were it made an exception a handler could catch, these calls would
+     * need the cell stored back before them. *)
     let calm(i: ssa.Inst): Bool =
         if ssa.isOp(i ssa.opCallIndirect) then
             false

@@ -32,7 +32,11 @@ export
             when effectWrites, effectCalls then false
         end
 
-    (* Whether an instruction left without uses can be removed *)
+    (* Whether an instruction left without uses can be removed. A division is
+     * removed though it traps: the language's fault is the test of its
+     * divisor that the front end puts before it (raising an error), so
+     * removing an unused one loses no error; traps only keeps a division from
+     * moving above that test (speculable) *)
     let removable(i: ssa.Inst): Bool = numbered(i) orif ssa.isOp(i ssa.opLoad) orif ssa.isOp(i ssa.opCopy)
 
     let numberFunction(f: Function p: ssa.Policy): Ok =

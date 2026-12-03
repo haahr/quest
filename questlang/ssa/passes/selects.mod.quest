@@ -185,8 +185,19 @@ export
                 if cfg.reached(g b) then
                     case ssa.block(f b).term
                         when termBranch with x then
-                            let yes = through(f defs g.preds x.ifTrue)
-                            let no = through(f defs g.preds x.ifFalse)
+                            (* Arms that are one block are not followed: its
+                             * instructions would be hoisted twice. The graph,
+                             * which lists a predecessor once for each edge,
+                             * gives that block two predecessors, and through
+                             * would refuse it for that too. *)
+                            let follow(t: ssa.Target): Arm =
+                                if x.ifTrue.block is x.ifFalse.block then
+                                    tuple let target = t let insts = array of :ssa.Inst end end
+                                else
+                                    through(f defs g.preds t)
+                                end
+                            let yes = follow(x.ifTrue)
+                            let no = follow(x.ifFalse)
                             if convertible(f yes.target no.target) then
                                 convert(f b x.cond yes no)
                                 changed := true

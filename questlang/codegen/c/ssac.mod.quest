@@ -177,12 +177,21 @@ export
             let a(k: Int): String = v(i.args[k])
             let set(rhs: String): Ok = line(p v(i.results[0]) <> " = " <> rhs <> ";")
             let binary(op: String): Ok = set(a(0) <> " " <> op <> " " <> a(1))
+            (* Int arithmetic wraps, as arm64's does: in uint64_t, where C
+             * defines it, rather than by -fwrapv's leave *)
+            let wrapping(op: String): Ok =
+                set("(int64_t)((uint64_t)" <> a(0) <> " " <> op <> " (uint64_t)" <> a(1) <> ")")
+            let applied(fn: String): Ok = set(fn <> "(" <> a(0) <> ", " <> a(1) <> ")")
             case i.op
-                when opAdd, opFadd then binary("+")
-                when opSub, opFsub then binary("-")
-                when opMul, opFmul then binary("*")
-                when opDiv, opFdiv then binary("/")
-                when opRem then binary("%")
+                when opAdd then wrapping("+")
+                when opSub then wrapping("-")
+                when opMul then wrapping("*")
+                when opFadd then binary("+")
+                when opFsub then binary("-")
+                when opFmul then binary("*")
+                when opFdiv then binary("/")
+                when opDiv then applied("ssac_div")
+                when opRem then applied("ssac_rem")
                 when opAnd then binary("&")
                 when opOr then binary("|")
                 when opXor then binary("^")
@@ -623,6 +632,13 @@ export
                     "static inline double ssac_real(uint64_t b) { double d; __builtin_memcpy(&d, &b, 8); return d; }\n")
             sb.str(buf
                     "static inline uint64_t ssac_bits(double d) { uint64_t b; __builtin_memcpy(&b, &d, 8); return b; }\n")
+            (* div and rem's divisor is never 0 or -1 (docs/ssa.md section
+             * 2), but should a pass break that, -1 gives what arm64's sdiv
+             * does (INT64_MIN / -1 wraps, with remainder 0) rather than C's
+             * undefined behavior *)
+            sb.str(buf "static inline int64_t ssac_div(int64_t a, int64_t b) "
+                <> "{ return b == -1 ? (int64_t)(0 - (uint64_t)a) : a / b; }\n")
+            sb.str(buf "static inline int64_t ssac_rem(int64_t a, int64_t b) { return b == -1 ? 0 : a % b; }\n")
             sb.str(buf "extern int _setjmp(int *) __attribute__((returns_twice));\n\n")
             (* Only an extern's address is used, so its declared size is
              * arbitrary *)

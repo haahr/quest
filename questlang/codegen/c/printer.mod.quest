@@ -2826,7 +2826,13 @@ export
      * a callee given the address may assign the variable, and clang, once it
      * has inlined the callee, may keep the variable in a register across the
      * try's setjmp all the same. The address may be taken before the try and
-     * passed into it, so the variables are those of the whole function *)
+     * passed into it, so the variables are those of the whole function.
+     *
+     * A join's parameters, which a jump in a try's body assigns, need not be
+     * volatile: a jump's arguments are atoms, so nothing can raise between
+     * its assignments and its goto, and a handler that reads them got them
+     * before the try's setjmp ran again. Making them volatile would keep a
+     * loop's variables in memory in every function with a try. *)
     let entersTry(b: nodes.Body): Bool =
         begin
             let statements = walk.walkStatements(b false)

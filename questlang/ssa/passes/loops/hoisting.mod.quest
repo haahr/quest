@@ -10,6 +10,7 @@ import
 
     questlang/ssa/cfg : questlang/ssa/CFG
     ssa = questlang/ssa/nodes : questlang/ssa/Nodes
+    questlang/ssa/passes/proxyFold : questlang/ssa/passes/ProxyFold
     questlang/ssa/runtimeFunctions : questlang/ssa/RuntimeFunctions
 export
     Let Function = ssa.Function
@@ -75,6 +76,8 @@ export
         var invariant: Array(Bool)
         (* Values known not to be null before the loop: checked there *)
         var nonNull: Array(Bool)
+        (* Pointers the function tests for a proxy (proxyTested) *)
+        var mayBeProxy: Array(Bool)
         (* Copies made before the loop of rematerialized values the loop
          * defines, by value (~1 for none) *)
         var copies: Array(Int)
@@ -96,6 +99,9 @@ export
                 let nn = array of(n false)
                 for k = 0 upto {extent x.nonNull - 1} do nn[k] := x.nonNull[k] end
                 x.nonNull := nn
+                let mp = array of(n false)
+                for k = 0 upto {extent x.mayBeProxy - 1} do mp[k] := x.mayBeProxy[k] end
+                x.mayBeProxy := mp
                 let c = array of(n ~1)
                 for k = 0 upto {extent x.copies - 1} do c[k] := x.copies[k] end
                 x.copies := c
@@ -212,15 +218,40 @@ export
     (* Whether a load at address a, invariant, cannot fault before the loop:
      * of a symbol's word, a stack slot's, a new object's (whose null test the
      * conditions pass decides, so that no check is left to show it), or an
-     * object checked not null *)
+     * object checked not null. Not of a pointer the function tests for a
+     * proxy: a load of it may be on the path for an object, and before the
+     * loop it would also run for a proxy, whose address is odd (an option's
+     * tag, objects.optionTag). *)
     let safeAddress(x: Hoist defs: Array(maybe.T(ssa.Inst)) a: Int): Bool =
-        if x.nonNull[a] then true
+        if x.mayBeProxy[a] then false
+        elsif x.nonNull[a] then true
         elsif {a >= extent defs} orif maybe.isNone(defs[a]) then false
         else
             let d = maybe.unwrap(defs[a])
             ssa.isOp(d ssa.opSymbol) orif ssa.isOp(d ssa.opSlot)
                 orif {ssa.isOp(d ssa.opCall) andif {extent d.results is 1}
                     andif runtimeFunctions.returnsFresh(d.symbol)}
+        end
+
+    (* The pointers f tests for a proxy (proxyFold.isProxyTest), by value *)
+    let proxyTested(f: Function): Array(Bool) =
+        begin
+            let tested = array of(vector.length(f.types) false)
+            let d = proxyFold.definitions(f)
+            for b = 0 upto {vector.length(f.blocks) - 1} do
+                let blk = ssa.block(f b)
+                for k = 0 upto {vector.length(blk.insts) - 1} do
+                    let i = vector.get(blk.insts k)
+                    if {extent i.results is 1} andif proxyFold.isProxyTest(d i.results[0] fun(p: Int): Bool true) then
+                        for j = 0 upto {extent i.args - 1} do
+                            if proxyFold.definedBy(d i.args[j] ssa.opPtrToInt) then
+                                tested[proxyFold.defOf(d i.args[j]).args[0]] := true
+                            end
+                        end
+                    end
+                end
+            end
+            tested
         end
 
     (* What hoisting knows of f's loop at its start: the block defining each
@@ -245,6 +276,7 @@ export
                 let home = home
                 let var invariant = invariant
                 let var nonNull = array of(n false)
+                let var mayBeProxy = proxyTested(f)
                 let var copies = array of(n ~1)
             end
         end

@@ -706,11 +706,12 @@ export
                     if x.stored then
                         let rs = maybe.unwrap(layout.heldShape(typeOf(x.recordAtom) shapes.shapeRecord))
                         let fields = shapes.sortedComponents(rs)
-                        let var field = fields[0]
+                        let var field = maybe.none(:shapes.Component)
                         for i = {extent fields - 1} downto 0 do
-                            if eq(maybe.unwrapOr(fields[i].name "") x.name) then field := fields[i] end
+                            if eq(maybe.unwrapOr(fields[i].name "") x.name) then field := maybe.some(fields[i]) end
                         end
-                        x.descriptor := maybe.some(describeType(d shapes.componentShape(field).type))
+                        if maybe.isNone(field) then unsupported(:Ok "a record without field " <> x.name) end
+                        x.descriptor := maybe.some(describeType(d shapes.componentShape(maybe.unwrap(field)).type))
                     end
                 when opMakeAuto with x then x.descriptor := maybe.some(describeType(d x.witness))
                 else ok

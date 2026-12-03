@@ -1151,9 +1151,12 @@ export
         end
 
     (* A let: its value simplified, and the let kept unless its variable is a
-     * copy of another, a known constant, or unused and pure *)
+     * copy of another, a known constant, or unused and pure. A let's variable
+     * is never mutable (sVarDecl declares those), which renaming it, making
+     * it a constant, and recording its definition all rest on. *)
     and letStatement(s: Simplifier st: Stmt x: nodes.StmtLet kept: vector.T(Stmt)): Next =
         begin
+            if x.v.isMutable then nodes.internal(:Ok "a let of mutable variable '" <> x.v.hint <> "'") end
             x.value := simplified(s x.value)
             if not(pure(x.value)) then forget(s) end
             let reread = loaded(s x.v x.value)
@@ -1189,7 +1192,7 @@ export
                 (* Pinned variables have no def: a let rec's variable is in scope
                  * after the body that binds it, where what made its value may
                  * not be *)
-                if not(x.v.isMutable) andif not(pinned(s x.v)) then setDef(s x.v.id x.value) end
+                if not(pinned(s x.v)) then setDef(s x.v.id x.value) end
                 remember(s x.v x.value)
                 vector.append(kept st)
             end

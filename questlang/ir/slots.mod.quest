@@ -277,10 +277,12 @@ export
                     false
                 else
                     let fields = shapes.sortedComponents(maybe.unwrap(rs))
-                    let var field = fields[0]
+                    let var found = maybe.none(:shapes.Component)
                     for i = {extent fields - 1} downto 0 do
-                        if eq(maybe.unwrapOr(fields[i].name "") x.name) then field := fields[i] end
+                        if eq(maybe.unwrapOr(fields[i].name "") x.name) then found := maybe.some(fields[i]) end
                     end
+                    if maybe.isNone(found) then nodes.internal(:Ok "a record without field " <> x.name) end
+                    let field = maybe.unwrap(found)
                     let fieldShape = shapes.componentShape(field)
                     let own = layout.ownView(shapes.shape(typeOf(x.recordAtom)))
                     if not(field.isVar)

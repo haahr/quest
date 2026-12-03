@@ -47,6 +47,17 @@ export
             field(n bits)
         end
 
+    (* n as an immediate field: n itself when it is in lo .. hi and a multiple
+     * of unit, else unencodable (what names the operand). Every immediate an
+     * encoding takes is checked, since a field filled with a value it cannot
+     * hold spills into the next one and encodes another instruction. *)
+    let checked(n: Int lo: Int hi: Int unit: Int what: String): Int =
+        if {n < lo} orif {n > hi} orif {{n % unit} isnot 0} then
+            raise unencodable with what <> " of " <> conv.int(n) end
+        else
+            n
+        end
+
     (* The 5-bit register number encoded in an instruction: 0-30 for x0-x30,
      * 31 for both xzr and sp, and 0-31 for d0-d31 *)
     let reg(r: Int): Int = if r is target.sp then 31 elsif target.isReal(r) then r - target.d(0) else r end
@@ -231,13 +242,19 @@ export
                 case m
                     when modeOffset with x then
                         if printer.unscaledOffset(m a.width) then
-                            a.unscaled + shl(field(x.imm 9) 12) + rn(base) + rd(t)
+                            a.unscaled + shl(field(checked(x.imm ~256 255 1 "an unscaled offset") 9) 12) + rn(base)
+                                + rd(t)
                         else
-                            a.scaled + shl(x.imm / a.width 10) + rn(base) + rd(t)
+                            a.scaled + shl(checked(x.imm 0 4095 * a.width a.width "a scaled offset") / a.width 10)
+                                + rn(base) + rd(t)
                         end
                     when modeBase then a.scaled + rn(base) + rd(t)
-                    when modePre with x then a.unscaled + 3072 (* 0xC00 *) + shl(field(x.imm 9) 12) + rn(base) + rd(t)
-                    when modePost with x then a.unscaled + 1024 (* 0x400 *) + shl(field(x.imm 9) 12) + rn(base) + rd(t)
+                    when modePre with x then
+                        a.unscaled + 3072 (* 0xC00 *) + shl(field(checked(x.imm ~256 255 1 "a pre-index") 9) 12)
+                            + rn(base) + rd(t)
+                    when modePost with x then
+                        a.unscaled + 1024 (* 0x400 *) + shl(field(checked(x.imm ~256 255 1 "a post-index") 9) 12)
+                            + rn(base) + rd(t)
                     when modePageOff with x then
                         reloc(pageOffKind(x.reloc) x.symbol a.width)
                         a.scaled + rn(base) + rd(t)
@@ -254,7 +271,7 @@ export
                     let opc = if real then 0x6C000000 else 0xA8000000 end
                     let l = if load then 0x400000 else 0 end
                     let regs = rt2(rs[1]) + rn(rs[2]) + rd(rs[0])
-                    let imm(n: Int): Int = shl(field(n / 8 7) 15)
+                    let imm(n: Int): Int = shl(field(checked(n ~512 504 8 "an ldp or stp offset") / 8 7) 15)
                     case m
                         when modeOffset with x then opc + 0x1000000 + l + imm(x.imm) + regs
                         when modeBase then opc + 0x1000000 + l + regs
@@ -269,14 +286,14 @@ export
             case op
                 when opMovImm with x then
                     let h = soleHalfword(x.imm)
-                    let inverse = soleHalfword({0 - x.imm} - 1)
+                    let complement = words.notBits(words.fromInt(x.imm))
+                    let inverse = soleHalfword(words.toInt(complement))
                     if h >= 0 then
                         (* movz *)
                         0xD2800000 + shl(h 21)
                             + shl(words.toInt(words.extract(words.fromInt(x.imm) 16 * h 16)) 5) + rd(rs[0])
                     elsif inverse >= 0 then
                         (* movn *)
-                        let complement = words.fromInt({0 - x.imm} - 1)
                         0x92800000 + shl(inverse 21)
                             + shl(words.toInt(words.extract(complement 16 * inverse 16)) 5) + rd(rs[0])
                     elsif minst.isLogical(x.imm) then
@@ -313,7 +330,7 @@ export
                         end
                     base + bitmask(x.imm) + rn(rs[1]) + rd(rs[0])
                 when opShiftImm with x then
-                    let s = x.imm
+                    let s = checked(x.imm 0 63 1 "a shift")
                     case x.arith
                         (* ubfm d, s, #(64 - s) % 64, #63 - s *)
                         when arithLsl then
@@ -337,16 +354,15 @@ export
                 when opCmpImm with x then
                     (* Encodes as subs xzr (cmp), or adds xzr (cmn) for a
                      * negative immediate, shifted left by 12 when the low 12
-                     * bits are zero *)
+                     * bits are zero (addSubImmediate) *)
                     let base = if x.imm < 0 then 0xB100001F else 0xF100001F end
                     let n = if x.imm < 0 then 0 - x.imm else x.imm end
-                    let imm = if {n >= 4096} andif {{n % 4096} is 0} then shl(1 22) + shl(n / 4096 10)
-                        else shl(n 10) end
-                    base + imm + rn(rs[0])
+                    base + addSubImmediate(n false "cmp") + rn(rs[0])
                 when opCcmp with x then
                     0xFA400000 + rm(rs[1]) + shl(cond(x.cond) 12) + rn(rs[0]) + x.nzcv
                 when opCcmpImm with x then
-                    0xFA400800 + shl(x.imm 16) + shl(cond(x.cond) 12) + rn(rs[0]) + x.nzcv
+                    0xFA400800 + shl(checked(x.imm 0 31 1 "a ccmp's immediate") 16) + shl(cond(x.cond) 12) + rn(rs[0])
+                        + x.nzcv
                 when opCset with x then
                     (* csinc d, xzr, xzr, the inverse condition *)
                     0x9A9F07E0 + shl(cond(minst.inverse(x.cond)) 12) + rd(rs[0])

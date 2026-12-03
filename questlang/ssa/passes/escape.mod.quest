@@ -43,7 +43,9 @@ export
 
     (* Whether f's first parameter, the closure a call of f passes it, is only
      * ever the address of loads, directly or through the block parameters it
-     * is passed to, so that f keeps no pointer to it once it returns *)
+     * is passed to, so that f keeps no pointer to it once it returns. The
+     * loads must be at offsets of 0 or more: a closure in a stack slot has no
+     * header word at -8 for one to read. *)
     let firstLoadOnly(f: Function): Bool =
         begin
             let entry = ssa.block(f 0)
@@ -61,7 +63,8 @@ export
                         for k = 0 upto {vector.length(blk.insts) - 1} do
                             let i = vector.get(blk.insts k)
                             for j = 0 upto {extent i.args - 1} do
-                                if inSet[i.args[j]] andif not(ssa.isOp(i ssa.opLoad) andif {j is 0}) then
+                                if inSet[i.args[j]]
+                                        andif not(ssa.isOp(i ssa.opLoad) andif {j is 0} andif {i.imm >= 0}) then
                                     only := false
                                 end
                             end

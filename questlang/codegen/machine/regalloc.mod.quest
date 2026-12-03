@@ -16,6 +16,7 @@ import
 
     questlang/codegen/machine/machine : questlang/codegen/machine/Machine
     targets = questlang/codegen/machine/target : questlang/codegen/machine/Target
+    questlang/common/diagnostics : questlang/common/Diagnostics
 export
     let memory = ~1
     Let Function = machine.Function
@@ -1394,8 +1395,13 @@ export
                      * a piece starts where its previous piece ends, at a use,
                      * so the value is in that piece's register or memory just
                      * before. A piece starting at a block's start is left to
-                     * the block's edges. *)
+                     * the block's edges, and one starting at an odd position,
+                     * just after an instruction, starts where the value is
+                     * defined again (a coalesced one), whose definition writes
+                     * the piece's register itself: rewrite makes moves only
+                     * at instructions' positions, which are even. *)
                     let inside = {k > 0} andif {ps[k].reg >= 0} andif not(bitset.contains(isStart starts[v][k]))
+                        andif {{starts[v][k] % 2} is 0}
                     if inside andif {homes[v][k] isnot homes[v][k - 1]} then
                         vector.append(moves tuple
                             let at = starts[v][k]
@@ -1679,6 +1685,13 @@ export
                         operands[k] := machine.reads(h)
                     else
                         let c = targets.index(machine.virtualClass(f o.reg))
+                        if machine.isKind(i machine.kindReturn) then
+                            diagnostics.internal(:Ok "a return reads a value in memory" 0)
+                        end
+                        if used[c] >= extent w.lowering.scratch[c] then
+                            diagnostics.internal(:Ok "an instruction reads more values in memory of a class than "
+                                <> "it has scratch registers" 0)
+                        end
                         let scratch = w.lowering.scratch[c][used[c]]
                         used[c] := used[c] + 1
                         reload(w scratch v)
@@ -1689,7 +1702,10 @@ export
             (* Rewrite results using their locations at p + 1. A result in
              * memory is written to the first scratch register of its class,
              * which may also have held a reloaded operand since instructions
-             * read operands before writing results. *)
+             * read operands before writing results. So at most one result of
+             * a class may be in memory: no instruction has two virtual results
+             * of a class. *)
+            let inMemory = array of(targets.classes 0)
             for k = 0 upto {extent operands - 1} do
                 let o = i.operands[k]
                 if machine.isVirtual(f o.reg) andif o.defines then
@@ -1697,6 +1713,12 @@ export
                     let h = home(w.a v p + 1)
                     if {h is memory} andif w.a.remat[v] then skip := true end
                     let c = targets.index(machine.virtualClass(f o.reg))
+                    if h is memory then
+                        if inMemory[c] > 0 then
+                            diagnostics.internal(:Ok "an instruction writes two results of a class in memory" 0)
+                        end
+                        inMemory[c] := inMemory[c] + 1
+                    end
                     let r = if h isnot memory then h else w.lowering.scratch[c][0] end
                     operands[k] := machine.writes(r)
                     if needsSlot(w.a v) then
@@ -1857,6 +1879,14 @@ export
                             let src = if m.from is memory then inMemory(m.value) else inRegister(m.from) end
                             vector.append(transfers transfer(inRegister(m.to) src))
                             next := next + 1
+                        end
+                        (* Nothing is put just before a return: a target may
+                         * have set a scratch register for it to read (arm64's
+                         * indirect tail call branches to x9, its first
+                         * integer scratch register, which a move through
+                         * memory would overwrite) *)
+                        if {vector.length(transfers) > 0} andif machine.isKind(i machine.kindReturn) then
+                            diagnostics.internal(:Ok "moves between registers before a return" 0)
                         end
                         if vector.length(transfers) > 0 then parallel(w transfers) end
                         (* A jump's arguments become its edge's moves, so it
