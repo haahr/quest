@@ -640,7 +640,8 @@ Modes combine (`QUEST_GC_CHECK=layouts,poison`), and `stress` with `barriers`, `
 finds the most: `tools/check` runs the compiled tests under it, with `sites`, before its suites, and the suites under
 `layouts,roots,poison,barriers`. `QUEST_GC_CHECK_CHILDREN` gives the modes of the programs a program runs, in place of
 its own, so that a compiler runs under the plain checks and the test it builds and runs under `stress`. Under any
-mode every allocation takes the slow path, which counts it. `QUEST_GC_STATS=1` (a summary at exit) and `each` (a line
+mode every allocation takes the slow path, which counts it, and which checks that the array allocated before it has
+its count stored: the next allocation may collect, and sizes an array by its count (`quest_gc_object_bytes`). `QUEST_GC_STATS=1` (a summary at exit) and `each` (a line
 per collection too, a minor one's with its phases' times) report what the collector did, under a mode or not: the
 collections of each kind and their pauses, what survived, the objects logged and the cards marked, and the frames
 scanned by map and whole; `tools/perf/gcstats.py` reads the lines. The checks are in the runtime, so the bootstrap's C

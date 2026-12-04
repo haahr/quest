@@ -720,6 +720,8 @@ static inline __attribute__((always_inline)) void *quest_gc_alloc_slow_body(size
 
 static void quest_gc_cycle_step(size_t bytes);
 static void quest_gc_born(uintptr_t base, size_t total, const QLayout *layout, size_t prefix);
+static void quest_gc_check_array_count(void);
+static void quest_gc_note_array(uintptr_t obj, size_t bytes, const QLayout *layout);
 
 /* The body is inline here so that the frame above the slow path's is still
  * the allocating function's, which `allocations` and `sites` read. The
@@ -729,6 +731,7 @@ static void quest_gc_born(uintptr_t base, size_t total, const QLayout *layout, s
  * may end the cycle; while one runs, the limits are shown to the body and
  * hidden again after, so that the next allocation comes here too */
 void *quest_gc_alloc_slow(size_t total, const QLayout *layout) {
+    if (quest_gc_check_flags != 0) quest_gc_check_array_count();
     if (quest_gc_cycle) quest_gc_cycle_step(total);
     quest_gc_show_limits();
     void *p = quest_gc_alloc_slow_body(total, layout);
@@ -743,6 +746,9 @@ void *quest_gc_alloc_slow(size_t total, const QLayout *layout) {
     if (quest_gc_cycle || quest_gc_check_flags != 0) quest_gc_hide_limits();
     if ((quest_gc_check_flags & QUEST_GC_CHECK_SITES) != 0) quest_gc_note_site((uintptr_t)p + prefix);
     if ((quest_gc_check_flags & QUEST_GC_CHECK_ALLOCATIONS) != 0) quest_gc_note_layout(layout, total);
+    if (quest_gc_check_flags != 0 && layout->form == Q_LAYOUT_ARRAY) {
+        quest_gc_note_array((uintptr_t)p + prefix, total - prefix, layout);
+    }
     return p;
 }
 
@@ -1981,6 +1987,34 @@ Q_NORETURN static void quest_gc_check_fail(const QLayout *layout, const void *ob
     if (word != (size_t)-1) quest_gc_print_site("the word's object", value);
     fflush(stderr);
     abort();
+}
+
+/* The last object of an array layout allocated, under a checking mode (which
+ * sends every allocation to quest_gc_alloc_slow), and its bytes: its count
+ * must be stored before the next allocation, which may collect and size it
+ * by that count (quest_gc_object_bytes) to mark its lines and scan it. It is
+ * held as its offset in the heap, plus 1, not as a pointer, which the `roots`
+ * check would take for a root no table covers */
+static uintptr_t      quest_gc_array_at = 0;
+static size_t         quest_gc_array_bytes = 0;
+static const QLayout *quest_gc_array_layout = NULL;
+
+static void quest_gc_note_array(uintptr_t obj, size_t bytes, const QLayout *layout) {
+    quest_gc_array_at = obj - quest_gc_heap_lo + 1;
+    quest_gc_array_bytes = (bytes + 7) & ~(size_t)7;
+    quest_gc_array_layout = layout;
+}
+
+static void quest_gc_check_array_count(void) {
+    if (quest_gc_array_at == 0) return;
+    uintptr_t obj = quest_gc_heap_lo + quest_gc_array_at - 1;
+    quest_gc_array_at = 0;
+    if (quest_gc_object_bytes(obj, quest_gc_array_layout) != quest_gc_array_bytes) {
+        const QLayout *l = quest_gc_array_layout;
+        quest_gc_check_fail(l, (const void *)obj, "an array whose count gives other bytes than it was allocated with, "
+                            "at the next allocation", l->length_offset / 8,
+                            (uintptr_t)*(const int64_t *)(obj + l->length_offset));
+    }
 }
 
 /* Whether w is the address of (or into) a live object */
