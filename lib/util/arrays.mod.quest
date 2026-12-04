@@ -1,0 +1,59 @@
+module arrays : Arrays
+import
+    util/maybe : util/Maybe
+export
+    (* The index of the first element at or after 0 for which p holds, or
+     * extent xs if none does *)
+    let first(A::TYPE)(xs: Array(A) p: All(elem: A) Bool): Int =
+        begin
+            let n = extent xs
+            let var i = 0
+            while {i < n} andif not(p(xs[i])) do i := i + 1 end
+            i
+        end
+
+    let any(A::TYPE)(xs: Array(A) p: All(elem: A) Bool): Bool = first(:A xs p) < extent xs
+
+    let all(A::TYPE)(xs: Array(A) p: All(elem: A) Bool): Bool =
+        first(:A xs fun(elem: A): Bool not(p(elem))) >= extent xs
+
+    let find(A::TYPE)(xs: Array(A) p: All(elem: A) Bool): maybe.T(A) =
+        begin
+            let i = first(:A xs p)
+            if i < extent xs then maybe.some(xs[i]) else maybe.none(:A) end
+        end
+
+    let findIndex(A::TYPE)(xs: Array(A) p: All(elem: A) Bool): maybe.T(Int) =
+        begin
+            let i = first(:A xs p)
+            if i < extent xs then maybe.some(i) else maybe.none(:Int) end
+        end
+
+    let count(A::TYPE)(xs: Array(A) p: All(elem: A) Bool): Int =
+        begin
+            let var n = 0
+            for i = 0 upto {extent xs - 1} do if p(xs[i]) then n := n + 1 end end
+            n
+        end
+
+    let map(A::TYPE B::TYPE)(xs: Array(A) f: All(elem: A) B): Array(B) =
+        if extent xs is 0 then
+            array of :B end
+        else
+            begin
+                let ys = array of(extent xs f(xs[0]))
+                for i = 1 upto {extent xs - 1} do ys[i] := f(xs[i]) end
+                ys
+            end
+        end
+
+    let forEach(A::TYPE)(xs: Array(A) action: All(elem: A) Ok): Ok =
+        for i = 0 upto {extent xs - 1} do action(xs[i]) end
+
+    let fold(A::TYPE Acc::TYPE)(xs: Array(A) init: Acc f: All(acc: Acc elem: A) Acc): Acc =
+        begin
+            let var acc = init
+            for i = 0 upto {extent xs - 1} do acc := f(acc xs[i]) end
+            acc
+        end
+end

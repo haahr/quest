@@ -1,0 +1,303 @@
+import conv = "conv" : Conv
+import word = "word" : Word
+import writer = "writer" : Writer
+import bitset = "collections/bitset" : collections/Bitset
+import arrays = "util/arrays" : util/Arrays
+import maybe = "util/maybe" : util/Maybe
+main {
+  funs {
+    fun print(s: String): Ok {
+      let %1: writer.T = member writer.output @12:45
+      let %2: String = prim <>(s, "\n") @12:59
+      let %3: Ok = call writer.putString(%1, %2) @12:28
+      return %3
+    }
+  }
+  funs {
+    fun showMaybe(m: maybe.T(Int)): String {
+      join k1(r: String) {
+        return r
+      } in {
+        let %4: Bool = call maybe.isSome [Int](m) @14:45
+        if %4 { @14:42
+          let %5: Int = call maybe.unwrap [Int](m) @14:86
+          let %6: String = call conv.int(%5) @14:77
+          let %7: String = prim <>("some ", %6) @14:66
+          jump k1(%7) @14:42
+        } else {
+          jump k1("none") @14:42
+        }
+      }
+    }
+  }
+  funs {
+    fun even(x: Int): Bool {
+      let %8: Int = prim /(x, 2) @16:28
+      let %9: Int = prim *(%8, 2) @16:28
+      let %10: Bool = prim is(%9, x) @16:28
+      return %10
+    }
+  }
+  funs {
+    fun big(x.1: Int): Bool {
+      let %11: Bool = prim >(x.1, 100) @17:25
+      return %11
+    }
+  }
+  let xs: Array(Int) = array(3, 8, 5, 12, 7) @19:10
+  let empty: Array(Int) = array() @20:13
+  let %12: Bool = call arrays.any [Int](xs, even) @23:33
+  let %13: String = call conv.bool(%12) @23:23
+  let %14: Bool = call arrays.any [Int](xs, big) @23:84
+  let %15: String = call conv.bool(%14) @23:74
+  let %16: String = prim <>(", any big: ", %15) @23:57
+  let %17: String = prim <>(%13, %16) @23:23
+  let %18: String = prim <>("any even: ", %17) @23:7
+  do call print(%18) @23:1
+  let %19: Bool = call arrays.all [Int](xs, even) @24:33
+  let %20: String = call conv.bool(%19) @24:23
+  funs {
+    fun f(x.2: Int): Bool {
+      let %21: Bool = call big(x.2) @25:54
+      let %22: Bool = prim not(%21) @25:50
+      return %22
+    }
+  }
+  let %23: Bool = call arrays.all [Int](xs, f) @25:18
+  let %24: String = call conv.bool(%23) @25:8
+  let %25: String = prim <>(", all small: ", %24) @24:57
+  let %26: String = prim <>(%20, %25) @24:23
+  let %27: String = prim <>("all even: ", %26) @24:7
+  do call print(%27) @24:1
+  let %28: maybe.T(Int) = call arrays.find [Int](xs, even) @26:34
+  let %29: String = call showMaybe(%28) @26:24
+  let %30: maybe.T(Int) = call arrays.findIndex [Int](xs, even) @26:80
+  let %31: String = call showMaybe(%30) @26:70
+  let %32: String = prim <>(", at ", %31) @26:59
+  let %33: String = prim <>(%29, %32) @26:24
+  let %34: String = prim <>("find even: ", %33) @26:7
+  do call print(%34) @26:1
+  let %35: maybe.T(Int) = call arrays.find [Int](xs, big) @27:33
+  let %36: String = call showMaybe(%35) @27:23
+  let %37: maybe.T(Int) = call arrays.findIndex [Int](xs, big) @27:78
+  let %38: String = call showMaybe(%37) @27:68
+  let %39: String = prim <>(", at ", %38) @27:57
+  let %40: String = prim <>(%36, %39) @27:23
+  let %41: String = prim <>("find big: ", %40) @27:7
+  do call print(%41) @27:1
+  let %42: Int = call arrays.count [Int](xs, even) @28:34
+  let %43: String = call conv.int(%42) @28:25
+  let %44: String = prim <>("count even: ", %43) @28:7
+  do call print(%44) @28:1
+  let %45: Bool = call arrays.any [Int](empty, even) @29:34
+  let %46: String = call conv.bool(%45) @29:24
+  let %47: Bool = call arrays.all [Int](empty, even) @29:83
+  let %48: String = call conv.bool(%47) @29:73
+  let %49: maybe.T(Int) = call arrays.find [Int](empty, even) @30:18
+  let %50: String = call showMaybe(%49) @30:8
+  let %51: Int = call arrays.count [Int](empty, even) @30:69
+  let %52: String = call conv.int(%51) @30:60
+  let %53: String = prim <>(", count ", %52) @30:46
+  let %54: String = prim <>(%50, %53) @30:8
+  let %55: String = prim <>(", find ", %54) @29:110
+  let %56: String = prim <>(%48, %55) @29:73
+  let %57: String = prim <>(", all ", %56) @29:61
+  let %58: String = prim <>(%46, %57) @29:24
+  let %59: String = prim <>("empty: any ", %58) @29:7
+  do call print(%59) @29:1
+  let n: Int = 0 @33:32
+  let looked: Tuple var n: Int end = tuple(n) @33:14
+  funs {
+    fun counted(x.3: Int): Bool {
+      let %60: Int = tuple_field(looked, 0) @36:21
+      let %61: Int = prim +(%60, 1) @36:21
+      store looked.#0 := %61 @36:9
+      let %62: Bool = call even(x.3) @37:9
+      return %62
+    }
+  }
+  let %63: Bool = call arrays.any [Int](xs, counted) @39:1
+  let %64: Int = tuple_field(looked, 0) @40:36
+  let %65: String = call conv.int(%64) @40:27
+  let %66: String = prim <>("any looked at ", %65) @40:7
+  do call print(%66) @40:1
+  store looked.#0 := 0 @41:1
+  let %67: Bool = call arrays.all [Int](xs, counted) @42:1
+  let %68: Int = tuple_field(looked, 0) @43:36
+  let %69: String = call conv.int(%68) @43:27
+  let %70: String = prim <>("all looked at ", %69) @43:7
+  do call print(%70) @43:1
+  funs {
+    fun f.1(x.4: Int): Int {
+      let %71: Int = prim *(x.4, 2) @46:46
+      return %71
+    }
+  }
+  let doubled: Array(Int) = call arrays.map [Int Int](xs, f.1) @46:15
+  let s.1: String = "" @47:30
+  let line: Tuple var s: String end = tuple(s.1) @47:12
+  funs {
+    fun f.2(x.5: Int): Ok {
+      let %72: String = tuple_field(line, 0) @48:50
+      let %73: String = call conv.int(x.5) @48:67
+      let %74: String = prim <>(" ", %73) @48:60
+      let %75: String = prim <>(%72, %74) @48:50
+      store line.#0 := %75 @48:40
+      return ok
+    }
+  }
+  do call arrays.forEach [Int](doubled, f.2) @48:1
+  let %76: String = tuple_field(line, 0) @49:21
+  let %77: String = prim <>("doubled:", %76) @49:7
+  do call print(%77) @49:1
+  let %78: Fun(n: Int): String = member conv.int @50:46
+  let %79: Array(String) = call arrays.map [Int String](xs, %78) @50:32
+  funs {
+    fun f.3(acc: String, s.2: String): String {
+      let %80: String = prim <>(s.2, ";") @50:101
+      let %81: String = prim <>(acc, %80) @50:94
+      return %81
+    }
+  }
+  let %82: String = call arrays.fold [String String](%79, "", f.3) @50:20
+  let %83: String = prim <>("names: ", %82) @50:7
+  do call print(%83) @50:1
+  funs {
+    fun f.4(acc.1: Int, x.6: Int): Int {
+      let %84: Int = prim +(acc.1, x.6) @51:70
+      return %84
+    }
+  }
+  let %85: Int = call arrays.fold [Int Int](xs, 0, f.4) @51:27
+  let %86: String = call conv.int(%85) @51:18
+  let %87: String = prim <>("sum: ", %86) @51:7
+  do call print(%87) @51:1
+  funs {
+    fun f.5(x.7: Int): String {
+      let %88: String = call conv.int(x.7) @52:77
+      return %88
+    }
+  }
+  let %89: Array(String) = call arrays.map [Int String](empty, f.5) @52:40
+  let %90: Int = prim extent(%89) @52:33
+  let %91: String = call conv.int(%90) @52:24
+  let %92: String = prim <>("empty map: ", %91) @52:7
+  do call print(%92) @52:1
+  funs {
+    fun half(x.8: Int): maybe.T(Int) {
+      join k2(r.1: maybe.T(Int)) {
+        return r.1
+      } in {
+        let %93: Bool = call even(x.8) @55:37
+        if %93 { @55:34
+          let %94: Int = prim /(x.8, 2) @55:61
+          let %95: maybe.T(Int) = call maybe.some [Int](%94) @55:50
+          jump k2(%95) @55:34
+        } else {
+          let %96: maybe.T(Int) = type_app maybe.none [Int] @55:73
+          jump k2(%96) @55:34
+        }
+      }
+    }
+  }
+  let some8: maybe.T(Int) = call maybe.some [Int](8) @56:13
+  let none: maybe.T(Int) = type_app maybe.none [Int] @57:12
+  funs {
+    fun f.6(x.9: Int): Int {
+      let %97: Int = prim +(x.9, 1) @58:61
+      return %97
+    }
+  }
+  let %98: maybe.T(Int) = call maybe.map [Int Int](some8, f.6) @58:28
+  let %99: String = call showMaybe(%98) @58:18
+  funs {
+    fun f.7(x.10: Int): Int {
+      let %100: Int = prim +(x.10, 1) @59:50
+      return %100
+    }
+  }
+  let %101: maybe.T(Int) = call maybe.map [Int Int](none, f.7) @59:18
+  let %102: String = call showMaybe(%101) @59:8
+  let %103: String = prim <>(", ", %102) @58:72
+  let %104: String = prim <>(%99, %103) @58:18
+  let %105: String = prim <>("map: ", %104) @58:7
+  do call print(%105) @58:1
+  let %106: maybe.T(Int) = call maybe.bind [Int Int](some8, half) @60:29
+  let %107: String = call showMaybe(%106) @60:19
+  let %108: maybe.T(Int) = call maybe.some [Int](7) @60:85
+  let %109: maybe.T(Int) = call maybe.bind [Int Int](%108, half) @60:74
+  let %110: String = call showMaybe(%109) @60:64
+  let %111: maybe.T(Int) = call maybe.bind [Int Int](none, half) @61:18
+  let %112: String = call showMaybe(%111) @61:8
+  let %113: String = prim <>(", ", %112) @60:109
+  let %114: String = prim <>(%110, %113) @60:64
+  let %115: String = prim <>(", ", %114) @60:56
+  let %116: String = prim <>(%107, %115) @60:19
+  let %117: String = prim <>("bind: ", %116) @60:7
+  do call print(%117) @60:1
+  let %118: Bool = call maybe.exists [Int](some8, even) @62:31
+  let %119: String = call conv.bool(%118) @62:21
+  let %120: maybe.T(Int) = call maybe.some [Int](7) @62:90
+  let %121: Bool = call maybe.exists [Int](%120, even) @62:77
+  let %122: String = call conv.bool(%121) @62:67
+  let %123: Bool = call maybe.exists [Int](none, even) @63:18
+  let %124: String = call conv.bool(%123) @63:8
+  let %125: String = prim <>(" ", %124) @62:114
+  let %126: String = prim <>(%122, %125) @62:67
+  let %127: String = prim <>(" ", %126) @62:60
+  let %128: String = prim <>(%119, %127) @62:21
+  let %129: String = prim <>("exists: ", %128) @62:7
+  do call print(%129) @62:1
+  funs {
+    fun f.8(x.11: Int): Ok {
+      let %130: String = call conv.int(x.11) @64:52
+      let %131: String = prim <>("each: ", %130) @64:40
+      let %132: Ok = call print(%131) @64:34
+      return %132
+    }
+  }
+  do call maybe.each [Int](some8, f.8) @64:1
+  funs {
+    fun f.9(x.12: Int): Ok {
+      let %133: String = call conv.int(x.12) @65:59
+      let %134: String = prim <>("each of none: ", %133) @65:39
+      let %135: Ok = call print(%134) @65:33
+      return %135
+    }
+  }
+  do call maybe.each [Int](none, f.9) @65:1
+  let %136: maybe.T(Int) = call maybe.orElse [Int](none, some8) @66:31
+  let %137: String = call showMaybe(%136) @66:21
+  let %138: maybe.T(Int) = call maybe.some [Int](1) @66:91
+  let %139: maybe.T(Int) = call maybe.orElse [Int](%138, some8) @66:78
+  let %140: String = call showMaybe(%139) @66:68
+  let %141: maybe.T(Int) = call maybe.orElse [Int](none, none) @67:18
+  let %142: String = call showMaybe(%141) @67:8
+  let %143: String = prim <>(", ", %142) @66:116
+  let %144: String = prim <>(%140, %143) @66:68
+  let %145: String = prim <>(", ", %144) @66:60
+  let %146: String = prim <>(%137, %145) @66:21
+  let %147: String = prim <>("orElse: ", %146) @66:7
+  do call print(%147) @66:1
+  let bits: bitset.T = call bitset.new(100) @70:12
+  do call bitset.add(bits, 64) @71:1
+  do call bitset.add(bits, 3) @72:1
+  do call bitset.add(bits, 64) @73:1
+  let %148: Int = call bitset.count(bits) @74:30
+  let %149: String = call conv.int(%148) @74:21
+  let %150: Bool = call bitset.contains(bits, 64) @74:70
+  let %151: String = call conv.bool(%150) @74:60
+  let %152: Bool = call bitset.insert(bits, 3) @75:18
+  let %153: String = call conv.bool(%152) @75:8
+  let %154: Bool = call bitset.insert(bits, 4) @75:61
+  let %155: String = call conv.bool(%154) @75:51
+  let %156: String = prim <>(" ", %155) @75:44
+  let %157: String = prim <>(%153, %156) @75:8
+  let %158: String = prim <>(" ", %157) @74:99
+  let %159: String = prim <>(%151, %158) @74:60
+  let %160: String = prim <>(" ", %159) @74:53
+  let %161: String = prim <>(%149, %160) @74:21
+  let %162: String = prim <>("bitset: ", %161) @74:7
+  do call print(%162) @74:1
+}
+

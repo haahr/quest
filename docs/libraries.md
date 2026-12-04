@@ -63,8 +63,23 @@ interface Maybe export
 
     (* Construct a none option value *)
     none: All(A::TYPE) T(A)
+
+    (* f of o's payload as an option; f's own option, unnested *)
+    map: All(A::TYPE B::TYPE) All(o: T(A) f: All(val: A) B) T(B)
+    bind: All(A::TYPE B::TYPE) All(o: T(A) f: All(val: A) T(B)) T(B)
+
+    (* Whether o has a payload for which p holds; action on it if it has one *)
+    exists: All(A::TYPE) All(o: T(A) p: All(val: A) Bool) Bool
+    each: All(A::TYPE) All(o: T(A) action: All(val: A) Ok) Ok
+
+    (* o if it has a payload, or else other *)
+    orElse: All(A::TYPE) All(o: T(A) other: T(A)) T(A)
 end
 ```
+
+`map`, `bind`, `exists`, `each` and `orElse` say in one call what a test of
+`isSome` and an `unwrap` say in two, naming the value once; `T` stays
+abstract. `tests/source/stdlib/array_searches.quest` tests them.
 
 ---
 
@@ -1587,6 +1602,34 @@ types for a writer and their own types of nodes for a reader.
 
 `tests/source/stdlib/dynamic_types.quest` tests it.
 
+### 1.25. `util/arrays : util/Arrays`
+
+Searches, counts, folds and maps over an `Array(A)`, as `collections/vector`
+has its own, so that a loop that only computes a flag or finds an element
+says which. `arrayOp`, Cardelli's, keeps its four operations; these are
+written on them. Each search stops at the first element that decides it.
+
+#### Interface Summary
+
+```quest
+interface Arrays
+import
+    util/maybe : util/Maybe
+export
+    any: All(A::TYPE) All(xs: Array(A) p: All(elem: A) Bool) Bool
+    all: All(A::TYPE) All(xs: Array(A) p: All(elem: A) Bool) Bool
+    find: All(A::TYPE) All(xs: Array(A) p: All(elem: A) Bool) maybe.T(A)
+    findIndex: All(A::TYPE) All(xs: Array(A) p: All(elem: A) Bool) maybe.T(Int)
+    count: All(A::TYPE) All(xs: Array(A) p: All(elem: A) Bool) Int
+    map: All(A::TYPE B::TYPE) All(xs: Array(A) f: All(elem: A) B) Array(B)
+    forEach: All(A::TYPE) All(xs: Array(A) action: All(elem: A) Ok) Ok
+    fold: All(A::TYPE Acc::TYPE) All(xs: Array(A) init: Acc f: All(acc: Acc elem: A) Acc) Acc
+end
+```
+
+`tests/source/stdlib/array_searches.quest` tests it, empty arrays and where
+a search stops among them.
+
 ## 2. Collections (`lib/collections/`)
 
 ### 2.1. `collections/vector : collections/Vector`
@@ -1968,6 +2011,7 @@ export
     size(s: T): Int
     contains(s: T i: Int): Bool
     insert(s: T i: Int): Bool           (* whether i was not there *)
+    add(s: T i: Int): Ok                (* insert, for a statement *)
     remove(s: T i: Int): Bool           (* whether i was there *)
     clear(s: T): Ok
     count(s: T): Int

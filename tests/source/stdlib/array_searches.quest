@@ -1,0 +1,75 @@
+(* Standard library: util/arrays' searches, count, map, forEach and fold;
+ * maybe's map, bind, exists, each and orElse; and bitset.add *)
+
+import conv : Conv
+import word : Word
+import writer : Writer
+
+import collections/bitset : collections/Bitset
+import util/arrays : util/Arrays
+import util/maybe : util/Maybe
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+
+let showMaybe(m: maybe.T(Int)): String = if maybe.isSome(m) then "some " <> conv.int(maybe.unwrap(m)) else "none" end
+
+let even(x: Int): Bool = {{x / 2} * 2} is x
+let big(x: Int): Bool = x > 100
+
+let xs = array of 3 8 5 12 7 end
+let empty = array of :Int end
+
+(* Searches: each answer, and on an empty array *)
+print("any even: " <> conv.bool(arrays.any(xs even)) <> ", any big: " <> conv.bool(arrays.any(xs big)))
+print("all even: " <> conv.bool(arrays.all(xs even)) <> ", all small: "
+    <> conv.bool(arrays.all(xs fun(x: Int): Bool not(big(x)))))
+print("find even: " <> showMaybe(arrays.find(xs even)) <> ", at " <> showMaybe(arrays.findIndex(xs even)))
+print("find big: " <> showMaybe(arrays.find(xs big)) <> ", at " <> showMaybe(arrays.findIndex(xs big)))
+print("count even: " <> conv.int(arrays.count(xs even)))
+print("empty: any " <> conv.bool(arrays.any(empty even)) <> ", all " <> conv.bool(arrays.all(empty even)) <> ", find "
+    <> showMaybe(arrays.find(empty even)) <> ", count " <> conv.int(arrays.count(empty even)))
+
+(* A search stops at the first element that decides it *)
+let looked = tuple let var n = 0 end
+let counted(x: Int): Bool =
+    begin
+        looked.n := looked.n + 1
+        even(x)
+    end
+arrays.any(xs counted)
+print("any looked at " <> conv.int(looked.n))
+looked.n := 0
+arrays.all(xs counted)
+print("all looked at " <> conv.int(looked.n))
+
+(* map, forEach and fold *)
+let doubled = arrays.map(xs fun(x: Int): Int x * 2)
+let line = tuple let var s = "" end
+arrays.forEach(doubled fun(x: Int): Ok line.s := line.s <> " " <> conv.int(x))
+print("doubled:" <> line.s)
+print("names: " <> arrays.fold(arrays.map(xs conv.int) "" fun(acc: String s: String): String acc <> s <> ";"))
+print("sum: " <> conv.int(arrays.fold(xs 0 fun(acc: Int x: Int): Int acc + x)))
+print("empty map: " <> conv.int(extent arrays.map(empty fun(x: Int): String conv.int(x))))
+
+(* maybe's combinators *)
+let half(x: Int): maybe.T(Int) = if even(x) then maybe.some(x / 2) else maybe.none(:Int) end
+let some8 = maybe.some(8)
+let none = maybe.none(:Int)
+print("map: " <> showMaybe(maybe.map(some8 fun(x: Int): Int x + 1)) <> ", "
+    <> showMaybe(maybe.map(none fun(x: Int): Int x + 1)))
+print("bind: " <> showMaybe(maybe.bind(some8 half)) <> ", " <> showMaybe(maybe.bind(maybe.some(7) half)) <> ", "
+    <> showMaybe(maybe.bind(none half)))
+print("exists: " <> conv.bool(maybe.exists(some8 even)) <> " " <> conv.bool(maybe.exists(maybe.some(7) even)) <> " "
+    <> conv.bool(maybe.exists(none even)))
+maybe.each(some8 fun(x: Int): Ok print("each: " <> conv.int(x)))
+maybe.each(none fun(x: Int): Ok print("each of none: " <> conv.int(x)))
+print("orElse: " <> showMaybe(maybe.orElse(none some8)) <> ", " <> showMaybe(maybe.orElse(maybe.some(1) some8)) <> ", "
+    <> showMaybe(maybe.orElse(none none)))
+
+(* bitset.add, for a statement, and insert's answer after it *)
+let bits = bitset.new(100)
+bitset.add(bits 64)
+bitset.add(bits 3)
+bitset.add(bits 64)
+print("bitset: " <> conv.int(bitset.count(bits)) <> " " <> conv.bool(bitset.contains(bits 64)) <> " "
+    <> conv.bool(bitset.insert(bits 3)) <> " " <> conv.bool(bitset.insert(bits 4)))

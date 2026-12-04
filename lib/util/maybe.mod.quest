@@ -31,4 +31,19 @@ module maybe : Maybe export
 
     let none(A::TYPE): T(A) =
         option none of T(A) end
+
+    let map(A::TYPE B::TYPE)(o: T(A) f: All(val: A) B): T(B) =
+        if o?some then some(:B f(o!some.val)) else none(:B) end
+
+    let bind(A::TYPE B::TYPE)(o: T(A) f: All(val: A) T(B)): T(B) =
+        if o?some then f(o!some.val) else none(:B) end
+
+    let exists(A::TYPE)(o: T(A) p: All(val: A) Bool): Bool =
+        {o?some} andif p(o!some.val)
+
+    let each(A::TYPE)(o: T(A) action: All(val: A) Ok): Ok =
+        if o?some then action(o!some.val) end
+
+    let orElse(A::TYPE)(o: T(A) other: T(A)): T(A) =
+        if o?some then o else other end
 end
