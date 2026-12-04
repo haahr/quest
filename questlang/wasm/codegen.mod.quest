@@ -265,11 +265,6 @@ export
         (* Whether a call of the function itself in tail position branched
          * to the loop around its code (selfLabel) *)
         var selfTail: Bool
-        (* The statement that runs when the body being compiled falls off its
-         * end, if it is known: the one after the if, switch, or join it is
-         * part of, so that a call there can be a tail call; none in a loop's
-         * body, which repeats, or a try's *)
-        var after: maybe.T(ir.Stmt)
         (* An accumulating recursion's (accumulation): the operation its
          * results combine with, 0 for none, 1 for +, 2 for times, and its
          * accumulator's local *)
@@ -299,7 +294,6 @@ export
                 let deferred = maps.newIntSet()
                 let patches = vector.new()
                 let var selfTail = false
-                let var after = maybe.none()
                 let var accOp = 0
                 let var accLocal = ~1
             end
@@ -4849,12 +4843,15 @@ export
 
     (* The statements of b: an accumulation site, a chain of <>s joined
      * (concatSite), or a tail call where one starts, else each statement
-     * with f.after set to the one after it (for the last, the statement
-     * after b's) *)
-    let rec body(f: F b: ir.Body): Ok =
+     * given the one after it. outer is the statement that runs when b falls
+     * off its end, if it is known, so that a call there can be a tail call:
+     * the one after the if, switch, inspect, or join b is part of; none for
+     * a body that repeats (a loop's) or has code after it (a try's, a let
+     * rec's), and for a function's or an initializer's. Each construct
+     * passes its own, so that a new one must choose. *)
+    let rec body(f: F b: ir.Body outer: maybe.T(ir.Stmt)): Ok =
         begin
             let ss = vector.toArray(b.statements)
-            let outer = f.after
             let var k = 0
             while k < extent ss do
                 let last = {k + 1} >= extent ss
@@ -4866,15 +4863,14 @@ export
                 elsif maybe.isSome(next) andif tailCall(f ss[k] maybe.unwrap(next)) then
                     k := k + if last then 1 else 2 end
                 else
-                    f.after := next
-                    statement(f ss[k])
-                    f.after := outer
+                    statement(f ss[k] next)
                     k := k + 1
                 end
             end
         end
 
-    and statement(f: F s: ir.Stmt): Ok =
+    (* s, which after follows when it falls off its end (body) *)
+    and statement(f: F s: ir.Stmt after: maybe.T(ir.Stmt)): Ok =
         case s
             when sLet with x then
                 operation(f x.value maybe.some(x.v))
@@ -4894,7 +4890,7 @@ export
                 elements(f x.base x.index)
                 boxedAtom(f x.value)
                 emit(f i1(ops.arraySet tSlots))
-            when sSwitch with x then switch(f x)
+            when sSwitch with x then switch(f x after)
             when sVarDecl with x then
                 if isLocated(f x.v) then
                     if maybe.isSome(x.init) then
@@ -4920,17 +4916,16 @@ export
                 atom(f x.cond)
                 emit(f model.ifInst(empty ""))
                 open(f "" option labelIf of LabelKind end)
-                body(f x.thenBody)
+                body(f x.thenBody after)
                 emit(f model.elseInst)
-                body(f x.elseBody)
+                body(f x.elseBody after)
                 close(f)
             when sLoop with x then
                 emit(f model.blockInst(empty x.label <> ".exit"))
                 open(f x.label option labelExit of LabelKind end)
                 emit(f model.loopInst(empty x.label))
                 open(f x.label option labelRepeat of LabelKind end)
-                f.after := maybe.none()
-                body(f x.body)
+                body(f x.body maybe.none())
                 if not(ir.terminated(x.body)) then emit(f i1(ops.br 0)) end
                 close(f)
                 close(f)
@@ -4949,13 +4944,13 @@ export
                 open(f x.label option labelAfter of LabelKind end)
                 emit(f model.blockInst(blockOf(f types) x.label))
                 open(f x.label option labelJoin of LabelKind end)
-                body(f x.body)
+                body(f x.body after)
                 if not(ir.terminated(x.body)) then
                     emit(f i1(ops.br depth(f x.label option labelAfter of LabelKind end)))
                 end
                 close(f)
                 for k = extent x.params - 1 downto 0 do store(f x.params[k]) end
-                body(f x.continuation)
+                body(f x.continuation after)
                 close(f)
             when sJump with x then
                 let params = maybe.unwrap(hashMap.get(f.joins x.label))
@@ -5012,8 +5007,7 @@ export
                     end
                 end)
                 open(f base <> ".body" option labelTry of LabelKind end)
-                f.after := maybe.none()
-                body(f x.body)
+                body(f x.body maybe.none())
                 if not(ir.terminated(x.body)) then
                     emit(f i1(ops.br depth(f base <> ".after" option labelIf of LabelKind end)))
                 end
@@ -5021,8 +5015,7 @@ export
                 emit(f i(ops.unreachable))
                 close(f)
                 store(f x.exc)
-                f.after := maybe.none()
-                body(f x.handler)
+                body(f x.handler maybe.none())
                 close(f)
             when sEcho with x then echo(f x)
             when sEchoText with x then output(f fun(): Ok literal(f x.text <> "\n"))
@@ -5047,8 +5040,7 @@ export
                     hashSet.insert(f.deferred x.vars[k].id)
                     hashSet.insert(own x.vars[k].id)
                 end
-                f.after := maybe.none()
-                body(f x.body)
+                body(f x.body maybe.none())
                 for k = 0 upto extent x.vars - 1 do hashSet.delete(f.deferred x.vars[k].id) end
                 let mine = vector.new(:Patch)
                 let others = vector.new(:Patch)
@@ -5082,7 +5074,7 @@ export
                     end
                 end
             when sFuns then fail(:Ok "a function not closure-converted")
-            when sInspect with x then inspectAuto(f x)
+            when sInspect with x then inspectAuto(f x after)
         end
 
     (* Compiles inspect, which tests an auto (existential) value's witness
@@ -5092,7 +5084,7 @@ export
      * one plan; non-exact cases build a new tuple converting each component by
      * its descriptor pair. Raises dynamic.error if no case matches and there
      * is no else branch. *)
-    and inspectAuto(f: F x: ir.StmtInspect): Ok =
+    and inspectAuto(f: F x: ir.StmtInspect after: maybe.T(ir.Stmt)): Ok =
         begin
             let value = scratch(f model.refNull(rt.index("auto")))
             let witness = scratch(f model.eqref)
@@ -5171,13 +5163,13 @@ export
                         store(f c.binders[j])
                     end
                 end
-                body(f c.body)
+                body(f c.body after)
                 if not(ir.terminated(c.body)) then
                     emit(f i1(ops.br depth(f "inspect.after" option labelIf of LabelKind end)))
                 end
                 close(f)
             end
-            if maybe.isSome(x.elseBody) then body(f maybe.unwrap(x.elseBody))
+            if maybe.isSome(x.elseBody) then body(f maybe.unwrap(x.elseBody) after)
             else raiseAt(f "dynamic.error" x.offset)
             end
             close(f)
@@ -5189,7 +5181,7 @@ export
      * binds either the option itself (sharing its slots) or its single
      * component; a variant case binds its payload. Raises variant.tagMismatch
      * if no case matches and there is no else branch. *)
-    and switch(f: F x: ir.StmtSwitch): Ok =
+    and switch(f: F x: ir.StmtSwitch after: maybe.T(ir.Stmt)): Ok =
         begin
             let viewed = maybe.isSome(x.viewMap)
             let isV = isVariantShape(ir.atomType(x.value))
@@ -5303,13 +5295,13 @@ export
                         store(f binder)
                     end
                 end
-                body(f c.body)
+                body(f c.body after)
                 if not(ir.terminated(c.body)) then
                     emit(f i1(ops.br depth(f base <> ".after" option labelIf of LabelKind end)))
                 end
             end
             close(f)
-            if maybe.isSome(x.elseBody) then body(f maybe.unwrap(x.elseBody))
+            if maybe.isSome(x.elseBody) then body(f maybe.unwrap(x.elseBody) after)
             else raiseAt(f "runtime.tagMismatch" maybe.none())
             end
             close(f)
@@ -5442,7 +5434,7 @@ export
                         let loopAt = vector.length(f.code)
                         emit(f model.loopInst(empty selfLabel))
                         open(f selfLabel option labelRepeat of LabelKind end)
-                        body(f fn.body)
+                        body(f fn.body maybe.none())
                         close(f)
                         emit(f i(ops.unreachable))
                         if not(f.selfTail) then
@@ -6143,9 +6135,9 @@ export
             initImports(initF)
             for k = 0 upto nmodules - 1 do registerAbstracts(initF vector.get(unit.modules k)) end
             adaptersPast(initF pastArities)
-            for k = 0 upto nmodules - 1 do body(initF vector.get(unit.modules k).init) end
+            for k = 0 upto nmodules - 1 do body(initF vector.get(unit.modules k).init maybe.none()) end
             (* and a phrase unit's top level, as the native entry runs it *)
-            if g.isPhrase then body(initF unit.main) end
+            if g.isPhrase then body(initF unit.main maybe.none()) end
             fill(initF mainIndex "init" placeholder)
             let exportFunction = fun(field: String index: Int): Ok
                 vector.append(m.exports tuple
@@ -6261,8 +6253,8 @@ export
             adaptersPast(mainF pastArities)
             (* the modules the program defines, in order, then its top
              * level *)
-            for k = 0 upto nmodules - 1 do body(mainF vector.get(unit.modules k).init) end
-            body(mainF unit.main)
+            for k = 0 upto nmodules - 1 do body(mainF vector.get(unit.modules k).init maybe.none()) end
+            body(mainF unit.main maybe.none())
             fill(mainF mainIndex fresh(g.names "main") placeholder)
             (* _start: the top level, and an uncaught exception's report *)
             let start = newF(g array of :String end noTypes ~1)
