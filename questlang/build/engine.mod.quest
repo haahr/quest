@@ -489,6 +489,520 @@ export
             outcomes
         end
 
+    (* The state one call of unflushedBuildModules shares among its phases:
+     * the queue, and what the build has learned. Closures can't capture a
+     * var, so head, the index in queue of the next module to follow, is a
+     * field here. *)
+    Let Build = Tuple
+        eng: T
+        programDir: maybe.T(String)
+        search: Array(String)
+        roots: resolution.Roots
+        (* Module names, each queued once, in a serial build's order *)
+        queue: vector.T(String)
+        var head: Int
+        (* The modules discovered, by name and lowercased name *)
+        discovered: maps.StringSet
+        (* The first source an importer recorded for each module *)
+        sources: maps.StringMap(String)
+        (* The objects to link, in order, and the same as a set *)
+        linked: vector.T(String)
+        isLinked: maps.StringSet
+        (* The import graph, for the check for cycles *)
+        moduleGraph: vector.T(Edges)
+        (* The interfaces expected of each module, and the modules in the
+         * order first expected, which they are checked again in *)
+        expected: maps.StringMap(vector.T(Expected))
+        expectedNames: vector.T(String)
+        (* The manifests read, by lowercased name *)
+        manifests: maps.StringMap(manifest.ModuleManifest)
+        (* The modules popped, in the order popped; the outcome of each one a
+         * child process compiled; and each module's index in prepared, where
+         * it is popped once *)
+        prepared: vector.T(Popped)
+        outcomes: vector.T(maybe.T(workers.Outcome))
+        preparedAt: maps.StringMap(Int)
+    end
+
+    (* Whether a module is discovered, and the sources and manifests recorded
+     * for modules, by name *)
+    let isDiscovered(b: Build name: String): Bool = hashSet.contains(b.discovered name)
+    let discover(b: Build name: String): Ok = hashSet.add(b.discovered name)
+    let recordSource(b: Build name: String file: String): Ok =
+        if not(hashMap.contains(b.sources name)) then
+            hashMap.put(b.sources name file)
+        end
+    let manifestOf(b: Build name: String): maybe.T(manifest.ModuleManifest) = hashMap.get(b.manifests name)
+    let setManifest(b: Build name: String m: manifest.ModuleManifest): Ok = hashMap.put(b.manifests name m)
+
+    (* Where item is in b.prepared, ~1 if no wave has popped it; what popping
+     * it found; and the outcome of compiling it, if a child process did *)
+    let preparedIndex(b: Build item: String): Int = maybe.unwrapOr(hashMap.get(b.preparedAt item) ~1)
+    let preparedOf(b: Build item: String): maybe.T(Popped) =
+        begin
+            let i = preparedIndex(b item)
+            if i < 0 then maybe.none() else maybe.some(vector.get(b.prepared i)) end
+        end
+    let outcomeOf(b: Build item: String): maybe.T(workers.Outcome) = vector.get(b.outcomes preparedIndex(b item))
+
+    (* A build of the modules eng links, with nothing queued; the objects
+     * given to link (eng.extraObjects) are linked first and are discovered
+     * already, so that a module they provide is not looked for *)
+    let newBuild(eng: T programDir: maybe.T(String)): Build =
+        begin
+            let search = searchPaths(eng)
+            let queue = vector.new(:String)
+            let discovered = maps.newStringSet()
+            let sources = maps.newStringMap(:String)
+            let linked = vector.fromArray(strs(eng.extraObjects))
+            let isLinked = maps.newStringSet()
+            for i = 0 upto {vector.length(linked) - 1} do hashSet.insert(isLinked vector.get(linked i)) end
+            let b = tuple
+                let eng = eng
+                let programDir = programDir
+                let search = search
+                let roots = resolution.rootsOf(search programDir)
+                let queue = queue
+                let var head = 0
+                let discovered = discovered
+                let sources = sources
+                let linked = linked
+                let isLinked = isLinked
+                let moduleGraph = vector.new(:Edges)
+                let expected = maps.newStringMap(:vector.T(Expected))
+                let expectedNames = vector.new(:String)
+                let manifests = maps.newStringMap(:manifest.ModuleManifest)
+                let prepared = vector.new(:Popped)
+                let outcomes = vector.new(:maybe.T(workers.Outcome))
+                let preparedAt = maps.newStringMap(:Int)
+            end
+            for i = 0 upto {extent eng.extraObjects - 1} do
+                discover(b files.stem(str(eng.extraObjects[i])))
+                discover(b paths.lower(files.stem(str(eng.extraObjects[i]))))
+            end
+            b
+        end
+
+    (* The interfaces importers expect of the module name (lowercased), to
+     * which more may be added; its first use for a module enters the module in
+     * expectedNames, the order they are checked again in *)
+    let expectedOf(b: Build name: String): vector.T(Expected) =
+        begin
+            let found = hashMap.get(b.expected name)
+            if maybe.isSome(found) then
+                maybe.unwrap(found)
+            else
+                let fresh = vector.new(:Expected)
+                hashMap.insert(b.expected name fresh)
+                vector.append(b.expectedNames name)
+                fresh
+            end
+        end
+
+    (* Records that importer expects the module name to implement iface (if
+     * it names one), and checks it now if name's manifest has been read *)
+    let recordExpectedInterface(b: Build importer: String name: String iface: String): Ok =
+        if stringOp.length(iface) > 0 then
+            (* Modules are keyed by their canonical names, ignoring case
+             * as mangling does (docs/modules.md section 2.3) *)
+            let norm = paths.lower(name)
+            vector.append(expectedOf(b norm) tuple
+                let importer = importer
+                let interfaceName = iface
+            end)
+            let existing = manifestOf(b norm)
+            if maybe.isSome(existing)
+                    andif maybe.isSome(maybe.unwrap(existing).interfaceName) then
+                let actual = maybe.unwrap(maybe.unwrap(existing).interfaceName)
+                if not(eq(actual iface)) then fail(:Ok conformanceError(importer name iface actual)) end
+                log(b.eng "VERIFY INTERFACE" quoted(name) <> " implements " <> quoted(actual) <> ", satisfies "
+                    <> quoted(iface) <> " (from " <> importer <> ")")
+            end
+        end
+
+    (* Checks that the interface a module's manifest says it implements
+     * (actual) is the one each of its importers so far expects *)
+    let verifyModuleInterface(b: Build key: String actual: maybe.T(String)): Ok =
+        if maybe.isSome(actual) andif {stringOp.length(maybe.unwrap(actual)) > 0} then
+            let iface = maybe.unwrap(actual)
+            let reqs = expectedOf(b key)
+            for i = 0 upto {vector.length(reqs) - 1} do
+                let r = vector.get(reqs i)
+                if not(eq(iface r.interfaceName)) then
+                    fail(:Ok conformanceError(r.importer key r.interfaceName iface))
+                end
+                log(b.eng "VERIFY INTERFACE" quoted(key) <> " implements " <> quoted(iface) <> ", satisfies "
+                    <> quoted(r.interfaceName) <> " (from " <> r.importer <> ")")
+            end
+        end
+
+    (* Records what the unit name expects of each module it imports, and
+     * queues those not discovered yet, with the sources it found for them *)
+    let enqueueImports(b: Build name: String imported: Array(manifest.ImportedModuleRef)): Ok =
+        for i = 0 upto {extent imported - 1} do
+            let dep = imported[i]
+            recordExpectedInterface(b name dep.name dep.interfaceName)
+            let norm = paths.lower(dep.name)
+            if not(isDiscovered(b dep.name)) andif not(isDiscovered(b norm)) then
+                if stringOp.length(dep.source) > 0 then recordSource(b dep.name dep.source) end
+                discover(b dep.name)
+                discover(b norm)
+                log(b.eng "ENQUEUE MODULE" quoted(dep.name) <> " (from " <> name <> " import)")
+                vector.append(b.queue dep.name)
+            end
+        end
+
+    (* The artifacts of a module with no source (a binary distribution): a
+     * prebuilt object, among eng.extraObjects or on the search path, with the
+     * .qm beside it if there is one, which is up to date. Otherwise a, its
+     * artifacts in the build directory, if they exist. Fails if there is
+     * neither, or if the .qm is of another ABI. *)
+    let prebuiltArtifacts(eng: T search: Array(String) programDir: maybe.T(String) item: String artifactStem: String
+            a: placement.ModuleArtifacts): placement.ModuleArtifacts =
+        begin
+            let var foundObject = maybe.none(:String)
+            for i = 0 upto {extent eng.extraObjects - 1} do
+                let s = paths.lower(files.stem(str(eng.extraObjects[i])))
+                if maybe.isNone(foundObject)
+                        andif {eq(s artifactStem) orif eq(s paths.lower(item))} then
+                    foundObject := maybe.some(str(eng.extraObjects[i]))
+                end
+            end
+            if maybe.isNone(foundObject) then
+                foundObject := paths.resolveObjectFile(item programDir search)
+            end
+            if maybe.isSome(foundObject) andif system.isFile(maybe.unwrap(foundObject)) then
+                let o = maybe.unwrap(foundObject)
+                let dir = stringOp.getSub(o 0 {stringOp.length(o) - stringOp.length(files.baseName(o))})
+                let qmCandidate = dir <> files.stem(o) <> ".qm"
+                let found = tuple
+                    let qm = if system.isFile(qmCandidate) then qmCandidate else a.qm end
+                    let c = a.c
+                    let o = o
+                end
+                if system.isFile(qmCandidate) andif not(abi.hasCurrentAbi(qmCandidate)) then
+                    fail(:Ok abi.incompatibleArtifactMessage(qmCandidate))
+                end
+                found
+            elsif not(system.isFile(a.qm) andif system.isFile(a.o)) then
+                fail(:placement.ModuleArtifacts "Undefined module " <> quoted(item)
+                    <> ": cannot find source file or precompiled object in "
+                    <> pyList(search))
+            else
+                a
+            end
+        end
+
+    (* Fresh artifacts next to the source src (from a standalone compilation),
+     * which are used like those in the build directory (a) when those are
+     * stale (docs/build-process.md section 5.2), if there are any: they must
+     * be up to date and be canon's *)
+    let artifactsBeside(eng: T src: String artifactStem: String canon: String a: placement.ModuleArtifacts
+            programDir: maybe.T(String)): maybe.T(placement.ModuleArtifacts) =
+        begin
+            let beside = placement.artifactsIn(files.parent(src) artifactStem)
+            if not(eq(beside.qm a.qm))
+                    andif maybe.isNone(buildStaleness(eng src beside programDir))
+                    andif eq(maybe.unwrapOr(manifestName(beside.qm) "") canon)
+                    andif maybe.isSome(manifestName(beside.qm)) then
+                maybe.some(beside)
+            else
+                maybe.none()
+            end
+        end
+
+    (* Pops item, as a serial build does: where its artifacts are, and
+     * whether they are stale. What it logs is kept with it in notes, to be
+     * written when its turn comes (followQueue); it reads only the sources
+     * importers recorded, not the queue, so a wave can pop a module before
+     * the serial order reaches it. *)
+    let popModule(eng: T search: Array(String) programDir: maybe.T(String) sources: maps.StringMap(String) item: String
+            notes: vector.T(Note)): Popped =
+        begin
+            let note = fun(tag: String message: String): Ok
+                vector.append(notes tuple let tag = tag let message = message end)
+            note("POP QUEUE" quoted(item) <> " (kind=module)")
+
+            (* The importer records the source it found; a manifest
+             * without one names its modules only by their canonical
+             * names *)
+            let recorded = hashMap.get(sources item)
+            let found =
+                if maybe.isSome(recorded)
+                        andif system.isFile(maybe.unwrap(recorded)) then
+                    recorded
+                else
+                    paths.findCanonicalModuleSource(item search programDir)
+                end
+            let canon =
+                if maybe.isSome(found) then
+                    resolution.canonicalName(resolution.resolveFile(eng.resolver maybe.unwrap(found)
+                            resolution.rootsOf(search programDir)))
+                else
+                    paths.lower(item)
+                end
+            (* Resolve the active build variant for this module
+             * (docs/build-process.md section 6.4), overriding whatever
+             * file path the importer recorded *)
+            let src =
+                if maybe.isSome(found) then
+                    maybe.some(paths.chooseVariant(maybe.unwrap(found) eng.resolver.variantOf(canon)))
+                else
+                    found
+                end
+            let targetDir = placement.unitArtifactDir(str(eng.buildDir) canon)
+            system.makeDirectory(targetDir)
+            let artifactStem = placement.artifactStem(canon)
+            let var a = placement.moduleArtifacts(str(eng.buildDir) canon)
+            let var reason = maybe.none(:String)
+            if maybe.isNone(src) then
+                a := prebuiltArtifacts(eng search programDir item artifactStem a)
+            else
+                reason := buildStaleness(eng maybe.unwrap(src) a programDir)
+                if maybe.isSome(reason) then
+                    let beside = artifactsBeside(eng maybe.unwrap(src) artifactStem canon a programDir)
+                    if maybe.isSome(beside) then
+                        a := maybe.unwrap(beside)
+                        reason := maybe.none()
+                    end
+                end
+            end
+
+            if maybe.isSome(reason) then
+                note("EVAL STALENESS" quoted(item) <> " -> STALE (" <> maybe.unwrap(reason) <> ")")
+                note("COMPILE MODULE" quoted(item))
+            else
+                note("EVAL STALENESS" quoted(item) <> " -> UP TO DATE")
+            end
+            tuple
+                let item = item
+                let src = src
+                let targetDir = targetDir
+                let a = a
+                let stale = maybe.isSome(reason)
+                let notes = notes
+                let failure = maybe.none()
+            end
+        end
+
+    (* popModule's result for item, or, if popping it raised an error, a
+     * Popped holding the error (failure), to be raised again when its turn
+     * comes, so that the build fails at the module a serial build would *)
+    let popOrFail(eng: T search: Array(String) programDir: maybe.T(String) sources: maps.StringMap(String) item: String)
+            : Popped =
+        begin
+            let notes = vector.new(:Note)
+            let failed = fun(failure: All() Ok): Popped
+                tuple
+                    let item = item
+                    let src = maybe.none()
+                    let targetDir = ""
+                    let a = tuple let qm = "" let c = "" let o = "" end
+                    let stale = false
+                    let notes = notes
+                    let failure = maybe.some(failure)
+                end
+            try
+                popModule(eng search programDir sources item notes)
+            when buildError with m then
+                failed(fun(): Ok fail(m))
+            when diagnostics.compilerError with err then
+                failed(fun(): Ok diagnostics.raiseError(err))
+            end
+        end
+
+    (* The manifest at qm, read if the file exists, else none *)
+    let existingManifest(qm: String): maybe.T(manifest.ModuleManifest) =
+        if system.isFile(qm) then manifest.readQm(qm) else maybe.none(:manifest.ModuleManifest) end
+
+    (* The modules the stale module in src imports, by its source's top-level
+     * imports, resolved as its compilation will resolve them; none if it
+     * cannot be read or parsed, which its compilation will report *)
+    let sourceImports(eng: T roots: resolution.Roots src: String): Array(manifest.ImportedModuleRef) =
+        begin
+            let found = vector.new(:manifest.ImportedModuleRef)
+            try
+                let text = files.readText(src)
+                if maybe.isSome(text) then
+                    case units.unitDeclaration(units.parseUnit(location.newSourceMap(src
+                            maybe.unwrap(text))) src)
+                        when moduleDecl with d then
+                            for i = 0 upto {vector.length(d.decl.imports) - 1} do
+                                let it = vector.get(d.decl.imports i)
+                                let modulePaths = ast.effectiveModulePaths(it)
+                                for j = 0 upto {vector.length(it.names) - 1} do
+                                    let path =
+                                        if {j < vector.length(modulePaths)}
+                                                andif {stringOp.length(vector.get(modulePaths j)) > 0} then
+                                            vector.get(modulePaths j)
+                                        else
+                                            vector.get(it.names j)
+                                        end
+                                    let m = resolution.resolveModule(eng.resolver path
+                                            maybe.some(files.parent(src)) roots)
+                                    vector.append(found tuple
+                                        let name = resolution.canonicalName(m)
+                                        let interfaceName = ""
+                                        let source = maybe.unwrapOr(m.source "")
+                                        let path = path
+                                    end)
+                                end
+                            end
+                        else ok
+                    end
+                end
+            when diagnostics.compilerError then
+                (* Its compilation reports why *)
+                ok
+            when buildError then
+                ok
+            end
+            vector.toArray(found)
+        end
+
+    (* Predicts the modules a popped module's manifest will list before it is
+     * compiled, using its existing manifest if up to date or parsing its
+     * top-level imports if stale. Implicit imports added during code
+     * generation are discovered when its turn comes. *)
+    let predictedImports(eng: T roots: resolution.Roots p: Popped): Array(manifest.ImportedModuleRef) =
+        if maybe.isSome(p.failure) orif maybe.isNone(p.src) then
+            array of :manifest.ImportedModuleRef end
+        elsif not(p.stale) then
+            let m = existingManifest(p.a.qm)
+            if maybe.isSome(m) then
+                maybe.unwrap(m).importedModules
+            else
+                array of :manifest.ImportedModuleRef end
+            end
+        else
+            sourceImports(eng roots maybe.unwrap(p.src))
+        end
+
+    (* Pops a wave (docs/build-process.md section 7.4): the modules queued
+     * and not yet popped, and, with eng.jobs above 1, those they are
+     * predicted to queue, transitively; then compiles the stale ones, in up
+     * to eng.jobs child processes at once, recording each one's outcome *)
+    let popWave(b: Build): Ok =
+        begin
+            let wave = vector.new(:Popped)
+            let add = fun(p: Popped): Ok
+                begin
+                    vector.append(wave p)
+                    if not(hashMap.contains(b.preparedAt p.item)) then
+                        hashMap.insert(b.preparedAt p.item vector.length(b.prepared))
+                    end
+                    vector.append(b.prepared p)
+                    vector.append(b.outcomes maybe.none(:workers.Outcome))
+                end
+            for i = b.head upto {vector.length(b.queue) - 1} do
+                let item = vector.get(b.queue i)
+                if preparedIndex(b item) < 0 then add(popOrFail(b.eng b.search b.programDir b.sources item)) end
+            end
+            if b.eng.jobs > 1 then
+                let var next = 0
+                while next < vector.length(wave) do
+                    let imports = predictedImports(b.eng b.roots vector.get(wave next))
+                    next := next + 1
+                    for i = 0 upto {extent imports - 1} do
+                        let dep = imports[i]
+                        if not(isDiscovered(b dep.name)) andif not(isDiscovered(b paths.lower(dep.name)))
+                                andif {preparedIndex(b dep.name) < 0} then
+                            (* Where its importer's manifest will say it is *)
+                            if stringOp.length(dep.source) > 0 then recordSource(b dep.name dep.source) end
+                            add(popOrFail(b.eng b.search b.programDir b.sources dep.name))
+                        end
+                    end
+                end
+            end
+            let compiled = compileWave(b.eng vector.toArray(wave) b.search b.programDir)
+            let base = vector.length(b.prepared) - vector.length(wave)
+            for i = 0 upto {extent compiled - 1} do
+                vector.set(b.outcomes {base + i} compiled[i])
+            end
+        end
+
+    (* The manifest of the popped module p (item) once it is up to date:
+     * compiled here if it is stale and no child process compiled it, raising
+     * the error a compilation reported; none if it has none *)
+    let manifestAfter(b: Build p: Popped item: String): maybe.T(manifest.ModuleManifest) =
+        if p.stale then
+            if maybe.isSome(outcomeOf(b item)) then
+                let o = maybe.unwrap(outcomeOf(b item))
+                writer.putString(writer.err o.stderr)
+                workers.raiseFailure(o)
+            else
+                typecheck.install()
+                moduleCompiler.compileModuleFile(maybe.unwrap(p.src) maybe.some(p.targetDir)
+                        settings(b.eng b.search b.programDir) maybe.some(b.eng.resolver))
+                ok
+            end
+            manifest.readQm(p.a.qm)
+        else
+            existingManifest(p.a.qm)
+        end
+
+    (* Follows the queue through the modules popped, as a serial build does:
+     * each writes the log entries popping it made, raises its failure if it
+     * had one, is brought up to date, and has its manifest read, its
+     * interface checked against its importers', and its imports queued. Stops
+     * at the first module the waves have not popped. *)
+    let followQueue(b: Build): Ok =
+        while {b.head < vector.length(b.queue)}
+                andif {preparedIndex(b vector.get(b.queue b.head)) >= 0} do
+            let item = vector.get(b.queue b.head)
+            b.head := b.head + 1
+            let p = maybe.unwrap(preparedOf(b item))
+            for i = 0 upto {vector.length(p.notes) - 1} do
+                let n = vector.get(p.notes i)
+                log(b.eng n.tag n.message)
+            end
+            if maybe.isSome(p.failure) then
+                let raiseAgain = maybe.unwrap(p.failure)
+                raiseAgain()
+            end
+            let m = manifestAfter(b p item)
+
+            if maybe.isSome(m) then
+                let mf = maybe.unwrap(m)
+                setManifest(b paths.lower(p.item) mf)
+                verifyModuleInterface(b paths.lower(p.item) mf.interfaceName)
+                if {stringOp.length(mf.name) > 0} andif not(eq(paths.lower(mf.name) paths.lower(p.item))) then
+                    setManifest(b paths.lower(mf.name) mf)
+                    verifyModuleInterface(b paths.lower(mf.name) mf.interfaceName)
+                end
+            end
+            let imported =
+                if maybe.isSome(m) then
+                    maybe.unwrap(m).importedModules
+                else
+                    array of :manifest.ImportedModuleRef end
+                end
+            if hashSet.insert(b.isLinked p.a.o) then vector.append(b.linked p.a.o) end
+            let deps = array of(extent imported "")
+            for i = 0 upto {extent imported - 1} do deps[i] := imported[i].name end
+            vector.append(b.moduleGraph tuple let node = p.item let neighbors = deps end)
+            enqueueImports(b p.item imported)
+        end
+
+    (* Checks every expected interface again, across the transitive closure,
+     * now that every module's manifest has been read *)
+    let verifyAllInterfaces(b: Build): Ok =
+        for i = 0 upto {vector.length(b.expectedNames) - 1} do
+            let name = vector.get(b.expectedNames i)
+            let entry = tuple let name = name let expected = hashMap.find(b.expected name) end
+            let mf = manifestOf(b entry.name)
+            if maybe.isSome(mf)
+                    andif maybe.isSome(maybe.unwrap(mf).interfaceName) then
+                let actual = maybe.unwrap(maybe.unwrap(mf).interfaceName)
+                for j = 0 upto {vector.length(entry.expected) - 1} do
+                    let r = vector.get(entry.expected j)
+                    if not(eq(actual r.interfaceName)) then
+                        fail(:Ok conformanceError(r.importer entry.name r.interfaceName actual))
+                    end
+                end
+            end
+        end
+
     (* Brings up to date every module that the unit importer imports, directly
      * (roots, each with the interface importer expects of it) or
      * transitively, and returns the object files to link: eng.extraObjects
@@ -501,19 +1015,19 @@ export
      * It goes in phases:
      *
      *   1. Queue roots. A FIFO queue holds module names, each queued once.
-     *   2. In waves, pop the queued modules (pop): find each one's source and
-     *      artifacts, and decide whether they are stale. With eng.jobs > 1 a
-     *      wave also pops the modules those are predicted to import, and
-     *      compiles its stale modules in parallel child processes
-     *      (compileWave, section 7.4).
-     *   3. Follow the queue in order, as a serial build would: write each
-     *      module's log entries, compile it here if it is stale and no child
-     *      did, read its manifest (.qm), check the interface it implements
-     *      against what its importers expect (section 6.3), and queue its
-     *      imports.
+     *   2. In waves (popWave), pop the queued modules (popModule): find each
+     *      one's source and artifacts, and decide whether they are stale.
+     *      With eng.jobs > 1 a wave also pops the modules those are predicted
+     *      to import, and compiles its stale modules in parallel child
+     *      processes (compileWave, section 7.4).
+     *   3. Follow the queue in order (followQueue), as a serial build would:
+     *      write each module's log entries, compile it here if it is stale
+     *      and no child did, read its manifest (.qm), check the interface it
+     *      implements against what its importers expect (section 6.3), and
+     *      queue its imports.
      *   4. When the queue is empty, check every expected interface again,
-     *      across all modules, and look for a cycle among the modules' imports
-     *      (section 8.2).
+     *      across all modules (verifyAllInterfaces), and look for a cycle
+     *      among the modules' imports (section 8.2).
      *
      * Raises buildError (or the error a compilation raised) for a module that
      * cannot be found, fails to compile, implements the wrong interface, or
@@ -523,229 +1037,8 @@ export
     let unflushedBuildModules(eng: T roots: Array(manifest.ImportedModuleRef) importer: String
             programDir: maybe.T(String)): Array(String) =
         begin
-            (* The queue and what the build has learned: the modules
-             * discovered (by name and lowercased name), the sources importers
-             * recorded for them, the objects to link, the import graph, the
-             * interfaces importers expect, and the manifests read *)
-            let search = searchPaths(eng)
-            let queue = vector.new(:String)
-            let var head = 0
-            let discovered = maps.newStringSet()
-            let isDiscovered(name: String): Bool = hashSet.contains(discovered name)
-            let discover(name: String): Ok = hashSet.add(discovered name)
-            (* The first source an importer recorded for each module *)
-            let sources = maps.newStringMap(:String)
-            let recordSource(name: String file: String): Ok =
-                if not(hashMap.contains(sources name)) then
-                    hashMap.put(sources name file)
-                end
-            let linked = vector.fromArray(strs(eng.extraObjects))
-            let isLinked = maps.newStringSet()
-            for i = 0 upto {vector.length(linked) - 1} do hashSet.insert(isLinked vector.get(linked i)) end
-            for i = 0 upto {extent eng.extraObjects - 1} do
-                discover(files.stem(str(eng.extraObjects[i])))
-                discover(paths.lower(files.stem(str(eng.extraObjects[i]))))
-            end
-            let moduleGraph = vector.new(:Edges)
-            (* The interfaces expected of each module, and the modules in the
-             * order first expected, which they are checked again in *)
-            let expected = maps.newStringMap(:vector.T(Expected))
-            let expectedNames = vector.new(:String)
-            let manifests = maps.newStringMap(:manifest.ModuleManifest)
-
-            let manifestOf = fun(name: String): maybe.T(manifest.ModuleManifest)
-                hashMap.get(manifests name)
-            let setManifest = fun(name: String m: manifest.ModuleManifest): Ok
-                hashMap.put(manifests name m)
-            let expectedOf = fun(name: String): vector.T(Expected)
-                begin
-                    let found = hashMap.get(expected name)
-                    if maybe.isSome(found) then
-                        maybe.unwrap(found)
-                    else
-                        let fresh = vector.new(:Expected)
-                        hashMap.insert(expected name fresh)
-                        vector.append(expectedNames name)
-                        fresh
-                    end
-                end
-
-            let recordExpectedInterface = fun(importer: String name: String iface: String): Ok
-                if stringOp.length(iface) > 0 then
-                    (* Modules are keyed by their canonical names, ignoring case
-                     * as mangling does (docs/modules.md section 2.3) *)
-                    let norm = paths.lower(name)
-                    vector.append(expectedOf(norm) tuple
-                        let importer = importer
-                        let interfaceName = iface
-                    end)
-                    let existing = manifestOf(norm)
-                    if maybe.isSome(existing)
-                            andif maybe.isSome(maybe.unwrap(existing).interfaceName) then
-                        let actual = maybe.unwrap(maybe.unwrap(existing).interfaceName)
-                        if not(eq(actual iface)) then fail(:Ok conformanceError(importer name iface actual)) end
-                        log(eng "VERIFY INTERFACE" quoted(name) <> " implements " <> quoted(actual) <> ", satisfies "
-                            <> quoted(iface) <> " (from " <> importer <> ")")
-                    end
-                end
-            let verifyModuleInterface = fun(key: String actual: maybe.T(String)): Ok
-                if maybe.isSome(actual) andif {stringOp.length(maybe.unwrap(actual)) > 0} then
-                    let iface = maybe.unwrap(actual)
-                    let reqs = expectedOf(key)
-                    for i = 0 upto {vector.length(reqs) - 1} do
-                        let r = vector.get(reqs i)
-                        if not(eq(iface r.interfaceName)) then
-                            fail(:Ok conformanceError(r.importer key r.interfaceName iface))
-                        end
-                        log(eng "VERIFY INTERFACE" quoted(key) <> " implements " <> quoted(iface) <> ", satisfies "
-                            <> quoted(r.interfaceName) <> " (from " <> r.importer <> ")")
-                    end
-                end
-            let enqueueImports = fun(name: String imported: Array(manifest.ImportedModuleRef)): Ok
-                for i = 0 upto {extent imported - 1} do
-                    let dep = imported[i]
-                    recordExpectedInterface(name dep.name dep.interfaceName)
-                    let norm = paths.lower(dep.name)
-                    if not(isDiscovered(dep.name)) andif not(isDiscovered(norm)) then
-                        if stringOp.length(dep.source) > 0 then recordSource(dep.name dep.source) end
-                        discover(dep.name)
-                        discover(norm)
-                        log(eng "ENQUEUE MODULE" quoted(dep.name) <> " (from " <> name <> " import)")
-                        vector.append(queue dep.name)
-                    end
-                end
-            let recordedSource = fun(name: String): maybe.T(String) hashMap.get(sources name)
-
-            enqueueImports(importer roots)
-
-            (* Pops item, as a serial build does: where its artifacts are,
-             * and whether they are stale. What it logs is kept with it, and
-             * an error it raises is kept to be raised again (failure), for
-             * when its turn comes (below). *)
-            let pop = fun(item: String notes: vector.T(Note)): Popped
-                begin
-                    let note = fun(tag: String message: String): Ok
-                        vector.append(notes tuple let tag = tag let message = message end)
-                    note("POP QUEUE" quoted(item) <> " (kind=module)")
-
-                    (* The importer records the source it found; a manifest
-                     * without one names its modules only by their canonical
-                     * names *)
-                    let recorded = recordedSource(item)
-                    let found =
-                        if maybe.isSome(recorded)
-                                andif system.isFile(maybe.unwrap(recorded)) then
-                            recorded
-                        else
-                            paths.findCanonicalModuleSource(item search programDir)
-                        end
-                    let canon =
-                        if maybe.isSome(found) then
-                            resolution.canonicalName(resolution.resolveFile(eng.resolver maybe.unwrap(found)
-                                    resolution.rootsOf(search programDir)))
-                        else
-                            paths.lower(item)
-                        end
-                    (* Resolve the active build variant for this module
-                     * (docs/build-process.md section 6.4), overriding whatever
-                     * file path the importer recorded *)
-                    let src =
-                        if maybe.isSome(found) then
-                            maybe.some(paths.chooseVariant(maybe.unwrap(found) eng.resolver.variantOf(canon)))
-                        else
-                            found
-                        end
-                    let targetDir = placement.unitArtifactDir(str(eng.buildDir) canon)
-                    system.makeDirectory(targetDir)
-                    let artifactStem = placement.artifactStem(canon)
-                    let var a = placement.moduleArtifacts(str(eng.buildDir) canon)
-                    let var reason = maybe.none(:String)
-                    if maybe.isNone(src) then
-                        (* A binary distribution: a prebuilt object (and .qm)
-                         * without source is up to date *)
-                        let var foundObject = maybe.none(:String)
-                        for i = 0 upto {extent eng.extraObjects - 1} do
-                            let s = paths.lower(files.stem(str(eng.extraObjects[i])))
-                            if maybe.isNone(foundObject)
-                                    andif {eq(s artifactStem) orif eq(s paths.lower(item))} then
-                                foundObject := maybe.some(str(eng.extraObjects[i]))
-                            end
-                        end
-                        if maybe.isNone(foundObject) then
-                            foundObject := paths.resolveObjectFile(item programDir search)
-                        end
-                        if maybe.isSome(foundObject) andif system.isFile(maybe.unwrap(foundObject)) then
-                            let o = maybe.unwrap(foundObject)
-                            let dir = stringOp.getSub(o 0 {stringOp.length(o) - stringOp.length(files.baseName(o))})
-                            let qmCandidate = dir <> files.stem(o) <> ".qm"
-                            a := tuple
-                                let qm = if system.isFile(qmCandidate) then qmCandidate else a.qm end
-                                let c = a.c
-                                let o = o
-                            end
-                            if system.isFile(qmCandidate) andif not(abi.hasCurrentAbi(qmCandidate)) then
-                                fail(:Ok abi.incompatibleArtifactMessage(qmCandidate))
-                            end
-                        elsif not(system.isFile(a.qm) andif system.isFile(a.o)) then
-                            fail(:Ok "Undefined module " <> quoted(item)
-                                <> ": cannot find source file or precompiled object in "
-                                <> pyList(search))
-                        end
-                    else
-                        reason := buildStaleness(eng maybe.unwrap(src) a programDir)
-                        if maybe.isSome(reason) then
-                            (* Fresh artifacts next to the source (from a
-                             * standalone compilation) are used like those in
-                             * the build directory (docs/build-process.md
-                             * section 5.2) *)
-                            let beside = placement.artifactsIn(files.parent(maybe.unwrap(src)) artifactStem)
-                            if not(eq(beside.qm a.qm))
-                                    andif maybe.isNone(buildStaleness(eng maybe.unwrap(src) beside programDir))
-                                    andif eq(maybe.unwrapOr(manifestName(beside.qm) "") canon)
-                                    andif maybe.isSome(manifestName(beside.qm)) then
-                                a := beside
-                                reason := maybe.none()
-                            end
-                        end
-                    end
-
-                    if maybe.isSome(reason) then
-                        note("EVAL STALENESS" quoted(item) <> " -> STALE (" <> maybe.unwrap(reason) <> ")")
-                        note("COMPILE MODULE" quoted(item))
-                    else
-                        note("EVAL STALENESS" quoted(item) <> " -> UP TO DATE")
-                    end
-                    tuple
-                        let item = item
-                        let src = src
-                        let targetDir = targetDir
-                        let a = a
-                        let stale = maybe.isSome(reason)
-                        let notes = notes
-                        let failure = maybe.none()
-                    end
-                end
-            let popped = fun(item: String): Popped
-                begin
-                    let notes = vector.new(:Note)
-                    let failed = fun(failure: All() Ok): Popped
-                        tuple
-                            let item = item
-                            let src = maybe.none()
-                            let targetDir = ""
-                            let a = tuple let qm = "" let c = "" let o = "" end
-                            let stale = false
-                            let notes = notes
-                            let failure = maybe.some(failure)
-                        end
-                    try
-                        pop(item notes)
-                    when buildError with m then
-                        failed(fun(): Ok fail(m))
-                    when diagnostics.compilerError with err then
-                        failed(fun(): Ok diagnostics.raiseError(err))
-                    end
-                end
+            let b = newBuild(eng programDir)
+            enqueueImports(b importer roots)
 
             (* The queue is taken a wave at a time (docs/build-process.md
              * section 7.4). A wave pops the modules queued and not yet
@@ -759,199 +1052,24 @@ export
              * reaches a module the wave did not pop. The queue grows in a
              * serial build's order, and the log has its entries in its
              * order. *)
-            let prepared = vector.new(:Popped)
-            let outcomes = vector.new(:maybe.T(workers.Outcome))
-            (* Each module's index in prepared, where it is popped once *)
-            let preparedAt = maps.newStringMap(:Int)
-            let preparedIndex = fun(item: String): Int maybe.unwrapOr(hashMap.get(preparedAt item) ~1)
-            let preparedOf = fun(item: String): maybe.T(Popped)
-                begin
-                    let i = preparedIndex(item)
-                    if i < 0 then maybe.none() else maybe.some(vector.get(prepared i)) end
-                end
-            let outcomeOf = fun(item: String): maybe.T(workers.Outcome)
-                vector.get(outcomes preparedIndex(item))
-            let roots = resolution.rootsOf(search programDir)
-            (* Predicts the modules a popped module's manifest will list before
-             * it is compiled, using its existing manifest if up to date or
-             * parsing its top-level imports if stale. Implicit imports added
-             * during code generation are discovered when its turn comes. *)
-            let predictedImports = fun(p: Popped): Array(manifest.ImportedModuleRef)
-                if maybe.isSome(p.failure) orif maybe.isNone(p.src) then
-                    array of :manifest.ImportedModuleRef end
-                elsif not(p.stale) then
-                    let m = if system.isFile(p.a.qm) then manifest.readQm(p.a.qm)
-                        else maybe.none(:manifest.ModuleManifest) end
-                    if maybe.isSome(m) then
-                        maybe.unwrap(m).importedModules
-                    else
-                        array of :manifest.ImportedModuleRef end
-                    end
-                else
-                    let src = maybe.unwrap(p.src)
-                    let found = vector.new(:manifest.ImportedModuleRef)
-                    try
-                        let text = files.readText(src)
-                        if maybe.isSome(text) then
-                            case units.unitDeclaration(units.parseUnit(location.newSourceMap(src
-                                    maybe.unwrap(text))) src)
-                                when moduleDecl with d then
-                                    for i = 0 upto {vector.length(d.decl.imports) - 1} do
-                                        let it = vector.get(d.decl.imports i)
-                                        let modulePaths = ast.effectiveModulePaths(it)
-                                        for j = 0 upto {vector.length(it.names) - 1} do
-                                            let path =
-                                                if {j < vector.length(modulePaths)}
-                                                        andif {stringOp.length(vector.get(modulePaths j)) > 0} then
-                                                    vector.get(modulePaths j)
-                                                else
-                                                    vector.get(it.names j)
-                                                end
-                                            let m = resolution.resolveModule(eng.resolver path
-                                                    maybe.some(files.parent(src)) roots)
-                                            vector.append(found tuple
-                                                let name = resolution.canonicalName(m)
-                                                let interfaceName = ""
-                                                let source = maybe.unwrapOr(m.source "")
-                                                let path = path
-                                            end)
-                                        end
-                                    end
-                                else ok
-                            end
-                        end
-                    when diagnostics.compilerError then
-                        (* Its compilation reports why *)
-                        ok
-                    when buildError then
-                        ok
-                    end
-                    vector.toArray(found)
-                end
-
-            while head < vector.length(queue) do
-                (* Pop the modules queued and not yet popped, and those they are
-                 * predicted to queue *)
-                let wave = vector.new(:Popped)
-                let add = fun(p: Popped): Ok
-                    begin
-                        vector.append(wave p)
-                        if not(hashMap.contains(preparedAt p.item)) then
-                            hashMap.insert(preparedAt p.item vector.length(prepared))
-                        end
-                        vector.append(prepared p)
-                        vector.append(outcomes maybe.none(:workers.Outcome))
-                    end
-                for i = head upto {vector.length(queue) - 1} do
-                    let item = vector.get(queue i)
-                    if preparedIndex(item) < 0 then add(popped(item)) end
-                end
-                if eng.jobs > 1 then
-                    let var next = 0
-                    while next < vector.length(wave) do
-                        let imports = predictedImports(vector.get(wave next))
-                        next := next + 1
-                        for i = 0 upto {extent imports - 1} do
-                            let dep = imports[i]
-                            if not(isDiscovered(dep.name)) andif not(isDiscovered(paths.lower(dep.name)))
-                                    andif {preparedIndex(dep.name) < 0} then
-                                (* Where its importer's manifest will say it is *)
-                                if stringOp.length(dep.source) > 0 then recordSource(dep.name dep.source) end
-                                add(popped(dep.name))
-                            end
-                        end
-                    end
-                end
-                let compiled = compileWave(eng vector.toArray(wave) search programDir)
-                let base = vector.length(prepared) - vector.length(wave)
-                for i = 0 upto {extent compiled - 1} do
-                    vector.set(outcomes {base + i} compiled[i])
-                end
-
-                (* Follow the queue through the modules popped *)
-                while {head < vector.length(queue)}
-                        andif {preparedIndex(vector.get(queue head)) >= 0} do
-                    let item = vector.get(queue head)
-                    head := head + 1
-                    let p = maybe.unwrap(preparedOf(item))
-                    for i = 0 upto {vector.length(p.notes) - 1} do
-                        let n = vector.get(p.notes i)
-                        log(eng n.tag n.message)
-                    end
-                    if maybe.isSome(p.failure) then
-                        let raiseAgain = maybe.unwrap(p.failure)
-                        raiseAgain()
-                    end
-                    let m =
-                        if p.stale then
-                            if maybe.isSome(outcomeOf(item)) then
-                                let o = maybe.unwrap(outcomeOf(item))
-                                writer.putString(writer.err o.stderr)
-                                workers.raiseFailure(o)
-                            else
-                                typecheck.install()
-                                moduleCompiler.compileModuleFile(maybe.unwrap(p.src) maybe.some(p.targetDir)
-                                        settings(eng search programDir) maybe.some(eng.resolver))
-                                ok
-                            end
-                            manifest.readQm(p.a.qm)
-                        else
-                            if system.isFile(p.a.qm) then manifest.readQm(p.a.qm)
-                            else maybe.none(:manifest.ModuleManifest)
-                            end
-                        end
-
-                    if maybe.isSome(m) then
-                        let mf = maybe.unwrap(m)
-                        setManifest(paths.lower(p.item) mf)
-                        verifyModuleInterface(paths.lower(p.item) mf.interfaceName)
-                        if {stringOp.length(mf.name) > 0} andif not(eq(paths.lower(mf.name) paths.lower(p.item))) then
-                            setManifest(paths.lower(mf.name) mf)
-                            verifyModuleInterface(paths.lower(mf.name) mf.interfaceName)
-                        end
-                    end
-                    let imported =
-                        if maybe.isSome(m) then
-                            maybe.unwrap(m).importedModules
-                        else
-                            array of :manifest.ImportedModuleRef end
-                        end
-                    if hashSet.insert(isLinked p.a.o) then vector.append(linked p.a.o) end
-                    let deps = array of(extent imported "")
-                    for i = 0 upto {extent imported - 1} do deps[i] := imported[i].name end
-                    vector.append(moduleGraph tuple let node = p.item let neighbors = deps end)
-                    enqueueImports(p.item imported)
-                end
+            while b.head < vector.length(b.queue) do
+                popWave(b)
+                followQueue(b)
             end
 
-            log(eng "QUEUE EMPTY" "transitive closure verified (" <> conv.int(vector.length(linked))
+            log(eng "QUEUE EMPTY" "transitive closure verified (" <> conv.int(vector.length(b.linked))
                 <> " units)")
 
-            (* Every expected interface, across the transitive closure *)
-            for i = 0 upto {vector.length(expectedNames) - 1} do
-                let name = vector.get(expectedNames i)
-                let entry = tuple let name = name let expected = hashMap.find(expected name) end
-                let mf = manifestOf(entry.name)
-                if maybe.isSome(mf)
-                        andif maybe.isSome(maybe.unwrap(mf).interfaceName) then
-                    let actual = maybe.unwrap(maybe.unwrap(mf).interfaceName)
-                    for j = 0 upto {vector.length(entry.expected) - 1} do
-                        let r = vector.get(entry.expected j)
-                        if not(eq(actual r.interfaceName)) then
-                            fail(:Ok conformanceError(r.importer entry.name r.interfaceName actual))
-                        end
-                    end
-                end
-            end
+            verifyAllInterfaces(b)
 
             (* Modules must form an acyclic graph to be initialized in order
              * (docs/build-process.md section 8.2) *)
-            let cycle = detectModuleCycle(moduleGraph)
+            let cycle = detectModuleCycle(b.moduleGraph)
             if maybe.isSome(cycle) then
                 fail(:Ok "Cyclic module dependency detected: " <> strutil.join(" -> "
                         vector.fromArray(maybe.unwrap(cycle))))
             end
-            vector.toArray(linked)
+            vector.toArray(b.linked)
         end
 
     (* Builds the program in mainFile into a binary at output, else at its
