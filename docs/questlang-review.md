@@ -307,6 +307,17 @@ collector's array layouts, which want a design for what would check them.
   barrier today. A new spelling of a call, through a macro that hides its
   parenthesis or a cast the scan takes for a separator, would drop barriers
   with nothing to notice. The operations that call should say so.
+
+  *Fixing it* means each of the printer's 145 `emit`s saying whether its
+  line calls (or the barrier decided per IR statement, from whether its
+  operation may allocate), with the text scan kept only as a cross-check.
+  That is a large, mechanical change to the backend that is no longer the
+  default, whose barriers would come out where they do now. *Living with
+  it* costs nothing today: the scan errs toward a barrier, the C goldens
+  would show a barrier that moved, and `QUEST_GC_CHECK=barriers`, which
+  tools/check's stress tier runs, finds an old object's unlogged pointer
+  at a young one in whatever the tests run. What it would miss is a new
+  call spelling in code the tests do not run under that check.
 - **`wasm/codegen`, `f.after`.** A tail call is made when the statement
   after a call returns its result, and for a body's last statement that is
   `f.after`, which each construct must set to none where control doesn't
@@ -331,6 +342,22 @@ collector's array layouts, which want a design for what would check them.
   docs/dynamic.md section 2 and to every reader and writer. Echo's printer
   (`quest_print.c`, `quest_print_nesting`) cuts a cycle only at a tuple, a
   record or an array too, and holds 256 of them.
+
+  *Fixing* serialization means a format change: an option, a variant and
+  an auto value given an `"@id"` and entered in the table of objects met,
+  in docs/dynamic.md section 2 and in every reader and writer (`lib/dynamic`,
+  `questlang/values`, the bootstrap's, and `runtime/wasm/dynamic`). Its
+  consequences: every
+  option written costs a table lookup, and a list is a chain of options,
+  so writing lists slows; a value that shares an option without a cycle,
+  written in full twice today, would be written once and referred to, so
+  documents that existing programs write change; and a document with the
+  new references cannot be read by an old reader. *Living with it*: a
+  cycle that passes through no tuple, record or array is rare (an option's
+  `var` field is in its payload tuple, which is entered; it is the
+  payload's own object, not the option, that the writers miss), and it
+  ends in a stack overflow, not in a wrong document. The echo half is
+  fixed by entering an auto value's payload (fragile-code-plan.md step 3).
 - **`runtime/quest_gc.c`, array layouts.** An object's size is read from
   its count (`quest_gc_object_bytes`) each time it is marked or scanned. A
   count stored after a collection could have run, or one that grows,
@@ -341,10 +368,31 @@ collector's array layouts, which want a design for what would check them.
   descriptors and its place on `quest_process_live`. (A path or an argument
   with a NUL in it raises, and `writer.close` raises when `fclose` fails,
   since `c57459a0`.)
+
+  *Fixing it* means finalization: the collector learning to run code for
+  an object it finds dead (a registration, a queue run after a
+  collection, an order for objects that reach each other), which
+  docs/collector.md has no place for, and on wasm a JavaScript
+  `FinalizationRegistry` whose timing the engine chooses. Its consequences
+  are a collector that runs user-visible effects at times no program
+  chooses, and closes that may never come before exit. *Living with it*:
+  a program that forgets `close` keeps a descriptor until it exits, and
+  `exit` flushes the C library's streams then, so output is not lost; a
+  long-running program that opens files in a loop without closing them
+  runs out of descriptors, as it would in C.
 - **`ssa/barriers`, values of type `val`.** The check covers a stored `ptr`,
   and a `val` made from one by `toVal`. Any other `val` (a parameter, a
   load, a call's result) may be a pointer too, and is "left to the builder
   to judge": generic code's stores are checked by nothing.
+
+  *Fixing it* statically means knowing whether a `val` is a pointer where
+  generic code stores it, which only its type argument says, at run time;
+  the only static rule is that every such store is a pointer's, which
+  puts a barrier on every store generic code makes (vectors', hash maps'
+  and arrays' of a type parameter), on the hottest paths of the library.
+  *Living with it*: `QUEST_GC_CHECK=barriers` checks the result rather
+  than the rule, at every minor collection, in whatever tools/check's
+  stress tier runs; a store it would miss is one in code no test runs.
 - **`ssa/build/unit`, a module's initialized flag.** It is set before the
   initializer runs. An exception that leaves the initializer leaves the
   module marked initialized with a zeroed record. Initializers run from
