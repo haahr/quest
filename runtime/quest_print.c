@@ -228,31 +228,51 @@ static void quest_put_string(const QString *s) {
     putc('"', quest_out);
 }
 
-/* The tuples, records, and arrays being written, so that a cyclic value is cut
- * off as the interpreter does */
-#define Q_PRINT_NESTING_MAX 256
-static const void *quest_print_nesting[Q_PRINT_NESTING_MAX];
-static int quest_print_depth = 0;
+/* The tuples, records, arrays, and auto values being written, so that a
+ * cyclic value is cut off as the interpreter does; the table grows with the
+ * nesting, so that a cycle of any length is found */
+static const void **quest_print_nesting = NULL;
+static int quest_print_depth = 0, quest_print_capacity = 0;
+
+/* Whether p is already being written */
+static bool quest_print_seen(const void *p) {
+    for (int i = 0; p != NULL && i < quest_print_depth; ++i) {
+        if (quest_print_nesting[i] == p) return true;
+    }
+    return false;
+}
+
+/* Notes that p is being written, until the matching quest_print_leave */
+static void quest_print_push(const void *p) {
+    if (quest_print_depth == quest_print_capacity) {
+        int capacity = quest_print_capacity == 0 ? 64 : 2 * quest_print_capacity;
+        const void **grown = realloc(quest_print_nesting, (size_t)capacity * sizeof *grown);
+        if (grown == NULL) {
+            fprintf(stderr, "quest: out of memory printing a value\n");
+            abort();
+        }
+        for (int i = quest_print_capacity; i < capacity; ++i) grown[i] = NULL;
+        quest_print_nesting = grown;
+        quest_print_capacity = capacity;
+    }
+    quest_print_nesting[quest_print_depth++] = p;
+}
 
 /* Starts writing the aggregate at p, or returns false (writing opening and "
  * ... end") if p is already being written; a true result is matched by a call
  * of quest_print_leave */
 static bool quest_print_enter(const void *p, const char *opening) {
-    for (int i = 0; p != NULL && i < quest_print_depth && i < Q_PRINT_NESTING_MAX; ++i) {
-        if (quest_print_nesting[i] == p) {
-            fprintf(quest_out, "%s ... end", opening);
-            return false;
-        }
+    if (quest_print_seen(p)) {
+        fprintf(quest_out, "%s ... end", opening);
+        return false;
     }
-    if (quest_print_depth < Q_PRINT_NESTING_MAX) quest_print_nesting[quest_print_depth] = p;
-    ++quest_print_depth;
+    quest_print_push(p);
     fputs(opening, quest_out);
     return true;
 }
 
 static void quest_print_leave(void) {
-    --quest_print_depth;
-    if (quest_print_depth < Q_PRINT_NESTING_MAX) quest_print_nesting[quest_print_depth] = NULL;
+    quest_print_nesting[--quest_print_depth] = NULL;
 }
 
 /* The type components of the auto values whose components are being written,
@@ -415,6 +435,13 @@ static void quest_put_value(QVal v, const QTypeDescriptor *t, const QWitnesses *
                 const char *hash = strchr(type_name, '#');
                 if (hash != NULL) shown = (int)(hash - type_name);
             }
+            /* entered by the auto value itself, which a component may
+             * hold, as the interpreter's formatTyped cuts it */
+            if (quest_print_seen(a)) {
+                fprintf(quest_out, "auto :%.*s with ... end", shown, type_name);
+                return;
+            }
+            quest_print_push(a);
             fprintf(quest_out, "auto :%.*s with", shown, type_name);
             const QWitnesses own = { a->type_desc, witness };
             const char *payload = (const char *)a->payload.p;
@@ -425,6 +452,7 @@ static void quest_put_value(QVal v, const QTypeDescriptor *t, const QWitnesses *
                 quest_put_value(cv, c->type, &own);
             }
             fputs(" end", quest_out);
+            quest_print_leave();
             return;
         }
         case QTYPE_KIND_EXCEPTION: {
@@ -499,5 +527,5 @@ void quest_print_typed(const char *prefix, QVal val, const QTypeDescriptor *type
 /* This file's global roots, for the collector and its roots check */
 void quest_print_roots(QRootVisitor add) {
     add(&quest_echo_buffer, 1);
-    add(quest_print_nesting, Q_PRINT_NESTING_MAX);
+    if (quest_print_nesting != NULL) add(quest_print_nesting, (size_t)quest_print_capacity);
 }

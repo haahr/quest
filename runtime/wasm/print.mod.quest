@@ -6,9 +6,11 @@
 
 unsound module print : Print
 import
-    wasm/core : wasm/Core
-    util/realconv : util/RealConv
     stringOp = string : StringOp
+
+    util/realconv : util/RealConv
+
+    wasm/core : wasm/Core
 export
     (* An Any read as an Int (an i31 or a $boxInt, so a Word too), a Bool, a
      * Char, or a String; and an Int as an Any *)
@@ -45,10 +47,10 @@ export
     let charString(c: Char): String = external "wasm.charString"
     let put(s: String): Ok = external "wasm.put"
 
-    (* The aggregates being written, so that a cyclic value is cut off as the
-     * interpreter does (quest_print_enter) *)
-    let nestingMax = 256
-    let nesting = tuple let var depth = 0 let items = array of(nestingMax fromInt(0)) end
+    (* The aggregates and auto values being written, so that a cyclic value
+     * is cut off as the interpreter does (quest_print_enter); the table
+     * grows with the nesting, so that a cycle of any length is found *)
+    let nesting = tuple let var depth = 0 let var items = array of(64 fromInt(0)) end
 
     Def Entered = Tuple entered: Bool text: String end
 
@@ -58,11 +60,17 @@ export
         begin
             let var found = false
             for i = 0 upto nesting.depth - 1 do
-                if {i < nestingMax} andif same(nesting.items[i] p) then found := true end
+                if same(nesting.items[i] p) then found := true end
             end
-            if found then tuple let entered = false let text = opening <> " ... end" end
+            if found then
+                tuple let entered = false let text = opening <> " ... end" end
             else
-                if nesting.depth < nestingMax then nesting.items[nesting.depth] := p end
+                if nesting.depth is extent nesting.items then
+                    let more = array of(2 * nesting.depth fromInt(0))
+                    for i = 0 upto nesting.depth - 1 do more[i] := nesting.items[i] end
+                    nesting.items := more
+                end
+                nesting.items[nesting.depth] := p
                 nesting.depth := nesting.depth + 1
                 tuple let entered = true let text = opening end
             end
@@ -72,7 +80,7 @@ export
     let leave(): Ok =
         begin
             nesting.depth := nesting.depth - 1
-            if nesting.depth < nestingMax then nesting.items[nesting.depth] := fromInt(0) end
+            nesting.items[nesting.depth] := fromInt(0)
         end
 
     (* The witnesses of the auto values being written, innermost last, which
@@ -96,12 +104,14 @@ export
             elsif k is core.kindFun then "<fun>"
             elsif k is core.kindTuple then tupleText(v d v false)
             elsif k is core.kindRecord then
-                if extent d.parts is 0 then "record end"
+                if extent d.parts is 0 then
+                    "record end"
                 else
                     (* entered by its payload, which every view of the
                      * record shares, as quest_put_value enters rec->val *)
                     let e = enter(recPayload(v) "record")
-                    if not(e.entered) then e.text
+                    if not(e.entered) then
+                        e.text
                     else
                         let var text = e.text
                         for i = 0 upto extent d.parts - 1 do
@@ -116,7 +126,8 @@ export
                 end
             elsif k is core.kindOption then
                 let tag = core.tagAt(v)
-                if {tag < 0} orif {tag >= extent d.parts} then "<val>"
+                if {tag < 0} orif {tag >= extent d.parts} then
+                    "<val>"
                 else
                     let p = d.parts[tag]
                     let head = "option " <> d.labels[tag]
@@ -127,7 +138,8 @@ export
                 end
             elsif k is core.kindVariant then
                 let tag = variantTag(v)
-                if {tag < 0} orif {tag >= extent d.parts} then "<val>"
+                if {tag < 0} orif {tag >= extent d.parts} then
+                    "<val>"
                 else
                     let p = d.parts[tag]
                     let head = "variant " <> d.labels[tag]
@@ -137,7 +149,8 @@ export
                 end
             elsif k is core.kindArray then
                 let e = enter(v "array of")
-                if not(e.entered) then e.text
+                if not(e.entered) then
+                    e.text
                 else
                     let var text = e.text
                     for i = 0 upto arrayCount(v) - 1 do text := text <> " " <> show(arraySlot(v i) d.parts[0]) end
@@ -164,12 +177,19 @@ export
                         if stringOp.getChar(w.name i) is '#' then shown := i end
                     end
                 end
-                let var text = "auto :" <> stringOp.getSub(w.name 0 shown) <> " with"
-                for i = 0 upto core.autoComponents(d) - 1 do
-                    text := text <> " " <> d.labels[i] <> "=" <> show(tupleSlot(payload i) d.parts[i])
+                (* entered by the auto value itself, which a component may
+                 * hold, as the interpreter's formatTyped cuts it *)
+                let e = enter(v "auto :" <> stringOp.getSub(w.name 0 shown) <> " with")
+                let var text = e.text
+                if e.entered then
+                    for i = 0 upto core.autoComponents(d) - 1 do
+                        text := text <> " " <> d.labels[i] <> "=" <> show(tupleSlot(payload i) d.parts[i])
+                    end
+                    leave()
+                    text := text <> " end"
                 end
                 witnesses.count := witnesses.count - 1
-                text <> " end"
+                text
             elsif {k is core.kindBoundVar} andif {core.boundIndex(d) < witnesses.count} then
                 (* bound variable i at the i'th enclosing auto value's
                  * witness, innermost first, as quest_put_value's stack of
@@ -181,7 +201,8 @@ export
             elsif k is core.kindOpaque then
                 if stringOp.equal(d.name "Word.T") orif stringOp.equal(d.name "word.T") then
                     "16#" <> {hex(toInt(v)) <> "#"}
-                else "<hidden>"
+                else
+                    "<hidden>"
                 end
             elsif {k is core.kindBoundVar} orif {k is core.kindHole} then "<hidden>"
             else "<val>"
@@ -195,7 +216,8 @@ export
             (* entered by the object itself, a proxy's original, as
              * quest_put_tuple enters quest_unproxy(v) *)
             let e = enter(core.unproxy(holder) "tuple")
-            if not(e.entered) then e.text
+            if not(e.entered) then
+                e.text
             else
                 let var text = e.text
                 let var c = 0
@@ -223,7 +245,7 @@ export
     let recover(): Ok =
         begin
             nesting.depth := 0
-            for i = 0 upto nestingMax - 1 do nesting.items[i] := fromInt(0) end
+            for i = 0 upto extent nesting.items - 1 do nesting.items[i] := fromInt(0) end
             witnesses.count := 0
         end
 
@@ -236,7 +258,9 @@ export
             end
             capturing.pieces[capturing.count] := text
             capturing.count := capturing.count + 1
-        else put(text) end
+        else
+            put(text)
+        end
 
     let capture(): Ok =
         begin

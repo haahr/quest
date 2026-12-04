@@ -164,7 +164,12 @@ doesn't).
 - **The REPL's echo** writes a value of an operator's application
   (`let k1: K(String Int) = ...`) as its tuple under the JIT and as
   `<hidden>` interpreted, and an auto value's function type as
-  `Fun(: Int) Int` under the JIT and `Fun(n: Int) Int` interpreted.
+  `Fun(: Int) Int` under the JIT and `Fun(n: Int) Int` interpreted. An
+  auto value whose type component is an auto type is written with that
+  type's descriptor name under the JIT, its variable renamed for identity
+  (`auto :Auto $0 with a: #0 ... end`), and as written interpreted
+  (`auto :Auto A with a: A ... end`; `tests/repl/auto_cycles`, pending in
+  `tests/self-hosted/pending-jit.txt`).
 - **The IR interpreter at the described stage** stops with
   `descriptor variable 'descriptor_A' describes no type here`
   (`interpreter/irinterp`, `described`) where a module's generic function
