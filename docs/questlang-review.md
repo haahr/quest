@@ -366,12 +366,23 @@ compiler loops over most.
 - Or a `for x in xs do ... end` over anything with an iterator, compiled as
   the index loop is.
 
+For vectors this is done: `a0ff9d55` added `vector.any`, `all`, `find`,
+`findIndex` and `count`, and `f1891cae` uses them for 63 loops. The loops
+left transform the match, keep the last one, search part of a vector or from
+its end, need the index, or do other work as they go. Arrays are as above.
+
 ### 5.3. Filtering a vector in place
 
 50 uses of `vector.clear` and 22 of `let kept = vector.new`. Every pass that drops instructions builds `kept`, clears the block's
 vector, and appends `kept` back (valueNumbers twice, constants, escape,
 promote, hoisting's `removeMoved`). `vector.retain(v keep)`, and over it
 `ssa.keepInstructions(blk keep)`, would be one line at each.
+
+Done: `a0ff9d55` added `vector.retain`, and `358c2b76` uses it for six
+filters; `ssa.keepInstructions` would only have renamed it. The loops left
+replace instructions as they filter (escape, promote, scalars), number what
+they keep (cfg, promote's slots), need each index (constants, wasm), or set
+variables a closure can't capture (valueNumbers).
 
 ### 5.4. Results that must be thrown away
 
@@ -380,6 +391,10 @@ promote, hoisting's `removeMoved`). `vector.retain(v keep)`, and over it
 statement must be `Ok`. Nine modules define their own `put` to get round it.
 A `hashMap.put` and `hashSet.add` returning `Ok` belong in the library; or
 the language could let a block discard a value.
+
+Done: `a0ff9d55` added `hashMap.put`, `hashSet.add` and `vector.removeLast`,
+and `583af961` uses them for 111 inserts and 12 pops and deletes nine local
+wrappers. `bitset.insert`'s discards remain.
 
 ### 5.5. Helpers defined again in each module
 
@@ -405,6 +420,9 @@ four arrays indexed alike; `scalars.State` has six such vectors for an
 origin. An `Array(Candidate)` of tuples with `var` components would name
 the thing and let a function take one.
 
+Done in `ef2f1227`: escape holds an `Array(Candidate)` and scalars a
+`vector.T(Origin)`.
+
 ### 5.8. Text as a hash key
 
 Value numbering's key for an instruction, the conditions pass's key for a
@@ -425,6 +443,10 @@ selector's `condition`, `fuses` and `bitOf`'s `source`, peephole's
 (`reinterprets`, `derivesAddress`, the backend's own in a table of its own),
 or let these use `else`: the exhaustive list protects nothing when the
 answer for a new opcode would be `false` anyway.
+
+Done in `7242a0eb`: `OpInfo` gains `reinterprets` and `addressFrom`, which
+hoisting, tailCalls and `bitOf` read, and the backend's own cases
+(`condition`, `fuses`, `conditional`, minst's `withLabel`) use `else`.
 
 ### 5.10. A tuple copied to change one field
 
@@ -448,6 +470,9 @@ these want (§6).
 
 `runtimeFunctions.callWrites`, `function` and cells' `calm` scan the table by
 name for each call instruction, beside `byName`, a map of the same table.
+
+Done in `70a118ad`: `runtimeFunctions.lookup` reads `byName`, and these use
+it.
 
 ### 5.13. Curried vs uncurried polymorphism and minor dead code
 
