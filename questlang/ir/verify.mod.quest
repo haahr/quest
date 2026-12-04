@@ -48,7 +48,7 @@ export
 
     (* A value of type t's C type, or none for Ok *)
     let rep(t: model.Type): maybe.T(String) =
-        if shapes.kindIs(shapes.shape(t) shapes.shapeOk) then maybe.none() else maybe.some(layout.cType(t)) end
+        if shapes.shape(t).kind?shapeOk then maybe.none() else maybe.some(layout.cType(t)) end
 
     (* Whether a is a boxed variable read as its box *)
     let isBox(a: Atom): Bool = case a when atomVar with x then x.v.boxed andif not(x.v.isMutable) else false end
@@ -73,7 +73,7 @@ export
      * aggregate's allocation), is boxed where the slot takes a value or not
      * where it takes a box *)
     let slot(problems: vector.T(String) a: Atom s: maybe.T(shapes.Shape) where: String embedded: Bool): Ok =
-        if maybe.isSome(s) andif not(shapes.kindIs(maybe.unwrap(s) shapes.shapeOk)) then
+        if maybe.isSome(s) andif not(maybe.unwrap(s).kind?shapeOk) then
             let boxedIn = layout.isBoxedInSlots(maybe.unwrap(s))
             if boxedIn andif not(embedded) andif not(isBox(a)) then
                 vector.append(problems where <> ": a record or variant stored into a slot unboxed")
@@ -86,7 +86,7 @@ export
     let located(a: Atom): shapes.Shape =
         begin
             let s = shapes.shape(nodes.atomType(a))
-            if shapes.kindIs(s shapes.shapeCell) orif shapes.kindIs(s shapes.shapeOut) then shapes.element(s) else s end
+            if s.kind?shapeCell orif s.kind?shapeOut then shapes.element(s) else s end
         end
 
     (* The problems of a call's arguments and result *)
@@ -139,7 +139,7 @@ export
             when opMakeVariant with y then
                 if maybe.isSome(y.payload) then
                     let vs = layout.resolvedShape(shapes.shape(v.type))
-                    let c = if shapes.kindIs(vs shapes.shapeVariant) then shapes.caseOf(vs y.tag)
+                    let c = if vs.kind?shapeVariant then shapes.caseOf(vs y.tag)
                         else maybe.none(:shapes.Component) end
                     slot(problems maybe.unwrap(y.payload)
                             if maybe.isSome(c) then maybe.unwrap(c).shape else maybe.none() end
@@ -173,7 +173,7 @@ export
                 when sRaise with x then
                     if maybe.isSome(x.payload) then
                         let es = shapes.shape(nodes.atomType(x.exc))
-                        let payloadShape = if shapes.kindIs(es shapes.shapeException) then es.elementShape
+                        let payloadShape = if es.kind?shapeException then es.elementShape
                             else maybe.none(:shapes.Shape) end
                         slot(problems maybe.unwrap(x.payload) payloadShape where <> ": a raised payload" false)
                     end
@@ -453,8 +453,9 @@ export
                     for j = 0 upto {n - 1} do
                         let how = arm.converted[j]
                         let pair = arm.descriptors[j]
-                        if maybe.isNone(how) isnot maybe.isNone(pair) then
-                            problem(c where <> ": an inspect arm's component " <> maybe.unwrapOr(how "None")
+                        if how?copied isnot maybe.isNone(pair) then
+                            problem(c where <> ": an inspect arm's component "
+                                <> if how?copied then "None" else nodes.conversionName(how) end
                                 <> " has descriptors " <> if maybe.isNone(pair) then "None" else "(...)" end)
                         end
                         if maybe.isSome(pair) then

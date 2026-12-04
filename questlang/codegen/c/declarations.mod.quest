@@ -79,8 +79,8 @@ export
             else
                 let sig = written.funSignature(t)
                 let resultShape = shapes.shape(sig.result)
-                let ret = if shapes.kindIs(resultShape shapes.shapeOk) then "void"
-                    elsif shapes.kindIs(resultShape shapes.shapeRecord) then "QRecordVal"
+                let ret = if resultShape.kind?shapeOk then "void"
+                    elsif resultShape.kind?shapeRecord then "QRecordVal"
                     else cType(sig.result)
                     end
                 let params = vector.new(:String)
@@ -144,22 +144,22 @@ export
                     let t = s.structure
                     vector.append(allTypes t)
                     let held = layout.resolvedShape(s)
-                    if shapes.kindIs(s shapes.shapeTuple) then
+                    if s.kind?shapeTuple then
                         for i = 0 upto {extent s.components - 1} do visitShape(s.components[i].shape) end
                         addAggregate(layout.shapeTag(s) t)
-                    elsif shapes.kindIs(s shapes.shapeRecord) then
+                    elsif s.kind?shapeRecord then
                         for i = 0 upto {extent s.components - 1} do visitShape(s.components[i].shape) end
                         addAggregate(staticdata.recordStructName(t maybe.some(ctx)) t)
-                    elsif shapes.kindIs(held shapes.shapeOption) then
+                    elsif held.kind?shapeOption then
                         (* An option, or a type parameter bounded by one, whose
                          * values are held in the bound's representation *)
                         for i = 0 upto {extent held.cases - 1} do visitShape(held.cases[i].shape) end
                         addAggregate(layout.shapeTag(held) held.structure)
-                    elsif shapes.kindIs(s shapes.shapeAuto) then
+                    elsif s.kind?shapeAuto then
                         (* Auto payloads are stored in the witness-independent
                          * layout *)
                         visitType(model.autoPayloadType(t maybe.none()))
-                    elsif shapes.kindIs(s shapes.shapeVariant) then
+                    elsif s.kind?shapeVariant then
                         if not(hashSet.contains(variantShapes s.id)) then
                             hashSet.insert(variantShapes s.id)
                             vector.append(variantTypes t)
@@ -169,7 +169,7 @@ export
                         let children = shapes.children(s)
                         for i = 0 upto {extent children - 1} do visitShape(maybe.some(children[i])) end
                     end
-                    if {shapes.kindIs(s shapes.shapeTypevar) orif shapes.kindIs(s shapes.shapeAbstract)}
+                    if {s.kind?shapeTypevar orif s.kind?shapeAbstract}
                             andif maybe.isSome(s.bound) then
                         visitShape(s.bound)
                     end
@@ -385,7 +385,7 @@ export
                                                 when shapeTuple, shapeRecord then
                                                     add(lines "        struct " <> name <> "_" <> c.name
                                                         <> "_payload {")
-                                                    if shapes.kindIs(payload shapes.shapeTuple) then
+                                                    if payload.kind?shapeTuple then
                                                         for k = 0 upto {extent payload.components - 1} do
                                                             let cs = maybe.unwrap(payload.components[k].shape)
                                                             add(lines "            "

@@ -122,7 +122,7 @@ export
             (* Keep abstract types opaque here so fields are keyed as
              * described *)
             let s = shapes.opaqueShape(t)
-            let unsorted = if shapes.kindIs(s shapes.shapeRecord) then recordFields(s.structure)
+            let unsorted = if s.kind?shapeRecord then recordFields(s.structure)
                 else recordFields(t) end
             let fields = named.sortByName(unsorted)
             let items = vector.new(:String)
@@ -253,7 +253,7 @@ export
                 if maybe.isSome(baseExpr(s.kind)) then
                     let expr = maybe.unwrap(baseExpr(s.kind))
                     base(expr stringOp.getSub(expr 1 stringOp.length(expr) - 1) 0)
-                elsif shapes.kindIs(s shapes.shapeWord) then
+                elsif s.kind?shapeWord then
                     base("&quest_type_Word" "quest_type_Word" 0)
                 elsif maybe.isSome(boundVar) then
                     let index = maybe.unwrap(boundVar)
@@ -293,16 +293,16 @@ export
                 elsif t.form?typeApp then
                     described(option formApp of FormKind end "app_" <> digests.typeDigest(t) maybe.some(t)
                             opaqueName(t))
-                elsif shapes.kindIs(held shapes.shapeRecord) then
+                elsif held.kind?shapeRecord then
                     (* A type variable bounded by a record, variant, or option
                      * type is described by its bound *)
                     ofType(option formRecord of FormKind end recordStructName(held.structure ctx) held.structure)
-                elsif shapes.kindIs(s shapes.shapeTuple) then
+                elsif s.kind?shapeTuple then
                     ofType(option formTuple of FormKind end layout.tupleStructName(t) <> "_" <> digests.typeDigest(t) t)
-                elsif shapes.kindIs(held shapes.shapeVariant) then
+                elsif held.kind?shapeVariant then
                     let v = held.structure
                     ofType(option formVariant of FormKind end layout.typeTag(v) <> "_" <> digests.typeDigest(v) v)
-                elsif shapes.kindIs(held shapes.shapeOption) then
+                elsif held.kind?shapeOption then
                     let o = held.structure
                     let f =
                         ofType(option formOption of FormKind end layout.optionStructName(o) <> "_"
@@ -522,7 +522,7 @@ export
         begin
             let var s = shapes.shape(t)
             let bounds = vector.new(:maybe.T(Type))
-            while shapes.kindIs(s shapes.shapeAll) do
+            while s.kind?shapeAll do
                 for i = 0 upto {extent s.typeParams - 1} do
                     let b = s.typeParams[i].bound
                     vector.append(bounds
@@ -533,7 +533,7 @@ export
                 s := shapes.body(s)
             end
             let params = vector.new(:model.Param)
-            if not(shapes.kindIs(s shapes.shapeFun)) then
+            if not(s.kind?shapeFun) then
                 tuple let bounds = bounds let params = params let result = s.type end
             else
                 for i = 0 upto {extent s.params - 1} do

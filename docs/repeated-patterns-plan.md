@@ -14,12 +14,12 @@ change), which waits for the user.
 | 4.2 | flag and search loops over arrays | vectors done | step 1 adds `util/arrays`, step 6 uses it |
 | 4.3 | filtering in place | done; the loops left need more than a filter | — |
 | 4.4 | discarded results | done but `bitset.insert` (13) | step 1 adds `bitset.add` |
-| 4.5 | `eq` in 31 modules, `alignUp` in three | open; the nine `put`s are gone, the `put`s and `copied`s left are unrelated local names | step 2 |
-| 4.6 | `~1`/`~2` sentinels | open | step 3 |
+| 4.5 | `eq` in 31 modules, `alignUp` in three | kept as local names (step 2 says why); the nine `put`s are gone | — |
+| 4.6 | `~1`/`~2` sentinels | done where two meanings met | step 3 |
 | 4.7 | parallel arrays | done | — |
 | 4.8 | text as a hash key | open; `common/keys` (interned int sequences) already exists | step 5 |
 | 4.9 | exhaustive opcode lists | done | — |
-| 4.10 | a tuple copied to change one field | open: `runtimeFunctions.fresh` and `registration` each list all six fields | step 2 |
+| 4.10 | a tuple copied to change one field | done: `runtimeFunctions.withFlags` | step 2 |
 | 4.11 | module-level state and environment reads | open | step 4 |
 | 4.12 | linear searches | done | — |
 | 4.13 | curried signatures in `lib/` (204); `isNamed` dead | `isNamed` is live (the reflexivity rule uses it) | step 7 asks; `isNamed` stays |
@@ -38,20 +38,27 @@ change), which waits for the user.
    Each gets its own tests, in every mode. The compiler can use them only
    once a release has them, because the release compiler builds stage 1
    against its own `lib/`: so push, and cut a release, before step 6.
-2. **Small compiler items:**
-   - one `eq` in `questlang/common/strings`, imported by the 31 modules;
-   - one `alignUp` (in `repr/layout` or `common`) for the three copies;
-   - `runtimeFunctions.fresh` and `registration` over one
-     `withFlags(f fresh registration)`, so the six fields are listed once;
-   - `shapes.kindIs(s shapes.shapeX)` (192 uses) becomes `s.kind?shapeX`,
-     and `kindIs` goes. The constants stay, since they're what builds a
-     shape;
-   - `ir/describe`'s `arm.converted` becomes an option of two cases;
-   - `ir/describe`'s `unitTypes` (about 200 lines) moves to
-     `codegen/c/declarations`, its one user.
-3. **Sentinels:** named constants (`none`, `unaccessed`, `conflicting`, `many`)
-   and an `isNone` where `~1` and `~2` mean something, in the passes and the
-   selector; the arrays stay plain ints.
+2. **Small compiler items** (done):
+   - `runtimeFunctions.fresh` and `registration` go through one
+     `withFlags`, so the six fields are listed once;
+   - `shapes.kindIs(s shapes.shapeX)` (170 uses) became `s.kind?shapeX`,
+     the two with a kind in a variable `sameKind`, and `kindIs` went;
+   - `InspectArm.converted` is an `Array(nodes.Conversion)` (`copied`,
+     `component`, `mentions`) instead of optional strings.
+
+   Not done, and why:
+   - the 31 `eq`s are each a one-line local name for `stringOp.equal`, like
+     the `Let Type = model.Type` lines beside them: a shared one would save
+     no lines and put a module boundary in front of the compiler's
+     commonest comparison. The three `alignUp`s are the same;
+   - `unitTypes` is `ir/describe`'s own: the describe pass calls it to fill
+     `staticData.types`, so it has no other module to move to.
+3. **Sentinels** (done where a sentinel had two meanings): promote's
+   `kind` names `unaccessed` (`~2`) and `conflicting` (`~1`, also for
+   `stored`), and escape's `bound` names `unbound` and `many`, as local
+   constants so they stay immediates. A lone `~1` for "no index" in an
+   int array (some 400 across the compiler) is the idiom the arrays are
+   read by, and stays.
 4. **Hidden state:**
    - `selects.converted` and `represent`'s `planning`, `adapting` and
      `alikeness` become arguments, or a state the caller holds;

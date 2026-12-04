@@ -19,34 +19,22 @@ export
     let memoryWrites: Memory = option memoryWrites of Memory end
     let effects(memory: Memory raises: Bool allocates: Bool noReturn: Bool): Effects =
         tuple let memory = memory let raises = raises let allocates = allocates let noReturn = noReturn end
-    let fn(name: String result: String params: Array(String) e: Effects): Function =
+    (* A function with all six fields given: the one place they are listed *)
+    let withFlags(name: String result: String params: Array(String) e: Effects fresh: Bool
+            registration: Bool): Function =
         tuple
             let name = name
             let result = result
             let params = params
             let effects = e
-            let fresh = false
-            let registration = false
+            let fresh = fresh
+            let registration = registration
         end
+    let fn(name: String result: String params: Array(String) e: Effects): Function =
+        withFlags(name result params e false false)
     (* f, marked as returning a new object, or as a registration *)
-    let fresh(f: Function): Function =
-        tuple
-            let name = f.name
-            let result = f.result
-            let params = f.params
-            let effects = f.effects
-            let fresh = true
-            let registration = f.registration
-        end
-    let registration(f: Function): Function =
-        tuple
-            let name = f.name
-            let result = f.result
-            let params = f.params
-            let effects = f.effects
-            let fresh = f.fresh
-            let registration = true
-        end
+    let fresh(f: Function): Function = withFlags(f.name f.result f.params f.effects true f.registration)
+    let registration(f: Function): Function = withFlags(f.name f.result f.params f.effects f.fresh true)
     (* The effects the passes take a call of a function the table does not
      * have to have: it writes memory, may raise, and allocates *)
     let unknownEffects = effects(memoryWrites true true false)

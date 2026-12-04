@@ -122,6 +122,16 @@ export
     original: Access
     proxy: Access
     accessName(a: Access): String
+    (* How an inspect arm of an auto value gets a component (InspectArm's
+     * converted): copied as it is; converted from the value's witness, being
+     * the type component itself; or converted from its stored type, its
+     * type mentioning the type component *)
+    Def Conversion = Option copied component mentions end
+    copied: Conversion
+    component: Conversion
+    mentions: Conversion
+    (* "component" or "mentions"; "none" for copied *)
+    conversionName(c: Conversion): String
     (* How is and isnot compare their operands, which the describe pass decides
      * by their type, so that each backend only switches on it (docs/ir.md
      * section 8.4):
@@ -552,10 +562,10 @@ export
      * is. The represent pass computes this.
      *
      * converted says, for each component, how a new tuple of the case's
-     * components gets it: none, copied as it is; "component", a value of the
-     * type component itself, converted from the value's witness to the
-     * case's type; "mentions", a component whose type mentions the type
-     * component, converted from its stored type at the witness. descriptors
+     * components gets it: copied as it is; component, a value of the type
+     * component itself, converted from the value's witness to the case's
+     * type; mentions, a component whose type mentions the type component,
+     * converted from its stored type at the witness. descriptors
      * (set by the describe pass) are the descriptors each converted
      * component converts from and to.
      *
@@ -567,7 +577,7 @@ export
      * (layoutError) when the auto type has var components, whose updates a
      * copy would not share. *)
     and InspectArm = Tuple
-        converted: Array(maybe.T(String))
+        converted: Array(Conversion)
         exact: Bool
         shared: Bool
         plan: maybe.T(Plan)

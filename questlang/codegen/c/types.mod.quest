@@ -97,22 +97,22 @@ export
             let var s = shapes.shape(t)
             let params = vector.new(:String)
             vector.append(params "void *")
-            while shapes.kindIs(s shapes.shapeAll) do
+            while s.kind?shapeAll do
                 (* Quantifier descriptors appear immediately after env *)
                 for i = 0 upto {extent s.typeParams - 1} do vector.append(params "const QTypeDescriptor *") end
                 s := shapes.body(s)
             end
             (* An Ok result is Q_OK_VAL's word *)
             let resultCType(r: Shape): String =
-                if shapes.kindIs(r shapes.shapeOk) then "QVal" else closureCType(layout.shapeCType(r)) end
-            if not(shapes.kindIs(s shapes.shapeFun)) then
+                if r.kind?shapeOk then "QVal" else closureCType(layout.shapeCType(r)) end
+            if not(s.kind?shapeFun) then
                 resultCType(s) <> " (*)(" <> syntax.comma(params) <> ")"
             else
                 for i = 0 upto {extent s.params - 1} do
                     let p = s.params[i]
                     if not(p.mode?modeValue) then
                         vector.append(params layout.shapeLocationCType(p.shape) <> " *")
-                    elsif shapes.kindIs(p.shape shapes.shapeOk) then
+                    elsif p.shape.kind?shapeOk then
                         vector.append(params "QVal")
                     else
                         vector.append(params closureCType(layout.shapeCType(p.shape)))

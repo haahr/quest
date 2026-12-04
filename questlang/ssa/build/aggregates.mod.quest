@@ -271,7 +271,7 @@ export
              * the record payload, then any inline embedded boxes *)
             let stored = vector.new(:Int)
             for i = 0 upto {extent o.fields - 1} do
-                if not(shapes.kindIs(shapes.shape(ir.atomType(o.fields[i].atom)) shapes.shapeOk)) then
+                if not(shapes.shape(ir.atomType(o.fields[i].atom)).kind?shapeOk) then
                     vector.append(stored i)
                 end
             end
@@ -320,7 +320,7 @@ export
     let tagShape(t: Type): shapes.Shape =
         begin
             let h = layout.resolvedShape(shapes.shape(t))
-            if not(shapes.kindIs(h shapes.shapeVariant) orif shapes.kindIs(h shapes.shapeOption)) then
+            if not(h.kind?shapeVariant orif h.kind?shapeOption) then
                 raise vals.unsupported with "a tag test on a value of type " <> model.show(t) end
             end
             h
@@ -399,7 +399,7 @@ export
                 let payloadAtom = maybe.unwrap(o.payload)
                 let pv = vals.atom(fn payloadAtom)
                 if maybe.isSome(pt)
-                        andif shapes.kindIs(maybe.unwrap(pt) shapes.shapeTuple) then
+                        andif maybe.unwrap(pt).kind?shapeTuple then
                     let pts = maybe.unwrap(pt)
                     let ps = shapes.shape(ir.atomType(payloadAtom))
                     for i = 0 upto {extent pts.components - 1} do
@@ -467,7 +467,7 @@ export
             let mark = vals.beginInit(fn tup)
             let pt = shapes.caseShape(os tag)
             if offset > 0 then vals.store(fn tup 0 8 vals.constant(fn ordinalValue)) end
-            if maybe.isSome(pt) andif shapes.kindIs(maybe.unwrap(pt) shapes.shapeTuple) then
+            if maybe.isSome(pt) andif maybe.unwrap(pt).kind?shapeTuple then
                 let pts = maybe.unwrap(pt)
                 for i = 0 upto {extent pts.components - 1} do
                     if {i + offset} < n then
@@ -532,7 +532,7 @@ export
                         shapeAll, shapeAuto, shapeTypevar, shapeAbstract, shapeExternal, shapeOperator,
                         shapePending then
                     let tupleS = shapes.shape(t)
-                    if not(shapes.kindIs(tupleS shapes.shapeTuple)) then
+                    if not(tupleS.kind?shapeTuple) then
                         vals.fromWord(fn vals.call1(fn "quest_view_option_component"
                                 array of vs[0] vm vals.constant(fn b) vals.constant(fn 0) end) t)
                     else
@@ -543,7 +543,7 @@ export
                         let var count = 0
                         if maybe.isSome(cs) then
                             let pt = maybe.unwrap(cs)
-                            count := if shapes.kindIs(pt shapes.shapeTuple) then extent pt.components else 1 end
+                            count := if pt.kind?shapeTuple then extent pt.components else 1 end
                         end
                         let offset = n - count
                         if offset > 0 then vals.store(fn tup 0 8 vals.constant(fn 0)) end
@@ -583,11 +583,11 @@ export
             if maybe.isSome(o.viewMap) then
                 let vm = vals.atom1(fn ir.atomOfVar(maybe.unwrap(o.viewMap)))
                 let result = viewPayload(fn vs ts o.tag vm t)
-                if shapes.kindIs(ts shapes.shapeOption) then
+                if ts.kind?shapeOption then
                     vals.store(fn result[0] 0 8 vals.constant(fn maybe.unwrapOr(o.ordinalIndex 0)))
                 end
                 result
-            elsif shapes.kindIs(ts shapes.shapeVariant) then
+            elsif ts.kind?shapeVariant then
                 let cs = shapes.caseShape(ts o.tag)
                 let caseT = if maybe.isSome(cs) then maybe.unwrap(cs).type else t end
                 objects.slotFromWord(fn vs[1] caseT)

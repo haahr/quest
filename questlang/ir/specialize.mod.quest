@@ -99,8 +99,7 @@ export
 
     (* Whether values of shape s are, or hold, records or variants: values that
      * generic code holds boxed, and generic layouts box *)
-    let holdsRecordOrVariant(s: Shape): Bool =
-        holds(s fun(t: Shape): Bool shapes.kindIs(t shapes.shapeRecord) orif shapes.kindIs(t shapes.shapeVariant))
+    let holdsRecordOrVariant(s: Shape): Bool = holds(s fun(t: Shape): Bool t.kind?shapeRecord orif t.kind?shapeVariant)
 
     (* Returns true if specializing f at typeArgs would apply a bound's case
      * numbering to values of a differently numbered option or variant. This
@@ -119,7 +118,7 @@ export
                         andif not(written.isTypeOperator(typeArgs[i])) then
                     let b = maybe.unwrap(bound)
                     if {shapes.shape(typeArgs[i]).id isnot b.id} andif holds(b fun(t: Shape): Bool
-                        shapes.kindIs(t shapes.shapeOption) orif shapes.kindIs(t shapes.shapeVariant)) then
+                        t.kind?shapeOption orif t.kind?shapeVariant) then
                         found := true
                     end
                 end
@@ -153,12 +152,12 @@ export
                 let p = f.params[i]
                 if not(found) then
                     if not(p.mode?modeValue) andif mentionsAny(p.v.type ids) then found := true end
-                    if shapes.kindIs(shapes.shape(p.v.type) shapes.shapeTuple)
+                    if shapes.shape(p.v.type).kind?shapeTuple
                             andif mentionsAny(p.v.type ids) then found := true end
                 end
             end
             not(isExternal) andif not(renumbersCases(f typeArgs)) andif {found
-                orif {shapes.kindIs(shapes.shape(f.resultType) shapes.shapeTuple) andif mentionsAny(f.resultType ids)}}
+                orif {shapes.shape(f.resultType).kind?shapeTuple andif mentionsAny(f.resultType ids)}}
         end
 
     (* The clone of a function the substitution instantiates (its type

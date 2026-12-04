@@ -320,7 +320,7 @@ export
                     vector.append(inner s.elementShape)
                     vector.append(inner s.resultShape)
                     vector.append(inner s.bodyShape)
-                    let instance = if shapes.kindIs(s shapes.shapeAbstract) then abstractInstance(s.type)
+                    let instance = if s.kind?shapeAbstract then abstractInstance(s.type)
                         else maybe.none(:AbstractInstance) end
                     if maybe.isSome(instance) then
                         let i = maybe.unwrap(instance)
@@ -355,8 +355,8 @@ export
             let q = shapes.quantified(shapes.shape(t))
             let s = q.body
             let count = q.count
-            let params = if shapes.kindIs(s shapes.shapeFun) then s.params else array of :shapes.Param end end
-            let result = if shapes.kindIs(s shapes.shapeFun) then shapes.result(s) else s end
+            let params = if s.kind?shapeFun then s.params else array of :shapes.Param end end
+            let result = if s.kind?shapeFun then shapes.result(s) else s end
             let key = sb.new()
             sb.str(key layout.shapeCType(result))
             sb.char(key '|')
@@ -368,7 +368,7 @@ export
                     sb.str(key layout.shapeLocationCType(p.shape) <> " *")
                 (* An Ok parameter is passed as a QVal word, since C has no
                  * void parameter *)
-                elsif shapes.kindIs(p.shape shapes.shapeOk) then
+                elsif p.shape.kind?shapeOk then
                     sb.str(key "QVal")
                 else
                     sb.str(key layout.shapeCType(p.shape))

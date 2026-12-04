@@ -78,7 +78,7 @@ export
     let hasInstantiation(layout: Layout): Bool =
         maybe.isSome(layout) andif not(hashMap.empty(maybe.unwrap(layout).subst))
 
-    let isFunctionKind(s: Shape): Bool = shapes.kindIs(s shapes.shapeFun) orif shapes.kindIs(s shapes.shapeAll)
+    let isFunctionKind(s: Shape): Bool = s.kind?shapeFun orif s.kind?shapeAll
 
     let typeOf(a: Atom): Type = nodes.atomType(a)
 
@@ -109,7 +109,7 @@ export
      * tuple type, whose values are held at their own view *)
     let ownViewed(s: Shape): Bool =
         layout.ownView(s) andif {shapes.isViewedKind(layout.resolvedShape(s).kind)
-            orif shapes.kindIs(layout.resolvedShape(s) shapes.shapeTuple)}
+            orif layout.resolvedShape(s).kind?shapeTuple}
 
     (* Whether s is a type parameter's bounded by a function type, whose values
      * are held as the type argument's own closures, of its own signature
@@ -392,9 +392,9 @@ export
                         let s = layout.resolvedShape(ss)
                         let t = layout.resolvedShape(ts)
                         let aggregate = fun(x: shapes.Shape): Bool
-                            shapes.kindIs(x shapes.shapeArray) orif shapes.kindIs(x shapes.shapeTuple)
-                                orif shapes.kindIs(x shapes.shapeRecord) orif shapes.kindIs(x shapes.shapeVariant)
-                                orif shapes.kindIs(x shapes.shapeOption)
+                            x.kind?shapeArray orif x.kind?shapeTuple
+                                orif x.kind?shapeRecord orif x.kind?shapeVariant
+                                orif x.kind?shapeOption
                         if layout.isQVal(ss) orif layout.isQVal(ts) then
                             true
                         elsif isFunctionKind(s) orif isFunctionKind(t) then
@@ -408,22 +408,22 @@ export
                         elsif layout.heldAtBound(ss) orif layout.heldAtBound(ts) then
                             let sBound = layout.heldAtBound(ss)
                             let tBound = layout.heldAtBound(ts)
-                            if {sBound is tBound} orif not(shapes.kindIs(s shapes.shapeTuple))
-                                    orif not(shapes.kindIs(t shapes.shapeTuple)) then
+                            if {sBound is tBound} orif not(s.kind?shapeTuple)
+                                    orif not(t.kind?shapeTuple) then
                                 false
                             else
                                 boundedTupleAgree(s.components t.components sBound)
                             end
                         else
-                            if not(shapes.kindIs(s t.kind)) then
+                            if not(shapes.sameKind(s.kind t.kind)) then
                                 false
-                            elsif shapes.kindIs(s shapes.shapeArray) then
+                            elsif s.kind?shapeArray then
                                 agree(shapes.element(s).type shapes.element(t).type)
-                            elsif shapes.kindIs(s shapes.shapeTuple) then
+                            elsif s.kind?shapeTuple then
                                 componentsAgree(s.components t.components)
-                            elsif shapes.kindIs(s shapes.shapeRecord) then
+                            elsif s.kind?shapeRecord then
                                 componentsAgree(shapes.sortedComponents(s) shapes.sortedComponents(t))
-                            elsif shapes.kindIs(s shapes.shapeVariant) orif shapes.kindIs(s shapes.shapeOption) then
+                            elsif s.kind?shapeVariant orif s.kind?shapeOption then
                                 componentsAgree(s.cases t.cases)
                             else
                                 false
@@ -446,8 +446,8 @@ export
                     let qt = shapes.quantified(t)
                     let fs = qs.body
                     let ft = qt.body
-                    if {qs.count isnot qt.count} orif not(shapes.kindIs(fs shapes.shapeFun))
-                            orif not(shapes.kindIs(ft shapes.shapeFun))
+                    if {qs.count isnot qt.count} orif not(fs.kind?shapeFun)
+                            orif not(ft.kind?shapeFun)
                             orif {extent fs.params isnot extent ft.params} then
                         false
                     else
@@ -616,7 +616,7 @@ export
             let x = maybe.unwrap(p)
             let ss = layout.resolvedShape(shapes.shape(x.source))
             let ts = layout.resolvedShape(shapes.shape(x.target))
-            if {shapes.kindIs(ts shapes.shapeTuple) orif shapes.kindIs(ts shapes.shapeOption)}
+            if {ts.kind?shapeTuple orif ts.kind?shapeOption}
                     andif layout.mayBeProxied(ss) andif not(layout.mayBeProxied(ts)) then
                 newPlan(nodes.planUnproxy x.source x.target)
             else
@@ -711,7 +711,7 @@ export
         begin
             let ss = shapes.shape(source)
             let ts = shapes.shape(target)
-            if shapes.kindIs(ss shapes.shapeOk) orif shapes.kindIs(ts shapes.shapeOk) then
+            if ss.kind?shapeOk orif ts.kind?shapeOk then
                 none
             else
                 let abstract = abstractPlan(source target ss ts)
@@ -750,12 +750,12 @@ export
      * other side is not the native representation. *)
     and abstractPlan(source: Type target: Type ss: Shape ts: Shape): maybe.T(maybe.T(Plan)) =
         begin
-            let toGeneric = shapes.kindIs(ts shapes.shapeAbstract)
+            let toGeneric = ts.kind?shapeAbstract
             let abstractT = if toGeneric then target else source end
             let nativeT = if toGeneric then source else target end
             let nativeShape = if toGeneric then ss else ts end
             let instance =
-                if {shapes.kindIs(ss shapes.shapeAbstract) is toGeneric} orif layout.isQVal(nativeShape) then
+                if {ss.kind?shapeAbstract is toGeneric} orif layout.isQVal(nativeShape) then
                     maybe.none(:genericLayout.AbstractInstance)
                 else
                     genericLayout.abstractInstance(abstractT)
@@ -810,7 +810,7 @@ export
         else
             let sHeld = layout.resolvedShape(ss)
             let tHeld = layout.resolvedShape(ts)
-            if shapes.kindIs(sHeld shapes.shapeRecord) andif shapes.kindIs(tHeld shapes.shapeRecord) then
+            if sHeld.kind?shapeRecord andif tHeld.kind?shapeRecord then
                 if equal(sHeld.type tHeld.type) then
                     none
                 elsif sameSlots(source target) then
@@ -820,7 +820,7 @@ export
                 else
                     newPlan(nodes.planRecordView source target)
                 end
-            elsif shapes.kindIs(sHeld shapes.shapeVariant) andif shapes.kindIs(tHeld shapes.shapeVariant) then
+            elsif sHeld.kind?shapeVariant andif tHeld.kind?shapeVariant then
                 let var sameIndices = true
                 for i = 0 upto {extent sHeld.cases - 1} do
                     let name = maybe.unwrapOr(sHeld.cases[i].name "")
@@ -843,13 +843,13 @@ export
                      * the type the caller holds it at *)
                     newPlan(nodes.planView sHeld.structure tHeld.structure)
                 end
-            elsif shapes.kindIs(sHeld shapes.shapeOption) andif shapes.kindIs(tHeld shapes.shapeOption) andif alike
+            elsif sHeld.kind?shapeOption andif tHeld.kind?shapeOption andif alike
                     andif equal(sHeld.type tHeld.type) andif not(boundedView(ss) orif boundedView(ts)) then
                 (* Equal option types spelled otherwise (an option of an alias,
                  * and of the type it names): one representation, nothing to
                  * convert *)
                 none
-            elsif shapes.kindIs(sHeld shapes.shapeOption) andif shapes.kindIs(tHeld shapes.shapeOption)
+            elsif sHeld.kind?shapeOption andif tHeld.kind?shapeOption
                     andif {not(equal(sHeld.type tHeld.type)) orif boundedView(ss) orif boundedView(ts)} then
                 if not(boundedView(ss) orif boundedView(ts)) andif optionCasesAgree(sHeld tHeld) then
                     if alike then none else newPlan(nodes.planCast source target) end
@@ -858,7 +858,7 @@ export
                      * descriptors) *)
                     newPlan(nodes.planView sHeld.structure tHeld.structure)
                 end
-            elsif shapes.kindIs(sHeld shapes.shapeTuple) andif shapes.kindIs(tHeld shapes.shapeTuple)
+            elsif sHeld.kind?shapeTuple andif tHeld.kind?shapeTuple
                     andif layout.heldAtBound(ss) andif not(layout.heldAtBound(ts))
                     andif {extent sHeld.components < extent tHeld.components} then
                 (* A module's abstract type's value, held at its tuple bound,
@@ -867,7 +867,7 @@ export
                 if layout.mayBeProxied(sHeld) then newPlan(nodes.planUnproxy source target)
                 else newPlan(nodes.planCast source target)
                 end
-            elsif shapes.kindIs(sHeld shapes.shapeTuple) andif shapes.kindIs(tHeld shapes.shapeTuple) then
+            elsif sHeld.kind?shapeTuple andif tHeld.kind?shapeTuple then
                 let ss = sHeld
                 let ts = tHeld
                 if extent ss.components < extent ts.components then
@@ -896,12 +896,12 @@ export
                         newPlan(nodes.planView source target)
                     end
                 end
-            elsif alike andif not(isFunctionKind(ts) orif shapes.kindIs(ts shapes.shapeOption)
-                    orif shapes.kindIs(ts shapes.shapeArray)) then
+            elsif alike andif not(isFunctionKind(ts) orif ts.kind?shapeOption
+                    orif ts.kind?shapeArray) then
                 none
             else
                 let arrayServes =
-                    if shapes.kindIs(ss shapes.shapeArray) andif shapes.kindIs(ts shapes.shapeArray)
+                    if ss.kind?shapeArray andif ts.kind?shapeArray
                             andif alike then
                         (* An array is shared and assigned through, so its
                          * elements cannot change view: it serves as it is when
@@ -914,7 +914,7 @@ export
                     end
                 if arrayServes then
                     none
-                elsif shapes.kindIs(ss shapes.shapeArray) andif shapes.kindIs(ts shapes.shapeArray) andif alike then
+                elsif ss.kind?shapeArray andif ts.kind?shapeArray andif alike then
                     (* The program's error, not the compiler's: its elements are
                      * laid out otherwise (functions whose closures' signatures
                      * differ, docs/c-representation.md section 5.1), and an
@@ -1077,14 +1077,14 @@ export
             let armType = model.autoPayloadType(autoType maybe.some(c.matchType))
             let var hasVar = false
             for i = 0 upto {extent a.signature - 1} do if a.signature[i].isVar then hasVar := true end end
-            let converted = array of(extent a.signature maybe.none(:String))
+            let converted = array of(extent a.signature nodes.copied)
             for i = 0 upto {extent a.signature - 1} do
                 let t = a.signature[i].type
                 let var mentions = false
                 for j = 0 upto {extent t.fv - 1} do if t.fv[j] is a.symbolId then mentions := true end end
-                converted[i] := if not(mentions) then maybe.none()
-                    elsif isTypeVariable(t a.symbolId) then maybe.some("component")
-                    else maybe.some("mentions") end
+                converted[i] := if not(mentions) then nodes.copied
+                    elsif isTypeVariable(t a.symbolId) then nodes.component
+                    else nodes.mentions end
             end
             if not(c.exact) then
                 tuple

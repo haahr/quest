@@ -69,7 +69,7 @@ export
             s
         end
     let shapeOf(t: Type): Shape = shapes.shape(t)
-    let isOk(t: Type): Bool = shapes.kindIs(shapeOf(t) shapes.shapeOk)
+    let isOk(t: Type): Bool = shapeOf(t).kind?shapeOk
     (* Whether a value of type t contains a word that may be a heap pointer,
      * requiring a GC write barrier when stored into an existing object
      * (docs/collector.md section 3.5) *)
@@ -497,7 +497,7 @@ export
     let elementShape(a: Atom): Shape =
         begin
             let s = shapeOf(atomType(a))
-            if not(shapes.kindIs(s shapes.shapeArray)) then
+            if not(s.kind?shapeArray) then
                 raise unsupported with
                     "C printing of an array operation on a value of type " <> model.show(atomType(a))
                 end
@@ -611,7 +611,7 @@ export
             when constOk then "Q_OK_VAL"
             when constBool with x then if x.b then "true" else "false" end
             when constInt with x then
-                if shapes.kindIs(c.shape shapes.shapeInt) then lit(x.n)
+                if c.shape.kind?shapeInt then lit(x.n)
                 else raise unsupported with "constant " <> conv.int(x.n) <> " of shape "
                     <> shapes.kindName(c.shape.kind) end
                 end
@@ -704,7 +704,7 @@ export
                         shapePending then
                     "quest_view_option_tag(" <> v <> ", " <> vm <> ")"
             end
-        elsif shapes.kindIs(ts shapes.shapeVariant) then
+        elsif ts.kind?shapeVariant then
             v <> ".tag"
         else
             optionTag(v access)
@@ -750,7 +750,7 @@ export
                         shapeAll, shapeAuto, shapeTypevar, shapeAbstract, shapeExternal, shapeOperator,
                         shapePending then
                     let tupleS = shapeOf(t)
-                    if not(shapes.kindIs(tupleS shapes.shapeTuple)) then
+                    if not(tupleS.kind?shapeTuple) then
                         (* A payload that is not a tuple: its one component *)
                         types.shapeQvalUnwrap("quest_view_option_component(" <> v <> ", " <> vm <> ", " <> conv.int(b)
                             <> ", 0)" tupleS)
@@ -1004,7 +1004,7 @@ export
                 when planCast then
                     let sourceS = shapeOf(plan.source)
                     let targetS = shapeOf(plan.target)
-                    if shapes.kindIs(sourceS shapes.shapeTuple) andif shapes.kindIs(targetS shapes.shapeTuple)
+                    if sourceS.kind?shapeTuple andif targetS.kind?shapeTuple
                             andif not(eq(layout.shapeTag(sourceS) layout.shapeTag(targetS))) then
                         let key = layout.shapeTag(targetS) <> "\n" <> layout.shapeTag(sourceS)
                         if not(hashMap.contains(p.tupleCasts key)) then
@@ -1203,7 +1203,7 @@ export
                                 let pt = if maybe.isSome(o.tag) then shapes.caseShape(os maybe.unwrap(o.tag))
                                     else maybe.none(:Shape) end
                                 if {extent t.embedded > 0} orif maybe.isNone(pt)
-                                        orif not(shapes.kindIs(maybe.unwrap(pt) shapes.shapeTuple))
+                                        orif not(maybe.unwrap(pt).kind?shapeTuple)
                                         orif {extent maybe.unwrap(:Shape pt).components isnot extent rs.components}
                                         orif {extent t.args isnot extent rs.components} then
                                     false
@@ -1403,7 +1403,7 @@ export
                 let pt = shapes.caseShape(os tagName)
                 let payloadAtom = maybe.unwrap(o.payload)
                 let pv = atom(p payloadAtom)
-                if maybe.isSome(pt) andif shapes.kindIs(maybe.unwrap(pt) shapes.shapeTuple) then
+                if maybe.isSome(pt) andif maybe.unwrap(pt).kind?shapeTuple then
                     let ps = shapeOf(atomType(payloadAtom))
                     for i = 0 upto {extent maybe.unwrap(:Shape pt).components - 1} do
                         emit(p tmp <> "->u.qo_" <> tagName <> "._" <> cInt(i) <> " = "
@@ -1471,7 +1471,7 @@ export
      * different types, and otherwise (or where stored is not a tuple) src as
      * it is *)
     let optionField(src: String stored: maybe.T(Shape) index: Int wanted: Shape): String =
-        if maybe.isNone(stored) orif not(shapes.kindIs(maybe.unwrap(stored) shapes.shapeTuple))
+        if maybe.isNone(stored) orif not(maybe.unwrap(stored).kind?shapeTuple)
                 orif {index >= extent maybe.unwrap(:Shape stored).components} then
             src
         else
@@ -1501,7 +1501,7 @@ export
             let mark = beginInit(p tmp)
             let pt = shapes.caseShape(os tag)
             if offset > 0 then emit(p tmp <> "->_0 = " <> lit(ordinalValue) <> ";") end
-            if maybe.isSome(pt) andif shapes.kindIs(maybe.unwrap(pt) shapes.shapeTuple) then
+            if maybe.isSome(pt) andif maybe.unwrap(pt).kind?shapeTuple then
                 let ptShape = maybe.unwrap(pt)
                 for i = 0 upto {extent ptShape.components - 1} do
                     if {i + offset} < extent ts.components then
@@ -1554,7 +1554,7 @@ export
                         let pt = shapes.caseShape(ts o.tag)
                         let i = index - 1
                         let wanted = componentShape(shapeOf(x.v.type) index)
-                        if maybe.isSome(pt) andif shapes.kindIs(maybe.unwrap(pt) shapes.shapeTuple) then
+                        if maybe.isSome(pt) andif maybe.unwrap(pt).kind?shapeTuple then
                             optionField(optionComponent(p v ts o.tag maybe.some(i) o.components[i]) pt i wanted)
                         else
                             optionComponent(p v ts o.tag maybe.none() o.components[0])
@@ -1633,8 +1633,8 @@ export
             emit(p "quest_check_array_bounds_at(" <> arr <> ", " <> idx <> ", " <> site(p offset) <> ");")
             let cElem = layout.shapeLocationCType(elem)
             if layout.isQVal(elem) then "(&(" <> arr <> "->data[" <> idx <> "]))"
-            elsif shapes.kindIs(elem shapes.shapeInt) then "(&(" <> arr <> "->data[" <> idx <> "].i))"
-            elsif shapes.kindIs(elem shapes.shapeReal) then "(&(" <> arr <> "->data[" <> idx <> "].r))"
+            elsif elem.kind?shapeInt then "(&(" <> arr <> "->data[" <> idx <> "].i))"
+            elsif elem.kind?shapeReal then "(&(" <> arr <> "->data[" <> idx <> "].r))"
             (* A Bool or Char in its word's low byte, a pointer in its word *)
             else "((" <> cElem <> " *)(&(" <> arr <> "->data[" <> idx <> "])))"
             end
@@ -1764,8 +1764,8 @@ export
     let closureResultCType(t: Type): String =
         begin
             let s = shapes.quantified(shapeOf(t)).body
-            let r = if shapes.kindIs(s shapes.shapeFun) then shapes.result(s) else s end
-            if shapes.kindIs(r shapes.shapeOk) then "void" else layout.shapeCType(r) end
+            let r = if s.kind?shapeFun then shapes.result(s) else s end
+            if r.kind?shapeOk then "void" else layout.shapeCType(r) end
         end
 
     let okWordName = "qv_ok_word"
@@ -2607,7 +2607,7 @@ export
         begin
             let v = atom(p x.value)
             let t = tagShape(atomType(x.value))
-            let isVariant = shapes.kindIs(t shapes.shapeVariant)
+            let isVariant = t.kind?shapeVariant
             (* A decided switch's tag is its one case's, not read *)
             let tagC =
                 if x.decided then lit(shapes.tagIndex(t x.cases[0].tags[0])) else tagOf(p v t x.access x.viewMap) end

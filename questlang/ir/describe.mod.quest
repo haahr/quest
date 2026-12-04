@@ -80,9 +80,9 @@ export
     let echoValueKind(t: Type): String =
         begin
             let s = shapes.opaqueShape(t)
-            if shapes.kindIs(s shapes.shapeWord) then "Word"
-            elsif shapes.kindIs(s shapes.shapeFun) orif shapes.kindIs(s shapes.shapeAll) then "fun"
-            elsif shapes.kindIs(s shapes.shapeTypevar) orif {shapes.kindIs(s shapes.shapeAbstract)
+            if s.kind?shapeWord then "Word"
+            elsif s.kind?shapeFun orif s.kind?shapeAll then "fun"
+            elsif s.kind?shapeTypevar orif {s.kind?shapeAbstract
                     andif not(s.structure.form?typeApp)} then "hidden"
             else baseValueKind(s.kind)
             end
@@ -564,8 +564,8 @@ export
         begin
             let s = shapes.shape(typeOf(a))
             let held = layout.resolvedShape(s)
-            let heldKind = shapes.kindIs(held shapes.shapeRecord) orif shapes.kindIs(held shapes.shapeVariant)
-                orif shapes.kindIs(held shapes.shapeOption) orif shapes.kindIs(held shapes.shapeTuple)
+            let heldKind = held.kind?shapeRecord orif held.kind?shapeVariant
+                orif held.kind?shapeOption orif held.kind?shapeTuple
             if not(layout.ownView(s)) orif not(heldKind) orif not(hashMap.contains(d.scope s.symbolId)) then
                 maybe.none()
             else
@@ -777,9 +777,9 @@ export
                     for j = 0 upto {m - 1} do
                         let how = arm.converted[j]
                         pairs[j] :=
-                            if maybe.isNone(how) then
+                            if how?copied then
                                 maybe.none()
-                            elsif eq(maybe.unwrap(how) "component") then
+                            elsif how?component then
                                 maybe.some(tuple
                                     let source = descVar(d witness.v)
                                     let target = describeType(d armFields[j].type)

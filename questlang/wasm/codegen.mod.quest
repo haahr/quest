@@ -200,7 +200,7 @@ export
     let isLocation(t: ir.Type): Bool =
         begin
             let s = layout.resolvedShape(shapes.shape(t))
-            shapes.kindIs(s shapes.shapeCell) orif shapes.kindIs(s shapes.shapeOut)
+            s.kind?shapeCell orif s.kind?shapeOut
         end
     (* The values a value of type t is held as: two for a record, its payload
      * and its view's table, and two for a variant, its tag and its payload
@@ -449,10 +449,10 @@ export
         begin
             let q = shapes.quantified(shapeOf(t))
             let s = q.body
-            if {q.count > 0} andif not(shapes.kindIs(s shapes.shapeFun)) then
+            if {q.count > 0} andif not(s.kind?shapeFun) then
                 typeOnlySig(q)
             else
-                if not(shapes.kindIs(s shapes.shapeFun)) then fail(:Ok "a call of a value of no function type") end
+                if not(s.kind?shapeFun) then fail(:Ok "a call of a value of no function type") end
                 (* each quantifier's descriptors first (section 3.2) *)
                 let ps = vector.new(:ValType)
                 for k = 0 upto q.count - 1 do vector.append(ps model.eqref) end
@@ -469,7 +469,7 @@ export
     let arity(t: ir.Type): Int =
         begin
             let q = shapes.quantified(shapeOf(t))
-            q.count + if shapes.kindIs(q.body shapes.shapeFun) then extent q.body.params else 0 end
+            q.count + if q.body.kind?shapeFun then extent q.body.params else 0 end
         end
     (* Whether a function is an adapter (ir/thunks): its environment is the
      * closure it adapts, of that closure's type, where a lifted function's
@@ -1550,11 +1550,11 @@ export
     let optionShape(t: ir.Type): shapes.Shape =
         begin
             let s = shapeOf(t)
-            if shapes.kindIs(s shapes.shapeVariant) then fail(:Ok "an option's operation on a variant") end
-            if not(shapes.kindIs(s shapes.shapeOption)) then fail(:Ok "a tag of a value of no option type") end
+            if s.kind?shapeVariant then fail(:Ok "an option's operation on a variant") end
+            if not(s.kind?shapeOption) then fail(:Ok "a tag of a value of no option type") end
             s
         end
-    let isVariantShape(t: ir.Type): Bool = shapes.kindIs(shapeOf(t) shapes.shapeVariant)
+    let isVariantShape(t: ir.Type): Bool = shapeOf(t).kind?shapeVariant
 
     (* How many components case tag has, and whether they are a tuple's,
      * which a case binder is; one that is not a tuple is one value *)
@@ -1566,7 +1566,7 @@ export
                 tuple let count = 0 let isTuple = true end
             else
                 let cs = maybe.unwrap(c.shape)
-                if shapes.kindIs(cs shapes.shapeTuple) then
+                if cs.kind?shapeTuple then
                     tuple let count = extent cs.components let isTuple = true end
                 else
                     tuple let count = 1 let isTuple = false end
@@ -2002,7 +2002,7 @@ export
             when primGt then compare(f x ops.i64GtS ops.i32GtU)
             when primGe then compare(f x ops.i64GeS ops.i32GeU)
             when primIs, primIsnot then
-                if shapes.kindIs(shapeOf(ir.atomType(x.args[0])) shapes.shapeException) then
+                if shapeOf(ir.atomType(x.args[0])).kind?shapeException then
                     (* the same exception, either one perhaps a handler's
                      * state that holds it *)
                     for k = 0 upto 1 do
@@ -2011,7 +2011,7 @@ export
                     end
                     emit(f i(ops.refEq))
                     if x.op?primIsnot then emit(f i(ops.i32Eqz)) end
-                elsif shapes.kindIs(shapeOf(ir.atomType(x.args[0])) shapes.shapeOption) then
+                elsif shapeOf(ir.atomType(x.args[0])).kind?shapeOption then
                     let a = scratch(f model.eqref)
                     let b = scratch(f model.eqref)
                     (* options that may be proxies: the same original, or by
@@ -2692,7 +2692,7 @@ export
     (* Whether parameter k of function shape s takes a location: a var or
      * out parameter, or one whose type is a location's *)
     let isLocatedParam(s: shapes.Shape k: Int): Bool =
-        shapes.kindIs(s shapes.shapeFun)
+        s.kind?shapeFun
             andif {not(s.params[k].mode?modeValue) orif isLocation(s.params[k].shape.type)}
 
     (* A call through a closure (section 3.1): the native entry, if the
@@ -2739,7 +2739,7 @@ export
             (* a result that is one eqref needs no unboxing, so a tail call
              * can return the uniform entry's result itself *)
             let q = shapes.quantified(shapeOf(c.type))
-            let result = if shapes.kindIs(q.body shapes.shapeFun) then shapes.result(q.body).type else q.body.type end
+            let result = if q.body.kind?shapeFun then shapes.result(q.body).type else q.body.type end
             let plain = {extent sig.results is 1} andif sig.results[0]?valRef andif not(isRecord(result))
             if tail andif plain then
                 emit(f i1(ops.returnCallRef uniformType(f.g n)))
@@ -2879,7 +2879,7 @@ export
     let fieldSlotOnStack(f: F view: ir.Type name: String): Ok =
         begin
             let vs = shapeOf(view)
-            if not(shapes.kindIs(vs shapes.shapeRecord)) then fail(:Ok "a field of a value of no record type") end
+            if not(vs.kind?shapeRecord) then fail(:Ok "a field of a value of no record type") end
             let fields = shapes.sortedComponents(vs)
             let var k = ~1
             for j = 0 upto extent fields - 1 do
@@ -3213,7 +3213,7 @@ export
                                 end
                             end
                         end
-                        let result = if shapes.kindIs(s shapes.shapeFun) then shapes.result(s).type else s.type end
+                        let result = if s.kind?shapeFun then shapes.result(s).type else s.type end
                         let plain = {extent sig.results is 1} andif sig.results[0]?valRef
                             andif not(isRecord(result))
                         if plain then
@@ -5241,12 +5241,12 @@ export
                         if viewed then viewPartOnStack(f x.viewMap b) end
                         unboxFor(f binder.type maybe.some(binder))
                         store(f binder)
-                    elsif viewed andif not(shapes.kindIs(shapes.shape(binder.type) shapes.shapeOk)) then
+                    elsif viewed andif not(shapes.shape(binder.type).kind?shapeOk) then
                         (* the case's payload through the map, itself, or a
                          * proxy of it where its components change view, so
                          * that its var components are shared; or its one
                          * component *)
-                        if shapes.kindIs(shapes.shape(binder.type) shapes.shapeTuple) then
+                        if shapes.shape(binder.type).kind?shapeTuple then
                             emit(f i1(ops.globalGet f.g.noClosure))
                             emit(f i1(ops.localGet if f.g.isRuntime then opt else raw end))
                             viewMapOf(f x.viewMap)
@@ -5257,10 +5257,10 @@ export
                         end
                         store(f binder)
                     elsif proxied andif anyProxy(c.components)
-                            andif not(shapes.kindIs(shapes.shape(binder.type) shapes.shapeOk)) then
+                            andif not(shapes.shape(binder.type).kind?shapeOk) then
                         (* through a proxy, the original's payload seen at the
                          * case's type: a proxy of it, or its one component *)
-                        if shapes.kindIs(shapes.shape(binder.type) shapes.shapeTuple) then
+                        if shapes.shape(binder.type).kind?shapeTuple then
                             emit(f i1(ops.localGet raw))
                             emit(f option instRefTest of Inst with
                                 let type = tuple
@@ -5284,9 +5284,9 @@ export
                             if not(binder.boxed) then unbox(f binder.type) end
                         end
                         store(f binder)
-                    elsif not(shapes.kindIs(shapes.shape(binder.type) shapes.shapeOk)) then
+                    elsif not(shapes.shape(binder.type).kind?shapeOk) then
                         emit(f i1(ops.localGet opt))
-                        if not(shapes.kindIs(shapes.shape(binder.type) shapes.shapeTuple)) then
+                        if not(shapes.shape(binder.type).kind?shapeTuple) then
                             emit(f i2(ops.structGet tOption fSlots))
                             emit(f model.i32Const(0))
                             emit(f i1(ops.arrayGet tSlots))
@@ -5327,7 +5327,7 @@ export
     let paramParts(g: G fn: ir.Function k: Int): Array(ValType) =
         begin
             let body = shapes.quantified(shapeOf(fn.v.type)).body
-            if shapes.kindIs(body shapes.shapeFun) andif {k < extent body.params}
+            if body.kind?shapeFun andif {k < extent body.params}
                     andif isLocation(body.params[k].shape.type) then locationParts
             else varParts(g fn.params[k].v)
             end

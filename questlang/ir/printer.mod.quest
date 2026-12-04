@@ -88,7 +88,7 @@ export
                     when constReal with y then pyRepr.number(conv.real(y.r))
                     when constChar with y then pyRepr.str(stringOp.new(1 y.c))
                     when constString with y then
-                        if shapes.kindIs(x.c.shape shapes.shapeChar) then pyRepr.str(y.s) else quoted(y.s) end
+                        if x.c.shape.kind?shapeChar then pyRepr.str(y.s) else quoted(y.s) end
                 end
         end
 
@@ -398,13 +398,13 @@ export
             let converted = vector.new(:String)
             for i = 0 upto {extent x.converted - 1} do
                 let pair = if i < extent x.descriptors then x.descriptors[i] else maybe.none(:nodes.DescriptorPair) end
-                let c = maybe.unwrapOr(x.converted[i] "")
+                let c = nodes.conversionName(x.converted[i])
                 if maybe.isSome(pair) then
                     let dp = maybe.unwrap(pair)
                     vector.append(converted c <> "(" <> descriptor(p dp.source) <> ", " <> descriptor(p dp.target)
                         <> ")")
                 else
-                    vector.append(converted if maybe.isSome(x.converted[i]) then c else "none" end)
+                    vector.append(converted c)
                 end
             end
             let parts = vector.new(:String)

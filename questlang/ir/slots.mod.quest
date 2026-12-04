@@ -29,8 +29,8 @@ export
     let eq(a: String b: String): Bool = stringOp.equal(a b)
 
     let mayBeStoredAsSubtype(s: Shape): Bool =
-        if shapes.kindIs(s shapes.shapeTuple) then extent s.components > 0
-        else shapes.kindIs(s shapes.shapeFun) orif shapes.kindIs(s shapes.shapeAll)
+        if s.kind?shapeTuple then extent s.components > 0
+        else s.kind?shapeFun orif s.kind?shapeAll
             orif shapes.isViewedKind(layout.resolvedShape(s).kind)
         end
 
@@ -48,7 +48,7 @@ export
     let exceptionPayload(t: Type): maybe.T(Shape) =
         begin
             let s = shapes.shape(t)
-            if shapes.kindIs(s shapes.shapeException) then s.elementShape else maybe.none() end
+            if s.kind?shapeException then s.elementShape else maybe.none() end
         end
 
     let tupleAccess(ts: Shape index: Int fresh: Bool): nodes.Access =
@@ -96,7 +96,7 @@ export
     let locatedShape(address: Atom): Shape =
         begin
             let s = shapes.shape(typeOf(address))
-            if shapes.kindIs(s shapes.shapeCell) orif shapes.kindIs(s shapes.shapeOut) then shapes.element(s) else s end
+            if s.kind?shapeCell orif s.kind?shapeOut then shapes.element(s) else s end
         end
 
     (* The case whose layout an option being made stores its payload in: its
@@ -207,7 +207,7 @@ export
     let variantCase(st: SlotState vs: Shape c: nodes.Case): Ok =
         if maybe.isSome(c.binder) then
             let b = maybe.unwrap(c.binder)
-            if not(shapes.kindIs(shapes.shape(b.type) shapes.shapeOk))
+            if not(shapes.shape(b.type).kind?shapeOk)
                     andif boxed(maybe.some(caseShape(vs c.tags[0] b.type))) then
                 unboxBinder(st c)
             end
@@ -218,9 +218,9 @@ export
     let optionCase(st: SlotState os: Shape c: nodes.Case): Ok =
         if maybe.isSome(c.binder) then
             let b = maybe.unwrap(c.binder)
-            if not(shapes.kindIs(shapes.shape(b.type) shapes.shapeOk)) then
+            if not(shapes.shape(b.type).kind?shapeOk) then
                 c.components := optionComponentAccesses(os maybe.some(c.tags[0]))
-                if not(shapes.kindIs(shapes.shape(b.type) shapes.shapeTuple))
+                if not(shapes.shape(b.type).kind?shapeTuple)
                         andif boxed(maybe.some(caseShape(os c.tags[0] b.type))) then
                     unboxBinder(st c)
                 end
@@ -347,7 +347,7 @@ export
                     let f = x.fields[i]
                     let var a = f.atom
                     let s = shapes.shape(typeOf(a))
-                    if not(shapes.kindIs(s shapes.shapeOk)) andif boxed(maybe.some(s)) then
+                    if not(s.kind?shapeOk) andif boxed(maybe.some(s)) then
                         if hasBox(st a) then a := slot(st a before) else vector.append(embedded i) end
                     end
                     vector.append(fields tuple let name = f.name let atom = a let isVar = f.isVar end)
@@ -379,7 +379,7 @@ export
                     if maybe.isSome(x.payload) andif maybe.isSome(tag) then
                         let c = shapes.caseOf(maybe.unwrap(os) maybe.unwrap(tag))
                         let pt = if maybe.isSome(c) then maybe.unwrap(c).shape else maybe.none(:Shape) end
-                        if maybe.isSome(pt) andif shapes.kindIs(maybe.unwrap(pt) shapes.shapeTuple) then
+                        if maybe.isSome(pt) andif maybe.unwrap(pt).kind?shapeTuple then
                             let payload = maybe.unwrap(x.payload)
                             let ps = shapes.shape(typeOf(payload))
                             let fresh = isFresh(st payload)
@@ -413,7 +413,7 @@ export
             when opIsTag with x then
                 if not(layout.ownView(shapes.shape(typeOf(x.value)))) then
                     let ts = tagShape(typeOf(x.value))
-                    if maybe.isSome(ts) andif shapes.kindIs(maybe.unwrap(ts) shapes.shapeOption) then
+                    if maybe.isSome(ts) andif maybe.unwrap(ts).kind?shapeOption then
                         x.access := optionTagAccess(maybe.unwrap(ts))
                     end
                 end
@@ -421,7 +421,7 @@ export
             when opOrdinal with x then
                 if not(layout.ownView(shapes.shape(typeOf(x.value)))) then
                     let ts = tagShape(typeOf(x.value))
-                    if maybe.isSome(ts) andif shapes.kindIs(maybe.unwrap(ts) shapes.shapeOption) then
+                    if maybe.isSome(ts) andif maybe.unwrap(ts).kind?shapeOption then
                         x.access := optionTagAccess(maybe.unwrap(ts))
                     end
                 end
@@ -433,7 +433,7 @@ export
                     false
                 else
                     let ts = tagShape(typeOf(x.value))
-                    if maybe.isSome(ts) andif shapes.kindIs(maybe.unwrap(ts) shapes.shapeOption) then
+                    if maybe.isSome(ts) andif maybe.unwrap(ts).kind?shapeOption then
                         x.access := optionTagAccess(maybe.unwrap(ts))
                         x.components := optionComponentAccesses(maybe.unwrap(ts) maybe.some(x.tag))
                         false
@@ -552,7 +552,7 @@ export
                     (* Payloads of a bounded type parameter are read through
                      * the view map and converted to values *)
                     ok
-                elsif maybe.isSome(ts) andif shapes.kindIs(maybe.unwrap(ts) shapes.shapeOption) then
+                elsif maybe.isSome(ts) andif maybe.unwrap(ts).kind?shapeOption then
                     x.access := optionTagAccess(maybe.unwrap(ts))
                     for i = 0 upto {extent x.cases - 1} do optionCase(st maybe.unwrap(ts) x.cases[i]) end
                 elsif maybe.isSome(ts) then
