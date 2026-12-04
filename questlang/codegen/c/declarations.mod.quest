@@ -968,257 +968,351 @@ export
      * closure's own type, which takes and returns QVal forms.
      * ====================================================================== *)
 
-    let emitFunTypeAdapters(e: Emitter funs: vector.T(Aggregate)): Lines =
+    (* The parts of a thunk's C text that its parameters and its return add to
+     * (thunkLines), before emitThunk prints them: its parameters'
+     * declarations, the statements of its direct path (where the closure has
+     * the thunk's C signature) and of its uniform path (through the invoker,
+     * with QVal forms), the direct call's arguments, and the statements that
+     * write temporaries back into var and out arguments' locations after each
+     * path's call *)
+    Let ThunkLines = Tuple
+        paramDecls: Lines
+        direct: Lines
+        uniform: Lines
+        callArgs: Lines
+        writebacks: Lines
+        uniformBacks: Lines
+    end
+
+    (* Adds parameter j of sig, after nq type parameters, to t: its
+     * declaration, its conversion on each path, and its argument to the
+     * direct call *)
+    let addThunkParam(t: ThunkLines sig: staticdata.ShapeSignature nq: Int j: Int): Ok =
+        begin
+            let paramDecls = t.paramDecls
+            let direct = t.direct
+            let uniform = t.uniform
+            let callArgs = t.callArgs
+            let writebacks = t.writebacks
+            let uniformBacks = t.uniformBacks
+            let p = vector.get(sig.params j)
+            let name = "qv_arg_" <> cInt(j)
+            let slot = "qv_args[" <> cInt(nq + j) <> "]"
+            if p.isVar orif p.isOut then
+                let location = layout.locationCType(p.type)
+                add(paramDecls location <> " *" <> name)
+                add(uniform slot <> ".p = (void *)" <> name <> ";")
+                let s = shapes.shape(p.type)
+                if isOk(p.type) then
+                    add(callArgs name)
+                else
+                    let toFrom = "to->params[" <> cInt(j) <> "].type, from->params[" <> cInt(j) <> "].type"
+                    let fromTo = "from->params[" <> cInt(j) <> "].type, to->params[" <> cInt(j) <> "].type"
+                    let differ = "to->params[" <> cInt(j) <> "].type != from->params[" <> cInt(j) <> "].type"
+                    let current =
+                        "quest_convert(" <> types.shapeSlotToQval("(*" <> name <> ")" s) <> ", " <> toFrom <> ")"
+                    (* An out argument's pointer starts null, and is written
+                     * back only if the closure assigned it *)
+                    let unassigned = p.isOut
+                        andif {if layout.isBoxedInSlots(s) then
+                            layout.slotIsPointer(s)
+                        else
+                            layout.isPointer(s)
+                        end}
+                    let cell = "qv_cell_" <> cInt(j)
+                    add(uniform "QVal " <> cell <> ";")
+                    add(uniform "if (" <> differ <> ") { " <> cell <> " = "
+                        <> {if unassigned then "(QVal){ .p = NULL }" else current end} <> "; " <> slot
+                        <> ".p = (void *)&" <> cell <> "; }")
+                    let cellBack = types.shapeQvalToSlot("quest_convert(" <> cell <> ", " <> fromTo <> ")" s)
+                    add(uniformBacks "if (" <> slot <> ".p != (void *)" <> name
+                        <> {if unassigned then " && " <> cell <> ".p != NULL" else "" end} <> ") { *"
+                        <> name <> " = " <> cellBack <> "; quest_barrier_slot(" <> name <> "); }")
+                    if slots.mayBeStoredAsSubtype(s) then
+                        let temp = "qv_loc_" <> cInt(j)
+                        let ref = "qv_ref_" <> cInt(j)
+                        add(direct location <> " " <> temp <> ";")
+                        add(direct location <> " *" <> ref <> " = " <> name <> ";")
+                        let initial = if unassigned then "NULL" else types.shapeQvalToSlot(current s) end
+                        add(direct "if (" <> differ <> ") { " <> temp <> " = " <> initial <> "; " <> ref
+                            <> " = &" <> temp <> "; }")
+                        let back =
+                            types.shapeQvalToSlot("quest_convert(" <> types.shapeSlotToQval(temp s) <> ", "
+                                <> fromTo <> ")" s)
+                        add(writebacks "if (" <> ref <> " != " <> name
+                            <> {if unassigned then " && " <> temp <> " != NULL" else "" end} <> ") { *"
+                            <> name <> " = " <> back <> "; quest_barrier_slot(" <> name <> "); }")
+                        add(callArgs ref)
+                    else
+                        add(callArgs name)
+                    end
+                end
+            elsif isOk(p.type) then
+                add(paramDecls "QVal " <> name)
+                add(uniform slot <> " = " <> name <> ";")
+            else
+                add(paramDecls types.codeCType(cType(p.type)) <> " " <> name)
+                let toFrom = "to->params[" <> cInt(j) <> "].type, from->params[" <> cInt(j) <> "].type"
+                add(uniform slot <> " = quest_convert(" <> types.qvalWrap(name p.type) <> ", " <> toFrom
+                    <> ");")
+                if slots.mayBeStoredAsSubtype(shapes.shape(p.type)) then
+                    let converted = types.qvalUnwrap("quest_convert(" <> types.qvalWrap(name p.type) <> ", "
+                        <> toFrom <> ")" p.type)
+                    add(direct name <> " = " <> converted <> ";")
+                end
+            end
+            if not(p.isVar orif p.isOut) then
+                add(callArgs if isOk(p.type) then name else types.closureArg(name cType(p.type)) end)
+            end
+        end
+
+    (* Adds to t each path's call of the closure, its write-backs, and its
+     * return of ret, converted where the two types' results may differ, of
+     * the C type retC; fnPtr is the closure's code pointer type *)
+    let addThunkReturn(t: ThunkLines ret: Type fnPtr: String retC: String): Ok =
+        begin
+            let direct = t.direct
+            let uniform = t.uniform
+            let callArgs = t.callArgs
+            let writebacks = t.writebacks
+            let uniformBacks = t.uniformBacks
+            (* The closure is called by the closure convention, a Real as its
+             * bits in a QVal word (types.closureCType) *)
+            let callExpr = if isOk(ret) then syntax.call("((" <> fnPtr <> ")(e->orig->fn))" callArgs)
+                else types.closureResult(syntax.call("((" <> fnPtr <> ")(e->orig->fn))" callArgs) cType(ret))
+                end
+            let invokeExpr = "from->invoke(e->orig, qv_args)"
+            (* An Ok result is Q_OK_VAL's word, the closure's *)
+            if isOk(ret) then
+                if vector.empty(writebacks) then
+                    add(direct "return " <> callExpr <> ";")
+                else
+                    add(direct "QVal qv_result = " <> callExpr <> ";")
+                    addAll(direct writebacks)
+                    add(direct "return qv_result;")
+                end
+                add(uniform "(void)" <> invokeExpr <> ";")
+                addAll(uniform uniformBacks)
+                add(uniform "return Q_OK_VAL;")
+            else
+                if slots.mayBeStoredAsSubtype(shapes.shape(ret)) then
+                    add(direct retC <> " qv_result = " <> callExpr <> ";")
+                    addAll(direct writebacks)
+                    let converted = types.qvalUnwrap("quest_convert(" <> types.qvalWrap("qv_result" ret)
+                        <> ", from->result_type, to->result_type)" ret)
+                    add(direct "return " <> converted <> ";")
+                elsif not(vector.empty(writebacks)) then
+                    add(direct retC <> " qv_result = " <> callExpr <> ";")
+                    addAll(direct writebacks)
+                    add(direct "return qv_result;")
+                else
+                    add(direct "return " <> callExpr <> ";")
+                end
+                let invoked =
+                    if vector.empty(uniformBacks) then
+                        invokeExpr
+                    else
+                        add(uniform "QVal qv_invoked = " <> invokeExpr <> ";")
+                        addAll(uniform uniformBacks)
+                        "qv_invoked"
+                    end
+                add(uniform "return " <> types.qvalUnwrap("quest_convert(" <> invoked
+                    <> ", from->result_type, to->result_type)" ret) <> ";")
+            end
+        end
+
+    (* The thunk's C text for sig, whose result's C type is retC and whose
+     * closures' code pointer type is fnPtr: each parameter's, then the
+     * return's *)
+    let thunkLines(sig: staticdata.ShapeSignature fnPtr: String retC: String): ThunkLines =
+        begin
+            let nq = vector.length(sig.bounds)
+            let np = vector.length(sig.params)
+            let paramDecls = vector.new(:String)
+            add(paramDecls "void *_raw_env")
+            for k = 0 upto {nq - 1} do add(paramDecls "const QTypeDescriptor *qv_desc_" <> cInt(k)) end
+            let direct = vector.new(:String)
+            let uniform = vector.new(:String)
+            add(uniform "QVal qv_args[" <> cInt(if {nq + np} > 1 then nq + np else 1 end) <> "];")
+            for k = 0 upto {nq - 1} do add(uniform "qv_args[" <> cInt(k) <> "].p = (void *)qv_desc_"
+                <> cInt(k) <> ";") end
+            let callArgs = vector.new(:String)
+            add(callArgs "(void *)e->orig")
+            for k = 0 upto {nq - 1} do add(callArgs "qv_desc_" <> cInt(k)) end
+            (* A var or out argument whose parameter's types differ (their
+             * descriptors are not one) is passed as a temporary, converted in
+             * from the location and back into it after the call: on the
+             * direct path one that may hold a value of a subtype, of the
+             * location's own representation (the closure's is the same); on
+             * the uniform path every one, a QVal, whose word holds any
+             * representation's cell from its start, as the closure's invoker
+             * reads its own. Where the descriptors are one the location is
+             * passed as it is, so that the closure's writes reach it as they
+             * are made *)
+            let writebacks = vector.new(:String)
+            let uniformBacks = vector.new(:String)
+            let t = tuple
+                let paramDecls = paramDecls
+                let direct = direct
+                let uniform = uniform
+                let callArgs = callArgs
+                let writebacks = writebacks
+                let uniformBacks = uniformBacks
+            end
+            for j = 0 upto {np - 1} do addThunkParam(t sig nq j) end
+            addThunkReturn(t sig.result fnPtr retC)
+            t
+        end
+
+    (* Emits the thunk named thunk from t, whose result's C type is retC: it
+     * reads orig and the two descriptors from its QFunAdapterClosure and
+     * takes the direct path where the closure has its C signature, and the
+     * uniform path otherwise *)
+    let emitThunk(lines: Lines thunk: String t: ThunkLines retC: String): Ok =
+        begin
+            add(lines "static " <> retC <> " " <> syntax.call(thunk t.paramDecls) <> " {")
+            add(lines "    const QFunAdapterClosure *e = (const QFunAdapterClosure *)_raw_env;")
+            add(lines "    const QFunTypeDescriptor *from = (const QFunTypeDescriptor *)e->from->extra;")
+            add(lines "    const QFunTypeDescriptor *to = (const QFunTypeDescriptor *)e->to->extra;")
+            add(lines "    if (e->direct) {")
+            for k = 0 upto {vector.length(t.direct) - 1} do add(lines "        "
+                <> vector.get(t.direct k)) end
+            add(lines "    }")
+            for k = 0 upto {vector.length(t.uniform) - 1} do add(lines "    "
+                <> vector.get(t.uniform k)) end
+            add(lines "}")
+        end
+
+    (* A thunk that takes or returns a Real has an entry of the closure
+     * convention, which its closures point to: emits it for the thunk named
+     * thunk, of sig and the C result type retC, if it needs one, and returns
+     * the name the closures point to *)
+    let emitThunkEntry(lines: Lines thunk: String sig: staticdata.ShapeSignature retC: String): String =
+        begin
+            let nq = vector.length(sig.bounds)
+            let np = vector.length(sig.params)
+            let ret = sig.result
+            let entryParams = vector.new(:String)
+            let entryArgs = vector.new(:String)
+            let var realParts = not(isOk(ret)) andif stringOp.equal(cType(ret) "QReal")
+            add(entryParams "void *_raw_env")
+            add(entryArgs "_raw_env")
+            for k = 0 upto {nq - 1} do
+                add(entryParams "const QTypeDescriptor *qv_desc_" <> cInt(k))
+                add(entryArgs "qv_desc_" <> cInt(k))
+            end
+            for j = 0 upto {np - 1} do
+                let p = vector.get(sig.params j)
+                let name = "qv_arg_" <> cInt(j)
+                if p.isVar orif p.isOut then
+                    add(entryParams layout.locationCType(p.type) <> " *" <> name)
+                    add(entryArgs name)
+                elsif isOk(p.type) then
+                    add(entryParams "QVal " <> name)
+                    add(entryArgs name)
+                else
+                    let c = cType(p.type)
+                    if stringOp.equal(c "QReal") then realParts := true end
+                    add(entryParams types.closureCType(c) <> " " <> name)
+                    add(entryArgs if stringOp.equal(c "QReal") then name <> ".r" else name end)
+                end
+            end
+            let thunkEntry = if realParts then thunk <> "_entry" else thunk end
+            if realParts then
+                let call = syntax.call(thunk entryArgs)
+                add(lines "static " <> types.closureCType(retC) <> " " <> syntax.call(thunkEntry entryParams)
+                    <> " {")
+                add(lines if not(isOk(ret)) andif stringOp.equal(cType(ret) "QReal") then
+                    "    return (QVal){ .r = " <> call <> " };"
+                else
+                    "    return " <> call <> ";"
+                end)
+                add(lines "}")
+            end
+            thunkEntry
+        end
+
+    (* Emits the adapter quest_adapt_<tag>, which allocates a
+     * QFunAdapterClosure whose code is thunkEntry *)
+    let emitAdapt(lines: Lines tag: String thunkEntry: String): Ok =
+        begin
+            add(lines "static QClosure *quest_adapt_" <> tag
+                <> "(const QClosure *orig, const QTypeDescriptor *from, "
+                <> "const QTypeDescriptor *to) {")
+            add(lines
+                    "    QFunAdapterClosure *e = (QFunAdapterClosure *)quest_alloc(sizeof(QFunAdapterClosure), "
+                <> "&quest_layout_adapter_closure);")
+            add(lines "    e->fn = (void *)" <> thunkEntry <> ";")
+            add(lines "    e->orig = orig;")
+            add(lines "    e->from = from;")
+            add(lines "    e->to = to;")
+            add(lines "    e->direct = quest_fun_signature_equivalent(from, to);")
+            add(lines "    return (QClosure *)e;")
+            add(lines "}")
+        end
+
+    (* The invoker quest_invoke_<tag>: a call with QVal forms, for adapters
+     * whose closure has this type's C signature, sig, whose closures' code
+     * pointer type is fnPtr *)
+    let emitInvoker(lines: Lines tag: String sig: staticdata.ShapeSignature fnPtr: String): Ok =
+        begin
+            let nq = vector.length(sig.bounds)
+            let np = vector.length(sig.params)
+            let ret = sig.result
+            let invArgs = vector.new(:String)
+            add(invArgs "(void *)c")
+            for k = 0 upto {nq - 1} do add(invArgs "(const QTypeDescriptor *)args[" <> cInt(k) <> "].p") end
+            for j = 0 upto {np - 1} do
+                let p = vector.get(sig.params j)
+                let arg = "args[" <> cInt(nq + j) <> "]"
+                if p.isVar orif p.isOut then add(invArgs "(" <> layout.locationCType(p.type) <> " *)"
+                    <> arg <> ".p")
+                elsif isOk(p.type) then add(invArgs arg)
+                else add(invArgs types.closureArg(types.qvalUnwrap(arg p.type) cType(p.type)))
+                end
+            end
+            let invCall = if isOk(ret) then syntax.call("((" <> fnPtr <> ")(c->fn))" invArgs)
+                else types.closureResult(syntax.call("((" <> fnPtr <> ")(c->fn))" invArgs) cType(ret))
+                end
+            add(lines "static QVal quest_invoke_" <> tag <> "(const QClosure *c, const QVal *args) {")
+            add(lines "    (void)args;")
+            if isOk(ret) then
+                add(lines "    " <> invCall <> ";")
+                add(lines "    return Q_OK_VAL;")
+            else
+                add(lines "    return " <> types.qvalWrap(invCall ret) <> ";")
+            end
+            add(lines "}")
+        end
+
+    (* Emits the thunk, its entry if it has one, the adapter and the invoker of
+     * funType, whose adapters are named for tag, followed by a blank line *)
+    let emitFunTypeAdapter(lines: Lines tag: String funType: Type): Ok =
+        begin
+            (* A polymorphic function type takes its type parameters'
+             * descriptors first; they are passed through *)
+            let sig = staticdata.funShapeSignature(funType)
+            let ret = sig.result
+            (* The thunk is a closure's code, of its convention
+             * (types.codeCType) *)
+            let retC = if isOk(ret) then "QVal" else types.codeCType(cType(ret)) end
+            let fnPtr = types.closureFnPtrType(funType)
+            let t = thunkLines(sig fnPtr retC)
+            let thunk = "quest_thunk_" <> tag
+            emitThunk(lines thunk t retC)
+            let thunkEntry = emitThunkEntry(lines thunk sig retC)
+            emitAdapt(lines tag thunkEntry)
+            emitInvoker(lines tag sig fnPtr)
+            add(lines "")
+        end
+
+    let emitFunTypeAdapters(funs: vector.T(Aggregate)): Lines =
         begin
             let lines = vector.new(:String)
             if not(vector.empty(funs)) then
                 add(lines "/* Adapters for function types: thunks converting arguments and results by descriptor */")
                 for i = 0 upto {vector.length(funs) - 1} do
-                    let tag = vector.get(funs i).name
-                    let funType = vector.get(funs i).type
-                    (* A polymorphic function type takes its type parameters'
-                     * descriptors first; they are passed through *)
-                    let sig = staticdata.funShapeSignature(funType)
-                    let ret = sig.result
-                    (* The thunk is a closure's code, of its convention
-                     * (types.codeCType) *)
-                    let retC = if isOk(ret) then "QVal" else types.codeCType(cType(ret)) end
-                    let fnPtr = types.closureFnPtrType(funType)
-                    let nq = vector.length(sig.bounds)
-                    let np = vector.length(sig.params)
-                    let paramDecls = vector.new(:String)
-                    add(paramDecls "void *_raw_env")
-                    for k = 0 upto {nq - 1} do add(paramDecls "const QTypeDescriptor *qv_desc_" <> cInt(k)) end
-                    let direct = vector.new(:String)
-                    let uniform = vector.new(:String)
-                    add(uniform "QVal qv_args[" <> cInt(if {nq + np} > 1 then nq + np else 1 end) <> "];")
-                    for k = 0 upto {nq - 1} do add(uniform "qv_args[" <> cInt(k) <> "].p = (void *)qv_desc_"
-                        <> cInt(k) <> ";") end
-                    let callArgs = vector.new(:String)
-                    add(callArgs "(void *)e->orig")
-                    for k = 0 upto {nq - 1} do add(callArgs "qv_desc_" <> cInt(k)) end
-                    (* A var or out argument whose parameter's types differ
-                     * (their descriptors are not one) is passed as a
-                     * temporary, converted in from the location and back into
-                     * it after the call: on the direct path one that may hold
-                     * a value of a subtype, of the location's own
-                     * representation (the closure's is the same); on the
-                     * uniform path every one, a QVal, whose word holds any
-                     * representation's cell from its start, as the closure's
-                     * invoker reads its own. Where the descriptors are one the
-                     * location is passed as it is, so that the closure's
-                     * writes reach it as they are made *)
-                    let writebacks = vector.new(:String)
-                    let uniformBacks = vector.new(:String)
-                    for j = 0 upto {np - 1} do
-                        let p = vector.get(sig.params j)
-                        let name = "qv_arg_" <> cInt(j)
-                        let slot = "qv_args[" <> cInt(nq + j) <> "]"
-                        if p.isVar orif p.isOut then
-                            let location = layout.locationCType(p.type)
-                            add(paramDecls location <> " *" <> name)
-                            add(uniform slot <> ".p = (void *)" <> name <> ";")
-                            let s = shapes.shape(p.type)
-                            if isOk(p.type) then
-                                add(callArgs name)
-                            else
-                                let toFrom = "to->params[" <> cInt(j) <> "].type, from->params[" <> cInt(j) <> "].type"
-                                let fromTo = "from->params[" <> cInt(j) <> "].type, to->params[" <> cInt(j) <> "].type"
-                                let differ =
-                                    "to->params[" <> cInt(j) <> "].type != from->params[" <> cInt(j) <> "].type"
-                                let current =
-                                    "quest_convert(" <> types.shapeSlotToQval("(*" <> name <> ")" s) <> ", " <> toFrom
-                                        <> ")"
-                                (* An out argument's pointer starts null,
-                                 * and is written back only if the closure
-                                 * assigned it *)
-                                let unassigned = p.isOut
-                                    andif {if layout.isBoxedInSlots(s) then
-                                        layout.slotIsPointer(s)
-                                    else
-                                        layout.isPointer(s)
-                                    end}
-                                let cell = "qv_cell_" <> cInt(j)
-                                add(uniform "QVal " <> cell <> ";")
-                                add(uniform "if (" <> differ <> ") { " <> cell <> " = "
-                                    <> {if unassigned then "(QVal){ .p = NULL }" else current end} <> "; " <> slot
-                                    <> ".p = (void *)&" <> cell <> "; }")
-                                let cellBack =
-                                    types.shapeQvalToSlot("quest_convert(" <> cell <> ", " <> fromTo <> ")" s)
-                                add(uniformBacks "if (" <> slot <> ".p != (void *)" <> name
-                                    <> {if unassigned then " && " <> cell <> ".p != NULL" else "" end} <> ") { *"
-                                    <> name <> " = " <> cellBack <> "; quest_barrier_slot(" <> name <> "); }")
-                                if slots.mayBeStoredAsSubtype(s) then
-                                    let temp = "qv_loc_" <> cInt(j)
-                                    let ref = "qv_ref_" <> cInt(j)
-                                    add(direct location <> " " <> temp <> ";")
-                                    add(direct location <> " *" <> ref <> " = " <> name <> ";")
-                                    let initial = if unassigned then "NULL" else types.shapeQvalToSlot(current s) end
-                                    add(direct "if (" <> differ <> ") { " <> temp <> " = " <> initial <> "; " <> ref
-                                        <> " = &" <> temp <> "; }")
-                                    let back =
-                                        types.shapeQvalToSlot("quest_convert(" <> types.shapeSlotToQval(temp s) <> ", "
-                                            <> fromTo <> ")" s)
-                                    add(writebacks "if (" <> ref <> " != " <> name
-                                        <> {if unassigned then " && " <> temp <> " != NULL" else "" end} <> ") { *"
-                                        <> name <> " = " <> back <> "; quest_barrier_slot(" <> name <> "); }")
-                                    add(callArgs ref)
-                                else
-                                    add(callArgs name)
-                                end
-                            end
-                        elsif isOk(p.type) then
-                            add(paramDecls "QVal " <> name)
-                            add(uniform slot <> " = " <> name <> ";")
-                        else
-                            add(paramDecls types.codeCType(cType(p.type)) <> " " <> name)
-                            let toFrom = "to->params[" <> cInt(j) <> "].type, from->params[" <> cInt(j) <> "].type"
-                            add(uniform slot <> " = quest_convert(" <> types.qvalWrap(name p.type) <> ", " <> toFrom
-                                <> ");")
-                            if slots.mayBeStoredAsSubtype(shapes.shape(p.type)) then
-                                let converted = types.qvalUnwrap("quest_convert(" <> types.qvalWrap(name p.type) <> ", "
-                                    <> toFrom <> ")" p.type)
-                                add(direct name <> " = " <> converted <> ";")
-                            end
-                        end
-                        if not(p.isVar orif p.isOut) then
-                            add(callArgs if isOk(p.type) then name else types.closureArg(name cType(p.type)) end)
-                        end
-                    end
-                    (* The closure is called by the closure convention, a Real
-                     * as its bits in a QVal word (types.closureCType) *)
-                    let callExpr = if isOk(ret) then syntax.call("((" <> fnPtr <> ")(e->orig->fn))" callArgs)
-                        else types.closureResult(syntax.call("((" <> fnPtr <> ")(e->orig->fn))" callArgs) cType(ret))
-                        end
-                    let invokeExpr = "from->invoke(e->orig, qv_args)"
-                    (* An Ok result is Q_OK_VAL's word, the closure's *)
-                    if isOk(ret) then
-                        if vector.empty(writebacks) then
-                            add(direct "return " <> callExpr <> ";")
-                        else
-                            add(direct "QVal qv_result = " <> callExpr <> ";")
-                            addAll(direct writebacks)
-                            add(direct "return qv_result;")
-                        end
-                        add(uniform "(void)" <> invokeExpr <> ";")
-                        addAll(uniform uniformBacks)
-                        add(uniform "return Q_OK_VAL;")
-                    else
-                        if slots.mayBeStoredAsSubtype(shapes.shape(ret)) then
-                            add(direct retC <> " qv_result = " <> callExpr <> ";")
-                            addAll(direct writebacks)
-                            let converted = types.qvalUnwrap("quest_convert(" <> types.qvalWrap("qv_result" ret)
-                                <> ", from->result_type, to->result_type)" ret)
-                            add(direct "return " <> converted <> ";")
-                        elsif not(vector.empty(writebacks)) then
-                            add(direct retC <> " qv_result = " <> callExpr <> ";")
-                            addAll(direct writebacks)
-                            add(direct "return qv_result;")
-                        else
-                            add(direct "return " <> callExpr <> ";")
-                        end
-                        let invoked =
-                            if vector.empty(uniformBacks) then
-                                invokeExpr
-                            else
-                                add(uniform "QVal qv_invoked = " <> invokeExpr <> ";")
-                                addAll(uniform uniformBacks)
-                                "qv_invoked"
-                            end
-                        add(uniform "return " <> types.qvalUnwrap("quest_convert(" <> invoked
-                            <> ", from->result_type, to->result_type)" ret) <> ";")
-                    end
-                    let thunk = "quest_thunk_" <> tag
-                    add(lines "static " <> retC <> " " <> syntax.call(thunk paramDecls) <> " {")
-                    add(lines "    const QFunAdapterClosure *e = (const QFunAdapterClosure *)_raw_env;")
-                    add(lines "    const QFunTypeDescriptor *from = (const QFunTypeDescriptor *)e->from->extra;")
-                    add(lines "    const QFunTypeDescriptor *to = (const QFunTypeDescriptor *)e->to->extra;")
-                    add(lines "    if (e->direct) {")
-                    for k = 0 upto {vector.length(direct) - 1} do add(lines "        "
-                        <> vector.get(direct k)) end
-                    add(lines "    }")
-                    for k = 0 upto {vector.length(uniform) - 1} do add(lines "    "
-                        <> vector.get(uniform k)) end
-                    add(lines "}")
-                    (* A thunk that takes or returns a Real has an entry of the
-                     * closure convention, which its closures point to *)
-                    let entryParams = vector.new(:String)
-                    let entryArgs = vector.new(:String)
-                    let var realParts = not(isOk(ret)) andif stringOp.equal(cType(ret) "QReal")
-                    add(entryParams "void *_raw_env")
-                    add(entryArgs "_raw_env")
-                    for k = 0 upto {nq - 1} do
-                        add(entryParams "const QTypeDescriptor *qv_desc_" <> cInt(k))
-                        add(entryArgs "qv_desc_" <> cInt(k))
-                    end
-                    for j = 0 upto {np - 1} do
-                        let p = vector.get(sig.params j)
-                        let name = "qv_arg_" <> cInt(j)
-                        if p.isVar orif p.isOut then
-                            add(entryParams layout.locationCType(p.type) <> " *" <> name)
-                            add(entryArgs name)
-                        elsif isOk(p.type) then
-                            add(entryParams "QVal " <> name)
-                            add(entryArgs name)
-                        else
-                            let c = cType(p.type)
-                            if stringOp.equal(c "QReal") then realParts := true end
-                            add(entryParams types.closureCType(c) <> " " <> name)
-                            add(entryArgs if stringOp.equal(c "QReal") then name <> ".r" else name end)
-                        end
-                    end
-                    let thunkEntry = if realParts then thunk <> "_entry" else thunk end
-                    if realParts then
-                        let call = syntax.call(thunk entryArgs)
-                        add(lines "static " <> types.closureCType(retC) <> " " <> syntax.call(thunkEntry entryParams)
-                            <> " {")
-                        add(lines if not(isOk(ret)) andif stringOp.equal(cType(ret) "QReal") then
-                            "    return (QVal){ .r = " <> call <> " };"
-                        else
-                            "    return " <> call <> ";"
-                        end)
-                        add(lines "}")
-                    end
-                    add(lines "static QClosure *quest_adapt_" <> tag
-                        <> "(const QClosure *orig, const QTypeDescriptor *from, "
-                        <> "const QTypeDescriptor *to) {")
-                    add(lines
-                            "    QFunAdapterClosure *e = (QFunAdapterClosure *)quest_alloc(sizeof(QFunAdapterClosure), "
-                        <> "&quest_layout_adapter_closure);")
-                    add(lines "    e->fn = (void *)" <> thunkEntry <> ";")
-                    add(lines "    e->orig = orig;")
-                    add(lines "    e->from = from;")
-                    add(lines "    e->to = to;")
-                    add(lines "    e->direct = quest_fun_signature_equivalent(from, to);")
-                    add(lines "    return (QClosure *)e;")
-                    add(lines "}")
-                    (* The invoker: a call with QVal forms, for adapters whose
-                     * closure has this type's C signature *)
-                    let invArgs = vector.new(:String)
-                    add(invArgs "(void *)c")
-                    for k = 0 upto {nq - 1} do add(invArgs "(const QTypeDescriptor *)args[" <> cInt(k) <> "].p") end
-                    for j = 0 upto {np - 1} do
-                        let p = vector.get(sig.params j)
-                        let arg = "args[" <> cInt(nq + j) <> "]"
-                        if p.isVar orif p.isOut then add(invArgs "(" <> layout.locationCType(p.type) <> " *)"
-                            <> arg <> ".p")
-                        elsif isOk(p.type) then add(invArgs arg)
-                        else add(invArgs types.closureArg(types.qvalUnwrap(arg p.type) cType(p.type)))
-                        end
-                    end
-                    let invCall = if isOk(ret) then syntax.call("((" <> fnPtr <> ")(c->fn))" invArgs)
-                        else types.closureResult(syntax.call("((" <> fnPtr <> ")(c->fn))" invArgs) cType(ret))
-                        end
-                    add(lines "static QVal quest_invoke_" <> tag <> "(const QClosure *c, const QVal *args) {")
-                    add(lines "    (void)args;")
-                    if isOk(ret) then
-                        add(lines "    " <> invCall <> ";")
-                        add(lines "    return Q_OK_VAL;")
-                    else
-                        add(lines "    return " <> types.qvalWrap(invCall ret) <> ";")
-                    end
-                    add(lines "}")
-                    add(lines "")
+                    emitFunTypeAdapter(lines vector.get(funs i).name vector.get(funs i).type)
                 end
             end
             lines
