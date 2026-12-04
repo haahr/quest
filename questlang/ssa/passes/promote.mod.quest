@@ -154,251 +154,312 @@ export
             vs
         end
 
+    (* The variable a load or store i reads or writes, if its slot is
+     * promoted, else ~1 *)
+    let variableAt(f: Function vs: Variables i: ssa.Inst): Int =
+        if {vs.slotOf[i.args[0]] >= 0} andif vs.promoted[vs.slotOf[i.args[0]]] then variableOf(f vs i) else ~1 end
+
+    (* The blocks that store to each variable, in order, once per store *)
+    let storeBlocks(f: Function vs: Variables): Array(vector.T(Int)) =
+        begin
+            let nVars = extent vs.kind
+            let stores = array of(nVars vector.new(:Int))
+            for v = 0 upto {nVars - 1} do stores[v] := vector.new() end
+            for b = 0 upto {vector.length(f.blocks) - 1} do
+                let blk = ssa.block(f b)
+                for k = 0 upto {vector.length(blk.insts) - 1} do
+                    let i = vector.get(blk.insts k)
+                    if ssa.isOp(i ssa.opStore) then
+                        let v = variableAt(f vs i)
+                        if v >= 0 then vector.append(stores[v] b) end
+                    end
+                end
+            end
+            stores
+        end
+
+    (* Where each variable needs a block parameter: the iterated frontier of
+     * the blocks that store to it (stores), by frontier, the dominance
+     * frontiers, but for the blocks a handler reaches (inHandler). A promoted
+     * variable is not loaded in those, nor in any block after them, which a
+     * handler also reaches, so a parameter there would be dead, and the value a
+     * handler's path passed it would be kept live into the handler for
+     * nothing. A variable's entry is empty if its slot is not promoted, and a
+     * slot one of whose variables needs a parameter at the entry stops being
+     * promoted in vs *)
+    let parameterBlocks(f: Function vs: Variables stores: Array(vector.T(Int)) frontier: Array(Array(Int))
+            inHandler: Array(Bool)): Array(Array(Bool)) =
+        begin
+            let nBlocks = vector.length(f.blocks)
+            let promoted = vs.promoted
+            let needs = array of(extent vs.kind array of(0 false))
+            for s = 0 upto {vector.length(f.slots) - 1} do
+                if promoted[s] then
+                    for w = 0 upto {{vector.get(f.slots s).bytes / 8} - 1} do
+                        let v = vs.base[s] + w
+                        needs[v] := array of(nBlocks false)
+                        let queued = array of(nBlocks false)
+                        let work = vector.new(:Int)
+                        for k = 0 upto {vector.length(stores[v]) - 1} do
+                            let b = vector.get(stores[v] k)
+                            if not(queued[b]) then begin queued[b] := true vector.append(work b) end end
+                        end
+                        while not(vector.empty(work)) do
+                            let b = vector.pop(work)
+                            for k = 0 upto {extent frontier[b] - 1} do
+                                let x = frontier[b][k]
+                                if not(needs[v][x]) andif not(inHandler[x]) then
+                                    needs[v][x] := true
+                                    if not(queued[x]) then
+                                        queued[x] := true
+                                        vector.append(work x)
+                                    end
+                                end
+                            end
+                        end
+                        (* A slot with a variable that needs a parameter at
+                         * the entry (a loop back to it) is not promoted: the
+                         * entry's parameters are the function's *)
+                        if needs[v][0] then promoted[s] := false end
+                    end
+                end
+            end
+            needs
+        end
+
+    (* The block parameters promotion adds to each block, after its existing
+     * ones: the variable each stands for, and its value *)
+    Let Parameters = Tuple variables: Array(vector.T(Int)) values: Array(vector.T(Int)) end
+
+    (* Adds to f's blocks the parameters needs says the promoted variables
+     * need, in order of variable and then of block *)
+    let addParameters(f: Function vs: Variables needs: Array(Array(Bool))): Parameters =
+        begin
+            let nBlocks = vector.length(f.blocks)
+            let paramVariables = array of(nBlocks vector.new(:Int))
+            let paramValues = array of(nBlocks vector.new(:Int))
+            for b = 0 upto {nBlocks - 1} do
+                paramVariables[b] := vector.new()
+                paramValues[b] := vector.new()
+            end
+            for s = 0 upto {vector.length(f.slots) - 1} do
+                if vs.promoted[s] then
+                    for w = 0 upto {{vector.get(f.slots s).bytes / 8} - 1} do
+                        let v = vs.base[s] + w
+                        for b = 0 upto {nBlocks - 1} do
+                            if needs[v][b] then
+                                vector.append(paramVariables[b] v)
+                                vector.append(paramValues[b] ssa.addParam(f b typeOfCode(vs.kind[v])))
+                            end
+                        end
+                    end
+                end
+            end
+            tuple let variables = paramVariables let values = paramValues end
+        end
+
+    (* What renaming keeps: the value each promoted load's result is replaced
+     * by (~1 for none); each variable's zero, made on its first read before
+     * any store (~1 until then); the instructions that make the zeros, for
+     * the entry block; and each variable's value at the current point of the
+     * walk (~1 for none) *)
+    Let Renaming = Tuple replaced: Array(Int) zeros: Array(Int) prelude: vector.T(ssa.Inst) current: Array(Int) end
+
+    (* The value variable v has at the current point of r's walk, or its zero
+     * if no store or parameter has given it one yet *)
+    let valueOf(f: Function vs: Variables r: Renaming v: Int): Int =
+        begin
+            let zeros = r.zeros
+            if r.current[v] < 0 then
+                if zeros[v] < 0 then
+                    let t = typeOfCode(vs.kind[v])
+                    zeros[v] := ssa.newValue(f t)
+                    let zero(op: ssa.Opcode args: Array(Int) result: Int): Ok =
+                        vector.append(r.prelude ssa.inst(op args array of result end))
+                    case t
+                        when typeInt then zero(ssa.opConst array of :Int end zeros[v])
+                        when typePtr then zero(ssa.opNull array of :Int end zeros[v])
+                        when typeReal then zero(ssa.opRealConst array of :Int end zeros[v])
+                        (* A QVal (tagged runtime value) zero, converted from
+                         * an int zero *)
+                        when typeVal then
+                            let n = ssa.newValue(f ssa.typeInt)
+                            zero(ssa.opConst array of :Int end n)
+                            zero(ssa.opToVal array of n end zeros[v])
+                    end
+                end
+                zeros[v]
+            else
+                r.current[v]
+            end
+        end
+
+    (* The value v stands for: the end of its chain of replacements in
+     * replaced. A value made after replaced was (a zero) is not replaced *)
+    let resolveIn(replaced: Array(Int) v: Int): Int =
+        begin
+            let var r = v
+            while {r < extent replaced} andif {replaced[r] >= 0} do r := replaced[r] end
+            r
+        end
+
+    (* Renames the promoted variables along g's dominator tree: removes their
+     * slots' instructions and stores, replaces their whole-word loads by the
+     * values stored (as the Renaming's replaced says) and their byte loads by
+     * extensions of them, and passes each jump's target the values of its
+     * parameters (params). The Renaming, for the zeros' instructions and the
+     * replacements.
+     *
+     * Rename each block before its dominator-tree children using an explicit
+     * stack: push an exit marker before the children so definitions saved at
+     * block entry are restored on exit *)
+    let rename(f: Function vs: Variables g: cfg.Graph params: Parameters): Renaming =
+        begin
+            let nVars = extent vs.kind
+            let r: Renaming = tuple
+                let replaced = array of(vector.length(f.types) ~1)
+                let zeros = array of(nVars ~1)
+                let prelude = vector.new(:ssa.Inst)
+                let current = array of(nVars ~1)
+            end
+            let current = r.current
+            let children = g.children
+            let stackBlocks = vector.new(:Int)
+            let stackExits = vector.new(:Bool)
+            let savedDefinitions = vector.new(:Array(Int))
+            vector.append(stackBlocks 0)
+            vector.append(stackExits false)
+            while not(vector.empty(stackBlocks)) do
+                let b = vector.pop(stackBlocks)
+                if vector.pop(stackExits) then
+                    let saved = vector.pop(savedDefinitions)
+                    for v = 0 upto {nVars - 1} do current[v] := saved[v] end
+                else
+                    let saved = array of(nVars 0)
+                    for v = 0 upto {nVars - 1} do saved[v] := current[v] end
+                    vector.append(savedDefinitions saved)
+                    for k = 0 upto {vector.length(params.variables[b]) - 1} do
+                        current[vector.get(params.variables[b] k)] := vector.get(params.values[b] k)
+                    end
+                    let blk = ssa.block(f b)
+                    let kept = vector.new(:ssa.Inst)
+                    for k = 0 upto {vector.length(blk.insts) - 1} do
+                        let i = vector.get(blk.insts k)
+                        if ssa.isOp(i ssa.opSlot) then
+                            if not(vs.promoted[vs.slotOf[i.results[0]]]) then vector.append(kept i) end
+                        elsif ssa.isOp(i ssa.opLoad) andif {variableAt(f vs i) >= 0} then
+                            let v = variableAt(f vs i)
+                            if i.width is 8 then
+                                r.replaced[i.results[0]] := valueOf(f vs r v)
+                            else
+                                (* Extract the low byte from the promoted word
+                                 * via sign or zero extension *)
+                                let op = if i.signed then ssa.opSext8 else ssa.opZext8 end
+                                let extended = ssa.inst(op array of valueOf(f vs r v) end i.results)
+                                extended.loc := i.loc
+                                vector.append(kept extended)
+                            end
+                        elsif ssa.isOp(i ssa.opStore) andif {variableAt(f vs i) >= 0} then
+                            current[variableAt(f vs i)] := resolveIn(r.replaced i.args[1])
+                        else
+                            vector.append(kept i)
+                        end
+                    end
+                    vector.clear(blk.insts)
+                    for k = 0 upto {vector.length(kept) - 1} do
+                        vector.append(blk.insts vector.get(kept k))
+                    end
+                    let ts = ssa.targets(blk.term)
+                    for k = 0 upto {extent ts - 1} do
+                        let t = ts[k]
+                        let n = vector.length(params.variables[t.block])
+                        if n > 0 then
+                            let args = array of({extent t.args + n} 0)
+                            for a = 0 upto {extent t.args - 1} do args[a] := t.args[a] end
+                            for a = 0 upto {n - 1} do
+                                args[extent t.args + a] := valueOf(f vs r vector.get(params.variables[t.block] a))
+                            end
+                            t.args := args
+                        end
+                    end
+                    vector.append(stackBlocks b)
+                    vector.append(stackExits true)
+                    for k = {extent children[b] - 1} downto 0 do
+                        vector.append(stackBlocks children[b][k])
+                        vector.append(stackExits false)
+                    end
+                end
+            end
+            r
+        end
+
+    (* Removes the promoted slots from f.slots, numbering the rest (and the
+     * slot instructions and tries that name them) again in order, and puts
+     * the instructions of prelude, which make the zeros, at the start of the
+     * entry block; how many slots it removed *)
+    let renumberSlots(f: Function promoted: Array(Bool) prelude: vector.T(ssa.Inst)): Int =
+        begin
+            let nSlots = vector.length(f.slots)
+            let renumbered = array of(nSlots ~1)
+            let left = vector.new(:ssa.Slot)
+            let var count = 0
+            for s = 0 upto {nSlots - 1} do
+                if promoted[s] then
+                    count := count + 1
+                else
+                    renumbered[s] := vector.length(left)
+                    vector.append(left vector.get(f.slots s))
+                end
+            end
+            vector.clear(f.slots)
+            for s = 0 upto {vector.length(left) - 1} do
+                vector.append(f.slots vector.get(left s))
+            end
+            for b = 0 upto {vector.length(f.blocks) - 1} do
+                let blk = ssa.block(f b)
+                if b is 0 then
+                    let rest = vector.copy(blk.insts)
+                    vector.clear(blk.insts)
+                    for k = 0 upto {vector.length(prelude) - 1} do
+                        vector.append(blk.insts vector.get(prelude k))
+                    end
+                    for k = 0 upto {vector.length(rest) - 1} do
+                        vector.append(blk.insts vector.get(rest k))
+                    end
+                end
+                for k = 0 upto {vector.length(blk.insts) - 1} do
+                    let i = vector.get(blk.insts k)
+                    if ssa.isOp(i ssa.opSlot) then i.imm := renumbered[i.imm] end
+                end
+                (* A try names its handler record's slot, which is kept *)
+                case blk.term
+                    when termTry with x then
+                        blk.term := option termTry of ssa.Terminator with
+                            let slot = renumbered[x.slot]
+                            let body = x.body
+                            let handler = x.handler
+                        end
+                    when termNone, termJump, termBranch, termSwitch, termReturn, termTailCall, termUnreachable then ok
+                end
+            end
+            count
+        end
+
     let promoteFunction(f: Function): Int =
         if vector.length(f.slots) is 0 then
             0
         else
             begin
-                let nBlocks = vector.length(f.blocks)
-                let nSlots = vector.length(f.slots)
-                let nValues = vector.length(f.types)
                 let inHandler = handlerReached(f)
                 let vs = variables(f inHandler)
-                let nVars = extent vs.kind
-                let slotOf = vs.slotOf
-                let promoted = vs.promoted
-                let variableAt(i: ssa.Inst): Int =
-                    if {slotOf[i.args[0]] >= 0} andif promoted[slotOf[i.args[0]]] then variableOf(f vs i) else ~1 end
                 let g = cfg.graph(f)
                 let frontier = cfg.frontiers(g)
-                (* The blocks that store to each variable *)
-                let stores = array of(nVars vector.new(:Int))
-                for v = 0 upto {nVars - 1} do stores[v] := vector.new() end
-                for b = 0 upto {nBlocks - 1} do
-                    let blk = ssa.block(f b)
-                    for k = 0 upto {vector.length(blk.insts) - 1} do
-                        let i = vector.get(blk.insts k)
-                        if ssa.isOp(i ssa.opStore) then
-                            let v = variableAt(i)
-                            if v >= 0 then vector.append(stores[v] b) end
-                        end
-                    end
-                end
-                (* Where each variable needs a block parameter: the iterated
-                 * frontier of the blocks that store to it, but for the blocks
-                 * a handler reaches. A promoted variable is not loaded in
-                 * those, nor in any block after them, which a handler also
-                 * reaches, so a parameter there would be dead, and the value
-                 * a handler's path passed it would be kept live into the
-                 * handler for nothing *)
-                let needs = array of(nVars array of(0 false))
-                for s = 0 upto {nSlots - 1} do
-                    if promoted[s] then
-                        for w = 0 upto {{vector.get(f.slots s).bytes / 8} - 1} do
-                            let v = vs.base[s] + w
-                            needs[v] := array of(nBlocks false)
-                            let queued = array of(nBlocks false)
-                            let work = vector.new(:Int)
-                            for k = 0 upto {vector.length(stores[v]) - 1} do
-                                let b = vector.get(stores[v] k)
-                                if not(queued[b]) then begin queued[b] := true vector.append(work b) end end
-                            end
-                            while not(vector.empty(work)) do
-                                let b = vector.pop(work)
-                                for k = 0 upto {extent frontier[b] - 1} do
-                                    let x = frontier[b][k]
-                                    if not(needs[v][x]) andif not(inHandler[x]) then
-                                        needs[v][x] := true
-                                        if not(queued[x]) then
-                                            queued[x] := true
-                                            vector.append(work x)
-                                        end
-                                    end
-                                end
-                            end
-                            (* A slot with a variable that needs a parameter
-                             * at the entry (a loop back to it) is not
-                             * promoted: the entry's parameters are the
-                             * function's *)
-                            if needs[v][0] then promoted[s] := false end
-                        end
-                    end
-                end
-                (* Promoted block parameters appended after each block's
-                 * existing parameters *)
-                let paramVariables = array of(nBlocks vector.new(:Int))
-                let paramValues = array of(nBlocks vector.new(:Int))
-                for b = 0 upto {nBlocks - 1} do
-                    paramVariables[b] := vector.new()
-                    paramValues[b] := vector.new()
-                end
-                for s = 0 upto {nSlots - 1} do
-                    if promoted[s] then
-                        for w = 0 upto {{vector.get(f.slots s).bytes / 8} - 1} do
-                            let v = vs.base[s] + w
-                            for b = 0 upto {nBlocks - 1} do
-                                if needs[v][b] then
-                                    vector.append(paramVariables[b] v)
-                                    vector.append(paramValues[b] ssa.addParam(f b typeOfCode(vs.kind[v])))
-                                end
-                            end
-                        end
-                    end
-                end
-                (* Maps each promoted load's result to its replacement value,
-                 * and collects entry-block zero instructions for loads that
-                 * precede any store *)
-                let replaced = array of(nValues ~1)
-                let resolve(v: Int): Int =
-                    begin
-                        let var r = v
-                        while {r < nValues} andif {replaced[r] >= 0} do r := replaced[r] end
-                        r
-                    end
-                let zeros = array of(nVars ~1)
-                let prelude = vector.new(:ssa.Inst)
-                let current = array of(nVars ~1)
-                let valueOf(v: Int): Int =
-                    begin
-                        if current[v] < 0 then
-                            if zeros[v] < 0 then
-                                let t = typeOfCode(vs.kind[v])
-                                zeros[v] := ssa.newValue(f t)
-                                let zero(op: ssa.Opcode args: Array(Int) result: Int): Ok =
-                                    vector.append(prelude ssa.inst(op args array of result end))
-                                case t
-                                    when typeInt then zero(ssa.opConst array of :Int end zeros[v])
-                                    when typePtr then zero(ssa.opNull array of :Int end zeros[v])
-                                    when typeReal then zero(ssa.opRealConst array of :Int end zeros[v])
-                                    (* A QVal (tagged runtime value) zero,
-                                     * converted from an int zero *)
-                                    when typeVal then
-                                        let n = ssa.newValue(f ssa.typeInt)
-                                        zero(ssa.opConst array of :Int end n)
-                                        zero(ssa.opToVal array of n end zeros[v])
-                                end
-                            end
-                            zeros[v]
-                        else
-                            current[v]
-                        end
-                    end
-                let children = g.children
-                (* Rename each block before its dominator-tree children using
-                 * an explicit stack: push an exit marker before the children
-                 * so definitions saved at block entry are restored on exit *)
-                let stackBlocks = vector.new(:Int)
-                let stackExits = vector.new(:Bool)
-                let savedDefinitions = vector.new(:Array(Int))
-                vector.append(stackBlocks 0)
-                vector.append(stackExits false)
-                while not(vector.empty(stackBlocks)) do
-                    let b = vector.pop(stackBlocks)
-                    if vector.pop(stackExits) then
-                        let saved = vector.pop(savedDefinitions)
-                        for v = 0 upto {nVars - 1} do current[v] := saved[v] end
-                    else
-                        let saved = array of(nVars 0)
-                        for v = 0 upto {nVars - 1} do saved[v] := current[v] end
-                        vector.append(savedDefinitions saved)
-                        for k = 0 upto {vector.length(paramVariables[b]) - 1} do
-                            current[vector.get(paramVariables[b] k)] := vector.get(paramValues[b] k)
-                        end
-                        let blk = ssa.block(f b)
-                        let kept = vector.new(:ssa.Inst)
-                        for k = 0 upto {vector.length(blk.insts) - 1} do
-                            let i = vector.get(blk.insts k)
-                            if ssa.isOp(i ssa.opSlot) then
-                                if not(promoted[slotOf[i.results[0]]]) then vector.append(kept i) end
-                            elsif ssa.isOp(i ssa.opLoad) andif {variableAt(i) >= 0} then
-                                let v = variableAt(i)
-                                if i.width is 8 then
-                                    replaced[i.results[0]] := valueOf(v)
-                                else
-                                    (* Extract the low byte from the promoted
-                                     * word via sign or zero extension *)
-                                    let op = if i.signed then ssa.opSext8 else ssa.opZext8 end
-                                    let extended = ssa.inst(op array of valueOf(v) end i.results)
-                                    extended.loc := i.loc
-                                    vector.append(kept extended)
-                                end
-                            elsif ssa.isOp(i ssa.opStore) andif {variableAt(i) >= 0} then
-                                current[variableAt(i)] := resolve(i.args[1])
-                            else
-                                vector.append(kept i)
-                            end
-                        end
-                        vector.clear(blk.insts)
-                        for k = 0 upto {vector.length(kept) - 1} do
-                            vector.append(blk.insts vector.get(kept k))
-                        end
-                        let ts = ssa.targets(blk.term)
-                        for k = 0 upto {extent ts - 1} do
-                            let t = ts[k]
-                            let n = vector.length(paramVariables[t.block])
-                            if n > 0 then
-                                let args = array of({extent t.args + n} 0)
-                                for a = 0 upto {extent t.args - 1} do args[a] := t.args[a] end
-                                for a = 0 upto {n - 1} do
-                                    args[extent t.args + a] := valueOf(vector.get(paramVariables[t.block] a))
-                                end
-                                t.args := args
-                            end
-                        end
-                        vector.append(stackBlocks b)
-                        vector.append(stackExits true)
-                        for k = {extent children[b] - 1} downto 0 do
-                            vector.append(stackBlocks children[b][k])
-                            vector.append(stackExits false)
-                        end
-                    end
-                end
-                (* Renumber the unpromoted slots, prepend entry-block zero
-                 * instructions, and rewrite all uses of promoted loads *)
-                let renumbered = array of(nSlots ~1)
-                let left = vector.new(:ssa.Slot)
-                let var count = 0
-                for s = 0 upto {nSlots - 1} do
-                    if promoted[s] then
-                        count := count + 1
-                    else
-                        renumbered[s] := vector.length(left)
-                        vector.append(left vector.get(f.slots s))
-                    end
-                end
-                vector.clear(f.slots)
-                for s = 0 upto {vector.length(left) - 1} do
-                    vector.append(f.slots vector.get(left s))
-                end
-                for b = 0 upto {nBlocks - 1} do
-                    let blk = ssa.block(f b)
-                    if b is 0 then
-                        let rest = vector.copy(blk.insts)
-                        vector.clear(blk.insts)
-                        for k = 0 upto {vector.length(prelude) - 1} do
-                            vector.append(blk.insts vector.get(prelude k))
-                        end
-                        for k = 0 upto {vector.length(rest) - 1} do
-                            vector.append(blk.insts vector.get(rest k))
-                        end
-                    end
-                    for k = 0 upto {vector.length(blk.insts) - 1} do
-                        let i = vector.get(blk.insts k)
-                        if ssa.isOp(i ssa.opSlot) then i.imm := renumbered[i.imm] end
-                    end
-                    (* A try names its handler record's slot, which is kept *)
-                    case blk.term
-                        when termTry with x then
-                            blk.term := option termTry of ssa.Terminator with
-                                let slot = renumbered[x.slot]
-                                let body = x.body
-                                let handler = x.handler
-                            end
-                        when termNone, termJump, termBranch, termSwitch, termReturn, termTailCall, termUnreachable then
-                            ok
-                    end
-                end
-                ssa.replaceUses(f resolve)
+                let stores = storeBlocks(f vs)
+                let needs = parameterBlocks(f vs stores frontier inHandler)
+                let params = addParameters(f vs needs)
+                let r = rename(f vs g params)
+                let count = renumberSlots(f vs.promoted r.prelude)
+                ssa.replaceUses(f fun(v: Int): Int resolveIn(r.replaced v))
                 count
             end
         end
