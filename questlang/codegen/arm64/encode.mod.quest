@@ -58,6 +58,23 @@ export
             n
         end
 
+    (* A movz's or movk's halfword and shift fields: n, 0 to 65535, at bit
+     * 5, and shift, 0, 16, 32, or 48, as hw at bit 21 *)
+    let halfword(n: Int shift: Int what: String): Int =
+        shl(checked(shift 0 48 16 what <> "'s shift") / 16 21) + shl(checked(n 0 65535 1 what <> "'s immediate") 5)
+
+    (* The S bit of a load's or store's index register: whether it is
+     * shifted, by 0 or the log of the access's width in bytes (a byte's
+     * takes 0 alone) *)
+    let indexShift(shift: Int width: Int): Int =
+        if shift is 0 then 0
+        elsif {width > 1} andif {shl(1 shift) is width} then 0x1000
+        else
+            raise unencodable with
+                "an index's shift of " <> conv.int(shift) <> " for a width of " <> conv.int(width)
+            end
+        end
+
     (* The 5-bit register number encoded in an instruction: 0-30 for x0-x30,
      * 31 for both xzr and sp, and 0-31 for d0-d31 *)
     let reg(r: Int): Int = if r is target.sp then 31 elsif target.isReal(r) then r - target.d(0) else r end
@@ -109,6 +126,8 @@ export
      * is the inverse right-rotation that reconstructs the element. *)
     let bitmask(n: Int): Int =
         begin
+            (* all zeros and all ones are no element's run of ones *)
+            if {n is 0} orif {n is ~1} then raise unencodable with "logical immediate " <> conv.int(n) end end
             let w = words.fromInt(n)
             let same(a: words.T b: words.T): Bool = words.toInt(a) is words.toInt(b)
             let var e = 2
@@ -261,7 +280,7 @@ export
                     (* The register form: bit 21 set, the index's extension
                      * LSL (option 011), and S, whether it is shifted *)
                     when modeIndex with x then
-                        a.unscaled + 0x206800 + {if x.shift > 0 then 0x1000 else 0 end} + rm(index) + rn(base) + rd(t)
+                        a.unscaled + 0x206800 + indexShift(x.shift a.width) + rm(index) + rn(base) + rd(t)
                 end
             (* ldp and stp: their signed offset, pre-index, and post-index
              * forms, x's or d's *)
@@ -302,8 +321,8 @@ export
                     else
                         raise unencodable with "mov of " <> conv.int(x.imm) end
                     end
-                when opMovz with x then 0xD2800000 + shl(x.shift / 16 21) + shl(x.imm 5) + rd(rs[0])
-                when opMovk with x then 0xF2800000 + shl(x.shift / 16 21) + shl(x.imm 5) + rd(rs[0])
+                when opMovz with x then 0xD2800000 + halfword(x.imm x.shift "movz") + rd(rs[0])
+                when opMovk with x then 0xF2800000 + halfword(x.imm x.shift "movk") + rd(rs[0])
                 when opMov then
                     let d = rs[0]
                     let s = rs[1]
@@ -316,7 +335,7 @@ export
                 when opArith with x then arithWord(x.arith rs)
                 when opAdds then 0xAB000000 + rm(rs[2]) + rn(rs[1]) + rd(rs[0])
                 when opAddImm with x then
-                    let shifted = x.shift is 12
+                    let shifted = checked(x.shift 0 12 12 "an add's shift") is 12
                     0x91000000 + {if shifted then shl(1 22) else 0 end} + addSubImmediate(x.imm shifted "add")
                         + rn(rs[1]) + rd(rs[0])
                 when opSubImm with x then 0xD1000000 + addSubImmediate(x.imm false "sub") + rn(rs[1]) + rd(rs[0])
@@ -359,10 +378,10 @@ export
                     let n = if x.imm < 0 then 0 - x.imm else x.imm end
                     base + addSubImmediate(n false "cmp") + rn(rs[0])
                 when opCcmp with x then
-                    0xFA400000 + rm(rs[1]) + shl(cond(x.cond) 12) + rn(rs[0]) + x.nzcv
+                    0xFA400000 + rm(rs[1]) + shl(cond(x.cond) 12) + rn(rs[0]) + checked(x.nzcv 0 15 1 "a ccmp's nzcv")
                 when opCcmpImm with x then
                     0xFA400800 + shl(checked(x.imm 0 31 1 "a ccmp's immediate") 16) + shl(cond(x.cond) 12) + rn(rs[0])
-                        + x.nzcv
+                        + checked(x.nzcv 0 15 1 "a ccmp's nzcv")
                 when opCset with x then
                     (* csinc d, xzr, xzr, the inverse condition *)
                     0x9A9F07E0 + shl(cond(minst.inverse(x.cond)) 12) + rd(rs[0])
@@ -389,13 +408,15 @@ export
                 when opCbz with x then 0xB4000000 + shl(distance(x.label 19) 5) + rd(rs[0])
                 when opCbnz with x then 0xB5000000 + shl(distance(x.label 19) 5) + rd(rs[0])
                 when opTbz with x then
-                    0x36000000 + shl(x.bit / 32 31) + shl(x.bit % 32 19) + shl(distance(x.label 14) 5)
+                    let bit = checked(x.bit 0 63 1 "a tbz's bit")
+                    0x36000000 + shl(bit / 32 31) + shl(bit % 32 19) + shl(distance(x.label 14) 5)
                         + rd(rs[0])
                 when opTbnz with x then
-                    0x37000000 + shl(x.bit / 32 31) + shl(x.bit % 32 19) + shl(distance(x.label 14) 5)
+                    let bit = checked(x.bit 0 63 1 "a tbnz's bit")
+                    0x37000000 + shl(bit / 32 31) + shl(bit % 32 19) + shl(distance(x.label 14) 5)
                         + rd(rs[0])
                 when opBCond with x then 0x54000000 + shl(distance(x.label 19) 5) + cond(x.cond)
-                when opBrk with x then 0xD4200000 + shl(x.imm 5)
+                when opBrk with x then 0xD4200000 + shl(checked(x.imm 0 65535 1 "brk's immediate") 5)
                 when opNop then 0xD503201F
                 (* The entry's target's offset from the table, as the
                  * assembler writes .long of their difference *)
