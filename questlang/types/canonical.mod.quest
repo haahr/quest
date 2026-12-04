@@ -749,7 +749,24 @@ export
 
     let newPlaces(): Places = maps.newIntMap()
 
-    let newGraph(root: Type): Graph =
+    (* Step 1's nodes, by node index (walkNodes): each node's structure,
+     * whether it is closed (Graph's closed), its shape, its edges, and for an
+     * occurrence of a parameter its binder node (else -1); and the edge to
+     * the root, a leaf or node 0 *)
+    Let Nodes = Tuple
+        objects: vector.T(Node)
+        closed: vector.T(Bool)
+        shapes: vector.T(Shape)
+        children: vector.T(Array(Ref))
+        scope: vector.T(Int)
+        root: Ref
+    end
+
+    (* Step 1: walks root breadth first, giving each node it meets an index
+     * and its edges. A node is keyed by its id and its free parameters'
+     * places, so one type reached under different binders is different
+     * nodes; it raises notCanonicalizable past maxCanonicalNodes nodes *)
+    let walkNodes(root: Type): Nodes =
         begin
             (* The nodes, by their keys: a node's id and its free parameters'
              * places *)
@@ -834,15 +851,57 @@ export
                 vector.set(children done kids)
                 done := done + 1
             end
-            let n = vector.length(objects)
+            tuple
+                let objects = objects
+                let closed = closed
+                let shapes = shapes
+                let children = children
+                let scope = scope
+                let root = rootRef
+            end
+        end
 
-            (* Minimize the graph by partition refinement to the coarsest
-             * bisimulation (merging nodes with the same shape whose children
-             * and scope edges lead to the same classes) *)
+    (* Step 2's partition: each node's class, and the number of classes *)
+    Let Partition = Tuple cls: Array(Int) count: Int end
+
+    (* Writes into sigs the key that splits node i's class in a round of
+     * refinement: its class in the partition cls, and the classes its edges
+     * kids and its scope edge s (-1 for none) lead to, a leaf's by its id and
+     * its free parameters' binder classes and positions *)
+    let signature(sigs: keys.T cls: Array(Int) i: Int kids: Array(Ref) s: Int): Ok =
+        begin
+            keys.start(sigs)
+            keys.int(sigs cls[i])
+            keys.int(sigs extent kids)
+            for j = 0 upto {extent kids - 1} do
+                case kids[j]
+                    when refClass with x then begin keys.int(sigs 0) keys.int(sigs cls[x.k]) end
+                    when refLeaf with x then
+                        begin
+                            keys.int(sigs 1)
+                            keys.int(sigs nodeId(x.leaf.node))
+                            keys.int(sigs extent x.leaf.bound)
+                            for f = 0 upto {extent x.leaf.bound - 1} do
+                                keys.int(sigs cls[x.leaf.bound[f].binder])
+                                keys.int(sigs x.leaf.bound[f].pos)
+                            end
+                        end
+                end
+            end
+            keys.int(sigs if s >= 0 then cls[s] else ~1 end)
+        end
+
+    (* Step 2: minimizes the graph by partition refinement to the coarsest
+     * bisimulation (merging nodes with the same shape whose children and
+     * scope edges lead to the same classes). Classes start as one per shape
+     * and split until a round makes no more *)
+    let refine(nodes: Nodes): Partition =
+        begin
+            let n = vector.length(nodes.objects)
             let shapeIds = keys.new()
             let var cls = array of(n 0)
             for i = 0 upto {n - 1} do
-                shapeKey(shapeIds vector.get(shapes i))
+                shapeKey(shapeIds vector.get(nodes.shapes i))
                 cls[i] := keys.intern(shapeIds)
             end
             let var count = keys.size(shapeIds)
@@ -851,27 +910,7 @@ export
                 let sigs = keys.new()
                 let refined = array of(n 0)
                 for i = 0 upto {n - 1} do
-                    keys.start(sigs)
-                    keys.int(sigs cls[i])
-                    let kids = vector.get(children i)
-                    keys.int(sigs extent kids)
-                    for j = 0 upto {extent kids - 1} do
-                        case kids[j]
-                            when refClass with x then begin keys.int(sigs 0) keys.int(sigs cls[x.k]) end
-                            when refLeaf with x then
-                                begin
-                                    keys.int(sigs 1)
-                                    keys.int(sigs nodeId(x.leaf.node))
-                                    keys.int(sigs extent x.leaf.bound)
-                                    for f = 0 upto {extent x.leaf.bound - 1} do
-                                        keys.int(sigs cls[x.leaf.bound[f].binder])
-                                        keys.int(sigs x.leaf.bound[f].pos)
-                                    end
-                                end
-                        end
-                    end
-                    let s = vector.get(scope i)
-                    keys.int(sigs if s >= 0 then cls[s] else ~1 end)
+                    signature(sigs cls i vector.get(nodes.children i) vector.get(nodes.scope i))
                     refined[i] := keys.intern(sigs)
                 end
                 if keys.size(sigs) is count then
@@ -881,64 +920,138 @@ export
                     count := keys.size(sigs)
                 end
             end
-            let classes = cls
-            let classCount = count
+            tuple let cls = cls let count = count end
+        end
 
-            (* The quotient graph, one node per class *)
+    (* By class, the quotient graph: the class's shape, its edges, and for an
+     * occurrence of a parameter its binder's class (else -1) *)
+    Let Quotient = Tuple shapes: Array(Shape) children: Array(Array(Ref)) scope: Array(Int) end
+
+    (* The edge kid of a node, as an edge of the quotient: to its class, or a
+     * leaf whose free parameters' binders are classes *)
+    let classRef(classes: Array(Int) kid: Ref): Ref =
+        case kid
+            when refClass with x then option refClass of Ref with let k = classes[x.k] end
+            when refLeaf with x then
+                let bound = array of(extent x.leaf.bound tuple let symbolId = 0 let binder = 0 let pos = 0 end)
+                for f = 0 upto {extent bound - 1} do
+                    bound[f] := tuple
+                        let symbolId = x.leaf.bound[f].symbolId
+                        let binder = classes[x.leaf.bound[f].binder]
+                        let pos = x.leaf.bound[f].pos
+                    end
+                end
+                option refLeaf of Ref with
+                    let leaf = tuple let node = x.leaf.node let bound = bound end
+                end
+        end
+
+    (* The quotient of nodes by the partition p, one node per class: the
+     * nodes of a class have the same shape and edges to the same classes,
+     * so any one of them gives the class's *)
+    let quotient(nodes: Nodes p: Partition): Quotient =
+        begin
+            let n = vector.length(nodes.objects)
+            let classes = p.cls
+            let classCount = p.count
             let qShapes = array of(classCount option sKindType of Shape end)
             let qChildren = array of(classCount array of :Ref end)
             let qScope = array of(classCount ~1)
             for i = 0 upto {n - 1} do
                 let k = classes[i]
-                qShapes[k] := vector.get(shapes i)
-                let kids = vector.get(children i)
+                qShapes[k] := vector.get(nodes.shapes i)
+                let kids = vector.get(nodes.children i)
                 let mapped = array of(extent kids option refClass of Ref with let k = 0 end)
-                for j = 0 upto {extent kids - 1} do
-                    mapped[j] :=
-                        case kids[j]
-                            when refClass with x then option refClass of Ref with let k = classes[x.k] end
-                            when refLeaf with x then
-                                let bound =
-                                    array of(extent x.leaf.bound tuple let symbolId = 0 let binder = 0 let pos = 0 end)
-                                for f = 0 upto {extent bound - 1} do
-                                    bound[f] := tuple
-                                        let symbolId = x.leaf.bound[f].symbolId
-                                        let binder = classes[x.leaf.bound[f].binder]
-                                        let pos = x.leaf.bound[f].pos
-                                    end
-                                end
-                                option refLeaf of Ref with
-                                    let leaf = tuple let node = x.leaf.node let bound = bound end
-                                end
-                        end
-                end
+                for j = 0 upto {extent kids - 1} do mapped[j] := classRef(classes kids[j]) end
                 qChildren[k] := mapped
-                let s = vector.get(scope i)
+                let s = vector.get(nodes.scope i)
                 qScope[k] := if s >= 0 then classes[s] else ~1 end
             end
+            tuple let shapes = qShapes let children = qChildren let scope = qScope end
+        end
 
-            (* Find the strongly connected components of the quotient graph
-             * using iterative Tarjan's algorithm along structural edges only,
-             * recording whether each component is cyclic, whether it reaches a
-             * cycle, and which binder classes it or its descendants refer to.
-             * It is its own walk rather than questlang/common/scc's, since it
-             * does each component's work, with its members in the order the
-             * stack gives them, as the walk completes it *)
+    (* The quotient's strongly connected components (components): by class,
+     * its component; by component, whether it is a cycle, whether it reaches
+     * one, and the binder classes it or what it reaches refers to *)
+    Let Components = Tuple
+        component: Array(Int)
+        cyclic: vector.T(Bool)
+        reachesCycle: vector.T(Bool)
+        refers: vector.T(maps.IntSet)
+    end
+
+    (* Pops the component that class k roots off Tarjan's stack, and records
+     * in c whether it is a cycle (more than one class, or k's edges kids lead
+     * back to k), whether it reaches one, and the binder classes it or what
+     * it reaches refers to. The components it reaches were all completed
+     * before it, so their answers are already in c *)
+    let completeComponent(q: Quotient c: Components stack: vector.T(Int) onStack: Array(Bool) k: Int
+            kids: Array(Int)): Ok =
+        begin
+            let comp = vector.length(c.cyclic)
+            let members = vector.new(:Int)
+            let var popping = true
+            while popping do
+                let m = vector.pop(stack)
+                onStack[m] := false
+                c.component[m] := comp
+                vector.append(members m)
+                if m is k then popping := false end
+            end
+            let var selfLoop = false
+            for j = 0 upto {extent kids - 1} do if kids[j] is k then selfLoop := true end end
+            let isCyclic = {vector.length(members) > 1} orif selfLoop
+            let var reaches = isCyclic
+            let referred = maps.newIntSet()
+            for mi = 0 upto {vector.length(members) - 1} do
+                let m = vector.get(members mi)
+                if q.scope[m] >= 0 then hashSet.insert(referred q.scope[m]) end
+                for j = 0 upto {extent q.children[m] - 1} do
+                    case q.children[m][j]
+                        when refClass with x then
+                            if c.component[x.k] isnot comp then
+                                if vector.get(c.reachesCycle c.component[x.k]) then reaches := true end
+                                hashSet.forEach(vector.get(c.refers c.component[x.k])
+                                        fun(b: Int): Ok hashSet.add(referred b))
+                            end
+                        when refLeaf with x then
+                            for f = 0 upto {extent x.leaf.bound - 1} do
+                                hashSet.insert(referred x.leaf.bound[f].binder)
+                            end
+                    end
+                end
+            end
+            vector.append(c.cyclic isCyclic)
+            vector.append(c.reachesCycle reaches)
+            vector.append(c.refers referred)
+        end
+
+    (* Finds the strongly connected components of the quotient q, of
+     * classCount classes, using iterative Tarjan's algorithm along
+     * structural edges only, recording whether each component is cyclic,
+     * whether it reaches a cycle, and which binder classes it or its
+     * descendants refer to. It is its own walk rather than
+     * questlang/common/scc's, since it does each component's work, with its
+     * members in the order the stack gives them, as the walk completes it *)
+    let components(q: Quotient classCount: Int): Components =
+        begin
             let classKids = array of(classCount array of :Int end)
             for k = 0 upto {classCount - 1} do
                 let found = vector.new(:Int)
-                for j = 0 upto {extent qChildren[k] - 1} do
-                    case qChildren[k][j]
+                for j = 0 upto {extent q.children[k] - 1} do
+                    case q.children[k][j]
                         when refClass with x then vector.append(found x.k)
                         else ok
                     end
                 end
                 classKids[k] := vector.toArray(found)
             end
-            let component = array of(classCount ~1)
-            let cyclic = vector.new(:Bool)
-            let reachesCycle = vector.new(:Bool)
-            let refers = vector.new(:maps.IntSet)
+            let c = tuple
+                let component = array of(classCount ~1)
+                let cyclic = vector.new(:Bool)
+                let reachesCycle = vector.new(:Bool)
+                let refers = vector.new(:maps.IntSet)
+            end
             let order = array of(classCount ~1)
             let low = array of(classCount 0)
             let stack = vector.new(:Int)
@@ -958,17 +1071,17 @@ export
                         let k = top.k
                         let kids = classKids[k]
                         if top.pos < extent kids then
-                            let c = kids[top.pos]
+                            let child = kids[top.pos]
                             top.pos := top.pos + 1
-                            if order[c] < 0 then
-                                order[c] := counter
-                                low[c] := counter
+                            if order[child] < 0 then
+                                order[child] := counter
+                                low[child] := counter
                                 counter := counter + 1
-                                vector.append(stack c)
-                                onStack[c] := true
-                                vector.append(work tuple let k = c let var pos = 0 end)
-                            elsif onStack[c] then
-                                if order[c] < low[k] then low[k] := order[c] end
+                                vector.append(stack child)
+                                onStack[child] := true
+                                vector.append(work tuple let k = child let var pos = 0 end)
+                            elsif onStack[child] then
+                                if order[child] < low[k] then low[k] := order[child] end
                             end
                         else
                             vector.pop(work)
@@ -976,62 +1089,34 @@ export
                                 let parent = vector.last(work).k
                                 if low[k] < low[parent] then low[parent] := low[k] end
                             end
-                            if low[k] is order[k] then
-                                (* k roots a component; the components it
-                                 * reaches were all completed before it *)
-                                let comp = vector.length(cyclic)
-                                let members = vector.new(:Int)
-                                let var popping = true
-                                while popping do
-                                    let m = vector.pop(stack)
-                                    onStack[m] := false
-                                    component[m] := comp
-                                    vector.append(members m)
-                                    if m is k then popping := false end
-                                end
-                                let var selfLoop = false
-                                for j = 0 upto {extent kids - 1} do if kids[j] is k then selfLoop := true end end
-                                let isCyclic = {vector.length(members) > 1} orif selfLoop
-                                let var reaches = isCyclic
-                                let referred = maps.newIntSet()
-                                for mi = 0 upto {vector.length(members) - 1} do
-                                    let m = vector.get(members mi)
-                                    if qScope[m] >= 0 then hashSet.insert(referred qScope[m]) end
-                                    for j = 0 upto {extent qChildren[m] - 1} do
-                                        case qChildren[m][j]
-                                            when refClass with x then
-                                                if component[x.k] isnot comp then
-                                                    if vector.get(reachesCycle component[x.k]) then reaches := true end
-                                                    hashSet.forEach(vector.get(refers component[x.k])
-                                                            fun(b: Int): Ok hashSet.add(referred b))
-                                                end
-                                            when refLeaf with x then
-                                                for f = 0 upto {extent x.leaf.bound - 1} do
-                                                    hashSet.insert(referred x.leaf.bound[f].binder)
-                                                end
-                                        end
-                                    end
-                                end
-                                vector.append(cyclic isCyclic)
-                                vector.append(reachesCycle reaches)
-                                vector.append(refers referred)
-                            end
+                            if low[k] is order[k] then completeComponent(q c stack onStack k kids) end
                         end
                     end
                 end
             end
+            c
+        end
+
+    (* The graph of root (steps 1 and 2, and the components step 3 needs),
+     * with step 3's memos empty *)
+    let newGraph(root: Type): Graph =
+        begin
+            let nodes = walkNodes(root)
+            let p = refine(nodes)
+            let q = quotient(nodes p)
+            let c = components(q p.count)
             tuple
-                let objects = vector.toArray(objects)
-                let closed = vector.toArray(closed)
-                let root = case rootRef when refClass with x then maybe.some(x.k) else maybe.none() end
-                let cls = classes
-                let shapes = qShapes
-                let children = qChildren
-                let scope = qScope
-                let component = component
-                let cyclic = vector.toArray(cyclic)
-                let reachesCycle = vector.toArray(reachesCycle)
-                let refers = vector.toArray(refers)
+                let objects = vector.toArray(nodes.objects)
+                let closed = vector.toArray(nodes.closed)
+                let root = case nodes.root when refClass with x then maybe.some(x.k) else maybe.none() end
+                let cls = p.cls
+                let shapes = q.shapes
+                let children = q.children
+                let scope = q.scope
+                let component = c.component
+                let cyclic = vector.toArray(c.cyclic)
+                let reachesCycle = vector.toArray(c.reachesCycle)
+                let refers = vector.toArray(c.refers)
                 let terms = maps.newIntMap()
                 let built = keys.new()
                 let builtNodes = vector.new()
