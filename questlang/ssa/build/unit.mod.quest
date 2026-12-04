@@ -343,9 +343,12 @@ export
      * inlined modules the unit holds (ir/opened) among its modules, which
      * read the modules' members. The flag is set before the initializer's
      * body runs, so an exception that leaves the body leaves the module
-     * marked initialized with its record part zeroed; that is safe only
-     * because a program's initializers run from main before any handler can
-     * catch the exception and go on. *)
+     * marked initialized with its record part zeroed. Nothing can reach it
+     * then: a program's initializers run from main before any handler can
+     * catch the exception and go on, and the REPL rolls back the input whose
+     * initializer raised, unbinding the module, and runs a module file's
+     * initializer again when it is imported again
+     * (tests/repl/module_init_raises). *)
     let moduleInitStart(fn: vals.Fn m: ir.Module initialized: String exported: Bool): Ok =
         begin
             let u = fn.u

@@ -276,35 +276,22 @@ gone wrong.
 ## 3. Fragile code
 
 Right today, by a condition somewhere else that nothing checks. The items in
-`codegen/`, `ssa/` and `ir/` were done in `c3546f01`, checked or said where
-they are relied on, but for four left here: `ssa/barriers`'s values of type
-`val`, which want a design for what would check them; `codegen/c/printer`'s
-calls, which want every operation that emits C to say whether it calls;
-`ssa/build/unit`'s initialized flag, now said where it is set, where
-whether the JIT's REPL can catch an initializer's exception and go on is
-still to be checked; and the arm64 encoder's fields that it does not
-refuse, which its test of limits found. `ssa/runtimeFunctions`' effects,
-which were the fourth, are checked by a test now, and the entries it found
-wrong are §2.26. Of
-the rest, those in `types/`, `repr/` and the runtime were done in
-`c57459a0`, but for four: the cycles serialization and printing don't cut,
-which want a change to the dynamic format; the runtime's handles, which
-want a design for finalization; and `wasm/codegen`'s `f.after` and the
-collector's array layouts, which want a design for what would check them.
+`codegen/`, `ssa/` and `ir/` were done in `c3546f01`, and those in `types/`,
+`repr/` and the runtime in `c57459a0`, checked or said where they are
+relied on. Of those left, five were made robust on 2026-12-04: the arm64
+encoder refuses every field out of range; `wasm/codegen` passes the
+statement after a body as a parameter, which each construct must choose; the
+compiled echo cuts a cycle through an auto value, and its table grows; the
+collector's checking modes check that an array's count is stored before the
+next allocation; and `ssa/build/unit`'s initialized flag is safe at the REPL
+too, which rolls back an input whose initializer raises
+(`tests/repl/module_init_raises`). `ssa/runtimeFunctions`' effects are
+checked by a test, and the entries it found wrong are §2.26.
 
-- **`codegen/arm64/encode`, fields it does not refuse.** Since `c3546f01`
-  the encoder refuses a distance or an immediate out of range, and
-  `tests/self-hosted/encoder_limits.py` holds every word it writes in range
-  to clang's, at each form's limits. One step past them, 42 forms are
-  encoded rather than refused, each listed in the test's `UNCHECKED`: a
-  `movz` or `movk` immediate or shift out of range, which spills into the
-  next field; an `add`'s shift other than 0 or 12, taken for 0; a logical
-  immediate of 0 or all ones, which `bitmask` gives a reserved encoding;
-  `ccmp`'s `nzcv` over 15; a register index's shift other than 0 or the
-  width's log, taken for the log; `brk`'s immediate; and `tbz`'s bit over
-  63. Instruction selection makes none of them, which is all that keeps
-  them out of code. (The printer writes a negative `movz` immediate as
-  `#~1`, with `conv.int` rather than `asm.decimal`.)
+The four below stay, each with what a fix would cost against what living
+with it risks: they want a change of representation or format, or a design
+the compiler has no place for yet.
+
 - **`codegen/c/printer`, `emit` and `callsFunction`.** Whether a line of C
   may collect, and so whether objects being initialized need a barrier
   before it, is decided by scanning the line's text for an identifier
@@ -323,51 +310,39 @@ collector's array layouts, which want a design for what would check them.
   tools/check's stress tier runs, finds an old object's unlogged pointer
   at a young one in whatever the tests run. What it would miss is a new
   call spelling in code the tests do not run under that check.
-- **`wasm/codegen`, `f.after`.** A tail call is made when the statement
-  after a call returns its result, and for a body's last statement that is
-  `f.after`, which each construct must set to none where control doesn't
-  fall through (a loop's body, a try's, a let rec's do; a new construct
-  must remember to).
-- **Serialization and printing, values that hold themselves.** The writers
-  give an `"@id"` only to a record, a tuple or an array, and refer back to
-  one already written with `"@ref"`, so a cycle through any of those is
-  written once. An option's payload, a variant's and an auto value's are
-  written inline, with no `"@id"`, and are never entered in the table of
-  objects met. A cycle through those alone has nothing to stop it: for
+- **Serialization, values that hold themselves.** The writers give an
+  `"@id"` only to a record, a tuple or an array, and refer back to one
+  already written with `"@ref"`, so a cycle through any of those is written
+  once. An option's payload, a variant's and an auto value's are written
+  inline, with no `"@id"`, and are never entered in the table of objects
+  met. A cycle through those has nothing to stop it: for
 
       Let Rec L = Option nil cons with var next: L end end
 
   an `l` made a `cons` and then given `next := l` holds itself through its
-  payload, and `dynamic.extern` of it overflows the stack, in
+  payload, and `dynamic.extern` of it raises `runtime.stackOverflow`, in
   `lib/dynamic/valuewriter` (compiled code), in
   `questlang/values/dynamicwriter` (the self-hosted interpreter) and in the
   bootstrap's. A variant's `var` case and an auto value's `var` component
-  make the same. Writing them needs the format to say where such an object
-  begins and how a reference to it reads, which is a change to
-  docs/dynamic.md section 2 and to every reader and writer. Echo's printer
-  (`quest_print.c`, `quest_print_nesting`) cuts a cycle only at a tuple, a
-  record or an array too, and holds 256 of them.
+  make the same. (Echo cuts such a cycle in every mode.)
 
-  *Fixing* serialization means a format change: an option, a variant and
+  *Fixing it* means a format change: an option's payload, a variant's and
   an auto value given an `"@id"` and entered in the table of objects met,
-  in docs/dynamic.md section 2 and in every reader and writer (`lib/dynamic`,
-  `questlang/values`, the bootstrap's, and `runtime/wasm/dynamic`). Its
-  consequences: every
-  option written costs a table lookup, and a list is a chain of options,
-  so writing lists slows; a value that shares an option without a cycle,
-  written in full twice today, would be written once and referred to, so
-  documents that existing programs write change; and a document with the
-  new references cannot be read by an old reader. *Living with it*: a
-  cycle that passes through no tuple, record or array is rare (an option's
-  `var` field is in its payload tuple, which is entered; it is the
-  payload's own object, not the option, that the writers miss), and it
-  ends in a stack overflow, not in a wrong document. The echo half is
-  fixed by entering an auto value's payload (fragile-code-plan.md step 3).
-- **`runtime/quest_gc.c`, array layouts.** An object's size is read from
-  its count (`quest_gc_object_bytes`) each time it is marked or scanned. A
-  count stored after a collection could have run, or one that grows,
-  leaves lines unmarked under live elements. Every allocator read stores
-  the count before it allocates again.
+  in docs/dynamic.md section 2 and in every reader and writer
+  (`lib/dynamic`, `questlang/values`, the bootstrap's, and
+  `runtime/wasm/dynamic`). Its consequences: every option written costs a
+  table lookup, and a list is a chain of options, so writing lists slows;
+  a value that shares an option's payload without a cycle, written in full
+  twice today, would be written once and referred to, so documents that
+  existing programs write change; and a document with the new references
+  cannot be read by an old reader. (Entering only payloads that hold a
+  `var`, the only way to close such a cycle without `let rec`, would keep
+  most documents as they are, at the cost of a rule that depends on the
+  type.) *Living with it*: the failure is loud, a stack overflow and not a
+  wrong document; a value that shares without a cycle is written
+  correctly, only larger; and a cyclic structure written through records
+  or arrays, as the libraries' collections are, is written once. What
+  fails is a circular list or tree made of options or variants alone.
 - **The runtime's handles.** Nothing is finalized: a reader or writer not
   closed keeps its `FILE`, and a process never waited for keeps two
   descriptors and its place on `quest_process_live`. (A path or an argument
@@ -398,10 +373,6 @@ collector's array layouts, which want a design for what would check them.
   *Living with it*: `QUEST_GC_CHECK=barriers` checks the result rather
   than the rule, at every minor collection, in whatever tools/check's
   stress tier runs; a store it would miss is one in code no test runs.
-- **`ssa/build/unit`, a module's initialized flag.** It is set before the
-  initializer runs. An exception that leaves the initializer leaves the
-  module marked initialized with a zeroed record. Initializers run from
-  `main` before any handler exists, which is all that makes this safe.
 
 ## 4. Repeated patterns, and what would replace them
 

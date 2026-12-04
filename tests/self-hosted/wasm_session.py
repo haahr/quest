@@ -66,6 +66,7 @@ PENDING_TRANSCRIPTS = {
         # (decision 12, docs/wasm.md section 2.9)
         "earlier_function_error": "a traceback is the raise site only (decision 12)",
         "module_errors": "a traceback is the raise site only (decision 12)",
+        "module_init_raises": "a traceback is the raise site only (decision 12)",
         # An auto type is named by its descriptor, as under the native JIT
         # (pending-jit.txt)
         "auto_cycles": "the inner auto value's type is named Auto $0 (questlang-review.md section 2.21)",
