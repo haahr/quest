@@ -4,22 +4,15 @@
  * pass inserts opConvert operations wherever a value's representation differs
  * from the one its use requires. A value's representation is determined by its
  * type (repr/layout), and each use expects the representation of its target
- * type; where the two differ, plan chooses the conversion plan. The pass also
+ * type; where the two differ, it chooses the conversion plan. The pass also
  * computes how inspect cases extract their components (nodes.InspectArm),
  * plans the adapter thunks for type applications, and in its final step
  * (ir/slots) decides slot boxing and proxy reads. *)
 
 interface Represent
 import
-    util/maybe : util/Maybe
-
     questlang/ir/nodes : questlang/ir/Nodes
-    questlang/types/model : questlang/types/Model
 export
-    (* How a value of type source is converted to be used at type target (none
-     * when it is used as it is); layout is given for a value passed to or
-     * returned from a polymorphic callee *)
-    plan(source: model.Type target: model.Type layout: maybe.T(nodes.PlanLayout)): maybe.T(nodes.Plan)
     (* Inserts the unit's conversions, in place, returning it; raises
      * diagnostics.compilerError for a conversion plan rejects *)
     representUnit(unit: nodes.Unit referencesAlike: Bool wordsAlike: Bool): nodes.Unit
