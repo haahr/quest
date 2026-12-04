@@ -782,7 +782,9 @@ passes them:
 
 Writing them found the bootstrap behind the self-hosted compiler in two
 places, now fixed in it too: §2.17's adapters, and the address of a
-top-level `Ok` var in its C backend (§2.19). It also found §2.7's module
+top-level `Ok` var in its C backend (§2.19). WebAssembly ended out of
+memory for an array whose size in bytes would wrap natively, where native
+code raises `arrayOp.error`; now it raises too. It also found §2.7's module
 half open, and the effects and encoder findings above.
 
 Left to do:

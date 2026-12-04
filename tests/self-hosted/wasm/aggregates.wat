@@ -1627,8 +1627,8 @@
     end
     local.set $v
     i64.const 5
-    i64.const 0
-    i64.lt_s
+    i64.const 2305843009213693946
+    i64.gt_u
     if
       global.get $arrayOp.error
       i32.const 0

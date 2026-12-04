@@ -279,7 +279,8 @@ stack's and the heap's.**
   A `Word`'s bits that are a NaN have no `Real` value, and `word.toReal` raises.
 - **An index** is compared in 64 bits, unsigned, with the length extended, which catches a negative index and a huge
   one at once and raises the exception the native backends raise; only then is it narrowed to `i32`.
-- **A size to allocate:** negative raises as natively; over the maximum is the fatal out-of-memory error (status 70),
+- **A size to allocate:** negative raises as natively, and so does an array's count whose size in bytes would wrap
+  natively (over 2,305,843,009,213,693,946, `maxNativeElements`); over the maximum is the fatal out-of-memory error (status 70),
   with its message, before `array.new` can trap. The maximum is the least of the engines' figures (§9.4), V8's, so a
   program behaves alike on each: 134,217,720 `eqref` elements (`codegen`'s `maxElements`), and for a string's bytes
   `maxBytes` (`questlang/wasm/runtime`, 2³⁰; but see §10).

@@ -1868,6 +1868,11 @@ export
     (* The most elements an array may have here, V8's (section 2.10) *)
     let maxElements = 134217720
 
+    (* The most elements an array may have natively, where any more would wrap
+     * its size in bytes (quest_array_new in runtime/quest_runtime.c): a count
+     * over it raises arrayOp.error there, and so it does here *)
+    let maxNativeElements = 2305843009213693946
+
     (* Raises arrayOp.error at offset unless index is within arr's bounds;
      * unsigned comparison rejects negative indices in the same test *)
     let checkIndex(f: F arr: ir.Atom index: ir.Atom offset: maybe.T(Int)): Ok =
@@ -1907,14 +1912,15 @@ export
             emit(f i1(ops.structNew tArray))
         end
 
-    (* An array of count copies of init: a negative count raises
-     * arrayOp.error, and one over the most there may be is out of memory,
-     * before array.new would trap *)
+    (* An array of count copies of init: a negative count, or one natively
+     * too large, raises arrayOp.error (an unsigned comparison tests both), and
+     * one over the most there may be here is out of memory, before array.new
+     * would trap *)
     let arrayRep(f: F x: ir.OpArrayRep t: ir.Type): Ok =
         begin
             atom(f x.count)
-            emit(f model.i64Const(0))
-            emit(f i(ops.i64LtS))
+            emit(f model.i64Const(maxNativeElements))
+            emit(f i(ops.i64GtU))
             emit(f model.ifInst(empty ""))
             raiseAt(f "arrayOp.error" x.offset)
             emit(f model.endInst)
