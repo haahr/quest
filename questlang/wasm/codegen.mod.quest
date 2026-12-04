@@ -2253,6 +2253,197 @@ export
             step(31 0)
         end
 
+    (* Ok's value, the i31ref 0, which an external or intrinsic that
+     * gives nothing leaves on the stack *)
+    let okValue(f: F): Ok =
+        begin
+            emit(f model.i32Const(0))
+            emit(f i(ops.refI31))
+        end
+
+    (* A write of args[1] to the writer args[0], as wasm/externals'
+     * extWriterPut row says, outside the core: a standard stream's writer,
+     * an i31ref, written by the runtime's base function at once; a file's
+     * by the core's function, which buffers *)
+    let writerPut(f: F function: externals.UnitFunction base: String args: Array(ir.Atom)): Ok =
+        begin
+            let w = scratch(f model.eqref)
+            atom(f args[0])
+            emit(f i1(ops.localTee w))
+            emit(f option instRefTest of Inst with
+                let type = tuple let nullable = false let heap = option heapI31 of model.HeapType end end
+            end)
+            emit(f
+                    model.ifInst(option blockValue of model.BlockType with
+                        let type = model.eqref
+                    end ""))
+            emit(f i1(ops.localGet w))
+            atom(f args[1])
+            runtimeCall(f base)
+            emit(f model.elseInst)
+            emit(f i1(ops.globalGet f.g.noClosure))
+            emit(f i1(ops.localGet w))
+            atom(f args[1])
+            runtimeUnitCall(f externals.key(function))
+            emit(f model.endInst)
+        end
+
+    (* The exit external (quest_system_exit) at status: the files' writers
+     * flushed first, as C's exit does; then fatal, with no message, ends the
+     * run at the status. Its value is Ok's, though the run never gets
+     * there. *)
+    let exitCall(f: F status: ir.Atom): Ok =
+        begin
+            if hashMap.contains(f.g.runtimeUnits "wasm/core.flushWriters") then
+                emit(f i1(ops.globalGet f.g.noClosure))
+                runtimeUnitCall(f "wasm/core.flushWriters")
+                emit(f i(ops.drop))
+            end
+            literal(f "")
+            if hashMap.contains(f.g.runtimeUnits "wasm/core.exitStatus") then
+                emit(f i1(ops.globalGet f.g.noClosure))
+                atom(f status)
+                runtimeUnitCall(f "wasm/core.exitStatus")
+            else
+                atom(f status)
+            end
+            emit(f i(ops.i32WrapI64))
+            runtimeCall(f "fatal")
+            okValue(f)
+        end
+
+    (* word.shift of value by count: 0 when |count| >= 64, as
+     * WebAssembly's shifts would take the count mod 64; left for a positive
+     * count, right with zeros for a negative *)
+    let wordShift(f: F value: ir.Atom count: ir.Atom): Ok =
+        begin
+            let i64Result = option blockValue of model.BlockType with let type = model.i64 end
+            atom(f count)
+            emit(f model.i64Const(63))
+            emit(f i(ops.i64GtS))
+            atom(f count)
+            emit(f model.i64Const(~63))
+            emit(f i(ops.i64LtS))
+            emit(f i(ops.i32Or))
+            emit(f model.ifInst(i64Result ""))
+            emit(f model.i64Const(0))
+            emit(f model.elseInst)
+            atom(f count)
+            emit(f model.i64Const(0))
+            emit(f i(ops.i64GeS))
+            emit(f model.ifInst(i64Result ""))
+            atom(f value)
+            atom(f count)
+            emit(f i(ops.i64Shl))
+            emit(f model.elseInst)
+            atom(f value)
+            emit(f model.i64Const(0))
+            atom(f count)
+            emit(f i(ops.i64Sub))
+            emit(f i(ops.i64ShrU))
+            emit(f model.endInst)
+            emit(f model.endInst)
+        end
+
+    (* The high 64 bits of a and b's unsigned product (word.mulHi), which
+     * WebAssembly has no instruction for: from their 32-bit halves *)
+    let wordMulHigh(f: F a: ir.Atom b: ir.Atom): Ok =
+        begin
+            let half = fun(x: ir.Atom high: Bool): Ok
+                begin
+                    atom(f x)
+                    if high then
+                        emit(f model.i64Const(32))
+                        emit(f i(ops.i64ShrU))
+                    else
+                        emit(f model.i64Const(4294967295))
+                        emit(f i(ops.i64And))
+                    end
+                end
+            let p1 = scratch(f model.i64)
+            let p2 = scratch(f model.i64)
+            half(a false)
+            half(b true)
+            emit(f i(ops.i64Mul))
+            emit(f i1(ops.localSet p1))
+            half(a true)
+            half(b false)
+            emit(f i(ops.i64Mul))
+            emit(f i1(ops.localSet p2))
+            (* p3 + (p1 >> 32) + (p2 >> 32) + carry, the carry the
+             * middle sum's high half *)
+            half(a true)
+            half(b true)
+            emit(f i(ops.i64Mul))
+            emit(f i1(ops.localGet p1))
+            emit(f model.i64Const(32))
+            emit(f i(ops.i64ShrU))
+            emit(f i(ops.i64Add))
+            emit(f i1(ops.localGet p2))
+            emit(f model.i64Const(32))
+            emit(f i(ops.i64ShrU))
+            emit(f i(ops.i64Add))
+            half(a false)
+            half(b false)
+            emit(f i(ops.i64Mul))
+            emit(f model.i64Const(32))
+            emit(f i(ops.i64ShrU))
+            emit(f i1(ops.localGet p1))
+            emit(f model.i64Const(4294967295))
+            emit(f i(ops.i64And))
+            emit(f i(ops.i64Add))
+            emit(f i1(ops.localGet p2))
+            emit(f model.i64Const(4294967295))
+            emit(f i(ops.i64And))
+            emit(f i(ops.i64Add))
+            emit(f model.i64Const(32))
+            emit(f i(ops.i64ShrU))
+            emit(f i(ops.i64Add))
+        end
+
+    (* real.round of args' Real, to an Int: half away from zero, as C's
+     * round, which WebAssembly's f64.nearest (half to even) is not: the
+     * truncation, and one more away from zero when what it drops is at
+     * least a half *)
+    let realRound(f: F args: Array(ir.Atom)): Ok =
+        begin
+            let t = scratch(f model.f64)
+            atoms(f args)
+            emit(f i(ops.f64Trunc))
+            emit(f i1(ops.localTee t))
+            atoms(f args)
+            emit(f i1(ops.localGet t))
+            emit(f i(ops.f64Sub))
+            emit(f i(ops.f64Abs))
+            emit(f model.f64Const(0.5))
+            emit(f i(ops.f64Ge))
+            emit(f model.ifInst(option blockValue of model.BlockType with let type = model.f64 end ""))
+            emit(f model.f64Const(1.0))
+            atoms(f args)
+            emit(f i(ops.f64Copysign))
+            emit(f model.elseInst)
+            emit(f model.f64Const(0.0))
+            emit(f model.endInst)
+            emit(f i(ops.f64Add))
+            realToInt(f)
+        end
+
+    (* word.toReal of args' Word, its bits as a Real's, raising word.error
+     * for a NaN's bits, which are no Real's *)
+    let wordToReal(f: F args: Array(ir.Atom)): Ok =
+        begin
+            let r = scratch(f model.f64)
+            atoms(f args)
+            emit(f i(ops.f64ReinterpretI64))
+            emit(f i1(ops.localTee r))
+            emit(f i1(ops.localGet r))
+            emit(f i(ops.f64Ne))
+            emit(f model.ifInst(empty ""))
+            raiseAt(f "word.error" maybe.none())
+            emit(f model.endInst)
+            emit(f i1(ops.localGet r))
+        end
+
     (* Compiles a call to the library external symbol (section 4.2), as
      * wasm/externals' row for it says: a call to the base runtime
      * (runtimeCall), a call to a Quest runtime unit (wasm/core,
@@ -2261,7 +2452,6 @@ export
     let externalCall(f: F symbol: String args: Array(ir.Atom) descs: Array(ir.Descriptor)
             target: maybe.T(ir.Variable)): Ok =
         begin
-            let okValue = fun(): Ok begin emit(f model.i32Const(0)) emit(f i(ops.refI31)) end
             let binary = fun(o: model.Op): Ok begin atoms(f args) emit(f i(o)) end
             (* A function of wasm/core: after the descriptors, the arguments,
              * the first boxed when boxedArgument *)
@@ -2285,29 +2475,7 @@ export
                         if f.g.isCore then
                             coreCall(x.function false)
                         else
-                            (* a standard stream's writer, an i31ref, written by
-                             * the runtime at once; a file's by the core, which
-                             * buffers *)
-                            let w = scratch(f model.eqref)
-                            atom(f args[0])
-                            emit(f i1(ops.localTee w))
-                            emit(f option instRefTest of Inst with
-                                let type =
-                                    tuple let nullable = false let heap = option heapI31 of model.HeapType end end
-                            end)
-                            emit(f
-                                    model.ifInst(option blockValue of model.BlockType with
-                                        let type = model.eqref
-                                    end ""))
-                            emit(f i1(ops.localGet w))
-                            atom(f args[1])
-                            runtimeCall(f x.base)
-                            emit(f model.elseInst)
-                            emit(f i1(ops.globalGet f.g.noClosure))
-                            emit(f i1(ops.localGet w))
-                            atom(f args[1])
-                            runtimeUnitCall(f externals.key(x.function))
-                            emit(f model.endInst)
+                            writerPut(f x.function x.base args)
                         end
                     when extCore with x then
                         coreCall(x.function x.boxedArgument)
@@ -2348,25 +2516,7 @@ export
                         castTo(f rt.index("raised"))
                         emit(f i1(ops.throw 0))
                     when extExit then
-                        (* the files' writers flushed first, as C's exit does;
-                         * then fatal, with no message, ends the run at the
-                         * status *)
-                        if hashMap.contains(f.g.runtimeUnits "wasm/core.flushWriters") then
-                            emit(f i1(ops.globalGet f.g.noClosure))
-                            runtimeUnitCall(f "wasm/core.flushWriters")
-                            emit(f i(ops.drop))
-                        end
-                        literal(f "")
-                        if hashMap.contains(f.g.runtimeUnits "wasm/core.exitStatus") then
-                            emit(f i1(ops.globalGet f.g.noClosure))
-                            atom(f args[0])
-                            runtimeUnitCall(f "wasm/core.exitStatus")
-                        else
-                            atom(f args[0])
-                        end
-                        emit(f i(ops.i32WrapI64))
-                        runtimeCall(f "fatal")
-                        okValue()
+                        exitCall(f args[0])
                     when extCodeSymbol then
                         emit(f option instRefNull of Inst with let heap = option heapNone of model.HeapType end end)
                     when extWordNot then
@@ -2381,115 +2531,16 @@ export
                         emit(f model.endInst)
                         binary(x.op)
                     when extWordShift then
-                        (* 0 when |count| >= 64; left for a positive count,
-                         * right with zeros for a negative *)
-                        let i64Result = option blockValue of model.BlockType with let type = model.i64 end
-                        atom(f args[1])
-                        emit(f model.i64Const(63))
-                        emit(f i(ops.i64GtS))
-                        atom(f args[1])
-                        emit(f model.i64Const(~63))
-                        emit(f i(ops.i64LtS))
-                        emit(f i(ops.i32Or))
-                        emit(f model.ifInst(i64Result ""))
-                        emit(f model.i64Const(0))
-                        emit(f model.elseInst)
-                        atom(f args[1])
-                        emit(f model.i64Const(0))
-                        emit(f i(ops.i64GeS))
-                        emit(f model.ifInst(i64Result ""))
-                        atom(f args[0])
-                        atom(f args[1])
-                        emit(f i(ops.i64Shl))
-                        emit(f model.elseInst)
-                        atom(f args[0])
-                        emit(f model.i64Const(0))
-                        atom(f args[1])
-                        emit(f i(ops.i64Sub))
-                        emit(f i(ops.i64ShrU))
-                        emit(f model.endInst)
-                        emit(f model.endInst)
+                        wordShift(f args[0] args[1])
                     when extWordMulHi then
-                        (* the high 64 bits of the product, from 32-bit
-                         * halves *)
-                        let half = fun(a: ir.Atom high: Bool): Ok
-                            begin
-                                atom(f a)
-                                if high then
-                                    emit(f model.i64Const(32))
-                                    emit(f i(ops.i64ShrU))
-                                else
-                                    emit(f model.i64Const(4294967295))
-                                    emit(f i(ops.i64And))
-                                end
-                            end
-                        let p1 = scratch(f model.i64)
-                        let p2 = scratch(f model.i64)
-                        half(args[0] false)
-                        half(args[1] true)
-                        emit(f i(ops.i64Mul))
-                        emit(f i1(ops.localSet p1))
-                        half(args[0] true)
-                        half(args[1] false)
-                        emit(f i(ops.i64Mul))
-                        emit(f i1(ops.localSet p2))
-                        (* p3 + (p1 >> 32) + (p2 >> 32) + carry, the carry the
-                         * middle sum's high half *)
-                        half(args[0] true)
-                        half(args[1] true)
-                        emit(f i(ops.i64Mul))
-                        emit(f i1(ops.localGet p1))
-                        emit(f model.i64Const(32))
-                        emit(f i(ops.i64ShrU))
-                        emit(f i(ops.i64Add))
-                        emit(f i1(ops.localGet p2))
-                        emit(f model.i64Const(32))
-                        emit(f i(ops.i64ShrU))
-                        emit(f i(ops.i64Add))
-                        half(args[0] false)
-                        half(args[1] false)
-                        emit(f i(ops.i64Mul))
-                        emit(f model.i64Const(32))
-                        emit(f i(ops.i64ShrU))
-                        emit(f i1(ops.localGet p1))
-                        emit(f model.i64Const(4294967295))
-                        emit(f i(ops.i64And))
-                        emit(f i(ops.i64Add))
-                        emit(f i1(ops.localGet p2))
-                        emit(f model.i64Const(4294967295))
-                        emit(f i(ops.i64And))
-                        emit(f i(ops.i64Add))
-                        emit(f model.i64Const(32))
-                        emit(f i(ops.i64ShrU))
-                        emit(f i(ops.i64Add))
+                        wordMulHigh(f args[0] args[1])
                     (* real *)
                     when extRealRounding with x then
                         atoms(f args)
                         emit(f i(x.op))
                         realToInt(f)
                     when extRealRound then
-                        (* half away from zero, as C's round: the truncation,
-                         * and one more away from zero when what it drops is at
-                         * least a half *)
-                        let t = scratch(f model.f64)
-                        atoms(f args)
-                        emit(f i(ops.f64Trunc))
-                        emit(f i1(ops.localTee t))
-                        atoms(f args)
-                        emit(f i1(ops.localGet t))
-                        emit(f i(ops.f64Sub))
-                        emit(f i(ops.f64Abs))
-                        emit(f model.f64Const(0.5))
-                        emit(f i(ops.f64Ge))
-                        emit(f model.ifInst(option blockValue of model.BlockType with let type = model.f64 end ""))
-                        emit(f model.f64Const(1.0))
-                        atoms(f args)
-                        emit(f i(ops.f64Copysign))
-                        emit(f model.elseInst)
-                        emit(f model.f64Const(0.0))
-                        emit(f model.endInst)
-                        emit(f i(ops.f64Add))
-                        realToInt(f)
+                        realRound(f args)
                     when extRealSqrt then
                         atoms(f args)
                         emit(f i(ops.f64Sqrt))
@@ -2504,17 +2555,7 @@ export
                         binary(ops.f64Div)
                         notNaN(f maybe.none())
                     when extWordToReal then
-                        (* word.error for a NaN's bits, which are no Real's *)
-                        let r = scratch(f model.f64)
-                        atoms(f args)
-                        emit(f i(ops.f64ReinterpretI64))
-                        emit(f i1(ops.localTee r))
-                        emit(f i1(ops.localGet r))
-                        emit(f i(ops.f64Ne))
-                        emit(f model.ifInst(empty ""))
-                        raiseAt(f "word.error" maybe.none())
-                        emit(f model.endInst)
-                        emit(f i1(ops.localGet r))
+                        wordToReal(f args)
                 end
             end
         end
@@ -3854,6 +3895,28 @@ export
             end
         end
 
+    (* args[1], an Int index, as the i32 that arrays and memory take *)
+    let indexArg(f: F args: Array(ir.Atom)): Ok =
+        begin
+            atom(f args[1])
+            emit(f i(ops.i32WrapI64))
+        end
+
+    (* The eqref on the stack, or "" in its place if it is null, as
+     * intrinsics that give a String the runtime may lack (a raise's site,
+     * a fatal error's report) need *)
+    let orEmpty(f: F): Ok =
+        begin
+            let value = scratch(f model.eqref)
+            emit(f i1(ops.localTee value))
+            emit(f i(ops.refIsNull))
+            emit(f model.ifInst(option blockValue of model.BlockType with let type = model.eqref end ""))
+            literal(f "")
+            emit(f model.elseInst)
+            emit(f i1(ops.localGet value))
+            emit(f model.endInst)
+        end
+
     (* An intrinsic (section 4.5): an external named wasm.NAME, which an
      * unsound module the backend compiles, the runtime's core above all,
      * declares at the types it uses it at; compiled in place, as
@@ -3863,16 +3926,6 @@ export
         begin
             let name = x.symbol
             let args = x.args
-            let indexArg = fun(): Ok
-                begin
-                    atom(f args[1])
-                    emit(f i(ops.i32WrapI64))
-                end
-            let okValue = fun(): Ok
-                begin
-                    emit(f model.i32Const(0))
-                    emit(f i(ops.refI31))
-                end
             let tRecBox = rt.index("recBox")
             let tException = rt.index("exception")
             let which = externals.intrinsicOf(name)
@@ -3890,7 +3943,7 @@ export
                             results := extent runtime.exports[k].results
                         end
                     end
-                    if results is 0 then okValue() end
+                    if results is 0 then okValue(f) end
                 when intrHost with h then
                     (* the host's function, its Ints as i32s *)
                     for k = 0 upto extent args - 1 do
@@ -3933,26 +3986,12 @@ export
                     atom(f args[0])
                     castTo(f tRaised)
                     emit(f i2(ops.structGet tRaised rt.field("raised" "site")))
-                    let site = scratch(f model.eqref)
-                    emit(f i1(ops.localTee site))
-                    emit(f i(ops.refIsNull))
-                    emit(f model.ifInst(option blockValue of model.BlockType with let type = model.eqref end ""))
-                    literal(f "")
-                    emit(f model.elseInst)
-                    emit(f i1(ops.localGet site))
-                    emit(f model.endInst)
+                    orEmpty(f)
                 when intrFatalReport then
                     (* the report of the fatal error the runtime kept while it
                      * held them (holdFatal), "" if none *)
                     runtimeCall(f "fatalReport")
-                    let report = scratch(f model.eqref)
-                    emit(f i1(ops.localTee report))
-                    emit(f i(ops.refIsNull))
-                    emit(f model.ifInst(option blockValue of model.BlockType with let type = model.eqref end ""))
-                    literal(f "")
-                    emit(f model.elseInst)
-                    emit(f i1(ops.localGet report))
-                    emit(f model.endInst)
+                    orEmpty(f)
                 when intrImportedRecord then
                     (* the payload of the record of a unit this one imports,
                      * named by a constant *)
@@ -3972,10 +4011,10 @@ export
                     atom(f args[0])
                     castTo(f tRecord)
                     emit(f i2(ops.structGet tRecord rt.field("record" "slots")))
-                    indexArg()
+                    indexArg(f args)
                     boxedAtom(f args[2])
                     emit(f i1(ops.arraySet tSlots))
-                    okValue()
+                    okValue(f)
                 when intrToAny then
                     boxedAtom(f args[0])
                 when intrFromAny then
@@ -4008,7 +4047,7 @@ export
                             else
                                 tTuple
                             end if isArray then fElems else fSlots end))
-                    indexArg()
+                    indexArg(f args)
                     emit(f i1(ops.arrayGet tSlots))
                 when intrRecordField then
                     (* the payload's slot that the view's table gives field i *)
@@ -4021,7 +4060,7 @@ export
                     emit(f i1(ops.localGet b))
                     emit(f i2(ops.structGet tRecBox 1))
                     emit(f i2(ops.structGet tDict 0))
-                    indexArg()
+                    indexArg(f args)
                     emit(f i1(ops.arrayGet rt.index("i32s")))
                     emit(f i1(ops.arrayGet tSlots))
                 when intrOptionTag then
@@ -4120,7 +4159,7 @@ export
                     unpackLocation(f)
                     atom(f args[1])
                     emit(f i1(ops.arraySet tSlots))
-                    okValue()
+                    okValue(f)
                 when intrNewLocation then
                     atom(f args[0])
                     emit(f i2(ops.arrayNewFixed tSlots 1))
@@ -4138,7 +4177,7 @@ export
                     atom(f args[2])
                     emit(f i(ops.i32WrapI64))
                     emit(f i1(ops.arraySet rt.index("i32s")))
-                    okValue()
+                    okValue(f)
                 when intrNewDict then
                     atom(f args[0])
                     castTo(f rt.index("i32s"))
@@ -4218,7 +4257,7 @@ export
                     atom(f args[1])
                     emit(f i(ops.i32WrapI64))
                     emit(f i2(ops.structSet rt.index("obj") 0))
-                    okValue()
+                    okValue(f)
             end
             ok
         end
