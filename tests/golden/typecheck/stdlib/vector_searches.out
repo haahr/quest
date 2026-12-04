@@ -1,0 +1,1119 @@
+(TypedProgram
+  :phrases (
+    (TypedImport
+      :items (
+        (TypedImportItem ('conv') : 'Conv')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('stringOp') : 'StringOp')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('word') : 'Word')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('writer') : 'Writer')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('hashMap') : 'HashMap')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('hashSet') : 'HashSet')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('vector') : 'Vector')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('maybe') : 'Maybe')
+      ))
+    (TypedLetValue 'print' :type Fun(s: String): Ok
+      :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+            :target (TypedVar 'writer' :type Module 'writer'))
+          :args (
+            (TypedSelect 'output' :type writer.T
+              :target (TypedVar 'writer' :type Module 'writer'))
+            (TypedInfix '<>' :type String
+              :left (TypedVar 's' :type String)
+              :right (TypedString '\n' :type String))
+          ))))
+    (TypedLetValue 'show' :type Fun(v: vector.T(Int)): String
+      :value (TypedFun :params (('v' : vector.T(Int))) :type Fun(v: vector.T(Int)): String
+        :body (TypedInfix '<>' :type String
+          :left (TypedApp :type String
+            :func (TypedTypeApp [Int String] :type Fun(v: vector.T(Int) init: String f: Fun(acc: String elem: Int): String): String
+              :func (TypedSelect 'fold' :type All(A :: TYPE Acc :: TYPE) Fun(v: vector.T(A) init: Acc f: Fun(acc: Acc elem: A): Acc): Acc
+                :target (TypedVar 'vector' :type Module 'vector')))
+            :args (
+              (TypedVar 'v' :type vector.T(Int))
+              (TypedString '[' :type String)
+              (TypedFun :params (('acc' : String) ('x' : Int)) :type Fun(acc: String x: Int): String
+                :body (TypedIf :type String
+                  :cond (TypedApp :type Bool
+                    :func (TypedSelect 'equal' :type Fun(s1: String s2: String): Bool
+                      :target (TypedVar 'stringOp' :type Module 'stringOp'))
+                    :args (
+                      (TypedVar 'acc' :type String)
+                      (TypedString '[' :type String)
+                    ))
+                  :then (TypedInfix '<>' :type String
+                    :left (TypedVar 'acc' :type String)
+                    :right (TypedApp :type String
+                      :func (TypedSelect 'int' :type Fun(n: Int): String
+                        :target (TypedVar 'conv' :type Module 'conv'))
+                      :args (
+                        (TypedVar 'x' :type Int)
+                      )))
+                  :else (TypedInfix '<>' :type String
+                    :left (TypedVar 'acc' :type String)
+                    :right (TypedInfix '<>' :type String
+                      :left (TypedString ' ' :type String)
+                      :right (TypedApp :type String
+                        :func (TypedSelect 'int' :type Fun(n: Int): String
+                          :target (TypedVar 'conv' :type Module 'conv'))
+                        :args (
+                          (TypedVar 'x' :type Int)
+                        ))))))
+            ))
+          :right (TypedString ']' :type String))))
+    (TypedLetValue 'showMaybe' :type Fun(m: maybe.T(Int)): String
+      :value (TypedFun :params (('m' : maybe.T(Int))) :type Fun(m: maybe.T(Int)): String
+        :body (TypedIf :type String
+          :cond (TypedApp :type Bool
+            :func (TypedTypeApp [Int] :type Fun(o: maybe.T(Int)): Bool
+              :func (TypedSelect 'isSome' :type All(A :: TYPE) Fun(o: maybe.T(A)): Bool
+                :target (TypedVar 'maybe' :type Module 'maybe')))
+            :args (
+              (TypedVar 'm' :type maybe.T(Int))
+            ))
+          :then (TypedInfix '<>' :type String
+            :left (TypedString 'some ' :type String)
+            :right (TypedApp :type String
+              :func (TypedSelect 'int' :type Fun(n: Int): String
+                :target (TypedVar 'conv' :type Module 'conv'))
+              :args (
+                (TypedApp :type Int
+                  :func (TypedTypeApp [Int] :type Fun(o: maybe.T(Int)): Int
+                    :func (TypedSelect 'unwrap' :type All(A :: TYPE) Fun(o: maybe.T(A)): A
+                      :target (TypedVar 'maybe' :type Module 'maybe')))
+                  :args (
+                    (TypedVar 'm' :type maybe.T(Int))
+                  ))
+              )))
+          :else (TypedString 'none' :type String))))
+    (TypedLetValue 'even' :type Fun(x: Int): Bool
+      :value (TypedFun :params (('x' : Int)) :type Fun(x: Int): Bool
+        :body (TypedInfix 'is' :type Bool
+          :left (TypedInfix '*' :type Int
+            :left (TypedInfix '/' :type Int
+              :left (TypedVar 'x' :type Int)
+              :right (TypedInt 2 :type Int))
+            :right (TypedInt 2 :type Int))
+          :right (TypedVar 'x' :type Int))))
+    (TypedLetValue 'big' :type Fun(x: Int): Bool
+      :value (TypedFun :params (('x' : Int)) :type Fun(x: Int): Bool
+        :body (TypedInfix '>' :type Bool
+          :left (TypedVar 'x' :type Int)
+          :right (TypedInt 100 :type Int))))
+    (TypedLetValue 'v' :type vector.T(Int)
+      :value (TypedApp :type vector.T(Int)
+        :func (TypedTypeApp [Int] :type Fun(arr: Array(Int)): vector.T(Int)
+          :func (TypedSelect 'fromArray' :type All(A :: TYPE) Fun(arr: Array(A)): vector.T(A)
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedArray :type Array(Int)
+            :elements (
+              (TypedInt 3 :type Int)
+              (TypedInt 8 :type Int)
+              (TypedInt 5 :type Int)
+              (TypedInt 12 :type Int)
+              (TypedInt 7 :type Int)
+            ))
+        )))
+    (TypedLetValue 'empty' :type vector.T(Int)
+      :value (TypedTypeApp [Int] :type vector.T(Int)
+        :func (TypedSelect 'new' :type All(A :: TYPE) vector.T(A)
+          :target (TypedVar 'vector' :type Module 'vector'))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'any even: ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedApp :type Bool
+                    :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) p: Fun(elem: Int): Bool): Bool
+                      :func (TypedSelect 'any' :type All(A :: TYPE) Fun(v: vector.T(A) p: Fun(elem: A): Bool): Bool
+                        :target (TypedVar 'vector' :type Module 'vector')))
+                    :args (
+                      (TypedVar 'v' :type vector.T(Int))
+                      (TypedVar 'even' :type Fun(x: Int): Bool)
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ', any big: ' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedApp :type String
+                    :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                      :target (TypedVar 'conv' :type Module 'conv'))
+                    :args (
+                      (TypedApp :type Bool
+                        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) p: Fun(elem: Int): Bool): Bool
+                          :func (TypedSelect 'any' :type All(A :: TYPE) Fun(v: vector.T(A) p: Fun(elem: A): Bool): Bool
+                            :target (TypedVar 'vector' :type Module 'vector')))
+                        :args (
+                          (TypedVar 'v' :type vector.T(Int))
+                          (TypedVar 'big' :type Fun(x: Int): Bool)
+                        ))
+                    ))
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedString ', any of empty: ' :type String)
+                    :right (TypedApp :type String
+                      :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                        :target (TypedVar 'conv' :type Module 'conv'))
+                      :args (
+                        (TypedApp :type Bool
+                          :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) p: Fun(elem: Int): Bool): Bool
+                            :func (TypedSelect 'any' :type All(A :: TYPE) Fun(v: vector.T(A) p: Fun(elem: A): Bool): Bool
+                              :target (TypedVar 'vector' :type Module 'vector')))
+                          :args (
+                            (TypedVar 'empty' :type vector.T(Int))
+                            (TypedVar 'even' :type Fun(x: Int): Bool)
+                          ))
+                      )))))))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'all positive: ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedApp :type Bool
+                    :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) p: Fun(elem: Int): Bool): Bool
+                      :func (TypedSelect 'all' :type All(A :: TYPE) Fun(v: vector.T(A) p: Fun(elem: A): Bool): Bool
+                        :target (TypedVar 'vector' :type Module 'vector')))
+                    :args (
+                      (TypedVar 'v' :type vector.T(Int))
+                      (TypedFun :params (('x' : Int)) :type Fun(x: Int): Bool
+                        :body (TypedInfix '>' :type Bool
+                          :left (TypedVar 'x' :type Int)
+                          :right (TypedInt 0 :type Int)))
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ', all even: ' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedApp :type String
+                    :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                      :target (TypedVar 'conv' :type Module 'conv'))
+                    :args (
+                      (TypedApp :type Bool
+                        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) p: Fun(elem: Int): Bool): Bool
+                          :func (TypedSelect 'all' :type All(A :: TYPE) Fun(v: vector.T(A) p: Fun(elem: A): Bool): Bool
+                            :target (TypedVar 'vector' :type Module 'vector')))
+                        :args (
+                          (TypedVar 'v' :type vector.T(Int))
+                          (TypedVar 'even' :type Fun(x: Int): Bool)
+                        ))
+                    ))
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedString ', all of empty: ' :type String)
+                    :right (TypedApp :type String
+                      :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                        :target (TypedVar 'conv' :type Module 'conv'))
+                      :args (
+                        (TypedApp :type Bool
+                          :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) p: Fun(elem: Int): Bool): Bool
+                            :func (TypedSelect 'all' :type All(A :: TYPE) Fun(v: vector.T(A) p: Fun(elem: A): Bool): Bool
+                              :target (TypedVar 'vector' :type Module 'vector')))
+                          :args (
+                            (TypedVar 'empty' :type vector.T(Int))
+                            (TypedVar 'even' :type Fun(x: Int): Bool)
+                          ))
+                      )))))))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'find even: ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedVar 'showMaybe' :type Fun(m: maybe.T(Int)): String)
+                :args (
+                  (TypedApp :type maybe.T(Int)
+                    :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) p: Fun(elem: Int): Bool): maybe.T(Int)
+                      :func (TypedSelect 'find' :type All(A :: TYPE) Fun(v: vector.T(A) p: Fun(elem: A): Bool): maybe.T(A)
+                        :target (TypedVar 'vector' :type Module 'vector')))
+                    :args (
+                      (TypedVar 'v' :type vector.T(Int))
+                      (TypedVar 'even' :type Fun(x: Int): Bool)
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ', find big: ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedVar 'showMaybe' :type Fun(m: maybe.T(Int)): String)
+                  :args (
+                    (TypedApp :type maybe.T(Int)
+                      :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) p: Fun(elem: Int): Bool): maybe.T(Int)
+                        :func (TypedSelect 'find' :type All(A :: TYPE) Fun(v: vector.T(A) p: Fun(elem: A): Bool): maybe.T(A)
+                          :target (TypedVar 'vector' :type Module 'vector')))
+                      :args (
+                        (TypedVar 'v' :type vector.T(Int))
+                        (TypedVar 'big' :type Fun(x: Int): Bool)
+                      ))
+                  )))))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'findIndex even: ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedVar 'showMaybe' :type Fun(m: maybe.T(Int)): String)
+                :args (
+                  (TypedApp :type maybe.T(Int)
+                    :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) p: Fun(elem: Int): Bool): maybe.T(Int)
+                      :func (TypedSelect 'findIndex' :type All(A :: TYPE) Fun(v: vector.T(A) p: Fun(elem: A): Bool): maybe.T(Int)
+                        :target (TypedVar 'vector' :type Module 'vector')))
+                    :args (
+                      (TypedVar 'v' :type vector.T(Int))
+                      (TypedVar 'even' :type Fun(x: Int): Bool)
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ', findIndex big: ' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedApp :type String
+                    :func (TypedVar 'showMaybe' :type Fun(m: maybe.T(Int)): String)
+                    :args (
+                      (TypedApp :type maybe.T(Int)
+                        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) p: Fun(elem: Int): Bool): maybe.T(Int)
+                          :func (TypedSelect 'findIndex' :type All(A :: TYPE) Fun(v: vector.T(A) p: Fun(elem: A): Bool): maybe.T(Int)
+                            :target (TypedVar 'vector' :type Module 'vector')))
+                        :args (
+                          (TypedVar 'v' :type vector.T(Int))
+                          (TypedVar 'big' :type Fun(x: Int): Bool)
+                        ))
+                    ))
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedString ', in empty: ' :type String)
+                    :right (TypedApp :type String
+                      :func (TypedVar 'showMaybe' :type Fun(m: maybe.T(Int)): String)
+                      :args (
+                        (TypedApp :type maybe.T(Int)
+                          :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) p: Fun(elem: Int): Bool): maybe.T(Int)
+                            :func (TypedSelect 'findIndex' :type All(A :: TYPE) Fun(v: vector.T(A) p: Fun(elem: A): Bool): maybe.T(Int)
+                              :target (TypedVar 'vector' :type Module 'vector')))
+                          :args (
+                            (TypedVar 'empty' :type vector.T(Int))
+                            (TypedVar 'even' :type Fun(x: Int): Bool)
+                          ))
+                      )))))))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'count even: ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'int' :type Fun(n: Int): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedApp :type Int
+                    :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) p: Fun(elem: Int): Bool): Int
+                      :func (TypedSelect 'count' :type All(A :: TYPE) Fun(v: vector.T(A) p: Fun(elem: A): Bool): Int
+                        :target (TypedVar 'vector' :type Module 'vector')))
+                    :args (
+                      (TypedVar 'v' :type vector.T(Int))
+                      (TypedVar 'even' :type Fun(x: Int): Bool)
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ', count of empty: ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedSelect 'int' :type Fun(n: Int): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedApp :type Int
+                      :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) p: Fun(elem: Int): Bool): Int
+                        :func (TypedSelect 'count' :type All(A :: TYPE) Fun(v: vector.T(A) p: Fun(elem: A): Bool): Int
+                          :target (TypedVar 'vector' :type Module 'vector')))
+                      :args (
+                        (TypedVar 'empty' :type vector.T(Int))
+                        (TypedVar 'even' :type Fun(x: Int): Bool)
+                      ))
+                  )))))
+        )))
+    (TypedLetValue 'seen' :type vector.T(Int)
+      :value (TypedTypeApp [Int] :type vector.T(Int)
+        :func (TypedSelect 'new' :type All(A :: TYPE) vector.T(A)
+          :target (TypedVar 'vector' :type Module 'vector'))))
+    (TypedLetValue 'noting' :type Fun(p: Fun(x: Int): Bool): Fun(x: Int): Bool
+      :value (TypedFun :params (('p' : Fun(x: Int): Bool)) :type Fun(p: Fun(x: Int): Bool): Fun(x: Int): Bool
+        :body (TypedFun :params (('x' : Int)) :type Fun(x: Int): Bool
+          :body (TypedBlock :type Bool
+            :bindings (
+              (TypedExprStmt
+                :expr (TypedApp :type Ok
+                  :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) value: Int): Ok
+                    :func (TypedSelect 'append' :type All(A :: TYPE) Fun(v: vector.T(A) value: A): Ok
+                      :target (TypedVar 'vector' :type Module 'vector')))
+                  :args (
+                    (TypedVar 'seen' :type vector.T(Int))
+                    (TypedVar 'x' :type Int)
+                  )))
+            )
+            :result (TypedApp :type Bool
+              :func (TypedVar 'p' :type Fun(x: Int): Bool)
+              :args (
+                (TypedVar 'x' :type Int)
+              ))))))
+    (TypedLetValue 'a' :type Bool
+      :value (TypedApp :type Bool
+        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) p: Fun(elem: Int): Bool): Bool
+          :func (TypedSelect 'any' :type All(A :: TYPE) Fun(v: vector.T(A) p: Fun(elem: A): Bool): Bool
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedVar 'v' :type vector.T(Int))
+          (TypedApp :type Fun(x: Int): Bool
+            :func (TypedVar 'noting' :type Fun(p: Fun(x: Int): Bool): Fun(x: Int): Bool)
+            :args (
+              (TypedVar 'even' :type Fun(x: Int): Bool)
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'any looked at ' :type String)
+            :right (TypedApp :type String
+              :func (TypedVar 'show' :type Fun(v: vector.T(Int)): String)
+              :args (
+                (TypedVar 'seen' :type vector.T(Int))
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int)): Ok
+          :func (TypedSelect 'clear' :type All(A :: TYPE) Fun(v: vector.T(A)): Ok
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedVar 'seen' :type vector.T(Int))
+        )))
+    (TypedLetValue 'b' :type Bool
+      :value (TypedApp :type Bool
+        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) p: Fun(elem: Int): Bool): Bool
+          :func (TypedSelect 'all' :type All(A :: TYPE) Fun(v: vector.T(A) p: Fun(elem: A): Bool): Bool
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedVar 'v' :type vector.T(Int))
+          (TypedApp :type Fun(x: Int): Bool
+            :func (TypedVar 'noting' :type Fun(p: Fun(x: Int): Bool): Fun(x: Int): Bool)
+            :args (
+              (TypedFun :params (('x' : Int)) :type Fun(x: Int): Bool
+                :body (TypedInfix '<' :type Bool
+                  :left (TypedVar 'x' :type Int)
+                  :right (TypedInt 8 :type Int)))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'all looked at ' :type String)
+            :right (TypedApp :type String
+              :func (TypedVar 'show' :type Fun(v: vector.T(Int)): String)
+              :args (
+                (TypedVar 'seen' :type vector.T(Int))
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int)): Ok
+          :func (TypedSelect 'clear' :type All(A :: TYPE) Fun(v: vector.T(A)): Ok
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedVar 'seen' :type vector.T(Int))
+        )))
+    (TypedLetValue 'c' :type maybe.T(Int)
+      :value (TypedApp :type maybe.T(Int)
+        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) p: Fun(elem: Int): Bool): maybe.T(Int)
+          :func (TypedSelect 'find' :type All(A :: TYPE) Fun(v: vector.T(A) p: Fun(elem: A): Bool): maybe.T(A)
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedVar 'v' :type vector.T(Int))
+          (TypedApp :type Fun(x: Int): Bool
+            :func (TypedVar 'noting' :type Fun(p: Fun(x: Int): Bool): Fun(x: Int): Bool)
+            :args (
+              (TypedFun :params (('x' : Int)) :type Fun(x: Int): Bool
+                :body (TypedInfix '>' :type Bool
+                  :left (TypedVar 'x' :type Int)
+                  :right (TypedInt 10 :type Int)))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'find looked at ' :type String)
+            :right (TypedApp :type String
+              :func (TypedVar 'show' :type Fun(v: vector.T(Int)): String)
+              :args (
+                (TypedVar 'seen' :type vector.T(Int))
+              )))
+        )))
+    (TypedLetValue 'r' :type vector.T(Int)
+      :value (TypedApp :type vector.T(Int)
+        :func (TypedTypeApp [Int] :type Fun(arr: Array(Int)): vector.T(Int)
+          :func (TypedSelect 'fromArray' :type All(A :: TYPE) Fun(arr: Array(A)): vector.T(A)
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedArray :type Array(Int)
+            :elements (
+              (TypedInt 1 :type Int)
+              (TypedInt 2 :type Int)
+              (TypedInt 3 :type Int)
+              (TypedInt 4 :type Int)
+              (TypedInt 5 :type Int)
+              (TypedInt 6 :type Int)
+              (TypedInt 7 :type Int)
+              (TypedInt 8 :type Int)
+              (TypedInt 9 :type Int)
+              (TypedInt 10 :type Int)
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int)): Ok
+          :func (TypedSelect 'clear' :type All(A :: TYPE) Fun(v: vector.T(A)): Ok
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedVar 'seen' :type vector.T(Int))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) keep: Fun(elem: Int): Bool): Ok
+          :func (TypedSelect 'retain' :type All(A :: TYPE) Fun(v: vector.T(A) keep: Fun(elem: A): Bool): Ok
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedVar 'r' :type vector.T(Int))
+          (TypedApp :type Fun(x: Int): Bool
+            :func (TypedVar 'noting' :type Fun(p: Fun(x: Int): Bool): Fun(x: Int): Bool)
+            :args (
+              (TypedVar 'even' :type Fun(x: Int): Bool)
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'retain even: ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedVar 'show' :type Fun(v: vector.T(Int)): String)
+                :args (
+                  (TypedVar 'r' :type vector.T(Int))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ', length ' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedApp :type String
+                    :func (TypedSelect 'int' :type Fun(n: Int): String
+                      :target (TypedVar 'conv' :type Module 'conv'))
+                    :args (
+                      (TypedApp :type Int
+                        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int)): Int
+                          :func (TypedSelect 'length' :type All(A :: TYPE) Fun(v: vector.T(A)): Int
+                            :target (TypedVar 'vector' :type Module 'vector')))
+                        :args (
+                          (TypedVar 'r' :type vector.T(Int))
+                        ))
+                    ))
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedString ', called on ' :type String)
+                    :right (TypedApp :type String
+                      :func (TypedVar 'show' :type Fun(v: vector.T(Int)): String)
+                      :args (
+                        (TypedVar 'seen' :type vector.T(Int))
+                      )))))))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) keep: Fun(elem: Int): Bool): Ok
+          :func (TypedSelect 'retain' :type All(A :: TYPE) Fun(v: vector.T(A) keep: Fun(elem: A): Bool): Ok
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedVar 'r' :type vector.T(Int))
+          (TypedFun :params (('x' : Int)) :type Fun(x: Int): Bool
+            :body (TypedBool true))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'retain all: ' :type String)
+            :right (TypedApp :type String
+              :func (TypedVar 'show' :type Fun(v: vector.T(Int)): String)
+              :args (
+                (TypedVar 'r' :type vector.T(Int))
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) keep: Fun(elem: Int): Bool): Ok
+          :func (TypedSelect 'retain' :type All(A :: TYPE) Fun(v: vector.T(A) keep: Fun(elem: A): Bool): Ok
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedVar 'r' :type vector.T(Int))
+          (TypedFun :params (('x' : Int)) :type Fun(x: Int): Bool
+            :body (TypedInfix '>' :type Bool
+              :left (TypedVar 'x' :type Int)
+              :right (TypedInt 5 :type Int)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'retain > 5: ' :type String)
+            :right (TypedApp :type String
+              :func (TypedVar 'show' :type Fun(v: vector.T(Int)): String)
+              :args (
+                (TypedVar 'r' :type vector.T(Int))
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) value: Int): Ok
+          :func (TypedSelect 'append' :type All(A :: TYPE) Fun(v: vector.T(A) value: A): Ok
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedVar 'r' :type vector.T(Int))
+          (TypedInt 11 :type Int)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'appended after: ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedVar 'show' :type Fun(v: vector.T(Int)): String)
+                :args (
+                  (TypedVar 'r' :type vector.T(Int))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ', last ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedSelect 'int' :type Fun(n: Int): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedApp :type Int
+                      :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int)): Int
+                        :func (TypedSelect 'last' :type All(A :: TYPE) Fun(v: vector.T(A)): A
+                          :target (TypedVar 'vector' :type Module 'vector')))
+                      :args (
+                        (TypedVar 'r' :type vector.T(Int))
+                      ))
+                  )))))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) keep: Fun(elem: Int): Bool): Ok
+          :func (TypedSelect 'retain' :type All(A :: TYPE) Fun(v: vector.T(A) keep: Fun(elem: A): Bool): Ok
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedVar 'r' :type vector.T(Int))
+          (TypedFun :params (('x' : Int)) :type Fun(x: Int): Bool
+            :body (TypedBool false))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'retain none: ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedVar 'show' :type Fun(v: vector.T(Int)): String)
+                :args (
+                  (TypedVar 'r' :type vector.T(Int))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ', empty ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedApp :type Bool
+                      :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int)): Bool
+                        :func (TypedSelect 'empty' :type All(A :: TYPE) Fun(v: vector.T(A)): Bool
+                          :target (TypedVar 'vector' :type Module 'vector')))
+                      :args (
+                        (TypedVar 'r' :type vector.T(Int))
+                      ))
+                  )))))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) value: Int): Ok
+          :func (TypedSelect 'append' :type All(A :: TYPE) Fun(v: vector.T(A) value: A): Ok
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedVar 'r' :type vector.T(Int))
+          (TypedInt 1 :type Int)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'appended to emptied: ' :type String)
+            :right (TypedApp :type String
+              :func (TypedVar 'show' :type Fun(v: vector.T(Int)): String)
+              :args (
+                (TypedVar 'r' :type vector.T(Int))
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) keep: Fun(elem: Int): Bool): Ok
+          :func (TypedSelect 'retain' :type All(A :: TYPE) Fun(v: vector.T(A) keep: Fun(elem: A): Bool): Ok
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedVar 'empty' :type vector.T(Int))
+          (TypedVar 'even' :type Fun(x: Int): Bool)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'retain of empty: ' :type String)
+            :right (TypedApp :type String
+              :func (TypedVar 'show' :type Fun(v: vector.T(Int)): String)
+              :args (
+                (TypedVar 'empty' :type vector.T(Int))
+              )))
+        )))
+    (TypedLetValue 'long' :type vector.T(Int)
+      :value (TypedTypeApp [Int] :type vector.T(Int)
+        :func (TypedSelect 'new' :type All(A :: TYPE) vector.T(A)
+          :target (TypedVar 'vector' :type Module 'vector'))))
+    (TypedExprStmt
+      :expr (TypedFor 'i' :upto
+        :start (TypedInt 0 :type Int)
+        :stop (TypedInt 99 :type Int)
+        :body (TypedApp :type Ok
+          :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) value: Int): Ok
+            :func (TypedSelect 'append' :type All(A :: TYPE) Fun(v: vector.T(A) value: A): Ok
+              :target (TypedVar 'vector' :type Module 'vector')))
+          :args (
+            (TypedVar 'long' :type vector.T(Int))
+            (TypedVar 'i' :type Int)
+          ))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) keep: Fun(elem: Int): Bool): Ok
+          :func (TypedSelect 'retain' :type All(A :: TYPE) Fun(v: vector.T(A) keep: Fun(elem: A): Bool): Ok
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedVar 'long' :type vector.T(Int))
+          (TypedFun :params (('x' : Int)) :type Fun(x: Int): Bool
+            :body (TypedInfix 'is' :type Bool
+              :left (TypedInfix '*' :type Int
+                :left (TypedInfix '/' :type Int
+                  :left (TypedVar 'x' :type Int)
+                  :right (TypedInt 25 :type Int))
+                :right (TypedInt 25 :type Int))
+              :right (TypedVar 'x' :type Int)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'retain of 100: ' :type String)
+            :right (TypedApp :type String
+              :func (TypedVar 'show' :type Fun(v: vector.T(Int)): String)
+              :args (
+                (TypedVar 'long' :type vector.T(Int))
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedFor 'i' :upto
+        :start (TypedInt 0 :type Int)
+        :stop (TypedInt 9 :type Int)
+        :body (TypedApp :type Ok
+          :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int) value: Int): Ok
+            :func (TypedSelect 'append' :type All(A :: TYPE) Fun(v: vector.T(A) value: A): Ok
+              :target (TypedVar 'vector' :type Module 'vector')))
+          :args (
+            (TypedVar 'long' :type vector.T(Int))
+            (TypedInfix '+' :type Int
+              :left (TypedInt 100 :type Int)
+              :right (TypedVar 'i' :type Int))
+          ))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'grown again: ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'int' :type Fun(n: Int): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedApp :type Int
+                    :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int)): Int
+                      :func (TypedSelect 'length' :type All(A :: TYPE) Fun(v: vector.T(A)): Int
+                        :target (TypedVar 'vector' :type Module 'vector')))
+                    :args (
+                      (TypedVar 'long' :type vector.T(Int))
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' ending ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedSelect 'int' :type Fun(n: Int): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedApp :type Int
+                      :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int)): Int
+                        :func (TypedSelect 'last' :type All(A :: TYPE) Fun(v: vector.T(A)): A
+                          :target (TypedVar 'vector' :type Module 'vector')))
+                      :args (
+                        (TypedVar 'long' :type vector.T(Int))
+                      ))
+                  )))))
+        )))
+    (TypedLetValue 's' :type vector.T(Int)
+      :value (TypedApp :type vector.T(Int)
+        :func (TypedTypeApp [Int] :type Fun(arr: Array(Int)): vector.T(Int)
+          :func (TypedSelect 'fromArray' :type All(A :: TYPE) Fun(arr: Array(A)): vector.T(A)
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedArray :type Array(Int)
+            :elements (
+              (TypedInt 4 :type Int)
+              (TypedInt 5 :type Int)
+              (TypedInt 6 :type Int)
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int)): Ok
+          :func (TypedSelect 'removeLast' :type All(A :: TYPE) Fun(v: vector.T(A)): Ok
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedVar 's' :type vector.T(Int))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'removeLast: ' :type String)
+            :right (TypedApp :type String
+              :func (TypedVar 'show' :type Fun(v: vector.T(Int)): String)
+              :args (
+                (TypedVar 's' :type vector.T(Int))
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int)): Ok
+          :func (TypedSelect 'removeLast' :type All(A :: TYPE) Fun(v: vector.T(A)): Ok
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedVar 's' :type vector.T(Int))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int)): Ok
+          :func (TypedSelect 'removeLast' :type All(A :: TYPE) Fun(v: vector.T(A)): Ok
+            :target (TypedVar 'vector' :type Module 'vector')))
+        :args (
+          (TypedVar 's' :type vector.T(Int))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'removed all: ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedVar 'show' :type Fun(v: vector.T(Int)): String)
+                :args (
+                  (TypedVar 's' :type vector.T(Int))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ', empty ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedApp :type Bool
+                      :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int)): Bool
+                        :func (TypedSelect 'empty' :type All(A :: TYPE) Fun(v: vector.T(A)): Bool
+                          :target (TypedVar 'vector' :type Module 'vector')))
+                      :args (
+                        (TypedVar 's' :type vector.T(Int))
+                      ))
+                  )))))
+        )))
+    (TypedExprStmt
+      :expr (TypedTry :type Ok
+        :body (TypedApp :type Ok
+          :func (TypedTypeApp [Int] :type Fun(v: vector.T(Int)): Ok
+            :func (TypedSelect 'removeLast' :type All(A :: TYPE) Fun(v: vector.T(A)): Ok
+              :target (TypedVar 'vector' :type Module 'vector')))
+          :args (
+            (TypedVar 's' :type vector.T(Int))
+          ))
+        :branches (
+          (TypedTryBranch
+            :exc_pattern (TypedSelect 'error' :type Exception
+              :target (TypedVar 'vector' :type Module 'vector'))
+            :body (TypedApp :type Ok
+              :func (TypedVar 'print' :type Fun(s: String): Ok)
+              :args (
+                (TypedString 'removeLast of empty raises' :type String)
+              )))
+        )))
+    (TypedLetValue 'm' :type hashMap.T(String Int)
+      :value (TypedApp :type hashMap.T(String Int)
+        :func (TypedTypeApp [String Int] :type Fun(equal: Fun(k1: String k2: String): Bool hash: Fun(k: String): word.T): hashMap.T(String Int)
+          :func (TypedSelect 'new' :type All(K :: TYPE V :: TYPE) Fun(equal: Fun(k1: K k2: K): Bool hash: Fun(k: K): word.T): hashMap.T(K V)
+            :target (TypedVar 'hashMap' :type Module 'hashMap')))
+        :args (
+          (TypedFun :params (('x' : String) ('y' : String)) :type Fun(x: String y: String): Bool
+            :body (TypedApp :type Bool
+              :func (TypedSelect 'equal' :type Fun(s1: String s2: String): Bool
+                :target (TypedVar 'stringOp' :type Module 'stringOp'))
+              :args (
+                (TypedVar 'x' :type String)
+                (TypedVar 'y' :type String)
+              )))
+          (TypedFun :params (('k' : String)) :type Fun(k: String): word.T
+            :body (TypedApp :type word.T
+              :func (TypedSelect 'fromInt' :type Fun(n: Int): word.T
+                :target (TypedVar 'word' :type Module 'word'))
+              :args (
+                (TypedApp :type Int
+                  :func (TypedSelect 'length' :type Fun(string: String): Int
+                    :target (TypedVar 'stringOp' :type Module 'stringOp'))
+                  :args (
+                    (TypedVar 'k' :type String)
+                  ))
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [String Int] :type Fun(m: hashMap.T(String Int) key: String value: Int): Ok
+          :func (TypedSelect 'put' :type All(K :: TYPE V :: TYPE) Fun(m: hashMap.T(K V) key: K value: V): Ok
+            :target (TypedVar 'hashMap' :type Module 'hashMap')))
+        :args (
+          (TypedVar 'm' :type hashMap.T(String Int))
+          (TypedString 'one' :type String)
+          (TypedInt 1 :type Int)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [String Int] :type Fun(m: hashMap.T(String Int) key: String value: Int): Ok
+          :func (TypedSelect 'put' :type All(K :: TYPE V :: TYPE) Fun(m: hashMap.T(K V) key: K value: V): Ok
+            :target (TypedVar 'hashMap' :type Module 'hashMap')))
+        :args (
+          (TypedVar 'm' :type hashMap.T(String Int))
+          (TypedString 'two' :type String)
+          (TypedInt 2 :type Int)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [String Int] :type Fun(m: hashMap.T(String Int) key: String value: Int): Ok
+          :func (TypedSelect 'put' :type All(K :: TYPE V :: TYPE) Fun(m: hashMap.T(K V) key: K value: V): Ok
+            :target (TypedVar 'hashMap' :type Module 'hashMap')))
+        :args (
+          (TypedVar 'm' :type hashMap.T(String Int))
+          (TypedString 'one' :type String)
+          (TypedInt 10 :type Int)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'put: size ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'int' :type Fun(n: Int): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedApp :type Int
+                    :func (TypedTypeApp [String Int] :type Fun(m: hashMap.T(String Int)): Int
+                      :func (TypedSelect 'size' :type All(K :: TYPE V :: TYPE) Fun(m: hashMap.T(K V)): Int
+                        :target (TypedVar 'hashMap' :type Module 'hashMap')))
+                    :args (
+                      (TypedVar 'm' :type hashMap.T(String Int))
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ', one ' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedApp :type String
+                    :func (TypedSelect 'int' :type Fun(n: Int): String
+                      :target (TypedVar 'conv' :type Module 'conv'))
+                    :args (
+                      (TypedApp :type Int
+                        :func (TypedTypeApp [String Int] :type Fun(m: hashMap.T(String Int) key: String): Int
+                          :func (TypedSelect 'find' :type All(K :: TYPE V :: TYPE) Fun(m: hashMap.T(K V) key: K): V
+                            :target (TypedVar 'hashMap' :type Module 'hashMap')))
+                        :args (
+                          (TypedVar 'm' :type hashMap.T(String Int))
+                          (TypedString 'one' :type String)
+                        ))
+                    ))
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedString ', two ' :type String)
+                    :right (TypedApp :type String
+                      :func (TypedSelect 'int' :type Fun(n: Int): String
+                        :target (TypedVar 'conv' :type Module 'conv'))
+                      :args (
+                        (TypedApp :type Int
+                          :func (TypedTypeApp [String Int] :type Fun(m: hashMap.T(String Int) key: String): Int
+                            :func (TypedSelect 'find' :type All(K :: TYPE V :: TYPE) Fun(m: hashMap.T(K V) key: K): V
+                              :target (TypedVar 'hashMap' :type Module 'hashMap')))
+                          :args (
+                            (TypedVar 'm' :type hashMap.T(String Int))
+                            (TypedString 'two' :type String)
+                          ))
+                      )))))))
+        )))
+    (TypedLetValue 'set' :type hashSet.T(Int)
+      :value (TypedApp :type hashSet.T(Int)
+        :func (TypedTypeApp [Int] :type Fun(equal: Fun(a1: Int a2: Int): Bool hash: Fun(a: Int): word.T): hashSet.T(Int)
+          :func (TypedSelect 'new' :type All(A :: TYPE) Fun(equal: Fun(a1: A a2: A): Bool hash: Fun(a: A): word.T): hashSet.T(A)
+            :target (TypedVar 'hashSet' :type Module 'hashSet')))
+        :args (
+          (TypedFun :params (('x' : Int) ('y' : Int)) :type Fun(x: Int y: Int): Bool
+            :body (TypedInfix 'is' :type Bool
+              :left (TypedVar 'x' :type Int)
+              :right (TypedVar 'y' :type Int)))
+          (TypedFun :params (('x' : Int)) :type Fun(x: Int): word.T
+            :body (TypedApp :type word.T
+              :func (TypedSelect 'fromInt' :type Fun(n: Int): word.T
+                :target (TypedVar 'word' :type Module 'word'))
+              :args (
+                (TypedVar 'x' :type Int)
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(s: hashSet.T(Int) elem: Int): Ok
+          :func (TypedSelect 'add' :type All(A :: TYPE) Fun(s: hashSet.T(A) elem: A): Ok
+            :target (TypedVar 'hashSet' :type Module 'hashSet')))
+        :args (
+          (TypedVar 'set' :type hashSet.T(Int))
+          (TypedInt 3 :type Int)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(s: hashSet.T(Int) elem: Int): Ok
+          :func (TypedSelect 'add' :type All(A :: TYPE) Fun(s: hashSet.T(A) elem: A): Ok
+            :target (TypedVar 'hashSet' :type Module 'hashSet')))
+        :args (
+          (TypedVar 'set' :type hashSet.T(Int))
+          (TypedInt 4 :type Int)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Int] :type Fun(s: hashSet.T(Int) elem: Int): Ok
+          :func (TypedSelect 'add' :type All(A :: TYPE) Fun(s: hashSet.T(A) elem: A): Ok
+            :target (TypedVar 'hashSet' :type Module 'hashSet')))
+        :args (
+          (TypedVar 'set' :type hashSet.T(Int))
+          (TypedInt 3 :type Int)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'add: size ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'int' :type Fun(n: Int): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedApp :type Int
+                    :func (TypedTypeApp [Int] :type Fun(s: hashSet.T(Int)): Int
+                      :func (TypedSelect 'size' :type All(A :: TYPE) Fun(s: hashSet.T(A)): Int
+                        :target (TypedVar 'hashSet' :type Module 'hashSet')))
+                    :args (
+                      (TypedVar 'set' :type hashSet.T(Int))
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ', has 3 ' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedApp :type String
+                    :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                      :target (TypedVar 'conv' :type Module 'conv'))
+                    :args (
+                      (TypedApp :type Bool
+                        :func (TypedTypeApp [Int] :type Fun(s: hashSet.T(Int) elem: Int): Bool
+                          :func (TypedSelect 'contains' :type All(A :: TYPE) Fun(s: hashSet.T(A) elem: A): Bool
+                            :target (TypedVar 'hashSet' :type Module 'hashSet')))
+                        :args (
+                          (TypedVar 'set' :type hashSet.T(Int))
+                          (TypedInt 3 :type Int)
+                        ))
+                    ))
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedString ', has 5 ' :type String)
+                    :right (TypedApp :type String
+                      :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                        :target (TypedVar 'conv' :type Module 'conv'))
+                      :args (
+                        (TypedApp :type Bool
+                          :func (TypedTypeApp [Int] :type Fun(s: hashSet.T(Int) elem: Int): Bool
+                            :func (TypedSelect 'contains' :type All(A :: TYPE) Fun(s: hashSet.T(A) elem: A): Bool
+                              :target (TypedVar 'hashSet' :type Module 'hashSet')))
+                          :args (
+                            (TypedVar 'set' :type hashSet.T(Int))
+                            (TypedInt 5 :type Int)
+                          ))
+                      )))))))
+        )))
+  ))

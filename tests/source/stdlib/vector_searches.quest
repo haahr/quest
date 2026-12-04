@@ -1,0 +1,100 @@
+(* Standard library: vector's searches (any, all, find, findIndex, count),
+ * retain, removeLast, and hashMap.put and hashSet.add, which insert without
+ * an answer *)
+
+import conv : Conv
+import stringOp = string : StringOp
+import word : Word
+import writer : Writer
+
+import collections/hashMap : collections/HashMap
+import collections/hashSet : collections/HashSet
+import collections/vector : collections/Vector
+import util/maybe : util/Maybe
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+
+let show(v: vector.T(Int)): String =
+    vector.fold(v "[" fun(acc: String x: Int): String if stringOp.equal(acc "[") then acc <> conv.int(x)
+        else acc <> " " <> conv.int(x) end) <> "]"
+
+let showMaybe(m: maybe.T(Int)): String = if maybe.isSome(m) then "some " <> conv.int(maybe.unwrap(m)) else "none" end
+
+let even(x: Int): Bool = {{x / 2} * 2} is x
+let big(x: Int): Bool = x > 100
+
+let v = vector.fromArray(array of 3 8 5 12 7 end)
+let empty = vector.new(:Int)
+
+(* Searches: each answer, and on an empty vector *)
+print("any even: " <> conv.bool(vector.any(v even)) <> ", any big: " <> conv.bool(vector.any(v big))
+    <> ", any of empty: " <> conv.bool(vector.any(empty even)))
+print("all positive: " <> conv.bool(vector.all(v fun(x: Int): Bool x > 0)) <> ", all even: "
+    <> conv.bool(vector.all(v even)) <> ", all of empty: " <> conv.bool(vector.all(empty even)))
+print("find even: " <> showMaybe(vector.find(v even)) <> ", find big: " <> showMaybe(vector.find(v big)))
+print("findIndex even: " <> showMaybe(vector.findIndex(v even)) <> ", findIndex big: "
+    <> showMaybe(vector.findIndex(v big)) <> ", in empty: " <> showMaybe(vector.findIndex(empty even)))
+print("count even: " <> conv.int(vector.count(v even)) <> ", count of empty: " <> conv.int(vector.count(empty even)))
+
+(* The searches stop at the first element that decides them *)
+let seen = vector.new(:Int)
+let noting(p: All(x: Int) Bool): All(x: Int) Bool = fun(x: Int): Bool begin vector.append(seen x) p(x) end
+let a = vector.any(v noting(even))
+print("any looked at " <> show(seen))
+vector.clear(seen)
+let b = vector.all(v noting(fun(x: Int): Bool x < 8))
+print("all looked at " <> show(seen))
+vector.clear(seen)
+let c = vector.find(v noting(fun(x: Int): Bool x > 10))
+print("find looked at " <> show(seen))
+
+(* retain: in order, in place, calling keep once per element, first to
+ * last *)
+let r = vector.fromArray(array of 1 2 3 4 5 6 7 8 9 10 end)
+vector.clear(seen)
+vector.retain(r noting(even))
+print("retain even: " <> show(r) <> ", length " <> conv.int(vector.length(r)) <> ", called on " <> show(seen))
+vector.retain(r fun(x: Int): Bool true)
+print("retain all: " <> show(r))
+vector.retain(r fun(x: Int): Bool x > 5)
+print("retain > 5: " <> show(r))
+vector.append(r 11)
+print("appended after: " <> show(r) <> ", last " <> conv.int(vector.last(r)))
+vector.retain(r fun(x: Int): Bool false)
+print("retain none: " <> show(r) <> ", empty " <> conv.bool(vector.empty(r)))
+vector.append(r 1)
+print("appended to emptied: " <> show(r))
+vector.retain(empty even)
+print("retain of empty: " <> show(empty))
+
+(* A long vector filtered to a few, which shrinks it *)
+let long = vector.new(:Int)
+for i = 0 upto 99 do vector.append(long i) end
+vector.retain(long fun(x: Int): Bool {{x / 25} * 25} is x)
+print("retain of 100: " <> show(long))
+for i = 0 upto 9 do vector.append(long 100 + i) end
+print("grown again: " <> conv.int(vector.length(long)) <> " ending " <> conv.int(vector.last(long)))
+
+(* removeLast *)
+let s = vector.fromArray(array of 4 5 6 end)
+vector.removeLast(s)
+print("removeLast: " <> show(s))
+vector.removeLast(s)
+vector.removeLast(s)
+print("removed all: " <> show(s) <> ", empty " <> conv.bool(vector.empty(s)))
+try vector.removeLast(s) when vector.error then print("removeLast of empty raises") end
+
+(* put and add: a new key or element, and one already there *)
+let m = hashMap.new(:String :Int fun(x: String y: String): Bool stringOp.equal(x y)
+        fun(k: String): word.T word.fromInt(stringOp.length(k)))
+hashMap.put(m "one" 1)
+hashMap.put(m "two" 2)
+hashMap.put(m "one" 10)
+print("put: size " <> conv.int(hashMap.size(m)) <> ", one " <> conv.int(hashMap.find(m "one")) <> ", two "
+    <> conv.int(hashMap.find(m "two")))
+let set = hashSet.new(:Int fun(x: Int y: Int): Bool x is y fun(x: Int): word.T word.fromInt(x))
+hashSet.add(set 3)
+hashSet.add(set 4)
+hashSet.add(set 3)
+print("add: size " <> conv.int(hashSet.size(set)) <> ", has 3 " <> conv.bool(hashSet.contains(set 3)) <> ", has 5 "
+    <> conv.bool(hashSet.contains(set 5)))

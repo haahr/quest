@@ -1637,6 +1637,9 @@ export
     (* Remove and return the last element of a vector, or raise error if empty *)
     pop: All(A::TYPE) All(v: T(A)) A
 
+    (* pop without the element: remove the last, or raise error if empty *)
+    removeLast: All(A::TYPE) All(v: T(A)) Ok
+
     (* Delete element at index and shift subsequent elements left; linear time *)
     delete: All(A::TYPE) All(v: T(A) index: Int) Ok
 
@@ -1664,6 +1667,16 @@ export
     fold: All(A::TYPE Acc::TYPE) All(v: T(A) init: Acc f: All(acc: Acc elem: A) Acc) Acc
     filterMap: All(A::TYPE B::TYPE) All(v: T(A) f: All(elem: A) maybe.T(B)) T(B)
 
+    (* Searches, each stopping at the first element that decides it, and a count of the elements p holds for *)
+    any: All(A::TYPE) All(v: T(A) p: All(elem: A) Bool) Bool
+    all: All(A::TYPE) All(v: T(A) p: All(elem: A) Bool) Bool
+    find: All(A::TYPE) All(v: T(A) p: All(elem: A) Bool) maybe.T(A)
+    findIndex: All(A::TYPE) All(v: T(A) p: All(elem: A) Bool) maybe.T(Int)
+    count: All(A::TYPE) All(v: T(A) p: All(elem: A) Bool) Int
+
+    (* Keep, in order and in place, the elements keep holds for; keep is called once for each, first to last *)
+    retain: All(A::TYPE) All(v: T(A) keep: All(elem: A) Bool) Ok
+
     (* Iterators (§1.14), and building from one *)
     iter: All(A::TYPE) All(v: T(A)) iterLib.T(A)
     iterReversed: All(A::TYPE) All(v: T(A)) iterLib.T(A)
@@ -1682,7 +1695,7 @@ end
 - **Copies**: `copy`, `concat`, and `fromArray` allocate exactly as many elements as they hold.
 - **Shrinking**: When utilization drops to 25% or below (`length * 4 <= capacity`), the backing array shrinks by 50%
   (bounded below by the floor of 4).
-- **GC Safety**: Vacated slots on `pop` and `delete` are overwritten to prevent reference leaks. Emptying a vector
+- **GC Safety**: Vacated slots on `pop`, `removeLast`, `delete`, and `retain` are overwritten to prevent reference leaks. Emptying a vector
   via `clear` resets the backing array to zero elements.
 
 ---
@@ -1748,6 +1761,9 @@ export
 
     (* Insert or overwrite key-value pair. Returns true if key was newly inserted *)
     insert: All(K::TYPE V::TYPE) All(m: T(K V) key: K value: V) Bool
+
+    (* Insert or overwrite key-value pair, as insert does without its answer *)
+    put: All(K::TYPE V::TYPE) All(m: T(K V) key: K value: V) Ok
 
     (* Remove a key and its associated value. Returns maybe.some(v) if found, else none *)
     delete: All(K::TYPE V::TYPE) All(m: T(K V) key: K) maybe.T(V)
@@ -1861,6 +1877,9 @@ export
 
     (* Insert an element into the set. Returns true if newly added, false if already present *)
     insert: All(A::TYPE) All(s: T(A) elem: A) Bool
+
+    (* Insert an element into the set, as insert does without its answer *)
+    add: All(A::TYPE) All(s: T(A) elem: A) Ok
 
     (* Remove an element from the set. Returns true if element was found and removed *)
     delete: All(A::TYPE) All(s: T(A) elem: A) Bool

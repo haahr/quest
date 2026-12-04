@@ -152,6 +152,15 @@ export
             res
         end
 
+    (* Remove the last element of a vector, or raise error if empty *)
+    let removeLast(A::TYPE)(v: T(A)): Ok =
+        if v.length is 0 then
+            raise error end
+        else
+            v.length := v.length - 1
+            shrinkAfterRemoval(:A v)
+        end
+
     (* Delete the element at index and shift subsequent elements left; takes
      * linear time in vector length *)
     let delete(A::TYPE)(v: T(A) index: Int): Ok =
@@ -319,6 +328,64 @@ export
                 end
                 res
             end)
+    (* Searches, each stopping at the first element that decides it *)
+    let any(A::TYPE)(v: T(A) p: All(elem: A) Bool): Bool =
+        begin
+            let var i = 0
+            while {i < v.length} andif not(p(v.data[i])) do i := i + 1 end
+            i < v.length
+        end
+
+    let all(A::TYPE)(v: T(A) p: All(elem: A) Bool): Bool =
+        begin
+            let var i = 0
+            while {i < v.length} andif p(v.data[i]) do i := i + 1 end
+            i >= v.length
+        end
+
+    let findIndex(A::TYPE)(v: T(A) p: All(elem: A) Bool): maybe.T(Int) =
+        begin
+            let var i = 0
+            while {i < v.length} andif not(p(v.data[i])) do i := i + 1 end
+            if i < v.length then maybe.some(i) else maybe.none(:Int) end
+        end
+
+    let find(A::TYPE)(v: T(A) p: All(elem: A) Bool): maybe.T(A) =
+        begin
+            let var i = 0
+            while {i < v.length} andif not(p(v.data[i])) do i := i + 1 end
+            if i < v.length then maybe.some(v.data[i]) else maybe.none(:A) end
+        end
+
+    let count(A::TYPE)(v: T(A) p: All(elem: A) Bool): Int =
+        begin
+            let var n = 0
+            for i = 0 upto {v.length - 1} do if p(v.data[i]) then n := n + 1 end end
+            n
+        end
+
+    (* Keeps the elements for which keep holds, in order, moving each down
+     * over those dropped; then clears the vacated slots and shrinks as the
+     * removals do. keep is called once for each element, first to last *)
+    let retain(A::TYPE)(v: T(A) keep: All(elem: A) Bool): Ok =
+        begin
+            let n = v.length
+            let var kept = 0
+            for i = 0 upto {n - 1} do
+                let x = v.data[i]
+                if keep(x) then
+                    v.data[kept] := x
+                    kept := kept + 1
+                end
+            end
+            if kept < n then
+                for i = kept upto {n - 1} do v.data[i] := v.data[0] end
+                v.length := kept
+                shrinkAfterRemoval(:A v)
+            end
+            ok
+        end
+
     (* Iterators, which read v's length and data at each step *)
 
     let iter(A::TYPE)(v: T(A)): iterLib.T(A) =
