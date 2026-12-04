@@ -2328,50 +2328,53 @@ export
             unit
         end
 
+    (* A module's exports, its interface's members: each its member, or,
+     * where the member's type differs from the interface's or holds an
+     * abstract type's application at a layout of the module's own, a copy
+     * converted to the interface's type (docs/c-representation.md section
+     * 5.1), which is what a unit importing the module expects *)
+    let interfaceExports(l: Lowerer m: nodes.Module name: String scope: symbols.Scope): nodes.Members =
+        begin
+            let exports = nodes.newMembers()
+            for i = 0 upto {vector.length(scope.declarations) - 1} do
+                case vector.get(scope.declarations i)
+                    when valueSymbol with s then
+                        let sym = s.sym
+                        let member = nodes.member(m.members sym.name)
+                        if maybe.isNone(member) then
+                            fail(:Ok "module " <> name <> " does not define its interface's member '"
+                                <> sym.name <> "'")
+                        end
+                        let mv = maybe.unwrap(member)
+                        let same = subtyping.isTypeEqual(mv.type sym.type maybe.none())
+                            andif not(genericLayout.abstractLayoutsDiffer(sym.type))
+                        if same andif {mv.isMutable is sym.isVar} then
+                            nodes.addMember(exports sym.name mv)
+                        elsif sym.isVar then
+                            (* A var export is its member's variable: a
+                             * converted copy would lose writes *)
+                            fail(:Ok "module " <> name <> ": var member '" <> sym.name
+                                <> "' needs a conversion to its interface's type")
+                        else
+                            let exported = fresh(sym.name sym.type false)
+                            vector.append(moduleEnd(l m).statements nodes.letStmt(exported nodes.opOfVar(mv)))
+                            nodes.addMember(exports sym.name exported)
+                        end
+                    else ok
+                end
+            end
+            exports
+        end
+
     let lowerModuleFile(b: Binding e: env.T sourceMap: maybe.T(location.SourceMap) file: Int): nodes.Unit =
         begin
             let l = newLowerer(e sourceMap file false false)
             let unit = program(l tuple let offset = b.offset let phrases = array of b end end)
             let m = vector.get(unit.modules 0)
-            let exports = nodes.newMembers()
             case b.form
-                when bindModule with x then
-                    for i = 0 upto {vector.length(x.scope.declarations) - 1} do
-                        case vector.get(x.scope.declarations i)
-                            when valueSymbol with s then
-                                let sym = s.sym
-                                let member = nodes.member(m.members sym.name)
-                                if maybe.isNone(member) then
-                                    fail(:Ok "module " <> x.name <> " does not define its interface's member '"
-                                        <> sym.name <> "'")
-                                end
-                                let mv = maybe.unwrap(member)
-                                (* An export converts to its interface's
-                                 * type where it differs, or holds an
-                                 * abstract type's application at a layout
-                                 * of the module's own
-                                 * (docs/c-representation.md section 5.1) *)
-                                let same = subtyping.isTypeEqual(mv.type sym.type maybe.none())
-                                    andif not(genericLayout.abstractLayoutsDiffer(sym.type))
-                                if same andif {mv.isMutable is sym.isVar} then
-                                    nodes.addMember(exports sym.name mv)
-                                elsif sym.isVar then
-                                    (* A var export is its member's variable:
-                                     * a converted copy would lose writes *)
-                                    fail(:Ok "module " <> x.name <> ": var member '" <> sym.name
-                                        <> "' needs a conversion to its interface's type")
-                                else
-                                    let exported = fresh(sym.name sym.type false)
-                                    vector.append(moduleEnd(l m).statements
-                                            nodes.letStmt(exported nodes.opOfVar(mv)))
-                                    nodes.addMember(exports sym.name exported)
-                                end
-                            else ok
-                        end
-                    end
-                else ok
+                when bindModule with x then m.exports := maybe.some(interfaceExports(l m x.name x.scope))
+                else m.exports := maybe.some(nodes.newMembers())
             end
-            m.exports := maybe.some(exports)
             addModuleRecord(l m)
             unit.isProgram := false
             unit
@@ -2432,9 +2435,10 @@ export
                             when bindModule with x then
                                 if not(x.isPrecompiled) then
                                     (* Its record is exported, for later
-                                     * inputs *)
+                                     * inputs, at its interface's types,
+                                     * which they import it at *)
                                     let dm = lowerModule(l phrase)
-                                    dm.exports := maybe.some(dm.members)
+                                    dm.exports := maybe.some(interfaceExports(l dm x.name x.scope))
                                     addModuleRecord(l dm)
                                     vector.append(modules dm)
                                 end
