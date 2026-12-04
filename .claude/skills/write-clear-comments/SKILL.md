@@ -28,9 +28,10 @@ words of explanation, or why this compiler needs one.
 - **Terms of art, briefly glossed.** Use the precise term, and the first time a term a generalist may not know
   appears in a comment, give it a few words ("a trail, the subtyping assumptions made so far, which let a proof about
   recursive types end"). Do not write a tutorial; link to the document instead.
-- **Direct and short.** Declarative sentences; the subject first; no filler ("This function is used to...", "Note
-  that", "basically"). A one-line function often needs a one-line comment or none. Length follows the difficulty of the
-  code, not its size.
+- **Full sentences, direct and short.** Write comments as full declarative sentences, not incomplete fragments or noun
+  phrases, except as short descriptions of what a function returns or the role of a datatype. Put the subject first; cut
+  filler ("This function is used to...", "Note that", "basically"). A one-line function often needs a one-line comment
+  or none. Length follows the difficulty of the code, not its size.
 - **Describe the code as it is.** No history ("now", "previously", "fixed", "new"): that belongs in commit messages.
   No narration of the statements that follow ("loop over the list", "increment i").
 - **Concrete over abstract.** An example input, a case the code handles, or the shape of a value is often clearer
@@ -38,17 +39,19 @@ words of explanation, or why this compiler needs one.
 
 ### By Kind of Comment
 
-- **Module and interface headers:** what the unit provides and its place in the compiler or library, the main data it
-  works on, its counterpart in the other compiler, and its document. Self-hosted units start
+- **Module and interface headers:** in full sentences, what the unit provides and its place in the compiler or library,
+  the main data it works on, its counterpart in the other compiler, and its document. Self-hosted units start
   `(* Quest Self-Hosted Compiler: <Topic> Implementation *)` (or `Interface`), with the description after a blank
   comment line.
-- **Functions:** what it returns or does in terms of its parameters by name, what it requires of them, what it
-  raises, and side effects (state changed, state restored). Quest comments on functions often read as a noun phrase
-  for the result: `(* body with the current scope s, which is restored even if body raises an exception *)`.
+- **Functions:** what the function returns or does in terms of its parameters by name, what it requires of them, what it
+  raises, and any side effects (state changed, state restored). A short noun phrase is fine to state what a function
+  returns (`(* The position of t in env, or none if unbound *)`); multi-clause descriptions, side effects, and further
+  explanation belong in full sentences.
 - **Types:** what a value represents, the meaning of each field or case that is not obvious from its name, and the
-  invariants a value keeps (sorted, never empty, ids unique).
-- **Inside code blocks:** only where the reader would stop and ask why: a non-obvious ordering, a case that seems
-  impossible but is not, a deliberate omission, a workaround and what it works around.
+  invariants a value keeps (sorted, never empty, ids unique). A short noun phrase is fine for the role of a datatype;
+  explain fields, cases, and invariants in full sentences.
+- **Inside code blocks:** in full sentences, and only where the reader would stop and ask why: a non-obvious ordering, a
+  case that seems impossible but is not, a deliberate omission, a workaround and what it works around.
 - **Section banners** (`(* ====...` with a numbered title) group a long module; follow the module's existing banners.
 
 ## Mechanics
@@ -56,9 +59,9 @@ words of explanation, or why this compiler needs one.
 - **Wrap comments at 80 columns,** indentation included (docs/instructions.md §4), even though code goes to 120.
   Keep examples, aligned text, and lists on lines of their own.
 - **Quest:** `(* ... *)`, continuation lines starting ` * ` aligned under the opening `*`, the closing `*)` on the last
-  text line. A comment that is a single noun phrase or sentence has no final period; one of several sentences ends
-  each with a period, the last included. A heading that starts a paragraph of a long comment ends with a colon, not
-  a period (`Hints: A move from one register...`).
+  text line. A single-sentence comment—or a single short noun phrase for a return value or datatype role—has no final
+  period; a multi-sentence comment ends each sentence with a period, the last included. A heading that starts a
+  paragraph of a long comment ends with a colon, not a period (`Hints: A move from one register...`).
 - **Python:** docstrings for modules, classes, and functions; `#` comments inside code. **C:** `/* ... */` as in
   `runtime/`.
 - **Match the surrounding code's density and idiom.** Don't comment every binding in a module that comments few; don't
