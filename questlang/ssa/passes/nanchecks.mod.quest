@@ -27,58 +27,66 @@ export
             when effectWrites, effectCalls then false
         end
 
-    (* Removes f's checks that a later one covers; how many it removed *)
-    let checkFunction(f: ssa.Function): Int =
+    (* A function, each value's defining instruction, and its control-flow
+     * graph: what finding checks and regions needs *)
+    Let Graph = Tuple f: ssa.Function defs: Array(maybe.T(ssa.Inst)) g: cfg.Graph end
+
+    (* Whether block b of f only raises real.error *)
+    let raises(f: ssa.Function b: Int): Bool =
         begin
-            let nBlocks = vector.length(f.blocks)
-            let defs = ssa.definitions(f)
-            (* A block that only raises real.error *)
-            let raises(b: Int): Bool =
-                begin
-                    let blk = ssa.block(f b)
-                    let found = vector.any(blk.insts fun(i: ssa.Inst): Bool
-                        ssa.isOp(i ssa.opCall) andif stringOp.equal(i.symbol "quest_raise_real_error_at"))
-                    found andif {case blk.term when termUnreachable then true else false end}
+            let blk = ssa.block(f b)
+            let found = vector.any(blk.insts fun(i: ssa.Inst): Bool
+                ssa.isOp(i ssa.opCall) andif stringOp.equal(i.symbol "quest_raise_real_error_at"))
+            found andif {case blk.term when termUnreachable then true else false end}
+        end
+
+    (* The check block b ends with, if it ends with one *)
+    let checkOf(gr: Graph b: Int): maybe.T(Check) =
+        case ssa.block(gr.f b).term
+            when termBranch with x then
+                let d = gr.defs[x.cond]
+                if maybe.isSome(d) andif ssa.isOp(maybe.unwrap(d) ssa.opIsNaN) andif raises(gr.f x.ifTrue.block)
+                        andif {extent x.ifFalse.args is 0} then
+                    maybe.some(tuple
+                        let block = b
+                        let value = maybe.unwrap(d).args[0]
+                        let bad = x.ifTrue.block
+                        let good = x.ifFalse.block
+                    end)
+                else
+                    maybe.none(:Check)
                 end
-            (* The check a block ends with, if it ends with one *)
-            let checkOf(b: Int): maybe.T(Check) =
-                case ssa.block(f b).term
-                    when termBranch with x then
-                        let d = defs[x.cond]
-                        if maybe.isSome(d) andif ssa.isOp(maybe.unwrap(d) ssa.opIsNaN)
-                                andif raises(x.ifTrue.block) andif {extent x.ifFalse.args is 0} then
-                            maybe.some(tuple
-                                let block = b
-                                let value = maybe.unwrap(d).args[0]
-                                let bad = x.ifTrue.block
-                                let good = x.ifFalse.block
-                            end)
-                        else
-                            maybe.none(:Check)
-                        end
-                    else maybe.none(:Check)
+            else maybe.none(:Check)
+        end
+
+    (* Whether a region may hold all of block b's instructions *)
+    let allAllowed(f: ssa.Function b: Int): Bool = vector.all(ssa.block(f b).insts fun(i: ssa.Inst): Bool allowed(i))
+
+    (* The block after b in a region, if b's check leads to one *)
+    let next(gr: Graph b: Int): maybe.T(Int) =
+        begin
+            let c = checkOf(gr b)
+            if maybe.isSome(c) then
+                let good = maybe.unwrap(c).good
+                if {extent gr.g.preds[good] is 1} andif {good isnot b} andif allAllowed(gr.f good)
+                        andif maybe.isSome(checkOf(gr good)) then
+                    maybe.some(good)
+                else
+                    maybe.none(:Int)
                 end
-            let g = cfg.graph(f)
-            let allAllowed(b: Int): Bool = vector.all(ssa.block(f b).insts fun(i: ssa.Inst): Bool allowed(i))
-            (* The block after b in a region, if b's check leads to one *)
-            let next(b: Int): maybe.T(Int) =
-                begin
-                    let c = checkOf(b)
-                    if maybe.isSome(c) then
-                        let good = maybe.unwrap(c).good
-                        if {extent g.preds[good] is 1} andif {good isnot b} andif allAllowed(good)
-                                andif maybe.isSome(checkOf(good)) then
-                            maybe.some(good)
-                        else
-                            maybe.none(:Int)
-                        end
-                    else
-                        maybe.none(:Int)
-                    end
-                end
-            (* Each value's uses: whether every one is an operand of a
-             * propagating operation, by the block it is in; uses in a test
-             * of the value itself are not counted *)
+            else
+                maybe.none(:Int)
+            end
+        end
+
+    (* Each value's uses: the blocks of the propagating operations it is an
+     * operand of (usedBy, a block once per use), and whether it has any other
+     * use (bad). Uses in a test of the value itself are not counted *)
+    Let Census = Tuple usedBy: maps.IntMap(vector.T(Int)) bad: Array(Bool) end
+
+    (* The census of f's values' uses *)
+    let useCensus(f: ssa.Function): Census =
+        begin
             let usedBy = maps.newIntMap(:vector.T(Int))
             let bad = array of(vector.length(f.types) false)
             let note(v: Int b: Int): Ok =
@@ -92,7 +100,7 @@ export
                         hashMap.put(usedBy v blocks)
                     end
                 end
-            for b = 0 upto {nBlocks - 1} do
+            for b = 0 upto {vector.length(f.blocks) - 1} do
                 let blk = ssa.block(f b)
                 for k = 0 upto {vector.length(blk.insts) - 1} do
                     let i = vector.get(blk.insts k)
@@ -109,166 +117,228 @@ export
                     bad[uses[a]] := true
                 end
             end
+            tuple let usedBy = usedBy let bad = bad end
+        end
+
+    (* The blocks of the region that starts at block b, in order: b, then
+     * each block the last one's check leads to *)
+    let regionFrom(gr: Graph b: Int): vector.T(Int) =
+        begin
+            let blocks = vector.new(:Int)
+            vector.append(blocks b)
+            let var cur = next(gr b)
+            while maybe.isSome(cur) do
+                vector.append(blocks maybe.unwrap(cur))
+                cur := next(gr maybe.unwrap(cur))
+            end
+            blocks
+        end
+
+    (* Where a region starting at block b starts within b: the index of the
+     * first of b's last instructions that a region may hold, after the last
+     * that it may not *)
+    let regionStart(f: ssa.Function b: Int): Int =
+        begin
+            let first = ssa.block(f b)
+            let var start = vector.length(first.insts)
+            let var scanning = true
+            while scanning andif {start > 0} do
+                if allowed(vector.get(first.insts start - 1)) then start := start - 1 else scanning := false end
+            end
+            start
+        end
+
+    (* The values made in the region of blocks, which starts at index start
+     * of its first block *)
+    let madeInRegion(f: ssa.Function blocks: vector.T(Int) start: Int): maps.IntSet =
+        begin
+            let madeIn = maps.newIntSet()
+            for r = 0 upto {vector.length(blocks) - 1} do
+                let blk = ssa.block(f vector.get(blocks r))
+                let from = if r is 0 then start else 0 end
+                for k = from upto {vector.length(blk.insts) - 1} do
+                    let i = vector.get(blk.insts k)
+                    for q = 0 upto {extent i.results - 1} do
+                        hashSet.add(madeIn i.results[q])
+                    end
+                end
+            end
+            madeIn
+        end
+
+    (* Whether check c may be dropped from region id, by what it checks: a
+     * value made in the region (madeIn), by a propagating operation, whose
+     * uses (census) are all propagating operations in the region (inRegion
+     * gives each block's region) *)
+    let droppable(gr: Graph census: Census madeIn: maps.IntSet inRegion: Array(Int) id: Int c: Check): Bool =
+        begin
+            let d = gr.defs[c.value]
+            let users = hashMap.get(census.usedBy c.value)
+            if maybe.isNone(d) orif not(propagates(maybe.unwrap(d).op)) orif census.bad[c.value]
+                    orif not(hashSet.contains(madeIn c.value)) orif maybe.isNone(users) then
+                false
+            else
+                vector.all(maybe.unwrap(users) fun(u: Int): Bool inRegion[u] is id)
+            end
+        end
+
+    (* A region's checks in order, whether each is dropped, and whether any
+     * is *)
+    Let Cover = Tuple checks: vector.T(Check) drop: vector.T(Bool) any: Bool end
+
+    (* Which checks of the region of blocks (starting at index start of its
+     * first block) a later one covers, of those removable says may go.
+     *
+     * Walk the region backwards to track which values transitively feed a
+     * strictly later check in the region through propagating operations. A
+     * check is dropped only when its value reaches a later check in the
+     * region, so a dead or unchecked propagating use can never drop a check
+     * without a covering check jumping to replay. *)
+    let coverChecks(gr: Graph blocks: vector.T(Int) start: Int removable: All(c: Check) Bool): Cover =
+        begin
+            let covered = maps.newIntSet()
+            let reachesLater = maps.newIntSet()
+            let checks = vector.new(:Check)
+            let drop = vector.new(:Bool)
+            for r = 0 upto {vector.length(blocks) - 1} do
+                let c = checkOf(gr vector.get(blocks r))
+                if maybe.isSome(c) then
+                    vector.append(checks maybe.unwrap(c))
+                    vector.append(drop false)
+                end
+            end
+            let var any = false
+            let var ci = vector.length(checks) - 1
+            for r = {vector.length(blocks) - 1} downto 0 do
+                let bb = vector.get(blocks r)
+                let blk = ssa.block(gr.f bb)
+                if {ci >= 0} andif {vector.get(checks ci).block is bb} then
+                    let c = vector.get(checks ci)
+                    let d = removable(c) andif hashSet.contains(reachesLater c.value)
+                    vector.set(drop ci d)
+                    if d then any := true end
+                    hashSet.add(covered c.value)
+                    ci := ci - 1
+                end
+                let from = if r is 0 then start else 0 end
+                for k = {vector.length(blk.insts) - 1} downto from do
+                    let i = vector.get(blk.insts k)
+                    if propagates(i.op) andif {extent i.results > 0} andif hashSet.contains(covered i.results[0]) then
+                        for a = 0 upto {extent i.args - 1} do
+                            let i1 = hashSet.insert(reachesLater i.args[a])
+                            let i2 = hashSet.insert(covered i.args[a])
+                        end
+                    end
+                end
+            end
+            tuple let checks = checks let drop = drop let any = any end
+        end
+
+    (* Builds the replay of the region of blocks (starting at index start of
+     * its first block) as new blocks of gr.f; its first block.
+     *
+     * The replay: the region again from its inputs, with every check, each to
+     * its own raising block. The last check's block is not replayed: when
+     * every earlier check passes, the last one is the one that failed.
+     * So the replay needs no value the last block reads but nothing before it
+     * does, such as a loop's sum, which would otherwise stay live past the
+     * next sum and cost a move on the loop's chain *)
+    let buildReplay(gr: Graph blocks: vector.T(Int) start: Int): Int =
+        begin
+            let f = gr.f
+            let replay = ssa.newBlock(f)
+            let copies = maps.newIntMap(:Int)
+            let mapped(v: Int): Int = maybe.unwrapOr(hashMap.get(copies v) v)
+            let var at = replay
+            let var last = vector.length(blocks) - 1
+            while maybe.isNone(checkOf(gr vector.get(blocks last))) do last := last - 1 end
+            for r = 0 upto {last - 1} do
+                let bb = vector.get(blocks r)
+                let blk = ssa.block(f bb)
+                let from = if r is 0 then start else 0 end
+                for k = from upto {vector.length(blk.insts) - 1} do
+                    let i = vector.get(blk.insts k)
+                    let results = array of(extent i.results 0)
+                    for q = 0 upto {extent i.results - 1} do
+                        results[q] := ssa.newValue(f ssa.typeOf(f i.results[q]))
+                        hashMap.put(copies i.results[q] results[q])
+                    end
+                    let args = array of(extent i.args 0)
+                    for q = 0 upto {extent i.args - 1} do args[q] := mapped(i.args[q]) end
+                    ssa.append(f at ssa.copyInst(i args results))
+                end
+                let c = checkOf(gr bb)
+                if maybe.isSome(c) then
+                    let x = maybe.unwrap(c)
+                    let continued = ssa.newBlock(f)
+                    let tested = case blk.term when termBranch with t then t.cond else 0 end
+                    ssa.terminate(f at option termBranch of ssa.Terminator with
+                        let cond = mapped(tested)
+                        let ifTrue = ssa.target(x.bad array of :Int end)
+                        let ifFalse = ssa.target(continued array of :Int end)
+                    end)
+                    at := continued
+                end
+            end
+            let lastCheck = checkOf(gr vector.get(blocks last))
+            ssa.terminate(f at ssa.jump(maybe.unwrap(lastCheck).bad array of :Int end))
+            replay
+        end
+
+    (* Makes each dropped check of cover jump to its good block, and each kept
+     * one raise by way of the replay; how many checks it dropped *)
+    let retarget(f: ssa.Function cover: Cover replay: Int): Int =
+        begin
+            let var removed = 0
+            for q = 0 upto {vector.length(cover.checks) - 1} do
+                let c = vector.get(cover.checks q)
+                let blk = ssa.block(f c.block)
+                if vector.get(cover.drop q) then
+                    blk.term := ssa.jump(c.good array of :Int end)
+                    removed := removed + 1
+                else
+                    case blk.term
+                        when termBranch with t then
+                            blk.term := option termBranch of ssa.Terminator with
+                                let cond = t.cond
+                                let ifTrue = ssa.target(replay array of :Int end)
+                                let ifFalse = t.ifFalse
+                            end
+                        else ok
+                    end
+                end
+            end
+            removed
+        end
+
+    (* Removes f's checks that a later one covers; how many it removed *)
+    let checkFunction(f: ssa.Function): Int =
+        begin
+            let nBlocks = vector.length(f.blocks)
+            let defs = ssa.definitions(f)
+            let g = cfg.graph(f)
+            let gr: Graph = tuple let f = f let defs = defs let g = g end
+            let census = useCensus(f)
             let inRegion = array of(nBlocks ~1)
             let var removed = 0
             for b = 0 upto {nBlocks - 1} do
                 (* A region starts at a block with a check that no region's
                  * check leads into *)
                 let continues =
-                    {extent g.preds[b] is 1} andif maybe.isSome(next(g.preds[b][0]))
-                        andif {maybe.unwrap(next(g.preds[b][0])) is b}
-                if {inRegion[b] is ~1} andif {g.rank[b] >= 0} andif maybe.isSome(checkOf(b)) andif not(continues) then
-                    let blocks = vector.new(:Int)
-                    vector.append(blocks b)
-                    let var cur = next(b)
-                    while maybe.isSome(cur) do
-                        vector.append(blocks maybe.unwrap(cur))
-                        cur := next(maybe.unwrap(cur))
-                    end
+                    {extent g.preds[b] is 1} andif maybe.isSome(next(gr g.preds[b][0]))
+                        andif {maybe.unwrap(next(gr g.preds[b][0])) is b}
+                if {inRegion[b] is ~1} andif {g.rank[b] >= 0} andif maybe.isSome(checkOf(gr b))
+                        andif not(continues) then
+                    let blocks = regionFrom(gr b)
                     let id = b
                     for r = 0 upto {vector.length(blocks) - 1} do inRegion[vector.get(blocks r)] := id end
-                    (* The first block's instructions from the last that is
-                     * not allowed *)
-                    let first = ssa.block(f b)
-                    let var start = vector.length(first.insts)
-                    let var scanning = true
-                    while scanning andif {start > 0} do
-                        if allowed(vector.get(first.insts start - 1)) then start := start - 1 else scanning := false end
-                    end
-                    (* Whether a value is made in the region *)
-                    let madeIn = maps.newIntSet()
-                    for r = 0 upto {vector.length(blocks) - 1} do
-                        let blk = ssa.block(f vector.get(blocks r))
-                        let from = if r is 0 then start else 0 end
-                        for k = from upto {vector.length(blk.insts) - 1} do
-                            let i = vector.get(blk.insts k)
-                            for q = 0 upto {extent i.results - 1} do
-                                hashSet.add(madeIn i.results[q])
-                            end
-                        end
-                    end
-                    (* The checks to remove: of a value made in the region, by a
-                     * propagating operation, whose uses are all propagating
-                     * operations in the region *)
-                    let removable(c: Check): Bool =
-                        begin
-                            let d = defs[c.value]
-                            let users = hashMap.get(usedBy c.value)
-                            if maybe.isNone(d) orif not(propagates(maybe.unwrap(d).op)) orif bad[c.value]
-                                    orif not(hashSet.contains(madeIn c.value)) orif maybe.isNone(users) then
-                                false
-                            else
-                                vector.all(maybe.unwrap(users) fun(u: Int): Bool inRegion[u] is id)
-                            end
-                        end
-                    (* Walk the region backwards to track which values
-                     * transitively feed a strictly later check in the region
-                     * through propagating operations. A check is dropped only
-                     * when its value reaches a later check in the region, so
-                     * a dead or unchecked propagating use can never drop a
-                     * check without a covering check jumping to replay. *)
-                    let covered = maps.newIntSet()
-                    let reachesLater = maps.newIntSet()
-                    let checks = vector.new(:Check)
-                    let drop = vector.new(:Bool)
-                    for r = 0 upto {vector.length(blocks) - 1} do
-                        let c = checkOf(vector.get(blocks r))
-                        if maybe.isSome(c) then
-                            vector.append(checks maybe.unwrap(c))
-                            vector.append(drop false)
-                        end
-                    end
-                    let var any = false
-                    let var ci = vector.length(checks) - 1
-                    for r = {vector.length(blocks) - 1} downto 0 do
-                        let bb = vector.get(blocks r)
-                        let blk = ssa.block(f bb)
-                        if {ci >= 0} andif {vector.get(checks ci).block is bb} then
-                            let c = vector.get(checks ci)
-                            let d = removable(c) andif hashSet.contains(reachesLater c.value)
-                            vector.set(drop ci d)
-                            if d then any := true end
-                            hashSet.add(covered c.value)
-                            ci := ci - 1
-                        end
-                        let from = if r is 0 then start else 0 end
-                        for k = {vector.length(blk.insts) - 1} downto from do
-                            let i = vector.get(blk.insts k)
-                            if propagates(i.op) andif {extent i.results > 0}
-                                    andif hashSet.contains(covered i.results[0]) then
-                                for a = 0 upto {extent i.args - 1} do
-                                    let i1 = hashSet.insert(reachesLater i.args[a])
-                                    let i2 = hashSet.insert(covered i.args[a])
-                                end
-                            end
-                        end
-                    end
-                    if any then
-                        (* The replay: the region again from its inputs, with
-                         * every check, each to its own raising block. The
-                         * last check's block is not replayed: when every
-                         * earlier check passes, the last one is the one that
-                         * failed.
-                         * So the replay needs no value the last block reads
-                         * but nothing before it does, such as a loop's sum,
-                         * which would otherwise stay live past the next sum
-                         * and cost a move on the loop's chain *)
-                        let replay = ssa.newBlock(f)
-                        let copies = maps.newIntMap(:Int)
-                        let mapped(v: Int): Int = maybe.unwrapOr(hashMap.get(copies v) v)
-                        let var at = replay
-                        let var checkIndex = 0
-                        let var last = vector.length(blocks) - 1
-                        while maybe.isNone(checkOf(vector.get(blocks last))) do last := last - 1 end
-                        for r = 0 upto {last - 1} do
-                            let bb = vector.get(blocks r)
-                            let blk = ssa.block(f bb)
-                            let from = if r is 0 then start else 0 end
-                            for k = from upto {vector.length(blk.insts) - 1} do
-                                let i = vector.get(blk.insts k)
-                                let results = array of(extent i.results 0)
-                                for q = 0 upto {extent i.results - 1} do
-                                    results[q] := ssa.newValue(f ssa.typeOf(f i.results[q]))
-                                    hashMap.put(copies i.results[q] results[q])
-                                end
-                                let args = array of(extent i.args 0)
-                                for q = 0 upto {extent i.args - 1} do args[q] := mapped(i.args[q]) end
-                                ssa.append(f at ssa.copyInst(i args results))
-                            end
-                            let c = checkOf(bb)
-                            if maybe.isSome(c) then
-                                let x = maybe.unwrap(c)
-                                let continued = ssa.newBlock(f)
-                                let tested = case blk.term when termBranch with t then t.cond else 0 end
-                                ssa.terminate(f at option termBranch of ssa.Terminator with
-                                    let cond = mapped(tested)
-                                    let ifTrue = ssa.target(x.bad array of :Int end)
-                                    let ifFalse = ssa.target(continued array of :Int end)
-                                end)
-                                at := continued
-                                checkIndex := checkIndex + 1
-                            end
-                        end
-                        let lastCheck = checkOf(vector.get(blocks last))
-                        ssa.terminate(f at ssa.jump(maybe.unwrap(lastCheck).bad array of :Int end))
-                        for q = 0 upto {vector.length(checks) - 1} do
-                            let c = vector.get(checks q)
-                            let blk = ssa.block(f c.block)
-                            if vector.get(drop q) then
-                                blk.term := ssa.jump(c.good array of :Int end)
-                                removed := removed + 1
-                            else
-                                case blk.term
-                                    when termBranch with t then
-                                        blk.term := option termBranch of ssa.Terminator with
-                                            let cond = t.cond
-                                            let ifTrue = ssa.target(replay array of :Int end)
-                                            let ifFalse = t.ifFalse
-                                        end
-                                    else ok
-                                end
-                            end
-                        end
+                    let start = regionStart(f b)
+                    let madeIn = madeInRegion(f blocks start)
+                    let cover =
+                        coverChecks(gr blocks start fun(c: Check): Bool droppable(gr census madeIn inRegion id c))
+                    if cover.any then
+                        let replay = buildReplay(gr blocks start)
+                        removed := removed + retarget(f cover replay)
                     end
                 end
             end
