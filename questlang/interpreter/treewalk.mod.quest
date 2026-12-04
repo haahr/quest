@@ -544,26 +544,7 @@ export
                 when exprAssign with x then assign(x.target x.value f offset)
                 (* Functions and application *)
                 when exprFun then makeClosure(e f maybe.none() maybe.none())
-                when exprTypeApp with x then
-                    let var callee = evalExpr(x.func f)
-                    let typeArgs = array of(extent x.typeArgs tm.okType)
-                    for i = 0 upto {extent x.typeArgs - 1} do typeArgs[i] := resolveType(f x.typeArgs[i]) end
-                    case callee
-                        when vClosure with c then
-                            if extent c.c.typeParamIds > 0 then
-                                callee := option vClosure of Value with let c = instantiate(c.c typeArgs) end
-                            end
-                        else ok
-                    end
-                    case callee
-                        when vClosure with c then
-                            if model.runsWhenApplied(c.c.typeOnly c.c.typeParamIds c.c.typeBindings) then
-                                runClosure(c.c array of :Value end offset)
-                            else
-                                callee
-                            end
-                        else callee
-                    end
+                when exprTypeApp with x then evalTypeApp(x.func x.typeArgs f offset)
                 when exprApp with x then
                     let callee = evalExpr(x.func f)
                     let args = array of(extent x.args model.okValue)
@@ -707,31 +688,7 @@ export
                     option vAuto of Value with
                         let a = tuple let value = evalExpr(x.payload f) let type = resolveType(f x.witnessType) end
                     end
-                when exprOption with x then
-                    let payload = evalMaybe(x.payload f)
-                    if maybe.isSome(x.ordinalExpr) then
-                        case evalExpr(maybe.unwrap(x.ordinalExpr) f)
-                            when vInt with n then
-                                let optType = tm.evaluateLazily(e.type tm.noLookup)
-                                case optType.form
-                                    when typeOption with o then
-                                        if {n.n < 0} orif {n.n >= extent o.options} then
-                                            let msg = "Option ordinal " <> model.toString(model.intValue(n.n))
-                                                <> " out of bounds (0 <= ordinal < "
-                                                <> model.toString(model.intValue(extent o.options)) <> ")"
-                                            raise model.runError with model.raisedError(primitives.optionOrdinalError
-                                                    maybe.some(model.stringValue(msg)) maybe.some(tm.stringType)
-                                                    offset) end
-                                        end
-                                        model.optionValue(o.options[n.n].name payload)
-                                    else model.internalError("Expected Option type, got " <> tm.show(optType) offset)
-                                end
-                            else model.internalError("Option ordinal must evaluate to Int, got "
-                                <> model.typeName(evalExpr(maybe.unwrap(x.ordinalExpr) f)) offset)
-                        end
-                    else
-                        model.optionValue(maybe.unwrapOr(x.tag "") payload)
-                    end
+                when exprOption with x then evalOption(e.type x.tag x.payload x.ordinalExpr f offset)
                 when exprVariantCheck with x then
                     let target = evalExpr(x.target f)
                     case target
@@ -740,23 +697,7 @@ export
                         else model.internalError("Variant query target must be Variant or Option, got "
                             <> model.typeName(target) offset)
                     end
-                when exprVariantAssert with x then
-                    let target = evalExpr(x.target f)
-                    case target
-                        when vVariant with v then
-                            if not(stringOp.equal(v.v.tag x.tag)) then
-                                model.raiseException(:Ok primitives.variantError offset)
-                            end
-                            maybe.unwrapOr(v.v.payload model.okValue)
-                        when vOption with v then
-                            if not(stringOp.equal(v.v.tag x.tag)) then
-                                model.raiseException(:Ok primitives.variantError offset)
-                            end
-                            primitives.optionComponents(position(reduce.optionCaseNames(x.target.type) x.tag)
-                                    v.v.payload)
-                        else model.internalError("Variant assert target must be Variant or Option, got "
-                            <> model.typeName(target) offset)
-                    end
+                when exprVariantAssert with x then evalVariantAssert(x.target x.tag f offset)
                 when exprCase with x then
                     let target = evalExpr(x.target f)
                     let tagged =
@@ -792,23 +733,115 @@ export
                     (* Only an exception phrase binds its name (§6.15) *)
                     if maybe.isSome(x.symbol) then define(f x.name excVal) end
                     excVal
-                when exprRaise with x then
-                    case evalExpr(x.exc f)
-                        when vException with exc then
-                            let payload = evalMaybe(x.payload f)
-                            let payloadType =
-                                if maybe.isSome(x.payload) then
-                                    maybe.some(maybe.unwrap(x.payload).type)
-                                else
-                                    maybe.none(:tm.Type)
-                                end
-                            raise model.runError with model.raisedError(exc.e payload payloadType offset) end
-                        else model.internalError("Target of raise must be Exception, got "
-                            <> model.typeName(evalExpr(x.exc f)) offset)
-                    end
+                when exprRaise with x then evalRaise(x.exc x.payload f offset)
                 when exprTry with x then evalTry(x.body x.branches x.elseBranch x.elseBinder f)
                 (* Auto values' types *)
                 when exprInspect with x then evalInspect(x.target x.branches x.elseBranch f tail offset)
+            end
+        end
+
+    (* A type application, func(:T...): binds the type arguments, resolved
+     * in f, in a copy of the closure (instantiate), and runs it when that
+     * applies it, as for a polymorphic constant (evalIn's comment). Taken out
+     * of evalIn's dispatch as uncommon. *)
+    and evalTypeApp(func: Expr typeArgs: Array(tm.Type) f: Frame offset: maybe.T(Int)): Value =
+        begin
+            let var callee = evalExpr(func f)
+            let resolved = array of(extent typeArgs tm.okType)
+            for i = 0 upto {extent typeArgs - 1} do resolved[i] := resolveType(f typeArgs[i]) end
+            case callee
+                when vClosure with c then
+                    if extent c.c.typeParamIds > 0 then
+                        callee := option vClosure of Value with let c = instantiate(c.c resolved) end
+                    end
+                else ok
+            end
+            case callee
+                when vClosure with c then
+                    if model.runsWhenApplied(c.c.typeOnly c.c.typeParamIds c.c.typeBindings) then
+                        runClosure(c.c array of :Value end offset)
+                    else
+                        callee
+                    end
+                else callee
+            end
+        end
+
+    (* An option of the type it was given (type), by its tag or, from an
+     * ordinal expression, by its position among the type's options; an
+     * ordinal out of range raises optionOrdinalError. Taken out of evalIn's
+     * dispatch as uncommon. *)
+    and evalOption(type: tm.Type tag: maybe.T(String) payload: maybe.T(Expr) ordinalExpr: maybe.T(Expr) f: Frame
+            offset: maybe.T(Int)): Value =
+        begin
+            let payloadValue = evalMaybe(payload f)
+            if maybe.isSome(ordinalExpr) then
+                let ordinalValue = evalExpr(maybe.unwrap(ordinalExpr) f)
+                case ordinalValue
+                    when vInt with n then
+                        let optType = tm.evaluateLazily(type tm.noLookup)
+                        case optType.form
+                            when typeOption with o then
+                                if {n.n < 0} orif {n.n >= extent o.options} then
+                                    let msg = "Option ordinal " <> model.toString(model.intValue(n.n))
+                                        <> " out of bounds (0 <= ordinal < "
+                                        <> model.toString(model.intValue(extent o.options)) <> ")"
+                                    raise model.runError with model.raisedError(primitives.optionOrdinalError
+                                            maybe.some(model.stringValue(msg)) maybe.some(tm.stringType)
+                                            offset) end
+                                end
+                                model.optionValue(o.options[n.n].name payloadValue)
+                            else model.internalError("Expected Option type, got " <> tm.show(optType) offset)
+                        end
+                    else model.internalError("Option ordinal must evaluate to Int, got "
+                        <> model.typeName(ordinalValue) offset)
+                end
+            else
+                model.optionValue(maybe.unwrapOr(tag "") payloadValue)
+            end
+        end
+
+    (* target!tag: the payload of a variant (or the components of an option)
+     * with that tag, raising variantError for another tag. Taken out of
+     * evalIn's dispatch as uncommon. *)
+    and evalVariantAssert(target: Expr tag: String f: Frame offset: maybe.T(Int)): Value =
+        begin
+            let value = evalExpr(target f)
+            case value
+                when vVariant with v then
+                    if not(stringOp.equal(v.v.tag tag)) then
+                        model.raiseException(:Ok primitives.variantError offset)
+                    end
+                    maybe.unwrapOr(v.v.payload model.okValue)
+                when vOption with v then
+                    if not(stringOp.equal(v.v.tag tag)) then
+                        model.raiseException(:Ok primitives.variantError offset)
+                    end
+                    primitives.optionComponents(position(reduce.optionCaseNames(target.type) tag)
+                            v.v.payload)
+                else model.internalError("Variant assert target must be Variant or Option, got "
+                    <> model.typeName(value) offset)
+            end
+        end
+
+    (* raise excExpr [with payload] end: raises model.runError carrying the
+     * exception, its payload, and the payload's type. Taken out of evalIn's
+     * dispatch as uncommon. *)
+    and evalRaise(excExpr: Expr payload: maybe.T(Expr) f: Frame offset: maybe.T(Int)): Value =
+        begin
+            let raised = evalExpr(excExpr f)
+            case raised
+                when vException with exc then
+                    let payloadValue = evalMaybe(payload f)
+                    let payloadType =
+                        if maybe.isSome(payload) then
+                            maybe.some(maybe.unwrap(payload).type)
+                        else
+                            maybe.none(:tm.Type)
+                        end
+                    raise model.runError with model.raisedError(exc.e payloadValue payloadType offset) end
+                else model.internalError("Target of raise must be Exception, got "
+                    <> model.typeName(raised) offset)
             end
         end
 
