@@ -98,19 +98,12 @@ export
         else
             q.seen[fi] := true
             let f = vector.get(q.u.functions fi)
-            let var any = false
-            for b = 0 upto {vector.length(f.blocks) - 1} do
-                let blk = ssa.block(f b)
-                for k = 0 upto {vector.length(blk.insts) - 1} do
-                    if not(any) andif reads(q fi vector.get(blk.insts k)) then any := true end
-                end
-                case blk.term
-                    when termTailCall with x then
-                        if not(any) andif reads(q fi x.call) then any := true end
-                    when termNone, termJump, termBranch, termSwitch, termReturn, termTry, termUnreachable then ok
-                end
-            end
-            any
+            vector.any(f.blocks fun(blk: ssa.Block): Bool
+                vector.any(blk.insts fun(i: ssa.Inst): Bool reads(q fi i))
+                    orif {case blk.term
+                        when termTailCall with x then reads(q fi x.call)
+                        when termNone, termJump, termBranch, termSwitch, termReturn, termTry, termUnreachable then false
+                    end})
         end
 
     (* True if no instruction that could read the global (according to reads)

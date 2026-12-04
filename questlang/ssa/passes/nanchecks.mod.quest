@@ -36,13 +36,8 @@ export
             let raises(b: Int): Bool =
                 begin
                     let blk = ssa.block(f b)
-                    let var found = false
-                    for k = 0 upto {vector.length(blk.insts) - 1} do
-                        let i = vector.get(blk.insts k)
-                        if ssa.isOp(i ssa.opCall) andif stringOp.equal(i.symbol "quest_raise_real_error_at") then
-                            found := true
-                        end
-                    end
+                    let found = vector.any(blk.insts fun(i: ssa.Inst): Bool
+                        ssa.isOp(i ssa.opCall) andif stringOp.equal(i.symbol "quest_raise_real_error_at"))
                     found andif {case blk.term when termUnreachable then true else false end}
                 end
             (* The check a block ends with, if it ends with one *)
@@ -64,15 +59,7 @@ export
                     else maybe.none(:Check)
                 end
             let g = cfg.graph(f)
-            let allAllowed(b: Int): Bool =
-                begin
-                    let blk = ssa.block(f b)
-                    let var ok2 = true
-                    for k = 0 upto {vector.length(blk.insts) - 1} do
-                        if not(allowed(vector.get(blk.insts k))) then ok2 := false end
-                    end
-                    ok2
-                end
+            let allAllowed(b: Int): Bool = vector.all(ssa.block(f b).insts fun(i: ssa.Inst): Bool allowed(i))
             (* The block after b in a region, if b's check leads to one *)
             let next(b: Int): maybe.T(Int) =
                 begin
@@ -171,12 +158,7 @@ export
                                     orif not(hashSet.contains(madeIn c.value)) orif maybe.isNone(users) then
                                 false
                             else
-                                let var all = true
-                                let us = maybe.unwrap(users)
-                                for u = 0 upto {vector.length(us) - 1} do
-                                    if inRegion[vector.get(us u)] isnot id then all := false end
-                                end
-                                all
+                                vector.all(maybe.unwrap(users) fun(u: Int): Bool inRegion[u] is id)
                             end
                         end
                     (* Walk the region backwards to track which values

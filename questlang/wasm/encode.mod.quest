@@ -439,13 +439,8 @@ export
 
     let dataCountSection(b: Builder m: Module): Ok =
         begin
-            let var needed = false
-            for k = 0 upto vector.length(m.functions) - 1 do
-                let body = vector.get(m.functions k).body
-                for j = 0 upto vector.length(body) - 1 do
-                    if namesData(vector.get(body j)) then needed := true end
-                end
-            end
+            let needed = vector.any(m.functions
+                    fun(fn: model.Function): Bool vector.any(fn.body fun(i: Inst): Bool namesData(i)))
             if needed then
                 let s = sb.new()
                 u32(s vector.length(m.data))

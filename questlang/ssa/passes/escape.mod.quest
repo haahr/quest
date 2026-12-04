@@ -555,17 +555,8 @@ export
     let escapeFunction(f: Function): Int = escapeIn(f nothingLoadOnly)
 
     let callsItself(f: Function): Bool =
-        begin
-            let var found = false
-            for b = 0 upto {vector.length(f.blocks) - 1} do
-                let blk = ssa.block(f b)
-                for k = 0 upto {vector.length(blk.insts) - 1} do
-                    let i = vector.get(blk.insts k)
-                    if ssa.isOp(i ssa.opCall) andif stringOp.equal(i.symbol f.symbol) then found := true end
-                end
-            end
-            found
-        end
+        vector.any(f.blocks fun(blk: ssa.Block): Bool
+            vector.any(blk.insts fun(i: ssa.Inst): Bool ssa.isOp(i ssa.opCall) andif stringOp.equal(i.symbol f.symbol)))
 
     (* Runs escape analysis on each function of u, tracking which functions
      * use their first parameter only as a load address so that a closure

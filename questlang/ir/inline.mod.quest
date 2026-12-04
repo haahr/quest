@@ -154,25 +154,17 @@ export
     (* Whether a function's body, or a function it binds, calls an external
      * function at type arguments *)
     let callsExternalAtTypes(f: nodes.Function): Bool =
-        begin
-            let stmts = walk.walkStatements(f.body true)
-            let var found = false
-            for i = 0 upto {vector.length(stmts) - 1} do
+        vector.any(walk.walkStatements(f.body true) fun(s: nodes.Stmt): Bool
+            begin
                 let o =
-                    case vector.get(stmts i)
+                    case s
                         when sLet with x then maybe.some(x.value)
                         when sDo with x then maybe.some(x.value)
                         else maybe.none(:nodes.Op)
                     end
-                if maybe.isSome(o) then
-                    case maybe.unwrap(o)
-                        when opCallExternal with x then if extent x.typeArgs > 0 then found := true end
-                        else ok
-                    end
-                end
-            end
-            found
-        end
+                maybe.isSome(o)
+                    andif {case maybe.unwrap(o) when opCallExternal with x then extent x.typeArgs > 0 else false end}
+            end)
 
     (* The call a statement makes of the function v names, if it makes one *)
     let callOfVariable(st: Stmt v: Variable): maybe.T(nodes.OpCall) =

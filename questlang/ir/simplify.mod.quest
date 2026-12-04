@@ -961,17 +961,8 @@ export
 
     (* The jumps to a join point's label in its body *)
     let jumpsTo(b: Body label: String): Int =
-        begin
-            let stmts = walk.walkStatements(b false)
-            let var n = 0
-            for i = 0 upto {vector.length(stmts) - 1} do
-                case vector.get(stmts i)
-                    when sJump with x then if eq(x.label label) then n := n + 1 end
-                    else ok
-                end
-            end
-            n
-        end
+        vector.count(walk.walkStatements(b false) fun(s: Stmt): Bool
+            case s when sJump with x then eq(x.label label) else false end)
 
     (* The value a join point's continuation returns, if it only returns one *)
     let returned(x: nodes.StmtJoin): maybe.T(Atom) =

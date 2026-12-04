@@ -854,12 +854,7 @@ export
         end
 
     (* The number of elements that start a line *)
-    let lineStarts(elems: vector.T(Elem)): Int =
-        begin
-            let var n = 0
-            for i = 0 upto {vector.length(elems) - 1} do if vector.get(elems i).breaks > 0 then n := n + 1 end end
-            n
-        end
+    let lineStarts(elems: vector.T(Elem)): Int = vector.count(elems fun(e: Elem): Bool e.breaks > 0)
 
     (* Line breaks the parts of constructs ask for, until no more are asked
      * for: a break one rule makes can be what another needs *)
@@ -1031,10 +1026,7 @@ export
                     let lastOne = vector.last(l1.elems)
                     let firstTwo = vector.get(l2.elems 0)
                     let lastTwo = vector.last(l2.elems)
-                    let var noComments = true
-                    for j = 0 upto {vector.length(l2.elems) - 1} do
-                        if vector.get(l2.elems j).comment then noComments := false end
-                    end
+                    let noComments = vector.all(l2.elems fun(e: Elem): Bool not(e.comment))
                     if {lastOne.start is jn.equal} andif not(lastOne.comment) andif {firstTwo.start is jn.first}
                             andif {lastTwo.start is jn.last} andif noComments andif not(l2.blank) then
                         let s1 = starts(l1 st)
@@ -1079,16 +1071,8 @@ export
     (* Whether a comment says to leave the file as it is: a test of the
      * syntax's own forms, whose layout is what it tests *)
     let optedOut(text: String p: Parsed): Bool =
-        begin
-            let var found = false
-            for i = 0 upto {vector.length(p.comments) - 1} do
-                let c = vector.get(p.comments i)
-                if strutil.contains(stringOp.getSub(text c.startOffset c.endOffset - c.startOffset) "@no-format") then
-                    found := true
-                end
-            end
-            found
-        end
+        vector.any(p.comments fun(c: location.Span): Bool
+            strutil.contains(stringOp.getSub(text c.startOffset c.endOffset - c.startOffset) "@no-format"))
 
     let source(file: String text: String): Result =
         begin

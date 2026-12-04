@@ -23,14 +23,7 @@ export
      * Because other arms bypass blk on their way to the join block, values
      * defined here cannot be used past the join except as block arguments. *)
     let onlyConstants(blk: ssa.Block): Bool =
-        begin
-            let var all = true
-            for k = 0 upto {vector.length(blk.insts) - 1} do
-                let i = vector.get(blk.insts k)
-                if not(ssa.isOp(i ssa.opConst) orif ssa.isOp(i ssa.opSymbol)) then all := false end
-            end
-            all
-        end
+        vector.all(blk.insts fun(i: ssa.Inst): Bool ssa.isOp(i ssa.opConst) orif ssa.isOp(i ssa.opSymbol))
 
     (* The join of a switch whose arms return rather than jump: their returns
      * act as jumps to one block that returns its parameters *)

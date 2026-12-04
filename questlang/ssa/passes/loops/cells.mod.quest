@@ -122,42 +122,27 @@ export
                     end
                 end
             end
-            let var found = maybe.none(:Cell)
             if fine then
-                for c = 0 upto {vector.length(cells) - 1} do
-                    if maybe.isNone(found) then
-                        let cell = vector.get(cells c)
+                vector.find(cells fun(cell: Cell): Bool
+                    begin
                         let base = tuple let symbol = cell.symbol let at = cell.at end
-                        let var clear = true
                         (* The global itself is not written in the loop *)
-                        for k = 0 upto {vector.length(accesses) - 1} do
-                            let i = vector.get(accesses k)
-                            if ssa.isOp(i ssa.opStore) andif maybe.isSome(defs[i.args[0]])
-                                    andif ssa.isOp(maybe.unwrap(defs[i.args[0]]) ssa.opSymbol)
-                                    andif stringOp.equal(maybe.unwrap(defs[i.args[0]]).symbol cell.symbol) then
-                                clear := false
-                            end
-                        end
-                        for k = 0 upto {vector.length(accesses) - 1} do
-                            let i = vector.get(accesses k)
-                            let a = maybe.unwrap(accessOf(i))
-                            let overlaps = {a.offset < cell.offset + 8} andif {cell.offset < a.offset + a.width}
-                            if overlaps andif not(apart(defs i)) then
-                                if sameBase(baseOf(defs a.address) base) then
-                                    if {a.offset isnot cell.offset} orif {a.width isnot 8}
-                                            orif {accessType(f i) isnot cell.type} then
-                                        clear := false
-                                    end
-                                else
-                                    clear := false
-                                end
-                            end
-                        end
-                        if clear then found := maybe.some(cell) end
-                    end
-                end
+                        let written = vector.any(accesses fun(i: ssa.Inst): Bool
+                            ssa.isOp(i ssa.opStore) andif maybe.isSome(defs[i.args[0]])
+                                andif ssa.isOp(maybe.unwrap(defs[i.args[0]]) ssa.opSymbol)
+                                andif stringOp.equal(maybe.unwrap(defs[i.args[0]]).symbol cell.symbol))
+                        not(written) andif vector.all(accesses fun(i: ssa.Inst): Bool
+                            begin
+                                let a = maybe.unwrap(accessOf(i))
+                                let overlaps = {a.offset < cell.offset + 8} andif {cell.offset < a.offset + a.width}
+                                not(overlaps) orif apart(defs i)
+                                    orif {sameBase(baseOf(defs a.address) base) andif {a.offset is cell.offset}
+                                        andif {a.width is 8} andif {accessType(f i) is cell.type}}
+                            end)
+                    end)
+            else
+                maybe.none()
             end
-            found
         end
 
     (* The cell's address, loaded from its global in block b *)

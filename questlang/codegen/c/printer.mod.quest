@@ -822,10 +822,7 @@ export
      * immutable, so it may share the aggregate's allocation *)
     let embeddedBoxes(p: P block: String size: String fields: vector.T(Field)): Sized =
         begin
-            let var fresh = 0
-            for i = 0 upto {vector.length(fields) - 1} do
-                case vector.get(fields i) when fieldFresh then fresh := fresh + 1 else ok end
-            end
+            let fresh = vector.count(fields fun(f: Field): Bool case f when fieldFresh then true else false end)
             if fresh is 0 then
                 tuple let size = size let fields = fields end
             else
@@ -2826,14 +2823,7 @@ export
      * before the try's setjmp ran again. Making them volatile would keep a
      * loop's variables in memory in every function with a try. *)
     let entersTry(b: nodes.Body): Bool =
-        begin
-            let statements = walk.walkStatements(b false)
-            let var tries = false
-            for i = 0 upto {vector.length(statements) - 1} do
-                case vector.get(statements i) when sTry then tries := true else ok end
-            end
-            tries
-        end
+        vector.any(walk.walkStatements(b false) fun(s: nodes.Stmt): Bool case s when sTry then true else false end)
     let volatileVars(b: nodes.Body): maps.IntSet =
         begin
             let found = maps.newIntSet()
@@ -2843,10 +2833,7 @@ export
                     else ok
                 end
             let statements = walk.walkStatements(b false)
-            let var tries = false
-            for i = 0 upto {vector.length(statements) - 1} do
-                case vector.get(statements i) when sTry then tries := true else ok end
-            end
+            let tries = vector.any(statements fun(s: nodes.Stmt): Bool case s when sTry then true else false end)
             for i = 0 upto {vector.length(statements) - 1} do
                 case vector.get(statements i)
                     when sLet with x then

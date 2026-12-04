@@ -187,13 +187,10 @@ export
             let rep = maybe.unwrap(entry.rep)
             if extent args > 0 then tm.typeApp(rep args) else rep end
         else
-            let var found = maybe.none(:Type)
-            for i = 0 upto {vector.length(entry.instances) - 1} do
-                let inst = vector.get(entry.instances i)
-                if maybe.isNone(found) andif allTypesEqual(inst.args args) then found := maybe.some(inst.rep) end
-            end
+            let found = vector.find(entry.instances
+                    fun(inst: abstractTypes.Instance): Bool allTypesEqual(inst.args args))
             if maybe.isNone(found) then fail(:Ok) end
-            maybe.unwrap(found)
+            maybe.unwrap(found).rep
         end
 
     (* =========================================================================

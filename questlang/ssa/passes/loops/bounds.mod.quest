@@ -128,11 +128,7 @@ export
                         andif {{i.imm is r.arrayLength} orif {i.imm is r.stringLength}}
                         andif {ssa.typeOf(r.f i.results[0]) is ssa.typeInt} then
                     let at = form(r v 0)
-                    let var known = false
-                    for k = 0 upto {vector.length(r.lengths) - 1} do
-                        if stringOp.equal(vector.get(r.lengths k) at.base) then known := true end
-                    end
-                    known
+                    vector.any(r.lengths fun(l: String): Bool stringOp.equal(l at.base))
                 elsif ssa.isOp(i ssa.opAdd) then
                     (* Only a small constant added, so that the sum cannot
                      * wrap: a loop's index stepping up, a length plus one *)
@@ -145,9 +141,7 @@ export
                 else false
                 end
             elsif {v < extent r.paramBlock} andif {r.paramBlock[v] > 0} then
-                let var seen = false
-                for k = 0 upto {vector.length(asking) - 1} do if vector.get(asking k) is v then seen := true end end
-                if seen then
+                if vector.any(asking fun(a: Int): Bool a is v) then
                     true
                 else
                     vector.append(asking v)
@@ -261,23 +255,16 @@ export
         begin
             let facts = factsOn(r q into)
             let within = fun(strictly: Bool): Bool
-                begin
-                    let var found = false
-                    for k = 0 upto {vector.length(facts) - 1} do
-                        let w = says(r vector.get(facts k) x)
-                        if stringOp.equal(w.bound.base top.base) then
-                            if stringOp.equal(w.relation "le") then
-                                if w.bound.offset <= {if strictly then top.offset - 1 else top.offset end} then
-                                    found := true
-                                end
-                            elsif stringOp.equal(w.relation "ne") andif strictly
-                                    andif {w.bound.offset is top.offset} then
-                                found := true
-                            end
+                vector.any(facts fun(fact: Fact): Bool
+                    begin
+                        let w = says(r fact x)
+                        if not(stringOp.equal(w.bound.base top.base)) then false
+                        elsif stringOp.equal(w.relation "le") then
+                            w.bound.offset <= {if strictly then top.offset - 1 else top.offset end}
+                        else
+                            stringOp.equal(w.relation "ne") andif strictly andif {w.bound.offset is top.offset}
                         end
-                    end
-                    found
-                end
+                    end)
             if within(false) then true
             elsif {depth < 4} andif {x < extent r.paramBlock} andif {r.paramBlock[x] > 0} then
                 let b = r.paramBlock[x]
@@ -294,21 +281,16 @@ export
                                     andif {{{maybe.unwrap(d).args[0] is x} andif isOne(r maybe.unwrap(d).args[1])}
                                         orif {{maybe.unwrap(d).args[1] is x} andif isOne(r maybe.unwrap(d).args[0])}}
                                 if stepped then
-                                    let edge = factsOn(r p b)
-                                    let var found = false
-                                    for e = 0 upto {vector.length(edge) - 1} do
-                                        let w = says(r vector.get(edge e) x)
-                                        if stringOp.equal(w.bound.base top.base) then
-                                            if stringOp.equal(w.relation "le")
-                                                    andif {w.bound.offset <= top.offset - 1} then
-                                                found := true
-                                            elsif stringOp.equal(w.relation "ne")
-                                                    andif {w.bound.offset is top.offset} then
-                                                found := true
+                                    all := vector.any(factsOn(r p b) fun(fact: Fact): Bool
+                                        begin
+                                            let w = says(r fact x)
+                                            if not(stringOp.equal(w.bound.base top.base)) then false
+                                            elsif stringOp.equal(w.relation "le") then
+                                                w.bound.offset <= top.offset - 1
+                                            else
+                                                stringOp.equal(w.relation "ne") andif {w.bound.offset is top.offset}
                                             end
-                                        end
-                                    end
-                                    all := found
+                                        end)
                                 else
                                     all := atMost(r p b a top depth + 1)
                                 end

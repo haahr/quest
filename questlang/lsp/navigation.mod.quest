@@ -514,13 +514,11 @@ export
             else
                 let c = maybe.unwrap(found)
                 let between = strutil.split(strutil.strip(stringOp.getSub(text c.endOffset offset - c.endOffset)) " ")
-                let var plain = true
-                for i = 0 upto {vector.length(between) - 1} do
-                    let w = strutil.strip(vector.get(between i))
-                    if stringOp.length(w) > 0 then
-                        if not(strings.isOneOf(w declarationWords)) then plain := false end
-                    end
-                end
+                let plain = vector.all(between fun(s: String): Bool
+                    begin
+                        let w = strutil.strip(s)
+                        {stringOp.length(w) is 0} orif strings.isOneOf(w declarationWords)
+                    end)
                 if not(plain) then
                     maybe.none()
                 else

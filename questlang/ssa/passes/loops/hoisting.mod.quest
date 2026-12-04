@@ -376,11 +376,7 @@ export
         else
             let d = maybe.unwrap(l.defs[i.args[0]])
             if ssa.isOp(d ssa.opSymbol) andif strutil.startsWith(d.symbol "g_") then
-                let var stored = false
-                for k = 0 upto {vector.length(l.written) - 1} do
-                    if stringOp.equal(vector.get(l.written k) d.symbol) then stored := true end
-                end
-                not(stored)
+                not(vector.any(l.written fun(w: String): Bool stringOp.equal(w d.symbol)))
             else
                 false
             end
@@ -427,17 +423,9 @@ export
      * instructions moved before it, or one that could be (a pure operation,
      * a constant, or a comparison) *)
     let onlyTests(l: Loop): Bool =
-        begin
-            let var pure = true
-            for k = 0 upto {vector.length(l.hb.insts) - 1} do
-                let i = vector.get(l.hb.insts k)
-                if {extent i.results is 0} orif {not(l.moved[i.results[0]])
-                        andif not(movable(i) orif remade(i) orif comparison(i))} then
-                    pure := false
-                end
-            end
-            pure
-        end
+        vector.all(l.hb.insts fun(i: ssa.Inst): Bool
+            {extent i.results > 0}
+                andif {l.moved[i.results[0]] orif movable(i) orif remade(i) orif comparison(i)})
 
     (* What the walk of the first pass found: whether the walk could start
      * (the header's successor first has no other predecessor), and the
@@ -568,11 +556,7 @@ export
                     let used = vector.new(:Int)
                     let note = fun(v: Int): Ok
                         if {v < extent fromHeader} andif fromHeader[v] then
-                            let var seen = false
-                            for j = 0 upto {vector.length(used) - 1} do
-                                if vector.get(used j) is v then seen := true end
-                            end
-                            if not(seen) then vector.append(used v) end
+                            if not(vector.any(used fun(u: Int): Bool u is v)) then vector.append(used v) end
                         end
                     for k = 0 upto {vector.length(blk.insts) - 1} do
                         let args = vector.get(blk.insts k).args

@@ -327,11 +327,9 @@ export
                 end
             when sLoop with x then
                 begin
-                    let var inUse = false
-                    for i = 0 upto {vector.length(scope.loops) - 1} do
-                        if eq(vector.get(scope.loops i) x.label) then inUse := true end
+                    if vector.any(scope.loops fun(l: String): Bool eq(l x.label)) then
+                        problem(v where <> ": loop label '" <> x.label <> "' is already in use")
                     end
-                    if inUse then problem(v where <> ": loop label '" <> x.label <> "' is already in use") end
                     vector.append(scope.loops x.label)
                     body(v x.body scope where)
                     vector.pop(scope.loops)
@@ -350,11 +348,9 @@ export
                 end
             when sJoin with x then
                 begin
-                    let var inUse = false
-                    for i = 0 upto {vector.length(scope.joins) - 1} do
-                        if eq(vector.get(scope.joins i).label x.label) then inUse := true end
+                    if vector.any(scope.joins fun(j: JoinPoint): Bool eq(j.label x.label)) then
+                        problem(v where <> ": join label '" <> x.label <> "' is already in use")
                     end
-                    if inUse then problem(v where <> ": join label '" <> x.label <> "' is already in use") end
                     for i = 0 upto {extent x.params - 1} do bind(v x.params[i] where) end
                     nested(scope fun(): Ok
                         begin
@@ -376,17 +372,13 @@ export
             when sJump with x then
                 begin
                     useAll(v x.args scope where)
-                    let var arity = ~1
-                    for i = 0 upto {vector.length(scope.joins) - 1} do
-                        let j = vector.get(scope.joins i)
-                        if {arity < 0} andif eq(j.label x.label) then arity := j.arity end
-                    end
-                    if arity < 0 then
+                    let join = vector.find(scope.joins fun(j: JoinPoint): Bool eq(j.label x.label))
+                    if maybe.isNone(join) then
                         problem(v where <> ": jump to '" <> x.label <> "', which is not an enclosing join point")
-                    elsif arity isnot extent x.args then
+                    elsif maybe.unwrap(join).arity isnot extent x.args then
                         problem(v where <> ": jump to '" <> x.label <> "' passes " <> conv.int(extent x.args)
                             <> " values for "
-                            <> conv.int(arity) <> " parameters")
+                            <> conv.int(maybe.unwrap(join).arity) <> " parameters")
                     end
                 end
             when sBreak with x then loopLabel(v "break" x.label scope where)
@@ -403,11 +395,7 @@ export
         for i = 0 upto {extent atoms - 1} do use(v atoms[i] scope where) end
     and loopLabel(v: Verifier kind: String label: String scope: Scope where: String): Ok =
         begin
-            let var found = false
-            for i = 0 upto {vector.length(scope.loops) - 1} do
-                if eq(vector.get(scope.loops i) label) then found := true end
-            end
-            if not(found) then
+            if not(vector.any(scope.loops fun(l: String): Bool eq(l label))) then
                 problem(v where <> ": " <> kind <> " of '" <> label <> "', which is not an enclosing loop")
             end
         end

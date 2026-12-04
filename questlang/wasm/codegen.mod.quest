@@ -321,14 +321,7 @@ export
         end
 
     (* Whether a label named name is open *)
-    let hasLabel(f: F name: String): Bool =
-        begin
-            let var found = false
-            for k = 0 upto vector.length(f.labels) - 1 do
-                if stringOp.equal(vector.get(f.labels k).name name) then found := true end
-            end
-            found
-        end
+    let hasLabel(f: F name: String): Bool = vector.any(f.labels fun(l: Label): Bool stringOp.equal(l.name name))
 
     (* The depth of a branch to the label named name of kind kind *)
     let depth(f: F name: String kind: LabelKind): Int =
@@ -3651,15 +3644,9 @@ export
         else
             let helper = fun(name: String): Int
                 begin
-                    let var found = ~1
-                    for k = 0 upto vector.length(g.unit.functions) - 1 do
-                        let fn = vector.get(g.unit.functions k)
-                        if {found < 0} andif stringOp.equal(fn.v.hint name) then
-                            found := hashMap.find(g.functions fn.id)
-                        end
-                    end
-                    if found < 0 then fail(:Ok "the core's " <> name) end
-                    found
+                    let found = vector.find(g.unit.functions fun(fn: ir.Function): Bool stringOp.equal(fn.v.hint name))
+                    if maybe.isNone(found) then fail(:Ok "the core's " <> name) end
+                    hashMap.find(g.functions maybe.unwrap(found).id)
                 end
             let adaptArg = helper("adaptArg")
             let adaptBack = helper("adaptBack")
@@ -4544,14 +4531,7 @@ export
 
     (* Whether the code is inside a try's body, which a tail call would
      * leave, and with it the handler *)
-    let insideTry(f: F): Bool =
-        begin
-            let var inside = false
-            for k = 0 upto vector.length(f.labels) - 1 do
-                if vector.get(f.labels k).kind?labelTry then inside := true end
-            end
-            inside
-        end
+    let insideTry(f: F): Bool = vector.any(f.labels fun(l: Label): Bool l.kind?labelTry)
 
     (* The index of the function being compiled, ~1 for the top level *)
     let selfIndex(f: F): Int = if f.fnId < 0 then ~1 else maybe.unwrapOr(hashMap.get(f.g.functions f.fnId) ~1) end
@@ -5883,10 +5863,7 @@ export
              * helpers, plus wasm/print's echo. A unit whose modules declare
              * abstract types also needs descriptors to register their
              * representations (registerAbstracts). *)
-            let var abstracts = false
-            for k = 0 upto vector.length(unit.modules) - 1 do
-                if extent vector.get(:ir.Module unit.modules k).abstractTypes > 0 then abstracts := true end
-            end
+            let abstracts = vector.any(unit.modules fun(m: ir.Module): Bool extent m.abstractTypes > 0)
             let described = not(isRuntimeUnit(moduleName)) andif maybe.isSome(unit.staticData)
                 andif {abstracts orif {vector.length(maybe.unwrap(unit.staticData).descriptors) > 0}}
             let e = model.eqref

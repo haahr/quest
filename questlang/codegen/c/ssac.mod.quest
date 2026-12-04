@@ -483,13 +483,12 @@ export
      * instructions and terminator *)
     let function(buf: Builder f: Function): Ok =
         begin
-            let var hasTry = false
-            for b = 0 upto {vector.length(f.blocks) - 1} do
-                case ssa.block(f b).term
-                    when termTry then hasTry := true
-                    when termNone, termJump, termBranch, termSwitch, termReturn, termTailCall, termUnreachable then ok
-                end
-            end
+            let hasTry = vector.any(f.blocks fun(blk: ssa.Block): Bool
+                case blk.term
+                    when termTry then true
+                    when termNone, termJump, termBranch, termSwitch, termReturn, termTailCall, termUnreachable then
+                        false
+                end)
             let volatileValue = if hasTry then handlerLive(f) else array of :Bool end end
             let p = tuple let f = f let buf = buf let hasTry = hasTry let volatileValue = volatileValue end
             text(buf prototype(f true) <> " {\n")

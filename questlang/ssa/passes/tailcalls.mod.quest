@@ -126,11 +126,7 @@ export
     let rec returnsOkWithin(f: Function t: ssa.Target depth: Int): Bool =
         begin
             let blk = ssa.block(f t.block)
-            let var pure = true
-            for k = 0 upto {vector.length(blk.insts) - 1} do
-                if not(constantOnly(vector.get(blk.insts k))) then pure := false end
-            end
-            if {depth > 8} orif not(pure) then
+            if {depth > 8} orif not(vector.all(blk.insts fun(i: ssa.Inst): Bool constantOnly(i))) then
                 false
             else
                 case blk.term
@@ -220,14 +216,7 @@ export
             if tail then pops else okTailPops(f blk) end
         end
 
-    let hasTailCalls(f: Function): Bool =
-        begin
-            let var found = false
-            for b = 0 upto {vector.length(f.blocks) - 1} do
-                if tailPops(f ssa.block(f b)) > 0 then found := true end
-            end
-            found
-        end
+    let hasTailCalls(f: Function): Bool = vector.any(f.blocks fun(blk: ssa.Block): Bool tailPops(f blk) > 0)
 
     let markFunction(f: Function): Ok =
         if not(slotsEscape(f)) then
