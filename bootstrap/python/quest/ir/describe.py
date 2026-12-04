@@ -25,8 +25,11 @@ through stored types; echo; and the plans that convert by descriptor
 (record_view, view, runtime, and copy's view fields), including those in the
 thunks of adapt plans and type applications, which bind descriptor variables of
 their own. A thunk is a function of its own, so its plans may use only its own
-descriptors and static ones: a type mentioning a type parameter of the enclosing
-function there is rejected (UnsupportedDescriptor).
+descriptors and static ones, but for an adapter's: the descriptors of the
+enclosing function's type parameters that its plans use are captured into its
+closure, made where it converts (_Capture, ir.Plan.captured_descriptors). A type
+mentioning a type parameter of the enclosing function in a type application's
+thunk is rejected (UnsupportedDescriptor).
 
 The pass also lists the unit's static data (ir.StaticData), which a backend
 emits: the static descriptors operations refer to, the static offset tables of
@@ -45,6 +48,7 @@ The self-hosted counterpart is questlang/ir/describe.
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field as dataclass_field
 from typing import Any, Optional
 
 from quest.repr.descriptors import bound_var_index, hole_var
@@ -67,6 +71,7 @@ from quest.types import (
     QTypeFun,
     QTypeKind,
     QTypeVar,
+    TYPE_KIND,
     auto_payload_type,
     type_fields,
 )
@@ -157,6 +162,29 @@ def _compares_as_option(t: QType) -> bool:
     return rule is not None and bool(rule.empty)
 
 
+@dataclass(eq=False)
+class _Capture:
+    """The enclosing descriptors an adapt plan's thunk captures (into
+    ir.Plan.captured_params, captured_descriptors, and captured_args): an
+    adapter converting by a type that mentions a type parameter of the function
+    it is made in reads that parameter's descriptor from its closure's
+    environment, as a closure's code reads its captured type arguments'. The
+    outer scope is the one the conversion is in (and outer_capture its own
+    capture, when it is itself an adapter's thunk that may capture, so that a
+    nested adapter's capture is passed down through each); scope and
+    type_params are the thunk's own, which a capture extends; seen maps each
+    symbol captured to its descriptor variable."""
+    outer_scope: dict[int, ir.Var]
+    outer_types: dict[int, ir.TypeParam]
+    outer_capture: Optional[_Capture]
+    scope: dict[int, ir.Var]
+    type_params: dict[int, ir.TypeParam]
+    seen: dict[int, ir.Var] = dataclass_field(default_factory=dict)
+    params: list[ir.TypeParam] = dataclass_field(default_factory=list)
+    descriptors: list[ir.DescriptorParam] = dataclass_field(default_factory=list)
+    args: list[ir.Descriptor] = dataclass_field(default_factory=list)
+
+
 class _Describer:
     def __init__(self, unit: ir.Unit) -> None:
         self.unit = unit
@@ -170,6 +198,12 @@ class _Describer:
         # thunk)
         self.scope: dict[int, ir.Var] = {}
         self.unavailable: frozenset[int] = frozenset()
+        # The type parameters of the function being described (or the type
+        # parameters an adapter's thunk captured), by symbol, which an adapter
+        # made inside captures; and the capture of the adapter whose thunk is
+        # being described, if it may capture
+        self.type_params: dict[int, ir.TypeParam] = {}
+        self.capture: Optional[_Capture] = None
         # The view maps of the function being described, by the symbols of their
         # type parameters
         self.view_maps: dict[int, ir.ViewMapParam] = {}
@@ -196,11 +230,52 @@ class _Describer:
                 f"{names} of the function it is made in, whose descriptor it is not passed"
             )
 
+    def capture_symbol(self, cap: _Capture, tv) -> Optional[ir.Var]:
+        """The descriptor variable of the thunk of cap for an enclosing type
+        parameter tv (a type variable or abstract type), captured on first use
+        if the scope the conversion is in has its descriptor: there, or in an
+        enclosing capturing thunk, which then captures it too. None if no
+        enclosing scope has it."""
+        sid = tv.symbol_id
+        if sid in cap.seen:
+            return cap.seen[sid]
+        if sid in cap.outer_scope:
+            outer = cap.outer_scope[sid]
+        elif cap.outer_capture is not None:
+            outer = self.capture_symbol(cap.outer_capture, tv)
+        else:
+            outer = None
+        if outer is None:
+            return None
+        v = ir.Var(f"qd_cap_{len(cap.params)}", ir.DESCRIPTOR_TYPE)
+        tp = cap.outer_types.get(sid)
+        if tp is None:
+            # A type parameter known only by its type (an inspect's auto type,
+            # or one an enclosing thunk captured): made from its bound
+            kind = tv.bound if tv.bound is not None else TYPE_KIND
+            tp = ir.TypeParam(tv.name, sid, kind, shape(kind.bound) if isinstance(kind, QPowerKind) else None)
+        cap.params.append(tp)
+        cap.descriptors.append(ir.DescriptorParam(v, (sid,)))
+        cap.args.append(outer)
+        cap.seen[sid] = v
+        cap.scope[sid] = v
+        cap.type_params[sid] = tp
+        return v
+
+    def capture_free(self, t: QType) -> None:
+        """In a thunk that may capture, captures the descriptors of the type
+        parameters t mentions that are not in the thunk's scope but are in an
+        enclosing one (capture_symbol)."""
+        if self.capture is not None:
+            for tv in free_type_vars(t, lambda sid: sid not in self.scope):
+                self.capture_symbol(self.capture, tv)
+
     def describe(self, t: QType) -> ir.Descriptor:
         """The descriptor of t here: a type parameter's variable, a closed
         type's static descriptor, or the template of a type mentioning type
         parameters in scope (a hole for each), instantiated with their
         descriptors."""
+        self.capture_free(t)
         var = shape(t).type
         if isinstance(var, (QTypeVar, QAbstractType)) and var.symbol_id in self.scope:
             return self.scope[var.symbol_id]
@@ -225,6 +300,7 @@ class _Describer:
         callee lays it out at the call's type arguments: its template, a hole
         for each of the callee's type parameters (and for each in scope),
         instantiated with the type arguments' descriptors (and theirs)."""
+        self.capture_free(t)
         if self.unavailable:
             self.check_available(t)
         params = free_type_vars(t, lambda sid: sid in instantiation)
@@ -233,31 +309,44 @@ class _Describer:
         args.extend(self.scope[v.symbol_id] for v in in_scope)
         return self.template(t, params + in_scope, args)
 
-    def thunk(self, symbols: tuple[tuple[int, ...], ...]):
-        """The descriptor parameters of a thunk taking type parameters named by
-        symbols, and enters its scope (a context manager, restoring the
-        enclosing scope on exit)."""
+    def thunk(self, symbols: tuple[tuple[int, ...], ...], can_capture: bool):
+        """Enters the scope of a thunk taking type parameters named by symbols
+        (a context manager, restoring the enclosing scope on exit), giving its
+        descriptor parameters and, when can_capture (an adapter's thunk, whose
+        closure is made where it converts), the _Capture of the enclosing
+        descriptors its plans use, else None. A thunk that cannot capture (a
+        type application's) may use no enclosing descriptor: they are
+        unavailable there."""
         params = tuple(ir.DescriptorParam(ir.Var(f"qd_{k}", ir.DESCRIPTOR_TYPE), syms) for k, syms in enumerate(symbols))
         describer = self
 
         class _Thunk:
             def __enter__(self_inner):
-                self_inner.saved = (describer.scope, describer.unavailable)
-                describer.unavailable = describer.unavailable | frozenset(describer.scope)
-                describer.scope = {s: p.var for p in params for s in p.symbols}
-                return params
+                self_inner.saved = (describer.scope, describer.type_params, describer.unavailable, describer.capture)
+                if not can_capture:
+                    describer.unavailable = describer.unavailable | frozenset(describer.scope)
+                scope = {s: p.var for p in params for s in p.symbols}
+                type_params: dict[int, ir.TypeParam] = {}
+                cap = _Capture(describer.scope, describer.type_params, describer.capture, scope,
+                               type_params) if can_capture else None
+                describer.scope, describer.type_params, describer.capture = scope, type_params, cap
+                return params, cap
 
             def __exit__(self_inner, *exc):
-                describer.scope, describer.unavailable = self_inner.saved
+                describer.scope, describer.type_params, describer.unavailable, describer.capture = self_inner.saved
                 return False
 
         return _Thunk()
 
     # Plans
 
-    def plan(self, p: Optional[ir.Plan]) -> Optional[ir.Plan]:
+    def plan(self, p: Optional[ir.Plan], can_capture: bool) -> Optional[ir.Plan]:
         """Gives a plan (and the plans in it) the descriptors it converts by, in
-        place."""
+        place. An adapt plan's thunk captures the enclosing descriptors its
+        plans use only when can_capture, as in the self-hosted pass: for a
+        convert's plan and the plans inside a thunk, not for a copy's fields,
+        an inspect arm's plan, or the plan of a value applied to types, where
+        such a descriptor stays unavailable (check_available)."""
         if p is None:
             return None
         match p.kind:
@@ -285,12 +374,16 @@ class _Describer:
                                          held_shape(p.source, "variant").structure)
             case "copy":
                 for f in p.fields:
-                    self.plan(f)
+                    self.plan(f, False)
             case "adapt":
-                with self.thunk(p.thunk_symbols) as params:
+                with self.thunk(p.thunk_symbols, can_capture) as (params, cap):
                     p.thunk_params = params
                     for f in p.fields + p.writebacks:
-                        self.plan(f)
+                        self.plan(f, True)
+                if cap is not None:
+                    p.captured_params = tuple(cap.params)
+                    p.captured_descriptors = tuple(cap.descriptors)
+                    p.captured_args = tuple(cap.args)
         return p
 
     # Static tables
@@ -400,15 +493,17 @@ class _Describer:
                 if _is_function(orig_t):
                     # The instance is a thunk, whose plans convert its arguments
                     # and result
-                    with self.thunk(o.thunk_symbols) as params:
+                    # and result; an adapter made inside it may capture its
+                    # descriptors, not the enclosing function's
+                    with self.thunk(o.thunk_symbols, False) as (params, _):
                         o.thunk_params = params
                         for p in o.plans + o.writebacks:
-                            self.plan(p)
+                            self.plan(p, True)
                 else:
                     for p in o.plans:
-                        self.plan(p)
+                        self.plan(p, False)
             case ir.Convert(plan=plan):
-                self.plan(plan)
+                self.plan(plan, True)
             case ir.MakeRecord(fields=fields):
                 concrete = QRecordType(tuple(
                     QRecordField(name=n, type_val=_type_of(a), is_var=is_var) for n, a, is_var in fields
@@ -455,7 +550,7 @@ class _Describer:
                     else:
                         descriptors.append((self.describe(stored_f.type_val), self.describe(arm_f.type_val)))
                 arm.descriptors = tuple(descriptors)
-                self.plan(arm.plan)
+                self.plan(arm.plan, False)
             finally:
                 self.scope = saved
 
@@ -467,11 +562,13 @@ class _Describer:
             for tp in f.type_params
         )
         self.scope = {p.symbols[0]: p.var for p in f.descriptor_params}
+        self.type_params = {tp.symbol_id: tp for tp in f.type_params}
         self.view_maps = {}
         self.body(f.body)
         f.view_maps = tuple(self.view_maps.values())
         self.view_maps = {}
         self.scope = {}
+        self.type_params = {}
 
     def module(self, m: ir.Module) -> None:
         self.body(m.init)

@@ -863,6 +863,8 @@ class CPrinter:
                 converted = f"quest_convert({qval_wrap(c, plan.source)}, {source_d}, {target_d})"
                 return qval_unwrap(converted, plan.target, self.ctx)
             case "adapt":
+                if plan.captured_args:
+                    return self.capturing_adapter(c, plan)
                 if source is not None and (known := self.known_source(source)) is not None:
                     return self.static_adapter(plan, *known)
                 thunk = self.adapter(plan)
@@ -980,28 +982,79 @@ class CPrinter:
     def adapter(self, plan: ir.Plan, known: Optional[str] = None) -> str:
         """The thunk adapting a closure of plan.source's type to plan.target's
         (an adapt plan): of the closure its environment holds, or, when known,
-        of the closure that C expression gives (static_adapter)."""
+        of the closure that C expression gives (static_adapter). An adapter
+        that captures descriptors (ir.Plan.captured_descriptors) has an
+        environment of its own (capturing_adapter), which holds them after the
+        closure, and is never of a known closure."""
+        captured = tuple(tp.symbol_id for tp in plan.captured_params)
         key = ("adapt", type_identity_key(plan.source), type_identity_key(plan.target), self.layout_key(plan.layout),
-               known)
+               captured, known)
         if key in self.thunks:
             return self.thunks[key]
         name = self.fresh_name("qa_adapt")
         self.thunks[key] = name
+        n = len(captured)
+        env_struct = self.adapter_env(name)
+        if n:
+            self.thunk_decls.append(
+                f"typedef struct {{ void *fn; const QClosure *orig; const QTypeDescriptor *desc[{c_int(n)}]; }} "
+                f"{env_struct};"
+            )
         _, s_params, s_result = fun_shape_signature(plan.source)
         _, t_params, t_result = fun_shape_signature(plan.target)
         with self.auxiliary():
             # The thunk's descriptor parameters are its descriptor variables,
-            # which its plans' descriptors use
+            # which its plans' descriptors use, as are the captured
+            # descriptors, read from its environment
             decls, descs, names = self.thunk_params(plan.thunk_params, t_params)
+            captures = []
+            for i, p in enumerate(plan.captured_descriptors):
+                self.names[id(p.var)] = f"qc_{c_int(i)}"
+                captures.append(f"const QTypeDescriptor *qc_{c_int(i)} = (({env_struct} *)_raw_env)->desc[{c_int(i)}];")
             args, after = self.thunk_arguments(names, t_params, s_params, plan.fields, plan.writebacks)
             fn = f"(({closure_fn_ptr_type(plan.source, self.ctx)})(orig->fn))"
             self.finish_thunk_call(self.closure_call(fn, ['(void *)orig'] + descs, args, s_params, s_result),
                                    s_result, t_result, plan.fields[-1], after)
             ret = "QVal" if self.is_ok(t_result) else self.c_type(t_result)
-            orig = "((const QAdaptClosure *)_raw_env)->orig" if known is None else f"(const QClosure *){known}"
-            self.thunk(name, ret, decls, [f"const QClosure *orig = {orig};"]
-                       + ([] if known is None else ["(void)_raw_env;"]) + [f"(void){d};" for d in descs])
+            if known is not None:
+                orig = f"(const QClosure *){known}"
+            elif n:
+                orig = f"(({env_struct} *)_raw_env)->orig"
+            else:
+                orig = "((const QAdaptClosure *)_raw_env)->orig"
+            self.thunk(name, ret, decls, [f"const QClosure *orig = {orig};"] + captures
+                       + ([] if known is None else ["(void)_raw_env;"])
+                       + [f"(void){d};" for d in descs] + [f"(void)qc_{c_int(i)};" for i in range(n)])
         return name
+
+    @staticmethod
+    def adapter_env(thunk: str) -> str:
+        """The struct of the environment of a capturing adapter's closure."""
+        return f"QAdaptEnv_{thunk}"
+
+    def capturing_adapter(self, c: str, plan: ir.Plan) -> str:
+        """A closure c adapted to plan.target's type by an adapter whose plans
+        convert by descriptors of type parameters of the function (or thunk)
+        the conversion is in (ir.Plan.captured_args): one object, holding the
+        adapter's code pointer, the closure, and those descriptors, as the
+        self-hosted compiler's thunk pass makes it a closure capturing them. It
+        is a new closure at each conversion, even of a known function, since
+        the descriptors are known only at run time."""
+        thunk = self.adapter(plan)
+        env_struct = self.adapter_env(thunk)
+        n = len(plan.captured_args)
+        descs = [self.descriptor(d) for d in plan.captured_args]
+        env = self.temp(f"{env_struct} *")
+        env_layout = objectlayout.closure_layout(env_struct, [objectlayout.POINTER] * (1 + n), 8 * (2 + n),
+                                                 f"sizeof({env_struct})")
+        self.emit(f"{env} = ({env_struct} *)quest_alloc(sizeof({env_struct}), {self.layout_ref(env_layout)});")
+        mark = self.begin_init(env)
+        self.emit(f"{env}->fn = (void *){self.entry_of(thunk)};")
+        self.emit(f"{env}->orig = (const QClosure *)({c});")
+        for i, d in enumerate(descs):
+            self.emit(f"{env}->desc[{c_int(i)}] = {d};")
+        self.init_barrier(env, mark)
+        return f"((QClosure *){env})"
 
     def known_source(self, v: ir.Atom) -> Optional[tuple[tuple, Optional[str], Any]]:
         """Whether v, converted, is a function known where it is printed: a
@@ -2422,7 +2475,11 @@ class CPrinter:
         for body in [self.unit.main, *(m.init for m in self.unit.modules)]:
             for s in walk_statements(body, into_functions=False):
                 for v in statement_binders(s):
-                    if id(v) in self.globals and id(v) not in seen and not self.is_ok(v.type):
+                    # An Ok global has no words unless it is a var, whose
+                    # address may be passed to a var or out parameter, as a
+                    # local's is (var_c_type makes it a QVal)
+                    if (id(v) in self.globals and id(v) not in seen
+                            and not (self.is_ok(v.type) and not v.mutable)):
                         seen.add(id(v))
                         found.append((id(v), self.name(v), self.var_c_type(v)))
                         # The words of it a root table lists: all of them if

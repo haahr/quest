@@ -359,6 +359,14 @@ class Plan:
     # An adapt plan's conversions of its var and out parameters back, as for
     # TypeApp.writebacks
     writebacks: tuple[Optional[Plan], ...] = ()
+    # Set by the describe pass for an adapt plan whose plans convert by a type
+    # mentioning a type parameter of the function (or thunk) it is made in:
+    # those type parameters, the descriptor variables the plans name them by
+    # (read from the adapter closure's environment), and the descriptors, of
+    # the scope the conversion is in, that the closure is made with
+    captured_params: tuple[TypeParam, ...] = ()
+    captured_descriptors: tuple[DescriptorParam, ...] = ()
+    captured_args: tuple[Descriptor, ...] = ()
 
 
 @dataclass(eq=False)
@@ -1007,10 +1015,11 @@ class Import:
 # The IR's stages (docs/ir.md §9), in order: each pass produces the next
 STAGES = ("core", "specialized", "closed", "represented", "described")
 
-# The fields of operations that hold descriptor operands (or tables), not atoms:
-# traversals of atoms skip them, and the verifier checks them on their own
+# The fields of operations (and plans) that hold descriptor operands (or tables,
+# or the type parameters an adapter captures), not atoms: traversals of atoms
+# skip them, and the verifier checks them on their own
 DESCRIPTOR_FIELDS = frozenset({"descriptor", "descriptors", "view_descriptor", "thunk_params", "offsets", "tag_map",
-                               "view_map"})
+                               "view_map", "captured_params", "captured_descriptors", "captured_args"})
 
 # A reference to a module: one the unit defines, or one it imports (by identity,
 # never by name)

@@ -344,7 +344,8 @@ _FIELDS_OF: dict[type, Callable[[Any], tuple]] = {
     ir.EnvField: lambda node: (node.env, node.index),
     ir.Plan: lambda node: (
         node.kind, node.source, node.target, node.fields, node.layout, node.access, node.thunk_symbols,
-        node.descriptors, node.thunk_params, node.tag_map, node.writebacks,
+        node.descriptors, node.thunk_params, node.tag_map, node.writebacks, node.captured_params,
+        node.captured_descriptors, node.captured_args,
     ),
     ir.Convert: lambda node: (node.value, node.plan),
     ir.MakeTuple: lambda node: (node.args, node.type_components, node.embedded),
@@ -551,7 +552,8 @@ _REBUILD: dict[type, Callable[[Any, tuple], Any]] = {
     ir.Plan: lambda node, values: ir.Plan(
         kind=values[0], source=values[1], target=values[2], fields=values[3], layout=values[4], access=values[5],
         thunk_symbols=values[6], descriptors=values[7], thunk_params=values[8], tag_map=values[9],
-        writebacks=values[10],
+        writebacks=values[10], captured_params=values[11], captured_descriptors=values[12],
+        captured_args=values[13],
     ),
     ir.Convert: lambda node, values: ir.Convert(value=values[0], plan=values[1]),
     ir.MakeTuple: lambda node, values: ir.MakeTuple(args=values[0], type_components=values[1], embedded=values[2]),

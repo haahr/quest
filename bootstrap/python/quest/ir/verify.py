@@ -291,8 +291,15 @@ def _descriptor_problems(unit: ir.Unit) -> list[str]:
         if p.kind == "adapt":
             if len(p.thunk_params) != len(p.thunk_symbols):
                 problems.append(f"{where}: an adapt plan's thunk has {len(p.thunk_params)} descriptor parameters")
-            bind(p.thunk_params, where)
-            scope = scope.thunk(p.thunk_params)
+            # The descriptors an adapter captures are made in the scope it
+            # converts in, and read in its thunk from its environment
+            if not (len(p.captured_params) == len(p.captured_descriptors) == len(p.captured_args)):
+                problems.append(f"{where}: an adapt plan captures {len(p.captured_args)} descriptors for "
+                                f"{len(p.captured_descriptors)} descriptor variables")
+            for d in p.captured_args:
+                descriptor(d, scope, where)
+            bind(p.thunk_params + p.captured_descriptors, where)
+            scope = scope.thunk(p.thunk_params + p.captured_descriptors)
         for f in p.fields + p.writebacks:
             plan(f, scope, where)
 
