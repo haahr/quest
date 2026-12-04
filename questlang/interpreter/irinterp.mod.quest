@@ -29,6 +29,7 @@ import
     collections/hashMap : collections/HashMap
     collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/hash : util/Hash
     util/maybe : util/Maybe
 
@@ -925,8 +926,7 @@ export
             when opOrdinal with x then
                 case atom(it x.value f)
                     when vOption with y then
-                        let var index = ~1
-                        for i = {extent x.cases - 1} downto 0 do if eq(x.cases[i] y.v.tag) then index := i end end
+                        let index = maybe.unwrapOr(arrays.findIndex(x.cases fun(c: String): Bool eq(c y.v.tag)) ~1)
                         if index < 0 then fail(:Ok "no case " <> y.v.tag) end
                         model.intValue(index)
                     else fail("ordinal expects Option, got " <> model.typeName(atom(it x.value f)))

@@ -7,6 +7,7 @@ import
     collections/hashMap : collections/HashMap
     collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/maybe : util/Maybe
     util/sort : util/Sort
 
@@ -140,13 +141,10 @@ export
 
     let tagIndex(s: Shape tag: String): Int =
         begin
-            let var index = ~1
-            for i = 0 upto {extent s.cases - 1} do
-                if {index < 0} andif maybe.isSome(s.cases[i].name)
-                        andif stringOp.equal(maybe.unwrap(s.cases[i].name) tag) then
-                    index := i
-                end
-            end
+            let index = maybe.unwrapOr(
+                    arrays.findIndex(s.cases fun(c: Component): Bool
+                        maybe.isSome(c.name) andif stringOp.equal(maybe.unwrap(c.name) tag))
+                    ~1)
             if index < 0 then raise noShape with "a " <> kindName(s.kind) <> " shape has no case " <> tag end end
             index
         end
@@ -204,11 +202,7 @@ export
     let usesRecursion(t: Type): Bool =
         case t.form
             when typeRec with x then
-                begin
-                    let var found = false
-                    for i = 0 upto {extent x.body.fv - 1} do if x.body.fv[i] is x.symbolId then found := true end end
-                    found
-                end
+                arrays.any(x.body.fv fun(id: Int): Bool id is x.symbolId)
             when typeRecGroup with x then
                 let mentioned = fun(index: Int): vector.T(Int)
                     begin

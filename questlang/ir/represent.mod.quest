@@ -9,6 +9,7 @@ import
     collections/hashMap : collections/HashMap
     collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/hash : util/Hash
     util/maybe : util/Maybe
 
@@ -832,10 +833,10 @@ export
                 let var sameIndices = true
                 for i = 0 upto {extent sHeld.cases - 1} do
                     let name = maybe.unwrapOr(sHeld.cases[i].name "")
-                    let var index = ~1
-                    for j = {extent tHeld.cases - 1} downto 0 do
-                        if eq(maybe.unwrapOr(tHeld.cases[j].name "") name) then index := j end
-                    end
+                    let index = maybe.unwrapOr(
+                            arrays.findIndex(tHeld.cases fun(c: shapes.Component): Bool
+                                eq(maybe.unwrapOr(c.name "") name))
+                            ~1)
                     if index isnot i then sameIndices := false end
                 end
                 if sameIndices then
@@ -1083,13 +1084,11 @@ export
             let a = autoParts(autoType)
             let storedType = model.autoPayloadType(autoType maybe.none())
             let armType = model.autoPayloadType(autoType maybe.some(c.matchType))
-            let var hasVar = false
-            for i = 0 upto {extent a.signature - 1} do if a.signature[i].isVar then hasVar := true end end
+            let hasVar = arrays.any(a.signature fun(f: model.RecordField): Bool f.isVar)
             let converted = array of(extent a.signature nodes.copied)
             for i = 0 upto {extent a.signature - 1} do
                 let t = a.signature[i].type
-                let var mentions = false
-                for j = 0 upto {extent t.fv - 1} do if t.fv[j] is a.symbolId then mentions := true end end
+                let mentions = arrays.any(t.fv fun(id: Int): Bool id is a.symbolId)
                 converted[i] := if not(mentions) then nodes.copied
                     elsif isTypeVariable(t a.symbolId) then nodes.component
                     else nodes.mentions end

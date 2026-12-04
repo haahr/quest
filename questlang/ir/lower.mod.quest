@@ -8,6 +8,7 @@ import
     collections/hashMap : collections/HashMap
     collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/maybe : util/Maybe
 
     questlang/common/diagnostics : questlang/common/Diagnostics
@@ -1272,9 +1273,7 @@ export
                 let var ordinalIndex = maybe.none(:Int)
                 if maybe.isSome(cases) then
                     let names = maybe.unwrap(cases)
-                    for i = {extent names - 1} downto 0 do
-                        if eq(names[i] x.tag) then ordinalIndex := maybe.some(i) end
-                    end
+                    ordinalIndex := arrays.findIndex(names fun(n: String): Bool eq(n x.tag))
                     if maybe.isNone(ordinalIndex) then fail(:Ok "no case '" <> x.tag <> "'") end
                 end
                 nodes.payload(o x.tag offsetOf(l e) ordinalIndex)
@@ -2032,8 +2031,7 @@ export
                     for i = 0 upto {extent x.members - 1} do
                         if not(x.members[i].value.form?exprFun) then allFuns := false end
                     end
-                    let var anyBoxed = false
-                    for i = 0 upto {extent x.members - 1} do if boxedLet(l x.members[i]) then anyBoxed := true end end
+                    let anyBoxed = arrays.any(x.members fun(m: typedAst.LetValue): Bool boxedLet(l m))
                     if isRec andif not(allFuns) then
                         recValues(l x.members show)
                     elsif isRec andif anyBoxed then

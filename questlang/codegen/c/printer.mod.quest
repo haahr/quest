@@ -12,6 +12,7 @@ import
     collections/hashMap : collections/HashMap
     collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/iter : util/Iter
     util/maybe : util/Maybe
     util/sort : util/Sort
@@ -802,8 +803,7 @@ export
             let res = vector.new(:Field)
             let n = if extent args < extent shapesOf then extent args else extent shapesOf end
             for i = 0 upto {n - 1} do
-                let var isEmbedded = false
-                for j = 0 upto {extent embedded - 1} do if embedded[j] is i then isEmbedded := true end end
+                let isEmbedded = arrays.any(embedded fun(e: Int): Bool e is i)
                 let value = atom(p args[i])
                 vector.append(res if isEmbedded then
                     option fieldFresh of Field with let value = value let shape = shapesOf[i] end
@@ -1122,8 +1122,7 @@ export
             let values = vector.new(:Field)
             for j = 0 upto {vector.length(stored) - 1} do
                 let s = vector.get(stored j)
-                let var isEmbedded = false
-                for k = 0 upto {extent o.embedded - 1} do if o.embedded[k] is s.index then isEmbedded := true end end
+                let isEmbedded = arrays.any(o.embedded fun(e: Int): Bool e is s.index)
                 let value = atom(p s.a)
                 vector.append(values if isEmbedded then
                     option fieldFresh of Field with let value = value let shape = shapeOf(atomType(s.a)) end
@@ -2049,9 +2048,7 @@ export
                 let indices = array of(extent ts.cases 0)
                 for i = 0 upto {extent ts.cases - 1} do
                     let caseName = maybe.unwrap(ts.cases[i].name)
-                    let var index = ~1
-                    for j = 0 upto {extent x.cases - 1} do if {index < 0}
-                            andif eq(x.cases[j] caseName) then index := j end end
+                    let index = maybe.unwrapOr(arrays.findIndex(x.cases fun(c: String): Bool eq(c caseName)) ~1)
                     indices[i] := index
                     if not(index is i) then same := false end
                 end

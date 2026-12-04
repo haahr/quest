@@ -18,6 +18,7 @@ import
     collections/hashMap : collections/HashMap
     collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/maybe : util/Maybe
     util/sort : util/Sort
 
@@ -998,8 +999,7 @@ export
                 vector.append(members m)
                 if m is k then popping := false end
             end
-            let var selfLoop = false
-            for j = 0 upto {extent kids - 1} do if kids[j] is k then selfLoop := true end end
+            let selfLoop = arrays.any(kids fun(kid: Int): Bool kid is k)
             let isCyclic = {vector.length(members) > 1} orif selfLoop
             let var reaches = isCyclic
             let referred = maps.newIntSet()
@@ -1361,9 +1361,7 @@ export
                 when sAuto then buildBinder(g k ctx 1)
                 when sKindAll then buildBinder(g k ctx 1)
                 when sXTuple with x then
-                    let var formals = 0
-                    for i = 0 upto {extent x.comps - 1} do if x.comps[i]?compFormal then formals := formals + 1 end end
-                    buildBinder(g k ctx formals)
+                    buildBinder(g k ctx arrays.count(x.comps fun(c: Comp): Bool c?compFormal))
                 else
                     let parts = array of(extent kids ofType(model.okType))
                     for i = 0 upto {extent kids - 1} do parts[i] := build(g kids[i] ctx) end
@@ -1749,8 +1747,7 @@ export
      * if it fails, a warning is printed and t is used as written. *)
     let rec canonicalUncached(t: Type): maybe.T(Type) =
         begin
-            let var selfNamed = false
-            for i = 0 upto {extent t.fv - 1} do if isRecSelfSymbol(t.fv[i]) then selfNamed := true end end
+            let selfNamed = arrays.any(t.fv fun(id: Int): Bool isRecSelfSymbol(id))
             if not(mayRecur(t)) then
                 maybe.none()
             elsif selfNamed then

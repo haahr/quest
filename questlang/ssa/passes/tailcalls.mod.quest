@@ -3,6 +3,7 @@
 module tailCalls : TailCalls
 import
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
 
     questlang/ssa/cfg : questlang/ssa/CFG
     ssa = questlang/ssa/nodes : questlang/ssa/Nodes
@@ -57,12 +58,7 @@ export
                 end
             end
             let var escapes = false
-            let anyDerived(vs: Array(Int)): Bool =
-                begin
-                    let var found = false
-                    for i = 0 upto {extent vs - 1} do if derived[vs[i]] then found := true end end
-                    found
-                end
+            let anyDerived(vs: Array(Int)): Bool = arrays.any(vs fun(v: Int): Bool derived[v])
             for b = 0 upto {vector.length(f.blocks) - 1} do
                 let blk = ssa.block(f b)
                 for k = 0 upto {vector.length(blk.insts) - 1} do

@@ -8,6 +8,7 @@ import
     collections/hashMap : collections/HashMap
     collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/maybe : util/Maybe
     util/strutil : util/Strutil
 
@@ -45,12 +46,7 @@ export
             result
         end
 
-    let mentionsAny(t: Type ids: Ids): Bool =
-        begin
-            let var found = false
-            for i = 0 upto {extent t.fv - 1} do if hashSet.contains(ids t.fv[i]) then found := true end end
-            found
-        end
+    let mentionsAny(t: Type ids: Ids): Bool = arrays.any(t.fv fun(id: Int): Bool hashSet.contains(ids id))
 
     (* Whether values of shape s0 are, or hold (in tuples, options, arrays,
      * and cells), values of a shape wanted says yes to (a type parameter
@@ -368,8 +364,7 @@ export
      * trigger (shouldSpecialize) *)
     let specializes(f: nodes.Function typeArgs: Array(Type) enclosing: Ids): Bool =
         begin
-            let var open = false
-            for i = 0 upto {extent typeArgs - 1} do if mentionsAny(typeArgs[i] enclosing) then open := true end end
+            let open = arrays.any(typeArgs fun(t: Type): Bool mentionsAny(t enclosing))
             {extent typeArgs is extent f.typeParams} andif not(open) andif shouldSpecialize(f typeArgs)
         end
 

@@ -7,6 +7,7 @@ import
     collections/hashMap : collections/HashMap
     collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/maybe : util/Maybe
     util/sort : util/Sort
     util/strutil : util/Strutil
@@ -146,8 +147,7 @@ export
     and recursiveTag(s: Shape): String =
         begin
             let t = s.type
-            let var level = 0
-            for i = 0 upto {extent t.fv - 1} do if canonical.isRecSelfSymbol(t.fv[i]) then level := level + 1 end end
+            let level = arrays.count(t.fv fun(id: Int): Bool canonical.isRecSelfSymbol(id))
             case t.form
                 when typeRec with x then
                     let body = model.substitute(x.body model.singleSubst(x.symbolId canonical.recSelfVar(level)))
@@ -502,10 +502,7 @@ export
     let recordFieldOffset(s: Shape name: String): Int =
         begin
             let fields = recordFieldsOf(s)
-            let var before = 0
-            for i = 0 upto {extent fields - 1} do
-                if sort.stringCompare(fields[i].name name) < 0 then before := before + 1 end
-            end
+            let before = arrays.count(fields fun(f: model.RecordField): Bool sort.stringCompare(f.name name) < 0)
             8 + 8 * before
         end
 
