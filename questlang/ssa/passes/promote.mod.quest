@@ -82,16 +82,21 @@ export
                 base[s] := nVars
                 if {bytes % 8} isnot 0 then promoted[s] := false else nVars := nVars + {bytes / 8} end
             end
-            (* Each variable's type code (~2 before any access, ~1 once
-             * accesses of two types meet); the width it is stored at (0 for
-             * none yet, 8 or 1, or ~1 for both); and whether it is loaded
-             * whole *)
-            let kind = array of(nVars ~2)
+            (* Each variable's type code (unaccessed before any access,
+             * conflicting once accesses of two types meet); the width it is
+             * stored at (0 for none yet, 8 or 1, or conflicting for both); and
+             * whether it is loaded whole. Both sentinels are negative, below
+             * any type code or width. *)
+            let unaccessed = ~2
+            let conflicting = ~1
+            let kind = array of(nVars unaccessed)
             let stored = array of(nVars 0)
             let loadedWhole = array of(nVars false)
             let vs = tuple let slotOf = slotOf let base = base let promoted = promoted let kind = kind end
             let note(v: Int t: ssa.Type): Ok =
-                if kind[v] is ~2 then kind[v] := typeCode(t) elsif kind[v] isnot typeCode(t) then kind[v] := ~1 end
+                if kind[v] is unaccessed then kind[v] := typeCode(t)
+                elsif kind[v] isnot typeCode(t) then kind[v] := conflicting
+                end
             let escape(v: Int): Ok = if slotOf[v] >= 0 then promoted[slotOf[v]] := false end
             for b = 0 upto {vector.length(f.blocks) - 1} do
                 let blk = ssa.block(f b)
@@ -122,7 +127,7 @@ export
                             else
                                 note(v ssa.typeOf(f i.args[1]))
                                 if stored[v] is 0 then stored[v] := i.width
-                                elsif stored[v] isnot i.width then stored[v] := ~1
+                                elsif stored[v] isnot i.width then stored[v] := conflicting
                                 end
                             end
                         end
@@ -144,7 +149,7 @@ export
                     for w = 0 upto {{vector.get(f.slots s).bytes / 8} - 1} do
                         let v = base[s] + w
                         (* Default an unaccessed word's type to integer *)
-                        if kind[v] is ~2 then kind[v] := 0 end
+                        if kind[v] is unaccessed then kind[v] := 0 end
                         if {kind[v] < 0} orif {stored[v] < 0} orif {{stored[v] is 1} andif loadedWhole[v]} then
                             promoted[s] := false
                         end
