@@ -679,28 +679,31 @@ specification states; the last two are ones it could say more about.
 
 ## 6. Size and shape
 
-The longest definitions, in lines:
+The longest definitions were divided where their parts are separable
+(`runtimeModule`, `unflushedBuildModules`, `options`, `newGraph`,
+`funTypeAdapters` and `emitFunTypeAdapters` as mirror images,
+`numberFunction`, `promoteFunction`, `checkFunction`, `structural` per
+constructor, `externalCall`'s long cases), with the compiler's output byte for
+byte the same. Two stay long on purpose: `wasm/codegen.intrinsic` (340 lines)
+is a flat case mirroring `wasm/externals`' table row for row, and
+`interpreter/treewalk.evalIn` keeps its dispatch and its tail-position cases
+inline, as the interpreter's hot loop, with its cold cases moved out. The
+longest now:
 
 | Lines | Definition |
 |--:|---|
-| 904 | `wasm/runtime.runtimeModule` |
-| 442 | `build/engine.unflushedBuildModules` |
-| 365 | `wasm/codegen.intrinsic` |
-| 340 | `driver/options.options` |
-| 293 | `types/canonical.newGraph` |
-| 287 | `interpreter/treewalk.evalIn` |
-| 278 | `ssa/build/adapters.funTypeAdapters` |
-| 275 | `ssa/passes/valueNumbers.numberFunction` |
-| 263 | `wasm/codegen.externalCall` |
-| 256 | `types/subtyping.structural`, `codegen/c/declarations.emitFunTypeAdapters` |
-| 249 | `ssa/passes/promote.promoteFunction` |
+| 340 | `wasm/codegen.intrinsic` |
+| 257 | `repr/staticdata.describeDescriptor` |
+| 236 | `ssa/barriers.functionProblems` |
+| 234 | `codegen/c/headers.compileInterfaceToHeader` |
+| 229 | `ir/slots.operation` |
+| 219 | `wasm/codegen.prim` |
+| 214 | `interpreter/builtins.filled` |
+| 211 | `ssa/passes/scalars.replaceFunction` |
 
-- **One function, several phases.** `numberFunction` collapses trivial
-  parameters, numbers values over the dominator tree, drops parameters, and
-  removes dead instructions, all as closures over one scope. Each phase is a
-  function of the `Function` and a small result; apart, each could be tested
-  and timed alone. `promoteFunction` and `checkFunction` (nanChecks) are the
-  same shape.
+Those after `intrinsic` were not in the earlier table and have not been
+looked at for division.
+
 - **The largest files.** `wasm/codegen` is one module of 6,305 lines,
   `codegen/c/printer` 3,599, `ir/lower` 2,475. The SSA builder was split
   into `build/calls`, `control`, `aggregates`, `objects` and `values`; the
