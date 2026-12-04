@@ -394,143 +394,30 @@ export
                 end
             end
         end
-    (* 6. The rules for pairs of type constructors *)
+    (* 6. The rules for pairs of type constructors: one rule for each, given
+     * the two types' parts, where both are the same constructor *)
     and structural(sub: Type sup: Type env: MaybeLookup trail: Trail fuel: Int forbid: maps.IntSet): Bool =
         case sub.form
             when typeTuple with s then
                 case sup.form when typeTuple with t then tuples(s.fields t.fields env trail fuel forbid) else false end
             when typeRecord with s then
                 case sup.form
-                    when typeRecord with t then
-                        (* Width, depth, and mutable invariance *)
-                        begin
-                            let var good = true
-                            for i = 0 upto {extent t.fields - 1} do
-                                if good then
-                                    let supField = t.fields[i]
-                                    let found = model.getField(s.fields supField.name)
-                                    if maybe.isNone(found) then
-                                        good := false
-                                    else
-                                        let subField = maybe.unwrap(found)
-                                        if supField.isVar then
-                                            if not(subField.isVar)
-                                                    orif not(both(subField.type supField.type env trail fuel
-                                                            forbid)) then
-                                                good := false
-                                            end
-                                        elsif not(prove(subField.type supField.type env trail fuel forbid)) then
-                                            good := false
-                                        end
-                                    end
-                                end
-                            end
-                            good
-                        end
+                    when typeRecord with t then records(s.fields t.fields env trail fuel forbid)
                     else false
                 end
             when typeVariant with s then
                 case sup.form
-                    when typeVariant with t then
-                        (* Width, covariant immutable payloads, and invariant
-                         * var payloads *)
-                        begin
-                            let var good = true
-                            for i = 0 upto {extent s.variants - 1} do
-                                if good then
-                                    let subVar = s.variants[i]
-                                    let found = model.getField(t.variants subVar.name)
-                                    if maybe.isNone(found) then
-                                        good := false
-                                    else
-                                        let supVar = maybe.unwrap(found)
-                                        if maybe.isSome(subVar.type) then
-                                            if maybe.isNone(supVar.type) then
-                                                good := false
-                                            else
-                                                let a = maybe.unwrap(subVar.type)
-                                                let b = maybe.unwrap(supVar.type)
-                                                let holds =
-                                                    if supVar.isVar then
-                                                        subVar.isVar andif both(a b env trail fuel forbid)
-                                                    elsif subVar.isVar then
-                                                        both(a b env trail fuel forbid)
-                                                    else
-                                                        prove(a b env trail fuel forbid)
-                                                    end
-                                                if not(holds) then good := false end
-                                            end
-                                        elsif maybe.isSome(supVar.type) then
-                                            good := false
-                                        end
-                                    end
-                                end
-                            end
-                            good
-                        end
+                    when typeVariant with t then variants(s.variants t.variants env trail fuel forbid)
                     else false
                 end
             when typeOption with s then
                 case sup.form
-                    when typeOption with t then
-                        begin
-                            let var good = true
-                            for i = 0 upto {extent s.options - 1} do
-                                if good then
-                                    let subOpt = s.options[i]
-                                    let found = model.getField(t.options subOpt.name)
-                                    if maybe.isNone(found) then
-                                        good := false
-                                    else
-                                        let supOpt = maybe.unwrap(found)
-                                        if maybe.isSome(subOpt.payload) then
-                                            let subPayload = maybe.unwrap(subOpt.payload)
-                                            if maybe.isNone(supOpt.payload) then
-                                                good := false
-                                            elsif not(prove(subPayload maybe.unwrap(supOpt.payload)
-                                                    env trail fuel forbid)) then
-                                                good := false
-                                            end
-                                        elsif maybe.isSome(supOpt.payload) then
-                                            good := false
-                                        end
-                                    end
-                                end
-                            end
-                            good
-                        end
+                    when typeOption with t then options(s.options t.options env trail fuel forbid)
                     else false
                 end
             when typeFun with s then
                 case sup.form
-                    when typeFun with t then
-                        (* Contravariant value parameters, invariant var
-                         * parameters, covariant out parameters and result *)
-                        if extent s.params isnot extent t.params then
-                            false
-                        else
-                            let var good = true
-                            for i = 0 upto {extent s.params - 1} do
-                                if good then
-                                    let sp = s.params[i]
-                                    let tp = t.params[i]
-                                    if sp.isVar orif tp.isVar then
-                                        if {sp.isVar isnot tp.isVar}
-                                                orif not(both(tp.type sp.type env trail fuel forbid)) then
-                                            good := false
-                                        end
-                                    elsif sp.isOut orif tp.isOut then
-                                        if {sp.isOut isnot tp.isOut}
-                                                orif not(prove(sp.type tp.type env trail fuel forbid)) then
-                                            good := false
-                                        end
-                                    elsif not(prove(tp.type sp.type env trail fuel forbid)) then
-                                        good := false
-                                    end
-                                end
-                            end
-                            good andif prove(s.result t.result env trail fuel forbid)
-                        end
+                    when typeFun with t then funs(s.params s.result t.params t.result env trail fuel forbid)
                     else false
                 end
             when typeVar with s then
@@ -567,83 +454,19 @@ export
             when typeAuto with s then
                 case sup.form
                     when typeAuto with t then
-                        (* Subkind for the type component; for the signature, a
-                         * prefix match with matching names, covariant immutable
-                         * and invariant mutable components *)
-                        if {extent s.signature < extent t.signature}
-                                orif not(isSubkindIn(s.kindBound t.kindBound env trail fuel forbid)) then
-                            false
-                        else
-                            let subst = model.singleSubst(t.symbolId
-                                    model.typeVariable(s.typeParam s.symbolId maybe.some(s.kindBound)))
-                            let innerForbid = withForbid(forbid s.symbolId)
-                            let var good = true
-                            for i = 0 upto {extent t.signature - 1} do
-                                if good then
-                                    let sf = s.signature[i]
-                                    let tf = t.signature[i]
-                                    if not(stringOp.equal(sf.name tf.name)) orif {sf.isVar isnot tf.isVar} then
-                                        good := false
-                                    else
-                                        let tType = model.substitute(tf.type subst)
-                                        if not(prove(sf.type tType env trail fuel innerForbid)) then
-                                            good := false
-                                        elsif tf.isVar andif not(prove(tType sf.type env trail fuel innerForbid)) then
-                                            good := false
-                                        end
-                                    end
-                                end
-                            end
-                            good
-                        end
+                        autos(s.typeParam s.symbolId s.kindBound s.signature t.symbolId t.kindBound t.signature env
+                                trail fuel forbid)
                     else false
                 end
             when typeOperator with s then
                 case sup.form
-                    when typeOperator with t then
-                        (* Parameter kinds match, bodies subtype under
-                         * substitution *)
-                        if extent s.params isnot extent t.params then
-                            false
-                        else
-                            let subst = model.newSubst()
-                            let var innerForbid = forbid
-                            for i = 0 upto {extent s.params - 1} do
-                                let sp = s.params[i]
-                                hashMap.insert(subst t.params[i].symbolId
-                                        model.typeVariable(sp.name sp.symbolId maybe.some(sp.bound)))
-                            end
-                            let var good = true
-                            for i = 0 upto {extent s.params - 1} do
-                                let renamed = model.substituteInKind(t.params[i].bound subst)
-                                if good andif not(isSubkindIn(s.params[i].bound renamed env trail fuel innerForbid)
-                                        andif isSubkindIn(renamed s.params[i].bound env trail fuel innerForbid)) then
-                                    good := false
-                                end
-                                innerForbid := withForbid(innerForbid s.params[i].symbolId)
-                            end
-                            good andif prove(s.body model.substitute(t.body subst) env trail fuel innerForbid)
-                        end
+                    when typeOperator with t then operators(s.params s.body t.params t.body env trail fuel forbid)
                     else false
                 end
             when typeApp with s then
                 case sup.form
                     when typeApp with t then
-                        if {extent s.arguments isnot extent t.arguments}
-                                orif not(model.same(s.constructor t.constructor)
-                                        orif both(s.constructor t.constructor env trail fuel forbid)) then
-                            false
-                        else
-                            let var good = true
-                            for i = 0 upto {extent s.arguments - 1} do
-                                let a = s.arguments[i]
-                                let b = t.arguments[i]
-                                if good andif not(model.same(a b)) andif not(both(a b env trail fuel forbid)) then
-                                    good := false
-                                end
-                            end
-                            good
-                        end
+                        apps(s.constructor s.arguments t.constructor t.arguments env trail fuel forbid)
                     else false
                 end
             when typeExternal with s then
@@ -652,6 +475,234 @@ export
                     else false
                 end
             else false
+        end
+    (* Compares record types, of the fields subFields and supFields: width,
+     * depth, and mutable invariance. Every field of sup must be one of sub's,
+     * a var field a var field of an equal type and any other a subtype; the
+     * first that fails ends the comparison *)
+    and records(
+            subFields: Array(model.RecordField) supFields: Array(model.RecordField) env: MaybeLookup trail: Trail
+            fuel: Int forbid: maps.IntSet
+            ): Bool =
+        begin
+            let var good = true
+            for i = 0 upto {extent supFields - 1} do
+                if good then
+                    let supField = supFields[i]
+                    let found = model.getField(subFields supField.name)
+                    if maybe.isNone(found) then
+                        good := false
+                    else
+                        let subField = maybe.unwrap(found)
+                        if supField.isVar then
+                            if not(subField.isVar)
+                                    orif not(both(subField.type supField.type env trail fuel forbid)) then
+                                good := false
+                            end
+                        elsif not(prove(subField.type supField.type env trail fuel forbid)) then
+                            good := false
+                        end
+                    end
+                end
+            end
+            good
+        end
+    (* Compares variant types, of the variants subVariants and supVariants:
+     * width, covariant immutable payloads, and invariant var payloads. Every
+     * variant of sub must be one of sup's, with a payload where it has one;
+     * the first that fails ends the comparison *)
+    and variants(
+            subVariants: Array(model.VariantField) supVariants: Array(model.VariantField) env: MaybeLookup
+            trail: Trail fuel: Int forbid: maps.IntSet
+            ): Bool =
+        begin
+            let var good = true
+            for i = 0 upto {extent subVariants - 1} do
+                if good then
+                    let subVar = subVariants[i]
+                    let found = model.getField(supVariants subVar.name)
+                    if maybe.isNone(found) then
+                        good := false
+                    else
+                        let supVar = maybe.unwrap(found)
+                        if maybe.isSome(subVar.type) then
+                            if maybe.isNone(supVar.type) then
+                                good := false
+                            else
+                                let a = maybe.unwrap(subVar.type)
+                                let b = maybe.unwrap(supVar.type)
+                                let holds =
+                                    if supVar.isVar then
+                                        subVar.isVar andif both(a b env trail fuel forbid)
+                                    elsif subVar.isVar then
+                                        both(a b env trail fuel forbid)
+                                    else
+                                        prove(a b env trail fuel forbid)
+                                    end
+                                if not(holds) then good := false end
+                            end
+                        elsif maybe.isSome(supVar.type) then
+                            good := false
+                        end
+                    end
+                end
+            end
+            good
+        end
+    (* Compares option types, of the options subOptions and supOptions: every
+     * option of sub must be one of sup's, with a payload exactly where it has
+     * one, and a payload of a subtype; the first that fails ends the
+     * comparison *)
+    and options(
+            subOptions: Array(model.OptionField) supOptions: Array(model.OptionField) env: MaybeLookup
+            trail: Trail fuel: Int forbid: maps.IntSet
+            ): Bool =
+        begin
+            let var good = true
+            for i = 0 upto {extent subOptions - 1} do
+                if good then
+                    let subOpt = subOptions[i]
+                    let found = model.getField(supOptions subOpt.name)
+                    if maybe.isNone(found) then
+                        good := false
+                    else
+                        let supOpt = maybe.unwrap(found)
+                        if maybe.isSome(subOpt.payload) then
+                            let subPayload = maybe.unwrap(subOpt.payload)
+                            if maybe.isNone(supOpt.payload) then
+                                good := false
+                            elsif not(prove(subPayload maybe.unwrap(supOpt.payload) env trail fuel forbid)) then
+                                good := false
+                            end
+                        elsif maybe.isSome(supOpt.payload) then
+                            good := false
+                        end
+                    end
+                end
+            end
+            good
+        end
+    (* Compares function types, of the parameters and results subParams and
+     * subResult, and supParams and supResult: contravariant value
+     * parameters, invariant var parameters, covariant out parameters and
+     * result. The parameters are compared first, and the result only if
+     * they all hold *)
+    and funs(
+            subParams: Array(model.Param) subResult: Type supParams: Array(model.Param) supResult: Type
+            env: MaybeLookup trail: Trail fuel: Int forbid: maps.IntSet
+            ): Bool =
+        if extent subParams isnot extent supParams then
+            false
+        else
+            let var good = true
+            for i = 0 upto {extent subParams - 1} do
+                if good then
+                    let sp = subParams[i]
+                    let tp = supParams[i]
+                    if sp.isVar orif tp.isVar then
+                        if {sp.isVar isnot tp.isVar} orif not(both(tp.type sp.type env trail fuel forbid)) then
+                            good := false
+                        end
+                    elsif sp.isOut orif tp.isOut then
+                        if {sp.isOut isnot tp.isOut} orif not(prove(sp.type tp.type env trail fuel forbid)) then
+                            good := false
+                        end
+                    elsif not(prove(tp.type sp.type env trail fuel forbid)) then
+                        good := false
+                    end
+                end
+            end
+            good andif prove(subResult supResult env trail fuel forbid)
+        end
+    (* Compares auto types: sub's, of the type parameter subParam
+     * (subSymbolId) bounded by subBound and the signature subSignature, and
+     * sup's, of supSymbolId, supBound, and supSignature. The type component
+     * must be of a subkind; the signature must match sup's as a prefix with
+     * matching names, covariant immutable and invariant mutable components,
+     * compared with sup's parameter renamed to sub's, which no metavariable
+     * may then be solved to mention *)
+    and autos(
+            subParam: String subSymbolId: Int subBound: Kind subSignature: Array(model.RecordField) supSymbolId: Int
+            supBound: Kind supSignature: Array(model.RecordField) env: MaybeLookup trail: Trail fuel: Int
+            forbid: maps.IntSet
+            ): Bool =
+        if {extent subSignature < extent supSignature}
+                orif not(isSubkindIn(subBound supBound env trail fuel forbid)) then
+            false
+        else
+            let subst = model.singleSubst(supSymbolId model.typeVariable(subParam subSymbolId maybe.some(subBound)))
+            let innerForbid = withForbid(forbid subSymbolId)
+            let var good = true
+            for i = 0 upto {extent supSignature - 1} do
+                if good then
+                    let sf = subSignature[i]
+                    let tf = supSignature[i]
+                    if not(stringOp.equal(sf.name tf.name)) orif {sf.isVar isnot tf.isVar} then
+                        good := false
+                    else
+                        let tType = model.substitute(tf.type subst)
+                        if not(prove(sf.type tType env trail fuel innerForbid)) then
+                            good := false
+                        elsif tf.isVar andif not(prove(tType sf.type env trail fuel innerForbid)) then
+                            good := false
+                        end
+                    end
+                end
+            end
+            good
+        end
+    (* Compares type operators, of the parameters and bodies subParams and
+     * subBody, and supParams and supBody: parameter kinds match, both ways,
+     * and the bodies subtype under the substitution of sub's parameters for
+     * sup's. Each kind is compared with the parameters before it forbidden,
+     * and the bodies with all of them *)
+    and operators(
+            subParams: Array(model.TypeFormal) subBody: Type supParams: Array(model.TypeFormal) supBody: Type
+            env: MaybeLookup trail: Trail fuel: Int forbid: maps.IntSet
+            ): Bool =
+        if extent subParams isnot extent supParams then
+            false
+        else
+            let subst = model.newSubst()
+            let var innerForbid = forbid
+            for i = 0 upto {extent subParams - 1} do
+                let sp = subParams[i]
+                hashMap.insert(subst supParams[i].symbolId model.typeVariable(sp.name sp.symbolId maybe.some(sp.bound)))
+            end
+            let var good = true
+            for i = 0 upto {extent subParams - 1} do
+                let renamed = model.substituteInKind(supParams[i].bound subst)
+                if good andif not(isSubkindIn(subParams[i].bound renamed env trail fuel innerForbid)
+                        andif isSubkindIn(renamed subParams[i].bound env trail fuel innerForbid)) then
+                    good := false
+                end
+                innerForbid := withForbid(innerForbid subParams[i].symbolId)
+            end
+            good andif prove(subBody model.substitute(supBody subst) env trail fuel innerForbid)
+        end
+    (* Compares applications of type operators, of the constructors and
+     * arguments subConstructor and subArguments, and supConstructor and
+     * supArguments: the constructors must be equal, and so must each pair of
+     * arguments, since an operator's parameters may be used in any
+     * variance *)
+    and apps(
+            subConstructor: Type subArguments: Array(Type) supConstructor: Type supArguments: Array(Type)
+            env: MaybeLookup trail: Trail fuel: Int forbid: maps.IntSet
+            ): Bool =
+        if {extent subArguments isnot extent supArguments}
+                orif not(model.same(subConstructor supConstructor)
+                        orif both(subConstructor supConstructor env trail fuel forbid)) then
+            false
+        else
+            let var good = true
+            for i = 0 upto {extent subArguments - 1} do
+                let a = subArguments[i]
+                let b = supArguments[i]
+                if good andif not(model.same(a b)) andif not(both(a b env trail fuel forbid)) then
+                    good := false
+                end
+            end
+            good
         end
     (* Compares tuple types by prefix match (Cardelli sections 7.1 and 10.2),
      * requiring matching names, covariant immutable fields, invariant var
