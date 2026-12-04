@@ -130,6 +130,30 @@ class TestExclusive(unittest.TestCase):
         self.assertIn("end", log.read_text())
         holder.communicate(timeout=30)
 
+    def test_a_stage_build_yields_to_a_timing_but_not_a_check(self) -> None:
+        log = self.dir / "log"
+        checking = self.start("--no-quiet", sys.executable, "-c", RECORD, str(log), "3")
+        self.wait_for(lambda: log.exists())
+        self.assertFalse(exclusive.is_timing(exclusive.read_status(self.dir)["holder"]))
+        began = time.monotonic()
+        exclusive.yield_to_holder("a stage build", say=lambda message: self.fail(message), timings_only=True)
+        self.assertLess(time.monotonic() - began, 1.0)
+        checking.communicate(timeout=30)
+        log.unlink()
+        # A timing, whose quiet wait any load passes at once
+        self.environment = {**os.environ, "QUEST_EXCLUSIVE_LOAD": "1000", "QUEST_EXCLUSIVE_QUIET_SECONDS": "0"}
+        timing = self.start(sys.executable, "-c", RECORD, str(log), "1.5")
+        self.wait_for(lambda: log.exists())
+        said = []
+        exclusive.yield_to_holder("a stage build", say=said.append, timings_only=True)
+        self.assertTrue(said and "a stage build waits while" in said[0])
+        self.assertIn("end", log.read_text())
+        timing.communicate(timeout=30)
+
+    def test_entries_from_before_quiet_was_recorded(self) -> None:
+        self.assertFalse(exclusive.is_timing({"command": "tools/check"}))
+        self.assertTrue(exclusive.is_timing({"command": "benchmarks/mlton/run.py time"}))
+
     def test_the_quiet_wait_holds_out_for_its_time(self) -> None:
         os.environ.update({"QUEST_EXCLUSIVE_LOAD": "5", "QUEST_EXCLUSIVE_QUIET_SECONDS": "0.3",
                            "QUEST_EXCLUSIVE_INTERVAL": "0.05"})

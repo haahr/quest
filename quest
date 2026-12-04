@@ -21,10 +21,10 @@
 # another's in .build/quest-stages-BACKEND), so that switching rebuilds
 # neither; the backend is part of the stages' identity (.build/.../seed), so
 # that stages another default built are rebuilt, not reused.
-# A stage build waits while another worktree's check or timing holds the
-# machine-wide lock; --no-exclusive, before the driver's arguments, builds at
-# once (as run_tests.py's does), for one that only a check holds, and so does
-# a build from nothing, as after a new release is installed.
+# A stage build waits while another worktree's timing holds the machine-wide
+# lock, though not for a check, which a build does no harm; --no-exclusive,
+# before the driver's arguments, builds at once (as run_tests.py's does), and
+# so does a build from nothing, as after a new release is installed.
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 NO_EXCLUSIVE=""
 if [ "$1" = "--no-exclusive" ]; then
@@ -104,11 +104,11 @@ stale() {
 }
 
 if stale; then
-    # A stage build waits while another worktree's check or timing holds the
+    # A stage build waits while another worktree's timing holds the
     # machine-wide lock (docs/testing.md section 4.2); under it, with
     # --no-exclusive, or from nothing, it does not
     if [ -z "$QUEST_EXCLUSIVE_HELD" ] && [ -z "$NO_EXCLUSIVE" ] && [ -x "$SCRIPT_DIR/tools/exclusive" ]; then
-        "$SCRIPT_DIR/tools/exclusive" --yield "./quest's stage build" || true
+        "$SCRIPT_DIR/tools/exclusive" --yield-to-timings "./quest's stage build" || true
     fi
     VERBOSE=""
     [ -n "$QUEST_VERBOSE" ] && VERBOSE="-v"

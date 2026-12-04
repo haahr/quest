@@ -911,11 +911,12 @@ directory (beside `quest-release`):
   `run_tests.py --no-exclusive`: a cut starts at once, whatever else is running.
 - **`tools/exclusive COMMAND...`** does the same for any other command (`--no-quiet` without the quiet wait), and
   `tools/exclusive --status` says who holds the lock and who waits for it, from `quest-exclusive.json` beside it.
-- **Builds and tests outside the lock yield to it:** `./quest`'s stage builds, `run_tests.py`, `run.py`'s other
-  commands, and `allocations.py` wait while another job holds the lock, so that they do not load the machine it is
-  timing. `run_tests.py --no-exclusive` and `./quest --no-exclusive` (its first argument) do not wait, for a run
-  whose result does not depend on a quiet machine or a run timed under load on purpose, and a stage build while only
-  a check holds the lock. Nor does `./quest`'s build of its stages from nothing (after a new release is
+- **Builds and tests outside the lock yield to it:** `run_tests.py`, `run.py`'s other commands, and `allocations.py`
+  wait while another job holds the lock, so that they do not load the machine it is timing. `./quest`'s stage builds
+  wait only while a timing holds it (`tools/exclusive --yield-to-timings`): a build of a minute or two would spoil a
+  timing, but does a check no harm. `run_tests.py --no-exclusive` and `./quest --no-exclusive` (its first argument)
+  do not wait, for a run whose result does not depend on a quiet machine or a run timed under load on purpose. Nor
+  does `./quest`'s build of its stages from nothing (after a new release is
   installed, or in a fresh worktree), likely the first step of an interactive session. What runs under the lock is
   marked by `QUEST_EXCLUSIVE_HELD` in its environment, and neither waits on the lock nor yields to it, so a check's own builds and tests run at once.
 - **Load explains some failures,** and `tools/check` runs them again: when the only failures are tests that timed

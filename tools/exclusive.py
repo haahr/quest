@@ -6,6 +6,9 @@
     tools/exclusive --no-quiet COMMAND...
                                   the same, not waiting for a quiet machine
     tools/exclusive --status      who holds the lock, and who waits for it
+    tools/exclusive --yield WHAT  wait while another job holds the lock
+    tools/exclusive --yield-to-timings WHAT
+                                  wait only while a timing holds it
 
 Every worktree of the repository shares one lock, quest-exclusive.lock in the
 git common directory (as the releases share quest-release there), so sessions
@@ -18,9 +21,11 @@ load can cause. tools/release's cuts neither take the lock nor yield to it,
 running their checks with run_tests.py --no-exclusive.
 
 tools/check and benchmarks/mlton/run.py time take the lock themselves (unless
-given --no-exclusive); ./quest's stage builds,
-run_tests.py, run.py's other commands, and allocations.py yield to it, waiting
-while another job holds it.
+given --no-exclusive); run_tests.py, run.py's other commands, and
+allocations.py yield to it, waiting while another job holds it. ./quest's
+stage builds yield only to a timing (a holder that waits for a quiet
+machine): a build of a minute or two is what would spoil a timing, and does
+a check no harm, whose results do not depend on its speed.
 A job run under the lock passes QUEST_EXCLUSIVE_HELD to what it starts, so
 that nothing it runs waits on the lock it holds.
 
@@ -114,8 +119,15 @@ def describe(entry: dict) -> str:
     return f"{entry['command']} (pid {entry['pid']}, in {entry['worktree']}, since {since})"
 
 
-def _entry(command: str) -> dict:
-    return {"pid": os.getpid(), "worktree": str(ROOT_DIR), "command": command, "since": time.time()}
+def _entry(command: str, quiet: bool = True) -> dict:
+    return {"pid": os.getpid(), "worktree": str(ROOT_DIR), "command": command, "since": time.time(),
+            "quiet": quiet}
+
+
+def is_timing(entry: dict) -> bool:
+    """Whether entry holds the lock for a timing, on a quiet machine. An
+    entry written before entries said so is a timing unless it is a check."""
+    return entry.get("quiet", not entry["command"].startswith("tools/check"))
 
 
 def quiet_bound() -> tuple[float, float, float]:
@@ -160,7 +172,7 @@ def exclusive(command: str, quiet: bool = True, say: Callable[[str], None] | Non
         return
     directory = lock_dir()
     directory.mkdir(parents=True, exist_ok=True)
-    me = _entry(command)
+    me = _entry(command, quiet)
     with open(directory / "quest-exclusive.lock", "a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -186,16 +198,21 @@ def exclusive(command: str, quiet: bool = True, say: Callable[[str], None] | Non
             fcntl.flock(lock, fcntl.LOCK_UN)
 
 
-def yield_to_holder(what: str, say: Callable[[str], None] | None = None) -> None:
+def yield_to_holder(what: str, say: Callable[[str], None] | None = None, timings_only: bool = False) -> None:
     """Waits while another job holds the lock, so that heavy work started
     outside it (a build, a test run) does not load the machine it is timing.
-    Returns at once under the lock, or when no one holds it."""
+    Returns at once under the lock, or when no one holds it; with
+    timings_only, also when the holder is not a timing."""
     if held_here():
         return
     directory = lock_dir()
     path = directory / "quest-exclusive.lock"
     if not path.exists():
         return
+    if timings_only:
+        holder = read_status(directory)["holder"]
+        if holder is not None and not is_timing(holder):
+            return
     with open(path, "a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
@@ -223,6 +240,9 @@ def main(argv: list[str]) -> int:
         return 0
     if argv[:1] == ["--yield"]:
         yield_to_holder(" ".join(argv[1:]) or "this job")
+        return 0
+    if argv[:1] == ["--yield-to-timings"]:
+        yield_to_holder(" ".join(argv[1:]) or "this job", timings_only=True)
         return 0
     quiet = True
     if argv[:1] == ["--no-quiet"]:
