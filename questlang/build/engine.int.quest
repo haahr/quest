@@ -25,79 +25,74 @@ import
     questlang/modules/artifacts/manifest : questlang/modules/artifacts/Manifest
     questlang/modules/resolution : questlang/modules/Resolution
 export
-    (* A build that failed: a cycle, an interface that does not conform, a
-     * missing module, or a file that is not a program, with the bootstrap's
+    (* Raised on fatal build failures (cycles, non-conforming interfaces,
+     * missing modules, or invalid program files) using the bootstrap's
      * message *)
     buildError: Exception(String)
 
-    (* Its directories and files are absolute *)
+    (* Stores resolved build state with absolute directory and file paths *)
     Def T = Tuple
         buildDir: pathLib.T
-        (* Resolves the imports of every unit the build compiles or checks,
-         * each once (docs/build-process.md section 2.1) *)
+        (* Resolves each unit's imports once per build (docs/build-process.md
+         * section 2.1) *)
         resolver: resolution.Resolver
         includePaths: Array(pathLib.T)
         extraObjects: Array(pathLib.T)
         logger: logger.T
         nogc: Bool
-        (* Maximum number of modules to compile concurrently. When greater than
-         * one, each batch runs in a child process of driver, the compiler
-         * driver executable (docs/build-process.md section 7.4). *)
+        (* Maximum concurrent module compilations; above 1, batches run in
+         * child driver processes (docs/build-process.md section 7.4) *)
         jobs: Int
         driver: String
-        (* Selects the backend for each unit. Each manifest records the backend
-         * that compiled it, so switching backends marks a unit stale. *)
+        (* Selects the backend per unit; each manifest records its compiled
+         * backend so changing backends invalidates cached artifacts *)
         backends: choice.T
-        (* The driver's --report-inferable mode, or empty when disabled. When
-         * non-empty, every unit is recompiled so type checking can find and
-         * report inferable type arguments to standard error. *)
+        (* Active --report-inferable mode, or "" when disabled; non-empty modes
+         * recompile every unit to log inferable type arguments to stderr *)
         reportInferable: String
     end
-    (* What an engine is made from: the driver's options for the build *)
+    (* Configures a build engine from driver options *)
     Def Settings = Tuple
-        (* The build directory (.build if none), which new makes *)
+        (* Target build directory (defaults to ".build"), created by new *)
         buildDir: maybe.T(String)
         includePaths: Array(String)
-        (* Each step is logged to standard error too, not only to build.log *)
+        (* Mirror logged build steps to stderr in addition to build.log *)
         verbose: Bool
         nogc: Bool
         extraObjects: Array(String)
-        (* The resolver of the units the build compiles (a new one if none) *)
+        (* Import resolver shared across compiled units (fresh if none) *)
         resolver: maybe.T(resolution.Resolver)
-        (* T's jobs and driver: up to jobs modules compiled at once, in child
-         * processes of driver *)
+        (* Concurrency limit and compiler driver executable path for parallel
+         * batches *)
         jobs: Int
         driver: String
-        (* The backend of each unit, which also selects each module's variant
-         * (the resolver's variantOf is set from it) *)
+        (* Per-unit backend selection policy, also determining target module
+         * variants on resolver *)
         backends: choice.T
         reportInferable: String
     end
-    (* An engine building with s, its paths made absolute *)
+    (* Creates a build engine from s with paths converted to absolute form *)
     new(s: Settings): T
 
-    (* A program's import item: its interface path and module paths, as written
-     * or else its names and interface name, and its names *)
+    (* Names one import clause from source (written interface/module paths, or
+     * else bound names and interface name) *)
     Def ImportRef = Tuple interfacePath: String names: Array(String) modulePaths: Array(String) end
-    (* The modules a compiled C unit links against, with the interfaces it
-     * expects of them: the modules it imports, then those it uses without
-     * importing them (implicit, by canonical name and interface name), each
-     * resolved from currentDir by the resolver *)
+    (* Returns the manifest module references a C unit links against: explicit
+     * imports followed by implicit runtime/stdlib imports, resolved from
+     * currentDir via res *)
     unitModuleRefs(imports: Array(ImportRef) implicit: Array(passes.ImplicitImport)
             currentDir: maybe.T(String) includePaths: Array(String) programDir: maybe.T(String)
             res: resolution.Resolver)
             : Array(manifest.ImportedModuleRef)
 
-    (* The objects that link the modules importer imports (roots, with the
-     * interfaces it expects of them) and the modules they import, after
-     * compiling those that are stale: the engine's extra objects first, then
-     * one per module in queue order *)
+    (* Builds any stale transitive imports starting from roots for importer
+     * and returns linkable object paths (extra objects first, then modules in
+     * queue order) *)
     buildModules(eng: T roots: Array(manifest.ImportedModuleRef) importer: String programDir: maybe.T(String))
             : Array(String)
-    (* Builds the program in mainFile and links it to output (else to its
-     * artifacts' base in the build directory) *)
+    (* Compiles and links mainFile into output (or its build-directory base) *)
     buildMain(eng: T mainFile: String output: maybe.T(String)): Ok
-    (* Compiles the program in mainFile into its .main.qm, .main.c, and .main.o
-     * in the build directory, without building its modules or linking *)
+    (* Compiles mainFile into .main.qm, .main.c, and .main.o in the build
+     * directory without building imported modules or linking *)
     compileMain(eng: T mainFile: String): Ok
 end

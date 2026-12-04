@@ -26,17 +26,12 @@ export
      * type, as the runtime's does with its descriptor. A symbol bound to a
      * value is that value. *)
     callExternal(symbol: String types: Array(tm.Type) args: Array(model.Value)): model.Value
-    (* The value of a library module the interpreter supplies itself, by its
-     * canonical name, if it is one: dynamic/valueWriter and
-     * dynamic/valueReader, which are dynamic.extern and dynamic.intern in
-     * Quest. They are made of os/descriptor, which reads the runtime's type
-     * descriptors, and an interpreted value has none (its type is with it),
-     * so the two modules' members are builtins over the interpreter's own
-     * writer and reader of the format (questlang/values). And dynamic/depth,
-     * which asks os/value how much of the stack is left: an interpreted
-     * program's stack is the interpreter's, so here it counts levels against
-     * the limit a walk gives it, as WebAssembly's variant does. *)
+    (* Returns the value of a built-in library module (dynamic/valueWriter,
+     * dynamic/valueReader, or dynamic/depth) by canonical name, or none for
+     * regular modules. Because interpreted values lack runtime descriptors
+     * (os/descriptor) and share the interpreter's stack (os/value), these
+     * modules bind builtins over questlang/values and count walk levels. *)
     builtinModule(canon: String): maybe.T(model.Value)
-    (* Sets system.args: the program's name and its arguments *)
+    (* Sets system.args to the program name followed by its arguments *)
     setSystemArgs(args: Array(String)): Ok
 end

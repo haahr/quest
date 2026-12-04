@@ -1,15 +1,14 @@
-(* Documents laid result to a width (docs/libraries.md section 1.22), rendered as
+(* Width-bounded document layout (docs/libraries.md section 1.22), rendered as
  * Lindig's "Strictly Pretty" renders Wadler's documents: a stack of
  * (indentation, mode, document) entries, each mode flat or broken. A group met
- * in broken mode is flat if fits says it fits: its contents flat, then what
- * follows it on the stack in that stack's own modes, as Wadler's printer
- * measures, until the line ends (a break in broken mode) or the width is
- * passed. A group not yet decided that follows is measured in the mode of
- * where it is (as Prettier's printer measures), so its breaks end the line
- * when it is in a broken part. fill is built from groups of single breaks
- * (Leijen's softline), each decided on its own. Lines are buffered and their
- * trailing spaces dropped, so a break's flat space or an indentation never
- * ends a line. *)
+ * in broken mode renders flat if fits succeeds over its flat contents followed
+ * by the remaining stack in its existing modes (as in Wadler's printer) until
+ * a broken-mode break ends the line or width is exceeded. An undecided group
+ * that follows is measured in its enclosing mode (as in Prettier), so its
+ * breaks end the line inside a broken context. fill is built from groups of
+ * single breaks (Leijen's softline), each decided independently. Lines are
+ * buffered and stripped of trailing spaces so flat breaks and indentation never
+ * leave trailing whitespace. *)
 
 module prettyPrint : PrettyPrint
 import

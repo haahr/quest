@@ -29,79 +29,72 @@ import
     questlang/modules/abstractTypes : questlang/modules/AbstractTypes
     tm = questlang/types/model : questlang/types/Model
 export
-    (* A type ref, a node's shape, and a node, as util/dynamicTypes has
-     * them *)
+    (* Alias util/dynamicTypes node and reference types *)
     Def Ref = dt.Ref
     Def Shape = dt.Shape
     Def Node = dt.Node
-    (* The graph of the types a document's values have, as the writer meets
-     * them, one node a structure (docs/dynamic.md section 2.2) *)
+    (* Records the type graph discovered while serializing values, keeping one
+     * node per distinct structure (docs/dynamic.md section 2.2) *)
     Def Graph = Tuple
         nodes: vector.T(Node)
         (* The type each node was made for *)
         types: vector.T(tm.Type)
         index: hashMap.StringMap(Int)
-        (* The type parameters of the auto types around the type being added,
-         * innermost last *)
+        (* Type parameter symbol ids of enclosing auto types, innermost last *)
         binders: vector.T(Int)
     end
     newGraph(): Graph
 
-    (* The format's version, which a document's "quest" member records *)
+    (* Format version written under the document "quest" field *)
     formatVersion: Int
-    (* The C type of Word.T, the one external type the format encodes *)
+    (* Canonical C type name of Word.T, the only external type encoded *)
     wordType: String
-    (* Raises dynamic.error, for a value, type, or document the format cannot
-     * handle *)
+    (* Raises dynamic.error on unsupported values, types, or documents *)
     fail(A::TYPE): A
-    (* A built-in type's ref, by name, and a node's, by index; whether a ref
-     * names a built-in type, and whether it names that one *)
+    (* Construct built-in or table-index type references and inspect Ref kind *)
     builtin(name: String): Ref
     nodeRef(index: Int): Ref
     isBuiltin(r: Ref): Bool
     isRef(r: Ref name: String): Bool
-    (* Whether a field's label marks it var ("var" or "var name") *)
+    (* Reports whether a field label carries a var prefix ("var" or "var name")
+     *)
     isVarLabel(label: String): Bool
-    (* Return a JSON array's items or a JSON string's text, raising
-     * dynamic.error for any other JSON value *)
+    (* Extract items from a JSON array or text from a JSON string, raising
+     * dynamic.error on any other JSON kind *)
     items(v: json.Value): vector.T(json.Value)
     text(v: json.Value): String
-
-    (* The levels a walk of a value or of a document may be inside where the
-     * stack cannot be asked how much of it is left, which is WebAssembly
-     * (lib/dynamic/depth; elsewhere a walk stops where the stack does) *)
+    (* Maximum walk depth allowed where remaining stack cannot be measured,
+     * matching WebAssembly's limit in lib/dynamic/depth *)
     levels: Int
-    (* A document's text as JSON (with json.parsingDynamic), and JSON as the
-     * text json.dump gives. Neither recurses, as util/json's do a level of
-     * the text: a document is nested as deep as its writer liked, and the
-     * guarded walks are the writer's and the reader's own. parse raises
-     * dynamic.error for text that is not JSON *)
+    (* Parses document text iteratively via json.parsingDynamic (raising
+     * dynamic.error on invalid JSON) and dumps JSON iteratively via
+     * json.dump, avoiding recursive parser depth limits *)
     parse(text: String): json.Value
     dump(v: json.Value): String
-    (* A ref's node in g, and its kind ("" for a built-in type) *)
+    (* Returns the Node referenced by r in g, or its node kind ("" for
+     * built-in types) *)
     nodeOf(g: Graph r: Ref): Node
     kindOf(g: Graph r: Ref): String
-    (* Returns how the table refers to t, adding the nodes of t and its parts
-     * to g the first time they are met. Raises dynamic.error for a type the
-     * format cannot encode. *)
+    (* Returns the table Ref for t, adding nodes for t and its components to g
+     * on first visit; raises dynamic.error if t cannot be serialized *)
     ref(g: Graph t: tm.Type): Ref
-    (* The type a node of g was made for *)
+    (* The semantic type recorded when node r was created in g *)
     typeAt(g: Graph r: Ref): tm.Type
-    (* A field's name, without a var label's "var " *)
+    (* Strips any leading "var " marker from a serialized field label *)
     fieldName(label: String): String
 
-    (* The built-in type a ref names (Ok, Bool, Char, String, Int, Real,
-     * Dynamic), and whether a name is one *)
+    (* Resolve a built-in type name (Ok, Bool, Char, String, Int, Real,
+     * Dynamic) or test whether name is a built-in *)
     builtinType(name: String): tm.Type
     isBuiltinName(name: String): Bool
-    (* Whether t mentions the type variable symbolId *)
+    (* Reports whether t references type variable symbolId *)
     mentions(t: tm.Type symbolId: Int): Bool
-    (* Whether an abstract type of this kind is encodable: TYPE or POWER(B), or
-     * an operator from types to TYPE *)
+    (* Reports whether abstract kind k0 is encodable (TYPE, POWER(B), or a
+     * type operator returning TYPE) *)
     isUnbounded(k0: tm.Kind): Bool
-    (* The kind of an abstract type, or of an abstract type operator *)
+    (* Returns the kind bound of an abstract type or type operator *)
     boundOf(t: tm.Type): tm.Kind
-    (* The representation of a module abstract type, or of an application of an
-     * abstract type operator *)
+    (* Instantiates the representation of a module abstract type or applied
+     * type operator *)
     representation(entry: abstractTypes.ModuleAbstractType args: Array(tm.Type)): tm.Type
 end

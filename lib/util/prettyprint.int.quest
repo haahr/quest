@@ -1,75 +1,76 @@
-(* Documents laid out to fit a width: Wadler's "prettier printer", with
- * Leijen's align, hang, and fill (Haskell's wl-pprint), rendered strictly
- * (Lindig's "Strictly Pretty"). A document is text with breaks; render
- * chooses, group by group, whether a group's breaks are flat (a space, or
- * what breakOr gives) or newlines, so that lines fit the width when they can.
+(* Standard Library: Pretty Printing (PrettyPrint)
+ *
+ * Formats structured documents to fit a target width using Wadler's prettier
+ * printer extended with Leijen's align, hang, and fill (wl-pprint) and rendered
+ * strictly via Lindig's algorithm. For each group, render chooses flat breaks
+ * (spaces or breakOr text) or newlines so lines fit within width where
+ * possible.
  *
  *     import pp = util/prettyPrint : util/PrettyPrint;
  *     let <+> = pp.<+>;
  *     pp.render(pp.bracket("f(" "," ")" 2 args) 80)
  *
- * Widths count bytes. A line never ends in spaces. *)
+ * Widths count bytes, and rendered lines never end in trailing spaces. *)
 
 interface PrettyPrint
 import
     writer : Writer
 export
-    (* A document: immutable, shared freely, built in time linear in its
-     * size *)
+    (* An immutable document tree constructed in linear time *)
     T::TYPE
 
-    (* Raised by text for a string holding a newline, and by render for a
-     * width less than 1 *)
+    (* Raised by text on strings containing '\n' and by render for width < 1 *)
     error: Exception
 
     (* ---- Atoms *)
     empty: T
-    (* s, which has no newline *)
+    (* Returns a literal text document from s (must contain no newline) *)
     text(s: String): T
-    (* A break: a space when its group is flat, else a newline and the
-     * indentation *)
+    (* Renders as a space when its enclosing group is flat, or a newline plus
+     * indentation when broken *)
     line: T
-    (* A break that is nothing when flat *)
+    (* Renders as empty when flat, or a newline plus indentation when broken *)
     softBreak: T
-    (* A break that is flat when flat, else a newline: the general form of
-     * line and softBreak *)
+    (* Renders as flat when its enclosing group is flat, or a newline plus
+     * indentation when broken (generalizing line and softBreak) *)
     breakOr(flat: String): T
-    (* Always a newline; a group holding one is never flat *)
+    (* Always emits a newline; prevents any enclosing group from being flat *)
     hardLine: T
 
     (* ---- Combining *)
-    (* a, then b: the infix form of cat *)
+    (* Concatenates a and b (infix alias for cat) *)
     <+>(a: T b: T): T
     cat(a: T b: T): T
     concat(ds: Array(T)): T
-    (* d, its breaks indented by i more than the enclosing nesting *)
+    (* Increases the indentation level of breaks inside d by i spaces *)
     nest(i: Int d: T): T
-    (* d, its breaks indented to the column d starts at (Leijen's align) *)
+    (* Sets break indentation inside d to d's starting column (Leijen's
+     * align) *)
     align(d: T): T
-    (* align, with breaks indented i past that column (Leijen's hang) *)
+    (* Like align, indented i extra spaces past the starting column (Leijen's
+     * hang) *)
     hang(i: Int d: T): T
-    (* d flat if it fits in the rest of the line (up to the next break that
-     * is a newline), else broken; a group's breaks are decided together, and
-     * groups inside a broken one again *)
+    (* Attempts to render d flat on the current line through its next line
+     * break, falling back to broken layout on overflow; nested groups inside
+     * a broken group decide independently *)
     group(d: T): T
 
     (* ---- Lists *)
-    (* ds with separator then a line between each pair, in one group: all on
-     * one line, or each on its own *)
+    (* Joins ds with separator <> line inside one group so items stay on one
+     * line or break onto separate lines *)
     sep(separator: String ds: Array(T)): T
-    (* ds with separator then a break between each pair, as many on each line
-     * as fit (Leijen's fillSep), each break decided alone: paragraph
-     * layout *)
+    (* Joins ds with separator <> break in separate single-break groups for
+     * greedy line-filling paragraph layout (Leijen's fillSep) *)
     fill(separator: String ds: Array(T)): T
-    (* open, ds with separator then a line between each pair, and close, in
-     * one group; broken, each of ds on a line of its own indented by i, and
-     * close on a line of its own: the shape of a call, array, or record *)
+    (* Wraps sep(separator ds) between open and close in one group; when
+     * broken, places each item indented by i on its own line with close on a
+     * trailing line (for calls, arrays, or records) *)
     bracket(open: String separator: String close: String i: Int ds: Array(T)): T
 
     (* ---- Rendering *)
-    (* d laid out for lines of width *)
+    (* Formats d to fit lines of up to width bytes *)
     render(d: T width: Int): String
     write(wr: writer.T d: T width: Int): Ok
-    (* d with every group flat (hardLines still break) *)
+    (* Renders d with every group forced flat (hardLines still break) *)
     renderFlat(d: T): String
 end

@@ -1,9 +1,9 @@
-(* Integers of any size (bignum.mod.quest's header): SML's IntInf, and the word
- * conversions, shifts, powers, greatest common divisors, and bitwise
- * operations of two's complement integers. Every operation makes a new value,
- * and none changes one, so values may be shared freely, across threads too.
- * A value that fits in an Int costs one small allocation, and its arithmetic
- * is Int's. *)
+(* Standard Library: Arbitrary-Precision Integers (Bignum)
+ *
+ * Implements SML's IntInf with word conversions, shifts, powers, gcds, and
+ * two's-complement bitwise operations (see bignum.mod.quest). Values are
+ * immutable and shareable across threads. Small integers fitting in Int cost
+ * one small allocation and use Int arithmetic. *)
 
 interface Bignum
 import
@@ -13,35 +13,34 @@ import
 export
     T::TYPE
 
-    (* Raised by toInt and toWord for a value out of their range *)
+    (* Raised by toInt and toWord when t is outside their representable range *)
     overflow: Exception
-    (* Raised by division by zero, and by pow of zero to a negative power *)
+    (* Raised by division/modulo by zero, or pow of zero to a negative power *)
     divide: Exception
-    (* Raised by sqrt of a negative value, and by toRadixString for a radix
-     * outside 2 to 36 *)
+    (* Raised by sqrt on negative values and by toRadixString for radix outside
+     * 2..36 *)
     domain: Exception
 
     zero: T
     one: T
 
     fromInt(n: Int): T
-    (* n, or raises overflow if t is outside Int's range *)
+    (* Converts t to an Int, raising overflow if out of range *)
     toInt(t: T): Int
-    (* The integer whose value is w's, 0 to 2^64 - 1 *)
+    (* Converts unsigned 64-bit word w (0..2^64 - 1) to a Bignum *)
     fromWord(w: word.T): T
-    (* The word whose value is t's, or raises overflow if t is negative or at
-     * least 2^64 *)
+    (* Converts non-negative t < 2^64 to a word, raising overflow otherwise *)
     toWord(t: T): word.T
-    (* The nearest real, ties to the even one, as Python's float of an int;
-     * infinity, of t's sign, beyond the largest *)
+    (* Returns the nearest IEEE-754 Real to t (ties to even, matching Python
+     * float(int)), or signed infinity beyond the largest finite Real *)
     toReal(t: T): Real
 
-    (* Decimal, with ~ for negatives, as SML's IntInf.toString *)
+    (* Formats t in base 10 with '~' for negatives, matching IntInf.toString *)
     toString(t: T): String
-    (* An optional sign (~, -, or +) and decimal digits, after any whitespace,
-     * as SML's IntInf.fromString; none if s does not start with them *)
+    (* Parses optional whitespace followed by an optional sign (~, -, +) and
+     * decimal digits like IntInf.fromString, or returns none *)
     fromString(s: String): maybe.T(T)
-    (* In radix 2 to 36, digits past 9 lowercase letters, with ~ for
+    (* Formats t in radix 2..36 using lowercase letters above 9 and '~' for
      * negatives; raises domain for any other radix *)
     toRadixString(t: T radix: Int): String
 
@@ -50,23 +49,23 @@ export
     mul(a: T b: T): T
     neg(a: T): T
     abs(a: T): T
-    (* Truncating division and its remainder (quot, rem), and flooring
-     * division and its modulus (div, mod); each raises divide when b is 0 *)
+    (* Compute truncating division/remainder (quot, rem) and flooring
+     * division/modulo (div, mod); each raises divide when b is 0 *)
     quot(a: T b: T): T
     rem(a: T b: T): T
     div(a: T b: T): T
     mod(a: T b: T): T
-    (* quot and rem, and div and mod, from one division *)
+    (* Return quotient and remainder pairs computed in a single division *)
     quotRem(a: T b: T): Tuple q: T r: T end
     divMod(a: T b: T): Tuple q: T r: T end
-    (* a to the power n; for a negative n, as SML's IntInf.pow: 1 or ~1 when
-     * a is, divide when a is 0, and otherwise 0 *)
+    (* Computes a^n. For n < 0, matches IntInf.pow: returns 1 or ~1 when |a| =
+     * 1, raises divide when a = 0, and returns 0 otherwise. *)
     pow(a: T n: Int): T
-    (* The greatest common divisor of |a| and |b|, by Euclid's algorithm; 0
-     * when both are 0 *)
+    (* Computes gcd(|a|, |b|) via Euclid's algorithm, returning 0 if both are
+     * zero *)
     gcd(a: T b: T): T
-    (* The integer square root, the floor of t's square root, as Python's
-     * math.isqrt; raises domain if t is negative *)
+    (* Returns floor(sqrt(t)), matching Python math.isqrt; raises domain if
+     * t < 0 *)
     sqrt(t: T): T
 
     equal(a: T b: T): Bool
@@ -74,28 +73,28 @@ export
     lessEq(a: T b: T): Bool
     greater(a: T b: T): Bool
     greaterEq(a: T b: T): Bool
-    (* ~1, 0, or 1, as a is less than, equal to, or greater than b *)
+    (* Returns ~1, 0, or 1 as a < b, a = b, or a > b *)
     compare(a: T b: T): Int
-    (* ~1, 0, or 1, as t is negative, zero, or positive *)
+    (* Returns ~1, 0, or 1 as t is negative, zero, or positive *)
     sign(t: T): Int
     min(a: T b: T): T
     max(a: T b: T): T
-    (* A hash consistent with equal, for hash maps; for a value in Int's
-     * range, util/hash's int of it *)
+    (* Returns a hash consistent with equal (matching util/hash.int for values
+     * in Int range) *)
     hash(t: T): word.T
 
-    (* Bitwise operations on the two's complement representations, infinitely
-     * sign-extended: notBits(t) is ~t - 1 *)
+    (* Compute bitwise operations over infinite two's-complement sign extension,
+     * so notBits(t) = ~t - 1 *)
     andBits(a: T b: T): T
     orBits(a: T b: T): T
     xorBits(a: T b: T): T
     notBits(t: T): T
-    (* The number of bits in |t|, without a sign or leading zeros: 0 for 0,
-     * as Python's int.bit_length *)
+    (* Returns bit length of |t| without sign or leading zero bits (0 for 0),
+     * matching Python's int.bit_length *)
     bitLength(t: T): Int
-    (* t times 2^count; a negative count shifts right *)
+    (* Shifts t left by count bits (right if count < 0): t * 2^count *)
     shiftLeft(t: T count: Int): T
-    (* The floor of t divided by 2^count, an arithmetic shift; a negative count
-     * shifts left *)
+    (* Shifts t arithmetically right by count bits (floor(t / 2^count), or
+     * shifts left if count < 0) *)
     shiftRight(t: T count: Int): T
 end

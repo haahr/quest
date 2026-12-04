@@ -13,26 +13,23 @@ interface Printer
 import
     questlang/codegen/arm64/minst : questlang/codegen/arm64/Minst
 export
-    (* Register naming callbacks: full name, 32-bit half name, and whether a
-     * register is a floating-point (d) register *)
+    (* Provides architectural names for registers: full name, 32-bit low-half
+     * name, and floating-point (d-register) predicate *)
     Def Names = Tuple full: All(r: Int) String half: All(r: Int) String real: All(r: Int) Bool end
-    (* arm64's own names, of codegen/arm64/target's numbers *)
+    (* Physical register names matching codegen/arm64/target numbers *)
     physical: Names
-    (* The assembly lines for an operation: a label is formatted with a
-     * trailing colon, a jump table header emits its directive and label, and
-     * every other instruction (after expanding pseudo-instructions such as
-     * multi-instruction constants or symbol addresses) or directive is
-     * indented with a tab *)
+    (* Formats op and regs into assembly lines: labels gain ':', jump tables
+     * emit directives and labels, and expanded pseudo-instructions and
+     * directives are tab-indented *)
     lines(op: minst.Op regs: Array(Int) names: Names): Array(String)
-    (* The number of 4-byte instruction words an operation emits: 0 for a
-     * label or directive, 1 for an ordinary instruction or jump-table entry,
-     * and the expanded length for a pseudo-instruction *)
+    (* Returns the emitted 4-byte instruction word count for op (0 for labels
+     * or directives, 1 for ordinary instructions or jump-table entries, or
+     * expanded count for pseudo-instructions) *)
     count(op: minst.Op): Int
-    (* The expanded machine instructions for a pseudo-instruction, or a
-     * single-element array containing the operation itself *)
+    (* Expands a pseudo-instruction into concrete machine instructions, or
+     * returns a single-element array containing op itself *)
     expansion(op: minst.Op regs: Array(Int)): Array(minst.Inst)
-    (* Whether a load or store of width bytes with mode m takes its unscaled
-     * form (ldur, stur): an offset that is negative, not a multiple of width,
-     * or too large for the 12-bit scaled immediate *)
+    (* Reports whether a width-byte load or store with mode m requires unscaled
+     * syntax (ldur/stur) due to negative, unaligned, or >12-bit offset *)
     unscaledOffset(m: minst.Mode width: Int): Bool
 end

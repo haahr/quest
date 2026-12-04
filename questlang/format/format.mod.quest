@@ -447,14 +447,14 @@ export
             result
         end
 
-    (* The indentation of each line, from the rules: a line starting with a
-     * token is indented by its rule or as a continuation of its phrase, 8 past
-     * the line the phrase starts on (4 if the line starts with an operator), or as far as that line if it is itself a
-     * continuation and the phrase starts after its first token (so that a
-     * phrase nested in a continued one, as a field of a tuple type in a
-     * field's type, does not step further right on each line); a line starting
-     * with a comment as the token after the comment would be, or 4 past an
-     * end's *)
+    (* Computes the indentation of each formatted line. A line starting with a
+     * token indents by its syntactic rule or continues its enclosing phrase: 8
+     * spaces past the line the phrase starts on (4 if starting with an
+     * operator), or aligned with that line when it is itself a continuation and
+     * the phrase starts after its first token (so nested constructs like tuple
+     * fields inside a field type do not drift rightward on each line). A line
+     * starting with a comment aligns with the token that follows it, or 4
+     * spaces past a closing end. *)
     let indent(ls: vector.T(Line) st: structure.T): Ok =
         begin
             let lineOf = hashMap.newIntMap(:Int)
@@ -511,7 +511,8 @@ export
                             maybe.none(:Int)
                         else
                             let x = maybe.unwrap(r)
-                            (* An if's parts depend on whether it is compact here *)
+                            (* If parts depend on whether the if is compact
+                             * here. *)
                             let compact = {x.ifToken >= 0} andif not(hashSet.contains(startsLine x.ifToken))
                                 andif {maybe.unwrapOr(hashMap.get(lineOf x.ifToken) ~1)
                                     is maybe.unwrapOr(hashMap.get(lineOf x.armToken) ~2)}
@@ -581,8 +582,8 @@ export
                 if not(f.comment) then
                     l.indent := tokenIndent(f i)
                 else
-                    (* The first token after the comment, on this line or a later
-                     * one *)
+                    (* Find the first non-comment token after the comment on
+                     * this or a later line. *)
                     let var found = maybe.none(:Elem)
                     let var k = i
                     while maybe.isNone(found) andif {k < vector.length(ls)} do

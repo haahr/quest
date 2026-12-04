@@ -1,8 +1,11 @@
+(* Standard Library: POSIX Path Manipulation (Path) *)
+
 interface Path
 import
     collections/vector : collections/Vector
 export
-    (* Exception raised on invalid path operations *)
+    (* Raised on invalid path operations such as incompatible relativeTo
+     * bases *)
     error: Exception
 
     (* ======================================================================
@@ -19,7 +22,8 @@ export
      * Decomposition & Components
      * ====================================================================== *)
 
-    (* Return the directory portion of a path.
+    (* Returns the directory portion of path.
+     *
      * Examples:
      *   dirName("/a/b/c.txt") => "/a/b"
      *   dirName("a/b")        => "a"
@@ -29,7 +33,8 @@ export
      *)
     dirName(path: String): String
 
-    (* Return the final component of a path.
+    (* Returns the final path component.
+     *
      * Examples:
      *   baseName("/a/b/c.txt") => "c.txt"
      *   baseName("a/b/")       => "b"
@@ -38,7 +43,8 @@ export
      *)
     baseName(path: String): String
 
-    (* Return the file extension including the leading dot, or empty string.
+    (* Returns the file extension including its leading '.', or "".
+     *
      * Examples:
      *   extension("foo.txt")        => ".txt"
      *   extension("archive.tar.gz") => ".gz"
@@ -47,8 +53,9 @@ export
      *)
     extension(path: String): String
 
-    (* Return the base filename without its final extension (stem).
-     * Guaranteed: stem(p) <> extension(p) is baseName(p)
+    (* Returns the base filename without its final extension (guaranteeing
+     * stem(p) <> extension(p) = baseName(p)).
+     *
      * Examples:
      *   stem("foo.txt")        => "foo"
      *   stem("archive.tar.gz") => "archive.tar"
@@ -57,9 +64,9 @@ export
      *)
     stem(path: String): String
 
-    (* Split path into its constituent component segments.
-     * Consecutive separators are coalesced and empty segments dropped
-     * (except leading "/" for root).
+    (* Splits path into component segments, collapsing consecutive separators
+     * and dropping empty segments (keeping leading "/" for absolute paths).
+     *
      * Examples:
      *   parts("/a/b/c") => ["/", "a", "b", "c"]
      *   parts("a/b/c")  => ["a", "b", "c"]
@@ -70,45 +77,41 @@ export
      * Composition & Joining
      * ====================================================================== *)
 
-    (* Join two path components with a separator.
-     * If part2 is absolute, part2 is returned.
-     *)
+    (* Joins two path components with "/"; returns part2 if part2 is
+     * absolute *)
     join(part1: String part2: String): String
 
-    (* Join multiple path components from a Vector.
-     * If an absolute component is encountered, previous components are
-     * discarded.
-     *)
+    (* Joins components in items with "/"; an absolute component discards
+     * earlier components *)
     joinVector(items: vector.T(String)): String
 
-    (* Join multiple path components from an Array *)
+    (* Joins path components from array items using joinVector rules *)
     joinArray(items: Array(String)): String
 
-    (* Return path with its extension replaced or appended.
-     * Accepts either "ext" or ".ext" equivalently.
-     * If newExt is empty (""), removes existing extension.
-     *)
+    (* Replaces or appends path's extension (accepting "ext" or ".ext"
+     * equivalently, and removing the extension when newExt is "") *)
     withExtension(path: String newExt: String): String
 
     (* ======================================================================
      * Inspection & Predicates
      * ====================================================================== *)
 
-    (* Test whether path starts with '/' *)
+    (* Reports whether path begins with '/' *)
     isAbsolute(path: String): Bool
 
-    (* Test whether path does not start with '/' *)
+    (* Reports whether path does not begin with '/' *)
     isRelative(path: String): Bool
 
-    (* Test whether path has a non-empty extension *)
+    (* Reports whether path has a non-empty extension *)
     hasExtension(path: String): Bool
 
     (* ======================================================================
      * Normalization & Relationships
      * ====================================================================== *)
 
-    (* Normalize path by collapsing redundant '/' and resolving '.' and '..'
-     * segments. Pure lexical normalization; does not access the filesystem.
+    (* Returns lexically normalized path after collapsing "//" and resolving "."
+     * and ".." without touching the filesystem.
+     *
      * Examples:
      *   normalize("a//b/./c/../d") => "a/b/d"
      *   normalize("/../a")         => "/a"
@@ -116,8 +119,9 @@ export
      *)
     normalize(path: String): String
 
-    (* Compute path relative to a given base directory.
-     * Raises error if one path is absolute and the other relative.
+    (* Computes path relative to base; raises error if one path is absolute
+     * and the other is relative.
+     *
      * Examples:
      *   relativeTo("/a/b/c" "/a") => "b/c"
      *   relativeTo("/a/b" "/a/c") => "../b"
@@ -128,11 +132,12 @@ export
      * Patterns
      * ====================================================================== *)
 
-    (* Whether name, one component (no /), matches pattern, a shell pattern:
-     * * any run of characters, ? any one, [abc] or [a-z] one of them, and
-     * [!...] one not of them; a [ without its ] is itself. Neither *, ?,
-     * nor a class matches a leading . of name, which only a . written in
-     * pattern matches. os/files' glob matches each component by it.
+    (* Reports whether single path component name (containing no '/') matches
+     * shell pattern: * matches any run of characters, ? matches any one,
+     * [abc]/[a-z]/[!...] matches a character class, and unclosed '[' matches
+     * matches a leading '.' unless pattern begins with '.'. Used per component
+     * by os/files.glob.
+     *
      * Examples:
      *   matches("*.quest" "a.int.quest") => true
      *   matches("*" ".git")              => false
@@ -141,8 +146,7 @@ export
      *)
     matches(pattern: String name: String): Bool
 
-    (* Make path absolute relative to cwd if relative, and normalize.
-     * Uses system.currentDirectory() when relative.
-     *)
+    (* Resolves relative path against system.currentDirectory() and normalizes
+     * it *)
     resolve(path: String): String
 end

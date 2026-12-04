@@ -16,15 +16,14 @@ interface URI
 import
     util/maybe : util/Maybe
 export
-    (* Raised on text that is not a URI, a malformed %XX, a relative path
-     * given to fromPath, or a URI that toPath cannot make a local path of;
-     * its payload says which, and quotes the text *)
+    (* Raised on invalid URI syntax, bad %XX escapes, relative paths passed to
+     * fromPath, or non-local URIs passed to toPath; payload names the error
+     * and quotes the input *)
     error: Exception(String)
 
-    (* A URI's five parts (RFC 3986 section 3), as written: nothing is
-     * decoded. The authority is present when the URI has "//" after its
-     * scheme, even if it is empty, as in file:///a; a query or fragment is
-     * present when its "?" or "#" is, even if empty *)
+    (* Stores raw RFC 3986 section 3 components without percent-decoding.
+     * authority is present whenever "//" follows the scheme (even if empty, as
+     * in file:///a); query and fragment are present when '?' or '#' appears. *)
     Def Parts = Tuple
         scheme: String
         authority: maybe.T(String)
@@ -33,28 +32,26 @@ export
         fragment: maybe.T(String)
     end
 
-    (* text split into its parts, as RFC 3986's appendix B splits it. The
-     * scheme must be a letter followed by letters, digits, '+', '-' and
-     * '.', then ':'; each '%' must be followed by two hexadecimal digits.
-     * Nothing else is checked *)
+    (* Splits text into RFC 3986 appendix B components without full URI
+     * normalization. Requires a valid scheme ([A-Za-z][A-Za-z0-9+.-]*:) and
+     * two hex digits after every '%'. *)
     parse(text: String): Parts
-    (* The text of parts, so that toString(parse(t)) is t *)
+    (* Formats parts back into URI text so toString(parse(t)) equals t *)
     toString(parts: Parts): String
 
-    (* s with each byte that is neither unreserved (A-Z a-z 0-9 - . _ ~) nor
-     * in keep written as %XX, with upper-case hexadecimal digits *)
+    (* Percent-encodes bytes in s not unreserved (A-Z a-z 0-9 - . _ ~) and not
+     * in keep using uppercase %XX *)
     encode(s: String keep: String): String
-    (* s with each %XX replaced by its byte; raises error on a '%' not
-     * followed by two hexadecimal digits *)
+    (* Replaces every %XX escape in s with its byte; raises error on invalid
+     * percent sequences *)
     decode(s: String): String
 
-    (* The file URI of an absolute path: "file://" and the path encoded with
-     * '/' kept, as pathlib's as_uri writes it (file:///a%20b). Raises error
-     * on a path that does not start with '/' *)
+    (* Builds a "file://" URI for an absolute path with '/' unescaped
+     * (matching pathlib's as_uri); raises error if path does not begin with
+     * '/' *)
     fromPath(path: String): String
-    (* The path a file URI names: its path decoded. The scheme must be "file"
-     * in any case, the authority absent, empty, or "localhost" in any case,
-     * the path absolute, with neither a query nor a fragment, and the
-     * decoded path must not hold a NUL byte; raises error otherwise *)
+    (* Decodes the POSIX path of a file URI. Requires case-insensitive "file"
+     * scheme, empty/absent/"localhost" authority, absolute path, no query or
+     * fragment, and no NUL bytes after decoding; raises error otherwise. *)
     toPath(uri: String): String
 end

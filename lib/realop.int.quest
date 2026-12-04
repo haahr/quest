@@ -1,82 +1,83 @@
+(* Standard Library: Floating-Point Operations (RealOp) *)
+
 interface RealOp export
-    (* Exception raised on real arithmetic errors *)
+    (* Raised on invalid or NaN-producing floating-point operations *)
     error: Exception
-    (* The most negative finite double-precision real number, maxReal negated
-     * (not the smallest positive one) *)
+    (* Most negative finite double-precision number, negating maxReal (not the
+     * smallest positive subnormal/normal) *)
     minReal: Real
-    (* The largest finite double-precision real number *)
+    (* Largest finite double-precision real number *)
     maxReal: Real
-    (* The gap between 1.0 and the next larger real, 2^-52 (C's DBL_EPSILON) *)
+    (* Difference between 1.0 and the next larger double, 2^-52 (DBL_EPSILON) *)
     posEpsilon: Real
-    (* posEpsilon negated *)
+    (* Negation of posEpsilon *)
     negEpsilon: Real
     (* Base of natural logarithms e *)
     e: Real
-    (* Convert an integer to a real number *)
+    (* Converts integer n to a floating-point Real *)
     int(n: Int): Real
-    (* Largest integer not greater than real number r *)
+    (* Returns the largest integer not greater than r *)
     floor(r: Real): Int
-    (* Nearest integer to real number r *)
+    (* Returns the nearest integer to r *)
     round(r: Real): Int
-    (* Absolute value of a real number *)
+    (* Returns the absolute value of r *)
     abs(r: Real): Real
-    (* Natural logarithm of a real number *)
+    (* Returns the natural logarithm of r *)
     log(r: Real): Real
-    (* Minimum of two real numbers *)
+    (* Returns the smaller of a and b *)
     min(a: Real b: Real): Real
-    (* Maximum of two real numbers *)
+    (* Returns the larger of a and b *)
     max(a: Real b: Real): Real
-    (* Addition of two real numbers *)
+    (* Returns the sum a + b *)
     plus(a: Real b: Real): Real
-    (* Subtraction of two real numbers *)
+    (* Returns the difference a - b *)
     diff(a: Real b: Real): Real
-    (* Multiplication of two real numbers *)
+    (* Returns the product a * b *)
     mul(a: Real b: Real): Real
-    (* Division of two real numbers *)
+    (* Returns the quotient a / b *)
     div(a: Real b: Real): Real
-    (* a raised to the power b (e raised to r is exponential(r)) *)
+    (* Returns a raised to power b (use exponential(r) for e^r) *)
     exp(a: Real b: Real): Real
-    (* Test if real number a is strictly less than b *)
+    (* Reports whether a < b *)
     smaller(a: Real b: Real): Bool
-    (* Test if real number a is strictly greater than b *)
+    (* Reports whether a > b *)
     greater(a: Real b: Real): Bool
-    (* Test if real number a is less than or equal to b *)
+    (* Reports whether a <= b *)
     smallerEq(a: Real b: Real): Bool
-    (* Test if real number a is greater than or equal to b *)
+    (* Reports whether a >= b *)
     greaterEq(a: Real b: Real): Bool
 
-    (* The extensions below are not in Typeful Programming's RealOp. As for the
-     * operators, a result that would be NaN raises error. *)
+    (* Operations below extend Typeful Programming's RealOp. Like the core
+     * operators, any NaN result raises error. *)
 
-    (* The ratio of a circle's circumference to its diameter *)
+    (* Ratio of a circle's circumference to its diameter *)
     pi: Real
-    (* Positive infinity (negative infinity is 0.0 -- infinity) *)
+    (* Positive infinity (0.0 -- infinity yields negative infinity) *)
     infinity: Real
-    (* Square root; raises error if r is negative *)
+    (* Returns the square root of r; raises error if r < 0 *)
     sqrt(r: Real): Real
-    (* Trigonometric functions of an angle in radians *)
+    (* Returns trigonometric functions of angle r in radians *)
     sin(r: Real): Real
     cos(r: Real): Real
     tan(r: Real): Real
-    (* Inverse trigonometric functions, in radians: asin and acos raise error
-     * outside [~1, 1], and atan2(y x) is the angle of the point (x, y) *)
+    (* Returns inverse trigonometric functions in radians; asin and acos raise
+     * error outside [~1, 1], and atan2(y x) gives the angle of (x, y) *)
     asin(r: Real): Real
     acos(r: Real): Real
     atan(r: Real): Real
     atan2(y: Real x: Real): Real
-    (* e raised to r (exp(a b) is a raised to b) *)
+    (* Returns e^r (compare exp(a b) for a^b) *)
     exponential(r: Real): Real
-    (* Hyperbolic functions *)
+    (* Returns hyperbolic functions of r *)
     sinh(r: Real): Real
     cosh(r: Real): Real
     tanh(r: Real): Real
-    (* Smallest integer not less than r, and r rounded toward zero, as floor
-     * raising error for an infinity or a value out of Int's range *)
+    (* Returns the ceiling or truncated integer of r, raising error like floor
+     * for infinities or values outside Int range *)
     ceil(r: Real): Int
     trunc(r: Real): Int
-    (* r as C's printf formats it with %.{digits}{style}: style 'e' (scientific),
-     * 'f' (fixed), or 'g' (the shorter, with digits significant digits), and
-     * negative numbers written with '-'; an infinity is "inf" or "-inf". Raises
-     * error for another style, or for digits outside 0 to 100. *)
+    (* Formats r using C printf "%.{digits}{style}" with '-' for negatives
+     * ("inf" or "-inf" for infinities). style must be 'e', 'f', or 'g' and
+     * digits must lie in 0..100; raises error otherwise. *)
     format(r: Real style: Char digits: Int): String
 end

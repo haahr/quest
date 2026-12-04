@@ -60,32 +60,32 @@ export
         infixRealCompare with c: Comparison end
     end
 
-    (* The infix operator a spelling names: +, -, *, /, mod, and % (Int's
-     * arithmetic); <, <=, >, and >= (Int's comparisons); ++, --, **, //, and
-     * ^^ (Real's arithmetic); and <<, <<=, >>, and >>= (Real's comparisons) *)
+    (* Resolves an infix operator spelling to its operator and operand type:
+     * Int arithmetic (+, -, *, /, mod, %), Int comparisons (<, <=, >, >=),
+     * Real arithmetic (++, --, **, //, ^^), or Real comparisons (<<, <<=, >>,
+     * >>=) *)
     infixOf(spelling: String): maybe.T(Infix)
 
-    (* Int's arithmetic, raising int.error for a zero divisor *)
+    (* Runs Int arithmetic on a and b, raising intError for a zero divisor *)
     intArithmetic(op: Arithmetic a: Int b: Int offset: maybe.T(Int)): Int
     intRelational(c: Comparison a: Int b: Int): Bool
-    (* Real's arithmetic, raising real.error for a NaN result, a zero divisor,
-     * or a pole *)
+    (* Runs Real arithmetic on a and b, raising realError for a NaN result, zero
+     * divisor, or pole *)
     realArithmetic(op: Arithmetic a: Real b: Real offset: maybe.T(Int)): Real
     realRelational(c: Comparison a: Real b: Real): Bool
 
-    (* What opt!tag gives for an option whose case is its static type's
-     * caseIndex-th: a new tuple of that ordinal followed by the payload's
-     * components (its var components copies of the payload's, which a case's
-     * binder shares) *)
+    (* Builds the tuple returned by opt!tag for caseIndex, placing the ordinal
+     * first followed by copies of payload's components (so mutating var
+     * payload fields does not affect case-binder values) *)
     optionComponents(caseIndex: Int payload: maybe.T(model.Value)): model.Value
 
-    (* Whether i indexes a, as an index, an indexed store, or an element's
-     * address must, else raising arrayOp.error *)
+    (* Returns true if i is a valid index into a *)
     inBounds(a: Array(model.Value) i: Int): Bool
-    (* Raises arrayOp.error at offset unless i indexes a *)
+    (* Raises arrayOpError at offset unless i is in bounds for a *)
     checkIndex(a: Array(model.Value) i: Int offset: maybe.T(Int)): Ok
-    (* Whether an inspect case for matchType takes an auto value of type
-     * valueType: its type is matchType (an exact case) or a subtype of it *)
+    (* Returns true if an inspect branch for matchType matches an auto value of
+     * type valueType (by equality when exact is true, or subtyping
+     * otherwise) *)
     inspectMatches(valueType: tm.Type matchType: tm.Type exact: Bool): Bool
     (* Implements `is` at static type t (with run-time type arguments
      * substituted): behaves like model.same, except that empty option cases

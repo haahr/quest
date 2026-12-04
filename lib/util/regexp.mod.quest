@@ -251,7 +251,8 @@ export
                             let slots = maybe.unwrap(:Array(Int) found)
                             let var accept = true
                             if slots[1] is c.pos then
-                                (* an empty match: not one where the last match ended *)
+                                (* Skip a zero-length match at the previous
+                                 * match's end before advancing past c.pos. *)
                                 if slots[0] is c.previousEnd then accept := false end
                                 c.pos := c.pos + 1
                             else
@@ -309,8 +310,8 @@ export
                         i := i + 1
                     else
                         let name = stringOp.getSub(t from k - from)
-                        (* a number, without leading zeros, below 10^8, or else a
-                         * name *)
+                        (* Parse a non-padded decimal group number below 10^8,
+                         * or treat it as a group name. *)
                         let var number = 0
                         for j = 0 upto {stringOp.length(name) - 1} do
                             let d = ascii.val(stringOp.getChar(name j))
@@ -331,8 +332,8 @@ export
             end
         end
 
-    (* s with its matches replaced by what replacement appends, every match
-     * or the first only (Go's regexp.replaceAll) *)
+    (* Returns s with either all matches or only the first replaced by what
+     * replacement appends (matching Go's regexp replaceAll) *)
     let replaced(r: T s: String every: Bool replacement: All(buf: sb.T m: Match) Ok): String =
         begin
             let buf = sb.new()

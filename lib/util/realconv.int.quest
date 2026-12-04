@@ -1,44 +1,44 @@
-(* Real numbers to and from decimal text, exactly, in Quest: what the C runtime
- * asks of libc's snprintf and strtod. realconv.mod.quest's header says how and
- * why. *)
+(* Standard Library: Exact Binary/Decimal Real Conversion (RealConv)
+ *
+ * Converts IEEE-754 Reals to and from decimal text purely in Quest, replacing
+ * C runtime calls to snprintf and strtod. See realconv.mod.quest for design
+ * details. *)
 
 interface RealConv export
-    (* Decimal digits d1 d2 ... dn, each 0 to 9 with d1 not 0, and an exponent
-     * x: the number d1.d2...dn times 10^x *)
+    (* Decimal digits d1..dn (0..9, d1 != 0) and exponent x representing
+     * d1.d2...dn * 10^x *)
     Def Digits = Tuple digits: Array(Int) exponent: Int end
 
-    (* |r| correctly rounded to p significant digits, ties to even, as C's
-     * printf "%.{p - 1}e" writes it; r finite and not zero, p at least 1 *)
+    (* Returns |r| rounded to p >= 1 significant digits (ties to even), matching
+     * printf "%.{p - 1}e" for finite nonzero r *)
     rounded(r: Real p: Int): Digits
 
-    (* The shortest digits that read back as |r|, choosing among those of that
-     * length the nearest, as the C runtime's quest_shortest_digits does; r
-     * finite and not zero *)
+    (* Returns the shortest significant digits that parse back to finite nonzero
+     * |r|, breaking length ties by nearest value *)
     shortest(r: Real): Digits
 
-    (* |r| as conv.real writes it, without its sign: the shortest digits, in
-     * fixed notation for 1e-4 <= |r| < 1e16 (with ".0" when integral) and
-     * otherwise d[.ddd]e+XX; "0.0" for a zero and "inf" for an infinity *)
+    (* Formats |r| without sign as conv.real does: shortest digits in fixed form
+     * for 1e-4 <= |r| < 1e16 (with ".0" on integers) or d[.ddd]e+XX otherwise,
+     * "0.0" for zero, and "inf" for infinities *)
     magnitude(r: Real): String
 
-    (* r as conv.real writes it: its magnitude, after ~ when r's sign bit is
-     * set, negative zero and negative infinity included *)
+    (* Formats r as conv.real does, prepending '~' whenever r's sign bit is set
+     * (including ~0.0 and ~infinity) *)
     toString(r: Real): String
 
-    (* The real nearest the decimal s, ties to even, as strtod reads it: an
-     * optional sign (~, -, or +), digits with an optional fraction (at least
-     * one digit in all), and an optional exponent (e or E, an optional sign,
-     * digits). A magnitude too large for a real is an infinity, and one too
-     * small a zero, each with s's sign. s's syntax is the caller's to check,
-     * as strutil.tryToReal does; what follows a valid prefix is ignored. *)
+    (* Parses a decimal string into the nearest Real (ties to even) like strtod:
+     * optional '~'/'-'/'+' sign, digits with optional fraction (at least one
+     * digit), and optional exponent. Overflows produce signed infinity and
+     * underflows signed zero. Callers such as strutil.tryToReal validate full
+     * string syntax; trailing characters are ignored. *)
     toReal(s: String): Real
 
-    (* r as C's printf writes it with %.{digits}{style}, as real.format: style
-     * 'e', 'f', or 'g', digits 0 to 100, else real.error; a negative sign as
-     * -, negative zero's too, and an infinity as inf *)
+    (* Formats r as C printf "%.{digits}{style}" with style 'e', 'f', or 'g' and
+     * digits in 0..100 (raising real.error otherwise), using '-' on negatives
+     * including -0.0 and "inf" for infinity *)
     format(r: Real style: Char digits: Int): String
 
-    (* The bits of the real whose sign, biased exponent field (0 to 2047), and
-     * 52-bit fraction field are given *)
+    (* Packs IEEE-754 binary64 sign, biased exponent (0..2047), and 52-bit
+     * significand fields into a Real *)
     fromFields(negative: Bool field: Int fraction: Int): Real
 end

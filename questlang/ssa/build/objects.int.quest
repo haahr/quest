@@ -17,13 +17,13 @@ import
     ssa = questlang/ssa/nodes : questlang/ssa/Nodes
     questlang/types/model : questlang/types/Model
 export
-    (* The values of a slot at an address (its slot form: a record or variant
-     * as its box's pointer) *)
+    (* Reads or writes a slot's value at address in slot form, where a record
+     * or variant is represented as its box pointer *)
     readSlot(fn: vals.Fn address: Int t: model.Type): Array(Int)
     writeSlot(fn: vals.Fn address: Int t: model.Type values: Array(Int)): Ok
-    (* Convert between a slot's SSA values and a 64-bit QVal word
-     * (shapeSlotToQval and shapeQvalToSlot); a boxed record or variant is its
-     * box pointer's word *)
+    (* Converts between a slot's SSA values and a 64-bit QVal word
+     * (shapeSlotToQval and shapeQvalToSlot); a boxed record or variant uses the
+     * word of its box pointer *)
     slotToWord(fn: vals.Fn vs: Array(Int) t: model.Type): Int
     slotFromWord(fn: vals.Fn w: Int t: model.Type): Array(Int)
     heldShape(t: model.Type kind: shapes.ShapeKind): shapes.Shape
@@ -37,17 +37,17 @@ export
      * underlying object of a tuple or option pointer: the original if p is a
      * subtype proxy, or p itself otherwise (quest_unproxy) *)
     unproxy(fn: vals.Fn p: Int): Int
-    (* Component i of the tuple at t (shape ts), in its slot form, read as
-     * access says: directly, from the original of what may be a proxy, or
-     * through the proxy if it is one *)
+    (* Reads component i of the tuple at t (with shape ts) in slot form,
+     * either directly, from the original of a possible proxy, or through the
+     * proxy if t is one *)
     tupleComponent(fn: vals.Fn t: Int ts: shapes.Shape i: Int access: ir.Access): Array(Int)
-    (* The tag of a variant or option value vs of shape ts, in its numbering,
-     * or through the view map of a bounded type parameter's value *)
+    (* Returns the tag of a variant or option value vs of shape ts using its
+     * tag numbering, or through the view map of a bounded type parameter *)
     tagOf(fn: vals.Fn vs: Array(Int) ts: shapes.Shape access: ir.Access viewMap: maybe.T(ir.Variable)): Int
-    (* Component i (~1: the payload, when it is not a tuple) of case tag's
-     * payload of the option at o, in its slot form, read as access says *)
+    (* Reads component i (or ~1 for an un-tupled payload) of case tag's
+     * payload in the option at o in slot form according to access *)
     optionComponent(fn: vals.Fn o: Int os: shapes.Shape tag: String i: Int access: ir.Access): Array(Int)
-    (* A new object of the given number of bytes, zeroed by the collector,
-     * whose layout is at the symbol layout *)
+    (* Allocates a collector-zeroed object of the given byte size whose layout
+     * is stored at the named symbol *)
     alloc(fn: vals.Fn bytes: Int layout: String): Int
 end

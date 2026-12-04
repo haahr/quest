@@ -113,13 +113,13 @@ export
      * Thus any block g reports as having one predecessor still has at most
      * one, so staleness can only miss a follow-on conversion, never make an
      * unsound one. *)
-    (* Merges each block that only jumps to a block whose sole predecessor
-     * it is with that block, at the end of the SSA's passes (straightenUnit),
-     * when the first ends in a conversion's selects. A conversion leaves the branch's block jumping
-     * to the join, so that what was one diamond after another is a chain of
-     * blocks, and what is decided within a block (value numbering's loads,
-     * arm64's fused flags, a load paired with its neighbor) stops at each
-     * jump. The successor's parameters take the jump's arguments. *)
+    (* Merges each block that jumps unconditionally to a single-predecessor
+     * successor at the end of the SSA pipeline (straightenUnit) after a
+     * prior block converted branches to selects. Select conversion leaves the
+     * branch block jumping to the join, chaining consecutive diamonds into one
+     * block so block-local passes (value-numbered loads, arm64 fused flags,
+     * and paired loads) can optimize across them. The successor's block
+     * parameters receive the jump's arguments. *)
     let straighten(f: Function): Ok =
         begin
             let var again = true

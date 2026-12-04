@@ -14,28 +14,26 @@ import
     questlang/types/env : questlang/types/Env
     questlang/types/model : questlang/types/Model
 export
-    (* t with its outermost constructor exposed (model.evaluateLazily over the
-     * symbols' definitions), for casing on its form *)
+    (* Evaluates t lazily over symbol definitions via model.evaluateLazily to
+     * expose its outermost constructor for dispatch *)
     evaluate(t: model.Type): model.Type
-    (* Subtyping and type equality, with the symbols' definitions *)
+    (* Returns whether a is a subtype of or equal to b after expanding symbol
+     * definitions *)
     isSubtype(a: model.Type b: model.Type): Bool
     isTypeEqual(a: model.Type b: model.Type): Bool
-    (* Raises the internal error "not " <> what at offset: a family's function
-     * was given a form its dispatch does not send it, or a declaration of the
-     * wrong kind *)
+    (* Raises internal error "not " <> what at offset when dispatch receives
+     * an unexpected form or declaration kind *)
     unexpected(A::TYPE what: String offset: Int): A
 
     DEF SPANNED = POWER(Tuple offset: Int name: String end)
     Def Named = Tuple offset: Int name: String end
-    (* Rejects a simultaneous declaration (members joined by and) that declares
-     * one name twice; prefix ("Type ", or "") leads the message *)
+    (* Rejects a simultaneous declaration (members joined by and) that binds the
+     * same name twice, leading messages with prefix ("Type " or "") *)
     checkDistinctNames(A::SPANNED members: Array(A) prefix: String): Ok
 
-    (* Rejects a value bound (a let, a parameter, a tuple's component, a
-     * signature's field or quantifier) under a built-in infix operator's name:
-     * the type checker elaborates those itself wherever they are written infix,
-     * so the binding would never be used there (mod, on the list but never
-     * infix, is a function's name) *)
+    (* Rejects binding a value (let, parameter, tuple label, or signature field
+     * or quantifier) under a built-in infix operator name, which elaboration
+     * resolves directly as infix; mod stays disallowed as a binder too *)
     checkBinder(name: String offset: Int): Ok
 
     (* A kind as written in a HasKind clause: <: T for POWER(T), :: K
@@ -56,8 +54,8 @@ export
      * (docs/type-system.md §6.1). *)
     joinBranches(parts: Array(typedAst.Expr) e: env.T offset: Int errorMessage: maybe.T(String)): Joined
 
-    (* typed itself, if its type is a subtype of expected; typeDesc, if given,
-     * begins the error's message *)
+    (* Returns typed unchanged if its type is a subtype of expected, prefixing
+     * any error message with typeDesc when present *)
     requireSubtype(offset: Int typed: typedAst.Expr expected: model.Type e: env.T
             typeDesc: maybe.T(String)): typedAst.Expr
 

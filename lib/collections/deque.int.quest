@@ -1,14 +1,16 @@
+(* Standard Library: Double-Ended Queues (Deque) *)
+
 interface Deque
 import
     collections/vector : collections/Vector
     iterLib = util/iter : util/Iter
 export
-    (* A double-ended queue: pushes and pops at both ends in constant time,
-     * and its elements indexed from the front *)
+    (* A double-ended queue supporting O(1) pushes and pops at both ends and
+     * front-indexed element access *)
     T::ALL(A::TYPE) TYPE
 
-    (* Raised by a pop, front, or back of an empty deque, and an index outside
-     * 0 to length - 1 *)
+    (* Raised by popFront, popBack, front, or back on an empty deque, or by
+     * an index outside 0..length - 1 *)
     error: Exception
 
     new: All(A::TYPE) T(A)
@@ -23,21 +25,21 @@ export
     front: All(A::TYPE) All(d: T(A)) A
     back: All(A::TYPE) All(d: T(A)) A
 
-    (* Element i, 0 the front *)
+    (* get reads and set replaces the element at index, where 0 is the front *)
     get: All(A::TYPE) All(d: T(A) index: Int) A
     set: All(A::TYPE) All(d: T(A) index: Int value: A) Ok
     clear: All(A::TYPE) All(d: T(A)) Ok
     copy: All(A::TYPE) All(d: T(A)) T(A)
 
-    (* Front to back *)
+    (* Traversals and conversions process elements from front to back *)
     forEach: All(A::TYPE) All(d: T(A) action: All(elem: A) Ok) Ok
     toVector: All(A::TYPE) All(d: T(A)) vector.T(A)
     fromVector: All(A::TYPE) All(v: vector.T(A)) T(A)
 
-    (* An iterator of the elements, front to back; it reads d as it is at each
-     * step (docs/libraries.md, util/iter) *)
+    (* Returns an iterator from front to back that reads d's live state at
+     * each step (docs/libraries.md, util/iter) *)
     iter: All(A::TYPE) All(d: T(A)) iterLib.T(A)
-    (* A new deque of the elements of it, front to back *)
+    (* Builds a new deque from the elements of it in front-to-back order *)
     fromIter: All(A::TYPE) All(it: iterLib.T(A)) T(A)
 
     (* The elements as text, front to back, each written by elem: [1, 2, 3],

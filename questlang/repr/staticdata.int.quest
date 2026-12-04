@@ -17,25 +17,21 @@ import
 
     questlang/types/model : questlang/types/Model
 export
-    (* A type that has no runtime type descriptor (such as Bottom), with the
-     * message the bootstrap's MissingDescriptorError has *)
+    (* Raised for types lacking a runtime descriptor (such as Bottom), matching
+     * bootstrap MissingDescriptorError *)
     missingDescriptor: Exception(String)
 
-    (* How a type is described at run time: by a descriptor defined by the
-     * runtime (formBase), or by a unit-defined quest_type_<tag> descriptor of
-     * one of the other kinds. An opaque descriptor stands for an application
-     * of an abstract type operator or a type the runtime knows only by name; a
-     * module's bounded abstract type is stored (kept as its own opaque
-     * descriptor and its bound's); a hole is a type parameter's place in a
-     * descriptor template. *)
+    (* Distinguishes runtime-provided descriptors (formBase) from unit-emitted
+     * quest_type_<tag> descriptors. Opaque forms name abstract type
+     * applications or unelaborated types, stored forms pair a module's bounded
+     * abstract type with its bound, and holes mark type parameters in
+     * templates. *)
     Def FormKind = Option
         formBase formRecord formTuple formVariant formOption formArray formException formFun formAuto formOpaque
         formStored formHole formOperator formApp
     end
-    (* A kind's name, as the bootstrap compiler spells it ("base", "record",
-     * and so on), and the name of the runtime's QTypeKind constant for a
-     * descriptor of the kind ("" for formBase, which the unit does not
-     * define) *)
+    (* Return bootstrap form kind names ("base", "record", ...) and runtime
+     * QTypeKind constant names ("" for formBase) *)
     kindName(k: FormKind): String
     kindConstant(k: FormKind): String
 
@@ -59,43 +55,39 @@ export
         expr: String
         struct: String
         display: maybe.T(model.Type)
-        (* A descriptor's address, for a backend that is not C: the symbol,
-         * and the element of it, when the symbol is an array of descriptors
-         * (quest_type_bound_vars) *)
+        (* Identifies descriptors for non-C backends via symbol name and array
+         * element index (for quest_type_bound_vars) *)
         symbol: String
         index: Int
     end
 
-    (* RecordNaming assigns C names to record types and their offset tables.
-     * Every name ends with a digest of the record's shape, so a name stands
-     * for one layout across every C unit. *)
+    (* Assigns stable C names to record types and offset tables using shape
+     * digests so identical layouts share names across units *)
     Def RecordNaming = Tuple
-        (* Every name given, by the key of the record's layout *)
+        (* Maps canonical record layout keys to assigned C names *)
         canonicalNames: hashMap.StringMap(String)
     end
     newRecordNaming(): RecordNaming
-    (* A record type's name (record_<digest>) *)
+    (* Returns the C record name ("record_<digest>") for t *)
     recordName(ctx: RecordNaming t: model.Type): String
-    (* A record's struct name: QT_ and its name, or without a naming context,
-     * its layout tag *)
+    (* Return C struct and offset-table identifier names for record types *)
     recordStructName(t: model.Type ctx: maybe.T(RecordNaming)): String
     offsetDictStructName(ctx: RecordNaming t: model.Type): String
     offsetDictInstanceName(ctx: RecordNaming target: model.Type source: model.Type): String
 
-    (* How a closed type is described at run time (type parameters in scope
-     * are the printer's business); raises missingDescriptor for a type that
-     * has none *)
+    (* Builds the runtime descriptor form for closed type t (generic code
+     * prints scope parameters directly); raises missingDescriptor if none
+     * exists *)
     descriptorForm(t: model.Type ctx: maybe.T(RecordNaming)): DescriptorForm
-    (* The descriptor echo writes a value of the closed type t by, when t's
-     * shared descriptor would leave out its type components or write them
-     * without their alias names *)
+    (* Builds an echo-specific descriptor form when t's shared descriptor
+     * would omit type components or alias names *)
     echoDescriptorForm(t: model.Type ctx: maybe.T(RecordNaming)): maybe.T(DescriptorForm)
-    (* The C expression of a descriptor: expr, or the address of
-     * quest_type_<tag> *)
+    (* Returns the C expression evaluating to descriptor f (expr or address of
+     * quest_type_<tag>) *)
     cExpr(f: DescriptorForm): String
 
-    (* The parameters and result of a function type's shape, with its type
-     * parameters' bounds, its quantifiers flattened *)
+    (* Flattens a function type shape's parameters, result, and type-parameter
+     * bounds *)
     Def ShapeSignature = Tuple
         bounds: vector.T(maybe.T(model.Type))
         params: vector.T(model.Param)
@@ -107,11 +99,10 @@ export
      * The descriptors a unit defines (docs/c-representation.md section 6.4)
      * ====================================================================== *)
 
-    (* The descriptors a unit's types need, grouped by kind (descriptorKinds)
-     * and omitting any already emitted: descriptors for the closed types and
-     * their parts, plus echo-only descriptors for echo types and their parts *)
+    (* Collects unit descriptors grouped by kind (descriptorKinds) excluding
+     * already-emitted tags, covering closed types and echo-only types *)
     Def Collected = Tuple
-        (* In the order first reached *)
+        (* Tags ordered by first discovery *)
         tags: vector.T(String)
         byKind: hashMap.StringMap(vector.T(DescriptorForm))
     end
@@ -120,35 +111,36 @@ export
             emittedBefore: hashSet.StringSet): Collected
     formsOf(c: Collected kind: FormKind): vector.T(DescriptorForm)
 
-    (* A reference from a descriptor to another (or NULL): its C expression,
-     * and its address as a symbol and an index into it ("" when NULL) *)
+    (* References another descriptor (or NULL) via C expression, symbol name,
+     * and table index ("" when NULL) *)
     Def Ref = Tuple expr: String symbol: String index: Int end
     nullRef: Ref
-    (* A size or an offset: its C spelling (sizeof, offsetof, or a number),
-     * and its bytes as the layouts of docs/c-representation.md section 5 give
-     * them, for backends that lay out data themselves *)
+    (* Pairs a C size/offset spelling (sizeof, offsetof, or integer literal)
+     * with its computed byte size for non-C backends (docs/c-representation.md
+     * section 5) *)
     Def Size = Tuple c: String bytes: Int end
 
-    (* A field of a record, an element of a tuple, or a component of an auto
-     * type, in its struct *)
+    (* Describe fields, elements, function parameters, variant/option cases,
+     * and type components in unit static descriptors *)
     Def Component = Tuple name: maybe.T(String) type: Ref offset: Size isVar: Bool end
     Def FunParam = Tuple type: Ref isVar: Bool isOut: Bool end
     Def Case = Tuple name: String payload: Ref tagIndex: Int isVar: Bool end
     Def TypeComponentText = Tuple position: Int text: String end
 
-    (* What a descriptor's extra field points at, by kind *)
+    (* Holds kind-specific auxiliary payload referenced by a static descriptor
+     *)
     Def Payload = Option
         payloadNone
-        (* An application of an abstract type operator: its arguments *)
+        (* Holds arguments of an applied abstract type operator *)
         payloadOpaque with args: Array(Ref) end
-        (* A module's bounded abstract type: its own opaque descriptor
-         * (quest_type_<tag>_abstract) and its bound's *)
+        (* Pairs a module bounded abstract type's opaque descriptor
+         * (quest_type_<tag>_abstract) with its bound descriptor *)
         payloadStored with storage: Ref args: Array(Ref) end
         payloadHole with index: Int storage: Ref end
         payloadOperator with arity: Int outer: Int rep: Ref end
         payloadApp with ctor: Ref args: Array(Ref) storage: Ref end
-        (* Its parameters, result, and type parameters' bounds; its adapter
-         * and invoker are quest_adapt_<tag> and quest_invoke_<tag> *)
+        (* Holds function parameter descriptors, result descriptor, and bound
+         * descriptors (paired with quest_adapt_<tag>/quest_invoke_<tag>) *)
         payloadFun with params: Array(FunParam) result: Ref bounds: Array(Ref) end
         payloadAuto with bound: Ref payloadSize: Size components: Array(Component) end
         payloadException with payloadType: Ref end
@@ -159,8 +151,7 @@ export
         payloadOption with cases: Array(Case) end
     end
 
-    (* A descriptor the unit defines (quest_type_<tag>): its form (whose kind
-     * is the descriptor's), its name, its size, and its payload *)
+    (* Represents one unit-defined static descriptor (quest_type_<tag>) *)
     Def Descriptor = Tuple
         form: DescriptorForm
         tag: String
@@ -185,15 +176,12 @@ export
      * Offset tables and tag maps
      * ====================================================================== *)
 
-    (* The static offset table of records laid out as layout, seen at view
-     * (docs/c-representation.md section 5.2): its symbol, its struct (a
-     * size_t offset for each of view's fields, in the order of their names,
-     * then stored_types, NULL here), and each field's offset in layout's
-     * struct *)
+    (* Describes the static field-offset dictionary viewing layout records at
+     * view (docs/c-representation.md section 5.2), with one offset per view
+     * field in sorted name order and NULL stored_types *)
     Def OffsetTableData = Tuple symbol: String struct: String offsets: Array(Size) end
     describeOffsetTable(ctx: RecordNaming view: model.Type layout: model.Type): OffsetTableData
-    (* The static table renumbering source's variant tags as target's: for each
-     * of source's cases, in its order, target's tag for it *)
+    (* Maps source variant case indices to target variant case tags *)
     Def TagMapData = Tuple symbol: String entries: Array(Int) end
     describeTagMap(target: model.Type source: model.Type): TagMapData
 end

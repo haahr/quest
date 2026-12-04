@@ -1687,8 +1687,8 @@ export
                                 let viaOriginal =
                                     case o.access when original then true when direct, proxy then false end
                                 if o.identity?identityRecord then
-                                    (* A record is its payload: a view changes only
-                                     * its offset table (quest_record_view) *)
+                                    (* Compare record payloads directly since a
+                                     * view changes only the offset table. *)
                                     l := "(" <> l <> ").val"
                                     r := "(" <> r <> ").val"
                                 elsif viaOriginal then
@@ -1697,10 +1697,10 @@ export
                                     r := "quest_unproxy(" <> r <> ")"
                                 elsif not(isHandler) andif not(eq(cType(t) cType(atomType(o.args[1]))))
                                         andif layout.isPointer(shapeOf(t)) then
-                                    (* Pointers to aggregates of different (subtype-
-                                     * related) types: compared as addresses (a
-                                     * handler's exception variable is compared as
-                                     * it is) *)
+                                    (* Cast pointers of different
+                                     * subtype-related aggregate types to
+                                     * compare raw addresses (handler exception
+                                     * variables compare directly). *)
                                     l := "(const void *)(" <> l <> ")"
                                     r := "(const void *)(" <> r <> ")"
                                 end

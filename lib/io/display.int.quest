@@ -1,26 +1,28 @@
-(* Rich output: values shown as HTML, Markdown, or images where the program's
- * output is shown by something that can (a Jupyter notebook, through the
- * Quest kernel; docs/jupyter-kernel.md), and as text elsewhere. *)
+(* Standard Library: Rich Output Display (Display)
+ *
+ * Emits MIME-typed representations (HTML, Markdown, SVG, PNG) for environments
+ * that support rich display (Jupyter notebooks via the Quest kernel,
+ * docs/jupyter-kernel.md), falling back to plain text on standard output
+ * elsewhere. *)
 
 interface Display export
-    (* One form of a value: its MIME type (text/html, say), and its data, the
-     * bytes of an image *)
+    (* Pairs a MIME type (such as "text/html") with its content bytes *)
     Def Item = Tuple mimeType: String data: String end
 
-    (* Whether the program runs in a Jupyter kernel's driver (QUEST_KERNEL is
-     * set), where what it shows is displayed in the notebook *)
+    (* Reports whether the process is running inside a Jupyter kernel driver
+     * (when QUEST_KERNEL is set) *)
     inKernel(): Bool
 
-    (* Shows the forms of one value, after what the program has written: in a
-     * kernel, the notebook shows the richest it can; elsewhere, standard output
-     * gets the text/plain form, if there is one, or else a line naming the
-     * forms. An image's data is encoded in base64 for the notebook. *)
+    (* Emits a multi-representation bundle for one value after prior output. In
+     * a kernel, the notebook chooses the richest format (encoding image data as
+     * base64); outside a kernel, writes text/plain if present or lists the
+     * MIME types to standard output. *)
     bundle(items: Array(Item)): Ok
 
-    (* HTML, Markdown, and SVG, shown as their text outside a kernel *)
+    (* Emit HTML, Markdown, or SVG markup (printed verbatim outside a kernel) *)
     html(text: String): Ok
     markdown(text: String): Ok
     svg(text: String): Ok
-    (* A PNG image, of its bytes *)
+    (* Emits a raw PNG image given its byte string *)
     png(bytes: String): Ok
 end

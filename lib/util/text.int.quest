@@ -1,65 +1,65 @@
-(* Paragraphs wrapped, filled, shortened, indented, and dedented, as Python
- * 3.11's textwrap does them. Widths count bytes, and whitespace is ASCII's
- * (tab, newline, vertical tab, form feed, carriage return, space). Left out:
- * TextWrapper's fix_sentence_endings, and its replace_whitespace and
- * drop_whitespace set false. *)
+(* Wraps, fills, shortens, indents, and dedents paragraphs like Python 3.11's
+ * textwrap module. Widths count bytes and whitespace covers ASCII spaces, tabs,
+ * newlines, vertical tabs, form feeds, and carriage returns. TextWrapper's
+ * fix_sentence_endings and false settings for replace_whitespace and
+ * drop_whitespace are omitted. *)
 
 interface Text
 export
-    (* How wrap lays out a paragraph, as Python's TextWrapper's options *)
+    (* Configures how wrap lays out a paragraph, matching Python's
+     * TextWrapper *)
     Def Options = Tuple
-        (* The greatest width of a line, its indent included *)
+        (* Maximum width of any output line, including indentation *)
         width: Int
-        (* Put before the first line, and before each line after it *)
+        (* Strings prepended to the first line and to every subsequent line *)
         initialIndent: String
         subsequentIndent: String
-        (* Break a word wider than a line at the width; else it overflows on
-         * a line of its own *)
+        (* Breaks words wider than width when true, or leaves them overflowing
+         * on their own line *)
         breakLongWords: Bool
-        (* Break after the hyphens in a compound word, as Python does *)
+        (* Breaks after hyphens in compound words like Python when true *)
         breakOnHyphens: Bool
-        (* Tabs are expanded to multiples of tabSize before wrapping *)
+        (* Expands tabs to multiples of tabSize before wrapping lines *)
         tabSize: Int
-        (* At most this many lines (0 for no limit); a paragraph cut short ends
-         * with placeholder, which fits on the last line *)
+        (* Limits output to at most maxLines lines (0 for unlimited), ending a
+         * truncated paragraph with placeholder fitting on the final line *)
         maxLines: Int
         placeholder: String
     end
-    (* width, with Python's defaults otherwise: no indents, both breaks,
-     * tabs of 8, no line limit, placeholder " [...]" *)
+    (* Returns default TextWrapper options at width: empty indents, both break
+     * flags enabled, tab size 8, no line limit, and placeholder " [...]" *)
     options(width: Int): Options
 
-    (* Raised for a width less than 1, or a placeholder (after any leading
-     * spaces) that does not fit beside its line's indent *)
+    (* Raised when width is less than 1 or a placeholder (after leading spaces)
+     * cannot fit beside its line indent *)
     error: Exception
 
-    (* The paragraph in lines of at most width, as textwrap.wrap: tabs
-     * expanded and each whitespace byte made a space, then the words (and
-     * the spaces between them) laid in lines greedily, the spaces at each
-     * break dropped; none for a blank paragraph *)
+    (* Wraps s into lines of at most width bytes like textwrap.wrap, expanding
+     * tabs, normalizing whitespace bytes to spaces, and packing words greedily
+     * while dropping trailing spaces at line breaks; returns an empty array for
+     * blank input *)
     wrap(s: String width: Int): Array(String)
     wrapWith(s: String options: Options): Array(String)
-    (* wrap's lines joined by newlines, as textwrap.fill *)
+    (* Joins wrap's lines with newlines, matching textwrap.fill *)
     fill(s: String width: Int): String
     fillWith(s: String options: Options): String
-    (* s's words separated by single spaces, on one line, cut to width with
-     * placeholder if they do not fit, as textwrap.shorten *)
+    (* Collapses runs of whitespace in s to single spaces and trims with
+     * placeholder to fit width, matching textwrap.shorten *)
     shorten(s: String width: Int placeholder: String): String
 
-    (* s with the leading spaces and tabs that every line that is not blank
-     * begins with removed, and lines of only spaces and tabs emptied, as
-     * textwrap.dedent; lines end at newlines *)
+    (* Removes any leading space or tab prefix common to all non-blank lines and
+     * clears whitespace-only lines, matching textwrap.dedent across newline
+     * breaks *)
     dedent(s: String): String
-    (* prefix put before each line of s that is not all whitespace, as
-     * textwrap.indent; lines end at a newline, a carriage return (with any
-     * newline after it), a vertical tab, a form feed, or bytes 28 to 30, as
-     * Python's splitlines ends them *)
+    (* Prepends prefix to each non-whitespace-only line, splitting lines at
+     * newlines, carriage returns (and CRLF), vertical tabs, form feeds, or
+     * ASCII 28..30 like Python's splitlines *)
     indent(s: String prefix: String): String
-    (* prefix put before each line for which predicate holds, the line given
-     * with its ending *)
+    (* Prepends prefix to each line (passed with its line ending) for which
+     * predicate returns true *)
     indentIf(s: String prefix: String predicate: All(line: String) Bool): String
-    (* Tabs replaced by spaces to the next multiple of tabSize (none for 0),
-     * columns restarting after each newline and carriage return, as Python's
+    (* Expands tabs to the next multiple of tabSize (removing tabs when 0),
+     * resetting column counts after newlines and carriage returns like Python's
      * str.expandtabs *)
     expandTabs(s: String tabSize: Int): String
 end

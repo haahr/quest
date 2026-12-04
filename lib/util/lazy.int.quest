@@ -1,47 +1,46 @@
-(* Lazy values (docs/libraries.md section 1.16): a value computed the first
- * time it is asked for, and kept. As OCaml's Lazy and Rust's LazyCell.
+(* Standard Library: Lazy Values (Lazy)
+ *
+ * Defers a computation until first demanded and caches the resulting value,
+ * analogous to OCaml's Lazy and Rust's LazyCell (docs/libraries.md section
+ * 1.16).
  *
  *     let table = lazy.make(fun(): Array(Int) buildTable());
  *     ... lazy.force(table)[i] ...
  *
- * The computation runs at most once if it returns: force calls it the first
- * time, keeps its result, and drops it (and what it captured). If it raises,
- * nothing is kept, the exception goes on to force's caller, and the next force
- * calls it again, as Python's functools.cache does not keep an exception
- * either. Forcing a lazy value from inside its own computation raises cycle. *)
+ * On normal return, force caches the value and releases the thunk and any
+ * captured state so it runs at most once. Exceptions are not cached and leave
+ * the thunk ready to retry on a later force. Re-entrantly forcing a value from
+ * inside its own thunk raises cycle. *)
 
 interface Lazy
 import
     util/maybe : util/Maybe
 export
-    (* A value of type A, computed when it is first forced *)
+    (* A deferred value of type A evaluated on first force *)
     T::ALL(A::TYPE) TYPE
 
-    (* Raised by force when the value is forced again while it is being
-     * computed, which would otherwise never end *)
+    (* Raised by force on re-entrant evaluation of the same lazy value *)
     cycle: Exception
 
-    (* A lazy value computed by f, which is not called until it is forced *)
+    (* Returns a lazy value that calls f when first forced *)
     make: All(A::TYPE) All(f: All() A) T(A)
 
-    (* A lazy value already computed, as a: for an argument that some
-     * callers have at hand and others compute *)
+    (* Wraps an already evaluated value a as a forced lazy value *)
     fromValue: All(A::TYPE) All(a: A) T(A)
 
-    (* The value: computed by the function it was made with, the first time,
-     * and the one kept after that *)
+    (* Returns the value of l, computing and caching f() on the first call *)
     force: All(A::TYPE) All(l: T(A)) A
 
-    (* Whether l has been computed; neither forces it nor changes it *)
+    (* Reports whether l has already been evaluated without forcing it *)
     isForced: All(A::TYPE) All(l: T(A)) Bool
 
-    (* The value if l has been computed, none if not; does not force it *)
+    (* Returns the cached value of l if evaluated, or none without forcing it *)
     peek: All(A::TYPE) All(l: T(A)) maybe.T(A)
 
-    (* A lazy value of f applied to l's value: forcing it forces l *)
+    (* Returns a lazy value computing f(force(l)) when forced *)
     map: All(A::TYPE B::TYPE) All(l: T(A) f: All(a: A) B) T(B)
 
-    (* A function that returns f's result, calling f the first time only,
-     * as Go's sync.OnceValue: force of a lazy value, as a function *)
+    (* Wraps f in a memoized nullary function evaluating f on first call,
+     * analogous to Go's sync.OnceValue *)
     once: All(A::TYPE) All(f: All() A) All() A
 end

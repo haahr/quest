@@ -22,25 +22,24 @@ import
     questlang/types/symbols : questlang/types/Symbols
     values = questlang/values/model : questlang/values/Model
 export
-    (* A type, and a kind, as Quest syntax for .qi metadata: alias references
-     * keep their names *)
+    (* Formats t or k as Quest syntax for .qi metadata while preserving alias
+     * reference names *)
     formatTypeForQi(t: model.Type): String
     formatKindForQi(k: model.Kind): String
 
-    (* A type written as Quest syntax (the bootstrap's parse_type_string, for
-     * fixed schema types), elaborated in an environment of its own *)
+    (* Parses and elaborates a standalone Quest type expression (the bootstrap's
+     * parse_type_string) in a fresh environment for fixed schema types *)
     parseTypeString(text: String): model.Type
 
-    (* The signatures of an interface with each simultaneous type declaration
-     * replaced by its members, paired with the number of the recursive group
-     * each belongs to (counting from 1), or 0 if it is not in one *)
+    (* Collects interface type declarations with simultaneous groups expanded
+     * into individual signatures paired with a 1-based recursive-group index
+     * (or 0 when non-recursive) *)
     Def GroupedSignature = Tuple sig: ast.Signature group: Int end
     typeSignatures(decl: ast.InterfaceDecl): Array(GroupedSignature)
 
-    (* An interface compiled from its source: its declaration and elaborated
-     * scope, from which the C backend writes its header, and its .qi (written
-     * unless the compilation only elaborated it), with the search paths its
-     * imports were resolved from *)
+    (* Records a compiled interface's AST, elaborated scope (used by the C
+     * backend for header generation), source path, source map, .qi file path
+     * if written, and import include paths *)
     Def CompiledInterface = Tuple
         decl: ast.InterfaceDecl
         scope: symbols.Scope
@@ -49,8 +48,8 @@ export
         qiFile: String
         includePaths: Array(String)
     end
-    (* What a caller does with each interface compiled, including those
-     * compiled because it imports them (the C backend writes their headers) *)
+    (* Callback invoked after each interface compiles, including imported
+     * dependencies (used by the C backend to write headers) *)
     Def OnCompiled = All(c: CompiledInterface) Ok
 
     (* Compiles an interface file to its .qi (into outputDir, else under
@@ -62,13 +61,12 @@ export
             programDir: maybe.T(String) writeQi: Bool onCompiled: maybe.T(OnCompiled) res: resolution.Resolver)
             : CompiledInterface
 
-    (* The interface this process last compiled to a .qi, if it compiled one *)
+    (* Returns the last interface compiled to qiFile in this process, if any *)
     compiledInterface(qiFile: String): maybe.T(CompiledInterface)
 
-    (* Where an interface's .qi is, as ensureResolvedInterfaceArtifacts found
-     * or rebuilt it: the .qi (which may not exist for a builtin), the
-     * interface's canonical name and source (none without one), and where its
-     * artifacts are rebuilt in the build directory, with the search paths *)
+    (* Locates an interface's .qi artifact (which may be absent for a builtin),
+     * canonical name, source path if available, build target directory, and
+     * include search paths *)
     Def InterfaceArtifacts = Tuple
         qiFile: String
         canonicalName: String
@@ -91,10 +89,9 @@ export
     ensureResolvedInterfaceArtifacts(resolved: resolution.Resolved buildDir: String onCompiled: maybe.T(OnCompiled)
             res: resolution.Resolver): InterfaceArtifacts
 
-    (* The manifest entries for the interfaces a unit depends on through the
-     * interfaces it imports itself (direct): each records the directory its
-     * path was resolved from, so that the staleness checks resolve it again
-     * the same way; those it also imports directly are left out *)
+    (* Returns manifest entries for interfaces reached transitively through
+     * direct imports, recording each dependency's resolution directory for
+     * staleness checks while omitting interfaces already in direct *)
     indirectInterfaceRefs(direct: Array(manifest.ImportedInterfaceRef) includePaths: Array(String)
             programDir: maybe.T(String) res: resolution.Resolver): Array(manifest.ImportedInterfaceRef)
 

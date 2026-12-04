@@ -1,3 +1,5 @@
+(* Standard Library: Dynamic JSON Text Escaping, Implementation *)
+
 module text : Text
 import
     ascii : Ascii
@@ -9,8 +11,8 @@ import
 export
     let hexDigit(n: Int): Char = stringOp.getChar("0123456789abcdef" n)
 
-    (* Whether a byte is written as itself: printable ASCII but for the quote
-     * and the backslash *)
+    (* Reports whether byte v is written unescaped (printable ASCII except '"'
+     * and '\\') *)
     let plain(v: Int): Bool = {v >= 32} andif {v <= 126} andif {v isnot 34} andif {v isnot 92}
 
     let escaped(b: sb.T c: Char): Ok =
@@ -30,8 +32,9 @@ export
             end
         end
 
-    (* Most strings have nothing to escape, and are appended whole; one that
-     * has is appended in the runs between its escapes *)
+    (* Appends s to b as a JSON string, escaping control bytes, quotes, and
+     * backslashes. Most strings need no escapes and are appended whole;
+     * others are appended in runs between escapes. *)
     let string(b: sb.T s: String): Ok =
         begin
             let n = stringOp.length(s)
@@ -51,7 +54,8 @@ export
             sb.char(b '"')
         end
 
-    (* sb.int's sign is ~, and the least Int has no negation *)
+    (* Appends n in JSON decimal notation, replacing Quest's '~' sign with '-'
+     * and handling minimum Int explicitly because negating it overflows *)
     let int(b: sb.T n: Int): Ok =
         if n >= 0 then
             sb.int(b n)
@@ -85,7 +89,7 @@ export
             begin sb.str(b "\"-Infinity\"") true end
         else
             begin
-                (* conv.real's text, whose sign is ~ *)
+                (* Replace '~' sign prefix from realConv with JSON's '-' *)
                 let s = realConv.toString(r)
                 if stringOp.getChar(s 0) is '~' then
                     sb.char(b '-')

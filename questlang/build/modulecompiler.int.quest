@@ -21,28 +21,25 @@ import
 export
     Def ModuleCompileResult = Tuple c: String o: String qm: String end
 
-    (* What compiling a module file depends on besides the file, the same for
-     * every module of a build: the build engine makes one, and a worker
-     * (build/workers) reads one back from its command line *)
+    (* Holds build-wide compilation settings shared across all modules, created
+     * by the build engine and parsed from CLI arguments by worker processes
+     * (build/workers) *)
     Def Settings = Tuple
-        (* The directories its imports are searched in *)
+        (* Directories searched when resolving imports *)
         includePaths: Array(String)
         nogc: Bool
         buildDir: maybe.T(String)
-        (* The directory of the program the module is built for, which names
-         * units under no include root *)
+        (* Program root directory for resolving units outside include paths *)
         programDir: maybe.T(String)
-        (* The backend that compiles each unit, which its manifest records *)
+        (* Backend selection policy recorded in each unit manifest *)
         backends: choice.T
-        (* The driver's --report-inferable mode (env.T's reportInferable): the
-         * calls found are written to standard error after the module is
-         * checked *)
+        (* Active --report-inferable mode mirrored onto env.T to print inferable
+         * type arguments after type checking *)
         reportInferable: String
     end
 
-    (* Compiles a module file: its artifacts go in outputDir, else under
-     * s.buildDir, else beside it. res resolves its imports (a new resolver if
-     * none). *)
+    (* Compiles a module file into outputDir (or s.buildDir, or alongside the
+     * source), resolving imports through res (a fresh resolver if none) *)
     compileModuleFile(file: String outputDir: maybe.T(String) s: Settings res: maybe.T(resolution.Resolver))
             : ModuleCompileResult
 
@@ -56,33 +53,30 @@ export
     moduleFileUnit(file: String includePaths: Array(String) buildDir: maybe.T(String) programDir: maybe.T(String)
             res: maybe.T(resolution.Resolver)): ModuleUnit
 
-    (* A unit's generated code, the files it goes in, and what its manifest
-     * records: its canonical name (<main> for a main routine), the interface
-     * it implements (none for a main routine), its source, the backend that
-     * compiled it, and the modules and interfaces it imports itself *)
+    (* Bundles generated code, output artifact paths, and manifest metadata for
+     * a module or "<main>" program unit *)
     Def UnitCode = Tuple
         name: String
         interfaceName: maybe.T(String)
         source: String
         backend: String
         code: String
-        (* Its code file, as choice.codeFile names it for the backend *)
+        (* Target code path named by choice.codeFile for the chosen backend *)
         codeFile: String
         object: String
         qm: String
         modules: Array(manifest.ImportedModuleRef)
         interfaces: Array(manifest.ImportedInterfaceRef)
     end
-    (* The tail of compiling a main routine or a module file: writes u's code
-     * and compiles it to its object, the C compiler searching includePaths (a
-     * WebAssembly module is its own object), and writes its manifest, adding
-     * the interfaces its interfaces import, resolved as in e. log is told of
-     * each step, as the build engine logs them. *)
+    (* Finishes compilation of a program or module unit: writes code, compiles
+     * it to an object using includePaths (WebAssembly units already hold their
+     * own object), and writes the manifest including resolved transitive
+     * interface imports from e. Calls log on each step as the build engine
+     * does. *)
     writeUnit(u: UnitCode includePaths: Array(String) nogc: Bool e: env.T log: All(tag: String message: String) Ok)
             : Ok
 
-    (* What a manifest records of an interface a unit imports, resolved, and
-     * found at path: its name, its source's absolute path and modification
-     * time ("" and 0.0 when it has no source file) *)
+    (* Builds a manifest interface reference for a resolved interface at path,
+     * recording "" and 0.0 when no source file exists *)
     interfaceRef(resolved: resolution.Resolved path: String): manifest.ImportedInterfaceRef
 end

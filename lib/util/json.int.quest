@@ -36,12 +36,11 @@ export
         jArray with items: vector.T(Value) end
         jObject with o: Object end
     end
-    (* An object: members in the order first put, at most one per name. Its
-     * representation is visible only because a manifest type cannot name an
-     * abstract type of its own interface (docs/json.md rule 6): use
-     * the operations below, not the fields. The first count of names and
-     * values are the members; past 8 members, index finds a name's
-     * position *)
+    (* Stores member names in insertion order, enforcing uniqueness. Exposed
+     * only because manifest types cannot name an abstract type from their
+     * own interface (docs/json.md rule 6): use the operations below rather
+     * than accessing fields directly. Only the first count entries are
+     * active; above 8 members, index maps each name to its slot. *)
     and Object = Tuple
         var names: Array(String)
         var values: Array(Value)
@@ -52,29 +51,30 @@ export
     null: Value
     bool(b: Bool): Value
     int(n: Int): Value
-    (* The unsigned integer w *)
+    (* Returns the non-negative integer w as a JSON number *)
     word(w: wordLib.T): Value
-    (* r as Python's repr writes it; raises error for an infinity *)
+    (* Formats r using Python's repr notation; raises error for infinities or
+     * NaN *)
     real(r: Real): Value
-    (* A number given as its text; raises error unless it is a JSON number *)
+    (* Wraps preformatted JSON number text; raises error if invalid syntax *)
     number(text: String): Value
     string(s: String): Value
     arrayValue(items: vector.T(Value)): Value
     object(o: Object): Value
 
     newObject(): Object
-    (* Sets a member: a new name at the end, an existing one in place *)
+    (* Sets name to v, appending at the end if new or updating in place *)
     put(o: Object name: String v: Value): Ok
     get(o: Object name: String): maybe.T(Value)
-    (* Removes a member, giving its value if it had one *)
+    (* Removes name from o and returns its prior value if present *)
     remove(o: Object name: String): maybe.T(Value)
-    (* The members' names, in order *)
+    (* Returns member names in insertion order *)
     names(o: Object): Array(String)
     size(o: Object): Int
     forEach(o: Object action: All(name: String v: Value) Ok): Ok
 
-    (* Structural equality: numbers by value (1.0 is 1), objects by their
-     * members whatever their order *)
+    (* Reports structural equality, comparing numbers numerically (1.0 equals
+     * 1) and objects regardless of member order *)
     equal(a: Value b: Value): Bool
 
     (* =========================================================================
@@ -82,70 +82,66 @@ export
      * ====================================================================== *)
 
     Def ParseOptions = Record
-        (* Whether a repeated member name is an error, rather than its last
-         * value winning *)
+        (* Reject duplicate keys with an error when true, instead of letting
+         * the last value win *)
         unique: Bool
-        (* Whether a \u escape gives the UTF-8 encoding of its code point (a
-         * surrogate pair's escapes giving the pair's), rather than one byte.
-         * A surrogate's escape without its partner is an error, though
-         * Python accepts it. Raw bytes are read as they are, either way, and
-         * are not checked *)
+        (* Decode \u escapes as UTF-8 bytes (decoding surrogate pairs together)
+         * when true, rather than single Latin-1 bytes. Rejects lone surrogate
+         * escapes even though Python accepts them. Raw bytes are always kept
+         * verbatim without UTF-8 validation. *)
         utf8: Bool
     end
-    (* Not unique, Latin-1, as Python's json.loads *)
+    (* Duplicate keys allowed, Latin-1 escapes (matching Python's json.loads) *)
     parsing: ParseOptions
-    (* Unique, Latin-1: the dynamic format's (docs/dynamic.md section 2.1) *)
+    (* Unique keys required, Latin-1 escapes (docs/dynamic.md section 2.1) *)
     parsingDynamic: ParseOptions
-    (* Not unique, UTF-8 *)
+    (* Duplicate keys allowed, UTF-8 escapes *)
     parsingUtf8: ParseOptions
 
     Def PrintOptions = Record
-        (* 0 for compact text (separators "," and ":"); else spaces a level,
-         * each element and member on a line of its own, as Python's
-         * json.dumps(indent=n) writes them *)
+        (* Uses compact separators "," and ":" when 0, or indents by this many
+         * spaces per nesting level with one item per line like Python's
+         * json.dumps(indent=n) *)
         indent: Int
-        (* Whether strings are written as UTF-8, as Python's
-         * ensure_ascii=False writes them: only control characters are
-         * escaped, a well-formed UTF-8 sequence is written as it is, and each
-         * maximal subpart of an ill-formed one as U+FFFD (its bytes EF BF BD).
-         * The text is then always UTF-8, but such a string does not read back
-         * as it was *)
+        (* Emit UTF-8 characters unescaped when true, matching Python's
+         * json.dumps(ensure_ascii=False), escaping only control characters.
+         * Valid UTF-8 sequences pass through unchanged and invalid bytes are
+         * replaced by U+FFFD (EF BF BD), which does not round-trip verbatim. *)
         utf8: Bool
     end
-    (* Compact, Latin-1 *)
+    (* Compact output with Latin-1 escaping *)
     compact: PrintOptions
-    (* Compact, UTF-8 *)
+    (* Compact output with UTF-8 encoding *)
     compactUtf8: PrintOptions
-    (* Indented by n, Latin-1 *)
+    (* Returns options using n-space indentation and Latin-1 escaping *)
     indented(n: Int): PrintOptions
 
     (* =========================================================================
      * Parsing and Printing
      * ====================================================================== *)
 
-    (* Why, and where: a byte offset in the text, or ~1 for a failure that is
-     * not about text (a value of the wrong kind, a number that does not
-     * fit, an emitter's parts out of order) *)
+    (* Carries failure reason and byte offset, or ~1 for non-text errors
+     * (type mismatch, numeric overflow, or out-of-order emitter calls) *)
     Def Failure = Tuple message: String offset: Int end
-    (* Raised on text that is not JSON, and by the accessors and the
-     * emitter *)
+    (* Raised on invalid JSON syntax, type accessor mismatches, and invalid
+     * emitter call sequences *)
     error: Exception(Failure)
 
-    (* The text's one value, with nothing but whitespace around it *)
+    (* Parses a single JSON value surrounded only by optional whitespace *)
     parse(text: String): Value
     parseWith(text: String options: ParseOptions): Value
-    (* One value from rd, read to its end and no further, except that a
-     * number at the top level is read to the character after it (a reader
-     * cannot put one back); raises error at end of stream *)
+    (* Reads a single JSON value from rd without consuming trailing input,
+     * except one byte past a top-level number because readers have no
+     * lookahead pushback; raises error at end of stream *)
     read(rd: reader.T options: ParseOptions): Value
 
-    (* The text of one value from rd, read as read reads it and not parsed:
-     * an object or an array to the bracket that closes it, a string to its
-     * closing quote, anything else to whitespace, a comma, or a closing
-     * bracket. Raises error at end of stream. *)
+    (* Reads the raw JSON text of one value from rd without parsing it:
+     * objects and arrays end at their closing bracket, strings at their closing
+     * quote, and primitives at whitespace, comma, or closing bracket. Raises
+     * error at end of stream. *)
     take(rd: reader.T): String
 
-    (* compact *)
+    (* Formats with compact Latin-1 defaults *)
     dump(v: Value): String
     dumpWith(v: Value options: PrintOptions): String
     write(wr: writer.T v: Value options: PrintOptions): Ok
@@ -153,65 +149,64 @@ export
     (* =========================================================================
      * Scanning
      *
-     * The parser's own steps over a text, for a reader that knows what comes
-     * next and builds no tree (lib/dynamic's): each takes one token or value
-     * at pos and leaves pos after it, raising error if it is not there. None
-     * but scanValue skips whitespace first.
+     * Exposes low-level token scanners for streaming readers that do not
+     * build a tree (such as lib/dynamic). Each advances s.pos past one token
+     * or raises error. Only scanValue skips leading whitespace first.
      * ====================================================================== *)
 
     Def Scanner = Tuple text: String var pos: Int unique: Bool utf8: Bool end
     scanner(text: String options: ParseOptions): Scanner
     skipSpace(s: Scanner): Ok
-    (* The literal word, such as true or null *)
+    (* Consumes exact keyword literal word, such as "true" or "null" *)
     expectWord(s: Scanner word: String): Ok
-    (* A string, whose opening quote is at pos *)
+    (* Scans a JSON string starting at its opening quote at s.pos *)
     scanString(s: Scanner): String
     scanNumber(s: Scanner): Value
-    (* A number that is an integer in an Int's range, as the Int *)
+    (* Scans a JSON number fitting in Int and returns it as Int *)
     scanInt(s: Scanner): Int
-    (* Any number, rounded to the nearest real *)
+    (* Scans any JSON number rounded to the nearest Real *)
     scanReal(s: Scanner): Real
-    (* Any value, after whitespace *)
+    (* Skips leading whitespace and scans any single JSON value *)
     scanValue(s: Scanner): Value
 
     (* =========================================================================
      * Reading a Tree
      *
-     * Each raises error when the value is not of the kind asked for.
+     * Each accessor raises error when v has an unexpected kind or range.
      * ====================================================================== *)
 
     toBool(v: Value): Bool
-    (* An integer that fits an Int *)
+    (* Returns integer Value v as an Int if it fits *)
     toInt(v: Value): Int
-    (* A non-negative integer below 2^64 *)
+    (* Returns non-negative integer Value v below 2^64 as word.T *)
     toWord(v: Value): wordLib.T
-    (* Any number, rounded to the nearest real *)
+    (* Returns numeric Value v rounded to the nearest Real *)
     toReal(v: Value): Real
     toString(v: Value): String
     toArray(v: Value): vector.T(Value)
     toObject(v: Value): Object
-    (* v's member name; raises error if v is not an object or has none *)
+    (* Returns member name of object v; raises error if missing or non-object *)
     member(v: Value name: String): Value
-    (* v's member name if v is an object that has one *)
+    (* Returns member name of object v if present, or none *)
     optional(v: Value name: String): maybe.T(Value)
 
     (* =========================================================================
      * Writing a Stream
      * ====================================================================== *)
 
-    (* Writes one value to a writer as its parts are given, exactly as write
-     * would write it as a tree; raises error on parts out of order (a name
-     * outside an object, a value where a name belongs, an end without its
-     * beginning, a second value, or finish before the value is whole) *)
+    (* Streams one JSON value directly to a writer, producing identical bytes
+     * to write. Raises error on invalid call order (member name outside an
+     * object, value where a name is expected, unmatched end, extra top-level
+     * value, or finish called before completion). *)
     Emitter::TYPE
     emitter(wr: writer.T options: PrintOptions): Emitter
     beginObject(e: Emitter): Ok
-    (* The next member's name, in an object *)
+    (* Emits the key name for the next member inside an open object *)
     name(e: Emitter n: String): Ok
     endObject(e: Emitter): Ok
     beginArray(e: Emitter): Ok
     endArray(e: Emitter): Ok
-    (* A whole value, as an element or a member's value *)
+    (* Emits complete tree v as the next array element or object member *)
     value(e: Emitter v: Value): Ok
     nullValue(e: Emitter): Ok
     boolValue(e: Emitter b: Bool): Ok
@@ -219,7 +214,7 @@ export
     wordValue(e: Emitter w: wordLib.T): Ok
     realValue(e: Emitter r: Real): Ok
     stringValue(e: Emitter s: String): Ok
-    (* Writes what is left of the text; raises error unless one whole value
-     * has been given *)
+    (* Completes the stream and writes any trailing state; raises error unless
+     * exactly one complete value was emitted *)
     finish(e: Emitter): Ok
 end

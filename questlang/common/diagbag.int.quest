@@ -26,24 +26,25 @@ export
     (* Abstract diagnostic bag accumulator type *)
     T::TYPE
 
-    (* Create a new empty diagnostic bag *)
+    (* Creates a new empty diagnostic bag *)
     new(): T
 
-    (* Add an existing diagnostic to the bag *)
+    (* Appends an existing diagnostic to the bag *)
     add(bag: T d: diagnostics.Diagnostic): Ok
 
-    (* Construct and append an error diagnostic *)
+    (* Constructs and appends an error diagnostic *)
     addError(bag: T sp: location.Span msg: String): Ok
 
-    (* Construct and append a warning diagnostic *)
+    (* Constructs and appends a warning diagnostic *)
     addWarning(bag: T sp: location.Span msg: String): Ok
 
-    (* Construct and append a diagnostic of severity fatal (such as an
-     * internal error), and raise fatalError with it *)
+    (* Constructs and appends a fatal diagnostic (such as an internal error),
+     * then raises fatalError with it *)
     addFatal(A::TYPE bag: T sp: location.Span msg: String): A
 
-    (* Construct and append an error diagnostic, and raise fatalError with it:
-     * an error after which the phase cannot go on, such as a syntax error *)
+    (* Constructs and appends a stopping error diagnostic (such as a syntax
+     * error after which the phase cannot continue), then raises fatalError
+     * with it *)
     addStoppingError(A::TYPE bag: T sp: location.Span msg: String): A
 
     (* Adds a type check's errors, then its warnings, each located in its own
@@ -51,7 +52,7 @@ export
     addChecked(bag: T errors: Array(diagnostics.CompilerError) warnings: Array(diagnostics.CompilerError)
             file: String): Ok
 
-    (* True if any error or fatal diagnostic has been recorded *)
+    (* Returns true if any error or fatal diagnostic has been recorded *)
     hasErrors(bag: T): Bool
 
     (* Number of error and fatal diagnostics recorded *)
@@ -63,14 +64,13 @@ export
     (* Total number of diagnostics recorded *)
     count(bag: T): Int
 
-    (* Retrieve diagnostic by 0-indexed position *)
+    (* Returns the diagnostic at 0-based index idx *)
     get(bag: T idx: Int): diagnostics.Diagnostic
 
-    (* Reports the bag's diagnostics as an interactive path does between
-     * inputs: what standard output holds is flushed first, so that the
-     * diagnostics follow it, and then they are rendered to standard error,
-     * which is flushed *)
+    (* Reports the bag's diagnostics interactively between inputs: flushes
+     * stdout so diagnostics follow it, renders them to stderr, and flushes
+     * stderr *)
     report(bag: T sm: location.SourceMap): Ok
-    (* Render all diagnostics in order to the given character writer *)
+    (* Renders all diagnostics in order to character writer w *)
     renderAll(bag: T sm: location.SourceMap w: writer.T): Ok
 end

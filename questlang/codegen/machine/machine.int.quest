@@ -35,34 +35,33 @@ import
 
     targets = questlang/codegen/machine/target : questlang/codegen/machine/Target
 export
-    (* The target-independent instruction kinds: an ordinary instruction; a
-     * register-to-register move; an unconditional jump (the block's last
-     * instruction, whose uses pass arguments to its target's parameters); a
-     * conditional branch; a call (which clobbers caller-saved registers); or a
-     * return or other function exit (also the block's last instruction) *)
+    (* Classifies target-independent instructions: ordinary instructions,
+     * register moves, unconditional jumps (terminating blocks and passing
+     * arguments to target parameters), conditional branches, calls (clobbering
+     * caller-saved registers), and exits/returns *)
     Def Kind = Option kindOrdinary kindMove kindJump kindBranch kindCall kindReturn end
     Def Operand = Tuple var reg: Int defines: Bool end
     Def Inst = Tuple
         kind: Kind
         var operands: Array(Operand)
-        (* The index of its operation in the target's table *)
+        (* Index into the target operation table *)
         op: Int
-        (* A jump's or a branch's target block, else ~1 *)
+        (* Target block index for jumps and branches, or ~1 *)
         target: Int
     end
     Def Block = Tuple
         params: vector.T(Int)
         insts: vector.T(Inst)
-        (* Whether a raise enters it, every register dead *)
+        (* True when entered by exception raise with all registers dead *)
         var raised: Bool
     end
     Def Function = Tuple
         blocks: vector.T(Block)
-        (* The first virtual register's number, past the target's physical
-         * registers *)
+        (* Lowest register number assigned to virtual registers (past physical
+         * registers) *)
         firstVirtual: Int
-        (* Each virtual register's class, by its index (its number less
-         * firstVirtual) *)
+        (* Register class of each virtual register, indexed by r - firstVirtual
+         *)
         classes: vector.T(targets.Class)
     end
 
@@ -81,17 +80,17 @@ export
         scratch: targets.PerClass(Array(Int))
     end
 
-    (* A function of no blocks, for a target of physical registers *)
+    (* Creates an empty Function with virtual registers starting at physical *)
     newFunction(physical: Int): Function
     newBlock(f: Function): Int
     block(f: Function b: Int): Block
-    (* A new virtual register of a class *)
+    (* Allocates a new virtual register in register class c *)
     newVirtual(f: Function c: targets.Class): Int
-    (* A new parameter of a block *)
+    (* Appends a new virtual register parameter in class c to block b *)
     addParam(f: Function b: Int c: targets.Class): Int
     append(f: Function b: Int i: Inst): Ok
     isVirtual(f: Function r: Int): Bool
-    (* A virtual register's index, and its class *)
+    (* Return a virtual register's 0-based index or register class *)
     index(f: Function r: Int): Int
     virtualClass(f: Function r: Int): targets.Class
     virtuals(f: Function): Int
@@ -105,8 +104,8 @@ export
     kindBranch: Kind
     kindCall: Kind
     kindReturn: Kind
-    (* An instruction of a kind, its operands, its operation's index, and
-     * its target block (~1 for none) *)
+    (* Constructs an Inst of kind, operands, target-table op index, and target
+     * block (~1 if none) *)
     inst(kind: Kind operands: Array(Operand) op: Int target: Int): Inst
     isKind(i: Inst k: Kind): Bool
     kindName(k: Kind): String
@@ -116,12 +115,12 @@ export
      * virtual and unused *)
     removeDead(f: Function pure: All(i: Inst) Bool): Ok
 
-    (* The blocks a block goes to, its branches' targets then its jump's *)
+    (* Returns successor block indices of b (branch targets followed by jump) *)
     successors(f: Function b: Int): Array(Int)
     (* Reachable blocks in reverse postorder from block 0 (predecessors before
      * successors, except loop back-edges) *)
     order(f: Function): Array(Int)
-    (* Each block's loop depth: how many natural loops it is in *)
+    (* Returns the natural loop nesting depth for each block in f *)
     loopDepths(f: Function): Array(Int)
 
     (* Virtual registers (by index) live at the start (liveIn) and end

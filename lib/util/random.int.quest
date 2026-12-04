@@ -7,58 +7,57 @@ export
     (* =========================================================================
      * Pseudo-Random Numbers (Random)
      *
-     * A generator, xoshiro256** seeded by SplitMix64: the same numbers from
-     * the same seed on every target. Not for cryptography.
+     * Implements a deterministic xoshiro256** generator seeded via
+     * SplitMix64, matching across all targets. Not suitable for cryptography.
      *
      *     let r = random.new(1989)
      *     let die = random.below(r 6) + 1
      *     random.shuffle(:String r names)
      * ====================================================================== *)
 
-    (* A generator, changed by each number it gives *)
+    (* A mutable pseudo-random number generator *)
     T::TYPE
 
-    (* Raised for a bound of 0 or less, a range whose hi is below its lo, and a
-     * choice from an empty array *)
+    (* Raised for non-positive bounds, inverted ranges (hi < lo), invalid
+     * sample counts, or sampling from an empty array *)
     error: Exception
 
-    (* A generator from seed: the same seed, the same numbers *)
+    (* Returns a generator seeded from seed (deterministic across runs) *)
     new(seed: Int): T
-    (* A generator seeded from os/time's clocks: different numbers each run *)
+    (* Returns a generator seeded from os/time's clocks *)
     fromClock(): T
-    (* A generator that will give the numbers r will give from now; r is
-     * unchanged *)
+    (* Returns an independent clone of r's current state without modifying r *)
     copy(r: T): T
-    (* A new generator, seeded from r's next numbers, independent of r from
-     * then on: for a part of a program that needs its own *)
+    (* Advances r to seed an independent child generator *)
     split(r: T): T
 
     (* ---- Numbers *)
 
-    (* 64 random bits *)
+    (* Returns 64 pseudo-random bits *)
     bits(r: T): word.T
-    (* Any Int, each equally likely *)
+    (* Returns a uniformly distributed 64-bit signed Int *)
     anyInt(r: T): Int
-    (* An Int from 0 to n - 1, each equally likely (without bias, by Lemire's
-     * method); raises error for n <= 0 *)
+    (* Returns a uniformly distributed integer in 0..n - 1 using Lemire's
+     * unbiased method; raises error when n <= 0 *)
     below(r: T n: Int): Int
-    (* An Int from lo to hi, both included; raises error for hi < lo *)
+    (* Returns a uniformly distributed integer in lo..hi (inclusive); raises
+     * error when hi < lo *)
     between(r: T lo: Int hi: Int): Int
-    (* A Real from 0.0, included, to 1.0, excluded, with 53 random bits *)
+    (* Returns a uniform Real in [0.0, 1.0) with 53 random significand bits *)
     fraction(r: T): Real
     bool(r: T): Bool
-    (* A Real from the normal distribution of mean 0 and standard deviation 1
-     * (the Box-Muller method) *)
+    (* Returns a normal variate (mean 0, stddev 1) via the Box-Muller
+     * transform *)
     normal(r: T): Real
 
     (* ---- Arrays and vectors *)
 
-    (* a's elements in a random order, in place (Fisher-Yates) *)
+    (* Shuffle array a or vector v in place using Fisher-Yates *)
     shuffle: All(A::TYPE) All(r: T a: Array(A)) Ok
     shuffleVector: All(A::TYPE) All(r: T v: vector.T(A)) Ok
-    (* One of a's elements, each equally likely; raises error if a is empty *)
+    (* Returns a uniformly chosen element of a; raises error if a is empty *)
     choice: All(A::TYPE) All(r: T a: Array(A)) A
-    (* k of a's elements, none twice, in a random order; raises error unless
-     * 0 <= k <= extent a *)
+    (* Returns k distinct-index elements of a in random order; raises error
+     * unless 0 <= k <= extent a *)
     sample: All(A::TYPE) All(r: T a: Array(A) k: Int) vector.T(A)
 end

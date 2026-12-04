@@ -16,15 +16,14 @@ interface TailCalls
 import
     ssa = questlang/ssa/nodes : questlang/ssa/Nodes
 export
-    (* Whether a stack slot's address may escape from f: stored, passed to a
-     * call, or returned *)
+    (* Returns true if any stack slot address may escape from f by being stored,
+     * passed to a call, or returned *)
     slotsEscape(f: ssa.Function): Bool
-    (* Whether a jump to t returns exactly values: its block does nothing but
-     * return them, or pass them on to another such block, once its
-     * parameters are taken as the jump's arguments *)
+    (* Returns true if jumping to t returns values directly or forwards block
+     * arguments through empty forwarding blocks until returned *)
     returnsThrough(f: ssa.Function t: ssa.Target values: Array(Int)): Bool
-    (* Whether f has a call that markUnit would make a tail call, were none
-     * of its slots' addresses to escape *)
+    (* Returns true if f contains a call that markUnit would mark as a tail
+     * call if no stack slot addresses escaped *)
     hasTailCalls(f: ssa.Function): Bool
     markUnit(u: ssa.Unit): Ok
 end

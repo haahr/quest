@@ -62,8 +62,8 @@ export
     let inlineSize = setting("size" 30)
     let minimumBudget = setting("budget" 1000)
     let growthPercent = setting("growth" 75)
-    (* The call supplies type arguments: the caller no longer calls a
-     * polymorphic function *)
+    (* Bonus when the call supplies type arguments, removing polymorphic
+     * dispatch *)
     let polymorphicBonus = setting("polymorphic" 30)
     let polymorphicInlineSize = inlineSize + polymorphicBonus
     (* An argument that is a known function, whose calls then are known *)
@@ -720,11 +720,10 @@ export
      * inlined. *)
     let net(size: Int): Int = if size > inline.callSize then size - inline.callSize else 0 end
 
-    (* A call to inline: its function, the variables passed by address for its
-     * var and out parameters, what the copy reads for the variables it names
-     * of the function's module, the function's size, and, for a recursive
-     * function specialized to the call (inline.staticArgumentTransform), its static
-     * parameters *)
+    (* Represents an inlining candidate: callee function, variables passed by
+     * reference for var/out parameters, module reads copied with the body,
+     * body size, and (for calls specialized by
+     * inline.staticArgumentTransform) which parameters are static. *)
     Let Choice = Tuple
         function: nodes.Function
         byRef: Array(maybe.T(Variable))
@@ -733,8 +732,8 @@ export
         static: maybe.T(Array(Bool))
     end
 
-    (* The function a call calls, if the round knows it, and whether the call
-     * is its one use *)
+    (* Returns the known callee function for x in this round and whether this
+     * call is its sole use, or none if unknown *)
     let calleeOf(s: Simplifier x: nodes.OpCall): maybe.T(Tuple f: nodes.Function once: Bool end) =
         begin
             let member = memberOf(x)
@@ -1172,9 +1171,8 @@ export
             elsif {usesOf(s x.v) is 0} andif not(pinned(s x.v)) andif pure(x.value) then
                 s.changed := true
             else
-                (* Pinned variables have no def: a let rec's variable is in scope
-                 * after the body that binds it, where what made its value may
-                 * not be *)
+                (* Keep pinned variables without recorded defs because a let rec
+                 * variable stays in scope past the body computing its value. *)
                 if not(pinned(s x.v)) then setDef(s x.v.id x.value) end
                 remember(s x.v x.value)
                 vector.append(kept st)

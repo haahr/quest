@@ -13,48 +13,48 @@ import
     collections/vector : collections/Vector
     util/maybe : util/Maybe
 export
-    (* a/b, unless b is absolute *)
+    (* Joins a and b with a path separator, or returns b if b is absolute *)
     join(a: String b: String): String
-    (* p without . and .. components or repeated separators *)
+    (* Returns p with '.'/'..' segments and redundant separators collapsed *)
     normalize(p: String): String
-    (* p, normalized, relative to the current directory unless absolute *)
+    (* Normalizes p, resolving relative paths against the current directory *)
     absolute(p: String): String
     components(p: String): vector.T(String)
     parent(p: String): String
     baseName(p: String): String
-    (* The components of a path: an absolute one's first is "/" *)
+    (* Splits p into path segments, starting with "/" when absolute *)
     parts(p: String): Array(String)
-    (* p relative to root, if p is root or under it (both absolute and
-     * normalized) *)
+    (* Returns p relative to root when p is root or beneath it (both must be
+     * absolute and normalized), or none otherwise *)
     relativeTo(p: String root: String): maybe.T(String)
-    (* How diagnostics name a file the compiler found: relative to the current
-     * directory if inside it *)
+    (* Formats file path p for diagnostics, relativized to cwd if inside it *)
     displayName(p: String): String
-    (* The text of a file, of a file in memory (common/memoryFiles), or of the
-     * overlay standing for it (common/overlays); none if it cannot be read *)
+    (* Reads file text from disk, common/memoryFiles, or common/overlays,
+     * returning none if missing or unreadable *)
     readText(file: String): maybe.T(String)
-    (* A regular file's modification time in nanoseconds, from a single stat;
-     * none if the path names anything else or nothing *)
+    (* Returns a regular file's modification time in nanoseconds via one stat,
+     * or none if missing or non-regular *)
     fileTime(file: String): maybe.T(Int)
-    (* Modification time of p in nanoseconds, the greatest Int for a file in
-     * memory, or an overlay's stamp; raises system.error if p does not
+    (* Returns p's modification time in nanoseconds (maxInt for in-memory
+     * files, or the overlay timestamp); raises system.error if p does not
      * exist *)
     modifiedNs(p: String): Int
-    (* Whether a path names a regular file, or a file in memory that has been
-     * written *)
+    (* Reports whether p refers to a regular file on disk or a written file in
+     * common/memoryFiles *)
     isFile(p: String): Bool
-    (* Whether a path names a regular file on disk or has an overlay
-     * (common/overlays): where the module system looks for sources, which
-     * are never in memory *)
+    (* Reports whether p refers to a regular file on disk or an active
+     * common/overlays entry (ignoring memory files, which never hold sources)
+     *)
     isSourceFile(p: String): Bool
-    (* Names this process's temporary files apart from other workers' *)
+    (* Sets a per-worker tag distinguishing temporary files written by parallel
+     * workers *)
     setWorkerTag(tag: String): Ok
     (* Writes text to file, creating parent directories as needed. On disk,
-     * writes to a temporary file and renames it atomically so parallel build
-     * workers writing the same interface artifacts never expose a partial
-     * write; for in-memory paths, updates common/memoryFiles directly. *)
+     * writes a temporary file and atomically renames it so parallel build
+     * workers never observe partial writes; for in-memory paths, updates
+     * common/memoryFiles directly. *)
     writeAtomically(file: String text: String): Ok
-    (* A file name's last component without its last suffix (Python's
-     * Path.stem): main for src/main.quest, .profile for .profile *)
+    (* Returns file's last component without its final suffix (matching Python
+     * Path.stem: "main" for "src/main.quest", ".profile" for ".profile") *)
     stem(file: String): String
 end

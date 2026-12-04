@@ -29,14 +29,11 @@ import
     questlang/syntax/ast : questlang/syntax/AST
     questlang/syntax/tokens : questlang/syntax/Tokens
 export
-    (* A line starting with the token is indented as the line holding the
-     * token at anchor, plus delta; at delta itself if anchor is ~1. For the
-     * parts of an if (an elsif, an else, their bodies, the end), ifToken and
-     * armToken are the offsets of the if and of its first arm's first token,
-     * and compactAnchor and compactDelta are used instead of anchor and delta
-     * when the if is compact in the output: not first on its line, with its
-     * first arm on the same line (let x = if c then a). ifToken is ~1
-     * otherwise *)
+    (* Anchors indentation of a token starting a line relative to an earlier
+     * anchor token plus delta (or raw delta when anchor is ~1). For if/elsif/
+     * else/end arms, ifToken and armToken identify the `if` and first arm so
+     * compact single-line `if` headers switch to compactAnchor and
+     * compactDelta; ifToken is ~1 elsewhere. *)
     Def Rule = Tuple
         anchor: Int
         delta: Int
@@ -46,57 +43,48 @@ export
         compactDelta: Int
     end
 
-    (* One item of an import list: the offsets of its first token and past its
-     * last, and the key it sorts by: its section (0 for an unqualified name,
-     * a unit of the language's own library; 1 for a path that resolves to a
-     * unit in lib/; 2 for any other path), then its module path *)
+    (* Describes one sortable import entry by token byte span [start, stop),
+     * sort group (0 unqualified runtime names, 1 stdlib paths in lib/, 2
+     * project paths), and module path string *)
     Def ImportItem = Tuple start: Int stop: Int group: Int path: String end
 
-    (* An import list whose items can be sorted: a module's or an interface's
-     * (items holds one list's items), or a run of a program's top-level
-     * import phrases, each one item (phrases) *)
+    (* Groups sortable import items from an interface/module import block
+     * (phrases = false) or consecutive top-level import declarations in a
+     * program (phrases = true) *)
     Def ImportList = Tuple items: vector.T(ImportItem) phrases: Bool end
 
-    (* Parts that start lines together: when the first of offsets starts a
-     * line (any of them, if any), or a line starts anywhere after the first
-     * and before the token at within (if within isn't ~1), each does. A
-     * tuple's fields are one run, within its end (a tuple whose fields take
-     * more than one line has one to a line, below the tuple); the first
-     * phrases of an if's arms are another (an if whose first arm starts on a
-     * line of its own has each start on a line of its own) *)
+    (* Forces aligned line breaks across related tokens. Once offsets[0] (or
+     * any member when any is true, or any line start before token within when
+     * within != ~1) starts a line, every token in offsets also starts a line
+     * (used for multiline tuple fields within `end`, and multi-line if arms).
+     *)
     Def Run = Tuple offsets: Array(Int) any: Bool within: Int end
 
-    (* An if, case, inspect, or try that is the value of a let or the right
-     * side of := (at ifToken) starts a line, one level deeper than the let or
-     * the assignment, when it is broken: for an if, when its first arm (at
-     * arm) starts a line; otherwise (arm ~1) when a line starts with a token
-     * from within through until, its end *)
+    (* Lifts a multiline if/case/inspect/try appearing right of let `=` or `:=`
+     * onto its own indented line when broken (when arm starts a line for `if`,
+     * or when any token in [within, until] starts a line otherwise) *)
     Def Lift = Tuple ifToken: Int arm: Int within: Int until: Int end
 
-    (* A let, a function's or a value's, or a tuple's field: the offsets of
-     * its = and of its value's first and last tokens (its braces included).
-     * A value on one line of its own after an = that ends a line goes back
-     * to the ='s line when it fits there *)
+    (* Records `=` and expression value spans [first, last] (including closing
+     * braces) on bindings or tuple fields so single-line values after a broken
+     * `=` fold back onto the `=` line when they fit *)
     Def Join = Tuple equal: Int first: Int last: Int end
 
-    (* An if, case, inspect, or try (its first token at head) and its arms
-     * after the first (the offsets of their elsif, else, or when): when the
-     * construct starts a line and so does one of these, its end (at closing)
-     * does too *)
+    (* Forces the closing keyword of a multiline if/case/inspect/try (at
+     * closing) onto its own line whenever head starts a line and any
+     * intermediate arm keyword in parts also starts a line *)
     Def ArmEnd = Tuple head: Int parts: Array(Int) closing: Int end
 
     Def T = Tuple
-        (* By the offset of a token that may start a line *)
+        (* Maps token start offsets that have structural rules *)
         rules: hashMap.IntMap(Rule)
-        (* By a token's offset: the start of the innermost phrase that holds
-         * it and begins before it, for a token with no rule *)
+        (* Maps ruleless token offsets to the start offset of their enclosing
+         * phrase *)
         continuations: hashMap.IntMap(Int)
-        (* The offsets of the colons that keep a space before them: those of
-         * a module's or an interface's header and of import items
-         * (module m : M, sb = util/stringBuilder : util/StringBuilder) *)
+        (* Offsets of colons that keep a preceding space in module/interface
+         * headers and import bindings *)
         spacedColons: hashSet.IntSet
-        (* The offsets of the slashes of import paths, which have no spaces
-         * around them (util/stringBuilder) *)
+        (* Offsets of '/' tokens in import paths formatted without spaces *)
         pathSlashes: hashSet.IntSet
         imports: vector.T(ImportList)
         (* By the offset of a construct's part (a phrase of one of its bodies,

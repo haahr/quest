@@ -17,21 +17,20 @@ import
     questlang/types/env : questlang/types/Env
     questlang/values/model : questlang/values/Model
 export
-    (* Whether text needs more lines to complete a phrase: an unclosed comment
-     * or string, or a syntax error at the end of the input
+    (* Reports whether text needs continuation lines because of an unclosed
+     * comment or string, or a syntax error at end of input
      * (check_input_completeness) *)
     incomplete(text: String): Bool
 
-    (* The diagnostic of an error raised while running, in the file whose code
-     * raised it, with its frames (the driver's too) *)
+    (* Builds a diagnostic for runtime error err using the source map where it
+     * was raised, including driver frames *)
     runErrorDiagnostic(err: model.RunError mainFile: String): diagnostics.Diagnostic
 
-    (* A REPL session's state: the type-checking environment e, the interpreter
-     * frame for the next input, errorSource (the source map where a runtime
-     * error occurred, when it came from an earlier input's function), failure
-     * (the category or exception name of the last failed input, for the
-     * kernel), and jit (the JIT session when running with --jit;
-     * docs/jit.md) *)
+    (* Holds live state for a REPL session: type-checking environment e,
+     * interpreter frame for upcoming inputs, source map of the latest runtime
+     * error (for errors inside earlier REPL definitions), failure name or
+     * category from the last failed input (used by the kernel), and optional
+     * JIT session (--jit; docs/jit.md). *)
     Def T = Tuple
         e: env.T
         var frame: model.Frame
@@ -39,10 +38,9 @@ export
         var failure: String
         jit: maybe.T(session.T)
     end
-    (* A session continuing in e and f, after a file -i ran, say *)
+    (* Creates a REPL session continuing in e and frame f (such as after -i) *)
     new(e: env.T f: model.Frame): T
-    (* A session in e whose inputs the JIT compiles and runs, their programs
-     * seeing args as system.args *)
+    (* Creates a JIT-backed REPL session passing args as system.args *)
     newJit(e: env.T f: model.Frame args: Array(String)): T
     (* Runs a typed program with the JIT as one input (such as a file for -i),
      * printing the last phrase's result (or every phrase's when echo is true)
@@ -56,6 +54,6 @@ export
      * state is rolled back and errors are recorded in bag. Returns the
      * formatted result of each phrase if it succeeded, or none. *)
     evaluate(r: T text: String sm: location.SourceMap bag: diagbag.T): maybe.T(Array(String))
-    (* The name inputs' diagnostics give their source *)
+    (* Synthetic filename used in diagnostics for interactive REPL inputs *)
     inputName: String
 end

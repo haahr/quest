@@ -36,23 +36,22 @@ export
      * Units
      * ====================================================================== *)
 
-    (* filename without a unit suffix (.int.quest, .mod.quest, .qi, .o), and
-     * a module's variant's without its variant too (NAME.VARIANT.mod.quest,
-     * docs/build-process.md section 6.4) *)
+    (* Strips any unit suffix (.int.quest, .mod.quest, .qi, .o) as well as any
+     * module variant suffix (NAME.VARIANT.mod.quest; docs/build-process.md
+     * section 6.4) *)
     stripUnitSuffix(filename: String): String
-    (* The file of a module's variant, NAME.VARIANT.mod.quest, beside its own
-     * file, NAME.mod.quest, if it has one; else its own file. moduleFile is
-     * either, or another variant's. *)
+    (* Selects NAME.VARIANT.mod.quest alongside NAME.mod.quest if present,
+     * falling back to the base file; moduleFile may be base or any variant *)
     chooseVariant(moduleFile: String name: String): String
-    (* The name module declares in file (the token after `module`), else the
-     * last segment of canonName *)
+    (* Extracts the declared module name following `module` in file, or
+     * defaults to the final segment of canonName *)
     declaredModuleName(file: maybe.T(String) canonName: String): String
-    (* The name interface declares in file (the token after `interface`), else
-     * the last segment of name *)
+    (* Extracts the declared interface name following `interface` in file, or
+     * defaults to the final segment of name *)
     declaredInterfaceName(file: maybe.T(String) name: String): String
 
-    (* <name.lower()>.int.quest (.mod.quest, .o) in currentDir, the include
-     * paths, QUEST_LIB, lib/, or the project directory *)
+    (* Locate <name.lower()>.int.quest (.mod.quest, .o) across currentDir,
+     * includePaths, QUEST_LIB, lib/, and projectDir *)
     resolveInterfaceSourceFile(name: String currentDir: maybe.T(String) includePaths: Array(String)): maybe.T(String)
     resolveModuleFile(name: String currentDir: maybe.T(String) includePaths: Array(String)): maybe.T(String)
     resolveObjectFile(name: String currentDir: maybe.T(String) includePaths: Array(String)): maybe.T(String)
@@ -63,36 +62,31 @@ export
      * .qi file found regardless of ABI version. *)
     resolveInterfaceFile(name: String currentDir: maybe.T(String) includePaths: Array(String)): maybe.T(String)
 
-    (* An interface that an interface imports, directly or through the
-     * interfaces it imports: the path as written in the importing interface,
-     * the importing interface's directory, and the .int.quest it resolved to,
-     * or "" if none. A .qi records its interface's, so that it is stale when
-     * one of them changes or would resolve elsewhere. *)
+    (* Records a direct or transitive interface import dependency (written
+     * import path, importing directory, and resolved .int.quest path or "").
+     * Stored in .qi manifests to detect stale cached interfaces. *)
     Def InterfaceDependency = Tuple path: String dir: String source: String end
-    (* Whether found, a resolved source or none, is the file recorded ("" for
+    (* Reports whether optional path found matches recorded string ("" denotes
      * none) *)
     sameSource(found: maybe.T(String) recorded: String): Bool
-    (* The interface dependencies a .qi records, if it can be read and records
-     * them *)
+    (* Reads recorded interface dependencies from .qi file qi if available *)
     recordedDependencies(qi: String): maybe.T(Array(InterfaceDependency))
-    (* How an interface's recorded dependencies changed since an artifact built
-     * from them, if they did: a path that would now resolve to another source
-     * (by resolveSource, from the directory recorded with it, then the include
-     * paths), or a source newer than the artifact *)
+    (* Checks whether any recorded dependency became stale relative to
+     * artifactTime (resolving to a different path under resolveSource or having
+     * a source timestamp newer than artifactTime), returning the reason if
+     * stale *)
     dependencyChange(deps: Array(InterfaceDependency) includePaths: Array(String) artifactTime: Int
             resolveSource: All(path: String fromDir: maybe.T(String) includePaths: Array(String)) maybe.T(String))
             : maybe.T(String)
-    (* The directories that are searched, in order, as error messages list
-     * them *)
+    (* Lists search directories in lookup order for error diagnostics *)
     searchedDirs(currentDir: maybe.T(String) includePaths: Array(String)): Array(String)
 
-    (* The canonical name of the unit in a file (util/path): its path, without
-     * its suffix, relative to the first canonical root that contains it, or
-     * its base name if none does. Raises diagnostics.compilerError if a
-     * component is not letters and digits. *)
+    (* Computes the canonical unit name (such as "util/path") relative to the
+     * first matching root, or the base name otherwise; raises
+     * diagnostics.compilerError if any segment is non-alphanumeric *)
     canonicalizeModulePath(file: String includePaths: Array(String) programDir: maybe.T(String)): String
-    (* The module source whose canonical name is canonName, the inverse of
-     * canonicalizeModulePath *)
+    (* Resolves canonical name canonName back to its module source file, the
+     * inverse of canonicalizeModulePath *)
     findCanonicalModuleSource(canonName: String includePaths: Array(String) programDir: maybe.T(String))
             : maybe.T(String)
     (* Returns the canonical name of the interface in file (such as util/Path

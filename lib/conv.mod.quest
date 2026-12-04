@@ -1,3 +1,5 @@
+(* Standard Library: Value-to-String Conversions Implementation *)
+
 unsound module conv : Conv
 import
     ascii : Ascii
@@ -5,18 +7,17 @@ import
 
     util/realconv : util/RealConv
 export
-    (* Return the string "ok" *)
+    (* Returns the string "ok" *)
     let okay = fun(): String "ok"
 
-    (* Return "true" or "false" string representation of a boolean *)
+    (* Returns "true" or "false" for boolean b *)
     let bool(b: Bool): String = if b then "true" else "false" end
 
-    (* Return decimal string representation of an integer, ~ for a negative
-     * one. Written in Quest rather than as a call of the runtime's
-     * snprintf, which took about twice the instructions: it works on the
-     * negative magnitude, which holds every Int, the least included; counts
-     * the digits by comparing it with powers of ten; and writes them from
-     * the right, one division each. *)
+    (* Formats n in decimal with ~ for negative integers. Implemented in Quest
+     * rather than calling snprintf because working on negative magnitude
+     * handles every Int (including the minimum), counts digits against powers
+     * of ten, and writes digits right-to-left in roughly half the
+     * instructions. *)
     let int(n: Int): String =
         begin
             let var m = if n < 0 then n else 0 - n end
@@ -39,13 +40,13 @@ export
             s
         end
 
-    (* Return string representation of a real number: the shortest digits
-     * that read back as r (util/realconv) *)
+    (* Formats a real number using the shortest decimal representation that
+     * parses back to r (util/realconv) *)
     let real(r: Real): String = realconv.toString(r)
 
-    (* How many characters c takes in a literal quoted by quote: \n, \t, \r,
-     * \\, and the quote escaped; other printable ASCII as itself; the rest as
-     * \x and two hex digits *)
+    (* Returns how many characters c occupies in a literal quoted with quote:
+     * \n, \t, \r, \\, and quote take 2; printable ASCII takes 1; other chars
+     * take 4 as \xHH *)
     let escapedLength(c: Char quote: Char): Int =
         if {c is '\n'} orif {c is '\t'} orif {c is '\r'} orif {c is '\\'} orif {c is quote} then
             2
@@ -90,9 +91,9 @@ export
             text
         end
 
-    (* Return single-quoted character representation with escape sequences *)
+    (* Returns the single-quoted literal representation of c with escapes *)
     let char(c: Char): String = quoted(stringOp.new(1 c) '\'')
 
-    (* Return double-quoted string representation with escape sequences *)
+    (* Returns the double-quoted literal representation of s with escapes *)
     let string(s: String): String = quoted(s '"')
 end

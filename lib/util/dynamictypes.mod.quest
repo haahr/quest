@@ -266,8 +266,8 @@ export
                 end
             end
             let classes = cls
-            (* Each class's table index (~1 until the walk reaches it), and a
-             * node of each class reached, in table order *)
+            (* Track each class's table index (~1 until visited) and one node
+             * index per reachable class in table order *)
             let classNumber = array of(count ~1)
             let order = vector.new(:Int)
             (* The walk is depth first, a node before its children and those
@@ -341,8 +341,8 @@ export
     let noFlags = array of :Bool end
     let noRefs = array of :Ref end
 
-    (* A ref of a table of size entries: a built-in type's name, or an index
-     * in the table *)
+    (* Parses a type ref in a table of size entries as either a built-in type
+     * name or an in-bounds table index *)
     let readRef(size: Int v: json.Value): Ref =
         case v
             when jString with x then if isBuiltinName(x.s) then builtin(x.s) else fail() end
@@ -352,9 +352,8 @@ export
                 nodeRef(i)
             else fail()
         end
-    (* A list of [label, ref] pairs: the labels into labels and the refs
-     * into refs, from offset. A name is one component's, var or not; the
-     * components with no name are as many as there are. *)
+    (* Parses a JSON array of [label, ref] pairs into labels and into refs
+     * starting at offset. Rejects duplicate non-empty field names. *)
     let readPairs(size: Int v: json.Value labels: Array(String) refs: Array(Ref) offset: Int): Ok =
         begin
             let ps = items(v)
@@ -373,21 +372,19 @@ export
         end
     let anyRef = builtin("Ok")
 
-    (* One entry of a table of size entries as a node, raising error unless
-     * it has a form docs/dynamic.md section 2.2 gives. A document may come
-     * from anywhere, so a reader takes the whole table through this before
-     * it reads anything with it, and can then follow a node's refs and take
-     * its parts by its kind without checking. An entry is an object with
-     * one key, naming a type constructor, such as
+    (* Parses one entry of a table of size entries into a Node, raising error
+     * unless it matches docs/dynamic.md section 2.2. Because a document may
+     * come from anywhere, the reader validates the whole table upfront so
+     * later traversals can follow refs without per-node checks. An entry is
+     * either an object with one key naming a type constructor, such as
      *
      *     {"tuple": [["head", "Int"], ["tail", 0]]}
      *
-     * or an abstract type, {"abstract": ..., "args": [...], "rep": ...}, whose
-     * args are optional but not empty. A function parameter's mode is "",
-     * "var", or "out", and a param entry's count of auto types is a
-     * non-negative integer. Labels are checked only to be strings. That an
-     * option case's ref is to a tuple entry is readTable's check, which has
-     * every entry's kind. *)
+     * or an abstract type {"abstract": ..., "args": [...], "rep": ...}, whose
+     * args are optional when empty. Function parameter modes must be "",
+     * "var", or "out", and param entries require a non-negative integer.
+     * Labels need only be strings. Option cases are verified to reference
+     * tuple nodes by readTable once every entry's kind is known. *)
     let readNode(size: Int entry0: json.Value): Node =
         begin
             let o = members(entry0)

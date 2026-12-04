@@ -5,11 +5,11 @@ export
     (* =========================================================================
      * Dates and Times (DateTime)
      *
-     * Durations, instants, calendar dates, and their text, in Quest, on
-     * os/time's clocks (docs/libraries.md section 1.10): the proleptic
-     * Gregorian calendar, POSIX time (no leap seconds), and time zones by their
-     * offset from UTC alone. A duration is nanoseconds, used with Int's
-     * operators:
+     * Provides durations, instants, calendar dates, and date/time formatting
+     * built on os/time (docs/libraries.md section 1.10). Uses the proleptic
+     * Gregorian calendar, POSIX time without leap seconds, and fixed UTC
+     * offsets. Durations are integer nanoseconds operated on with Int
+     * arithmetic:
      *
      *     let started = time.ticks()
      *     work()
@@ -20,13 +20,11 @@ export
      *     datetime.sleep(250 * datetime.millisecond)
      * ====================================================================== *)
 
-    (* Raised for an argument out of range: a date that does not exist (the
-     * 30th of February), an offset of more than a day, an instant outside
-     * what nanoseconds since 1970 can hold, or a pattern with an unknown
-     * directive *)
+    (* Raised for out-of-range dates (such as Feb 30), offsets exceeding a day,
+     * instants outside nanosecond Int range, or unknown format directives *)
     error: Exception
 
-    (* ---- Durations: nanoseconds, used with Int's operators *)
+    (* ---- Durations (integer nanoseconds) *)
 
     Def Duration = Int
     nanosecond: Duration
@@ -35,40 +33,41 @@ export
     second: Duration
     minute: Duration
     hour: Duration
-    (* d in seconds, and seconds as the nearest duration *)
+    (* Converts between Duration nanoseconds and Real seconds *)
     seconds(d: Duration): Real
     fromSeconds(s: Real): Duration
-    (* d written as Go writes durations: "1h2m3.5s", "250ms", "1.5us", "0s",
-     * "-2s" (with us for microseconds, where Go writes the micro sign) *)
+    (* Formats d like Go's time.Duration ("1h2m3.5s", "250ms", "1.5us", "0s",
+     * "-2s"), using "us" for microseconds *)
     durationString(d: Duration): String
-    (* How long since a reading of os/time's ticks() *)
+    (* Returns elapsed duration since an os/time.ticks() reading *)
     elapsedSince(ticks: Int): Duration
-    (* Waits at least d *)
+    (* Sleeps at least duration d *)
     sleep(d: Duration): Ok
 
-    (* ---- Instants: the wall clock's readings *)
+    (* ---- Instants (wall-clock points in time) *)
 
-    (* An instant: nanoseconds since the Unix epoch, from 1677 to 2262 *)
+    (* A nanosecond-precision instant relative to the Unix epoch (1677..2262)
+     *)
     Instant::TYPE
     now(): Instant
     epoch: Instant
-    (* From and to nanoseconds since the epoch (os/time's nowInNanoseconds,
-     * os/fileStats's modifiedNs) *)
+    (* Converts between Instants and epoch nanoseconds (matching
+     * os/time.nowInNanoseconds and os/fileStats.modifiedNs) *)
     fromNanoseconds(ns: Int): Instant
     toNanoseconds(i: Instant): Int
-    (* An instant d after i (before, for a negative d); raises error outside
-     * the range *)
+    (* Shifts i by d (forward or backward); raises error outside Instant range
+     *)
     add(i: Instant d: Duration): Instant
-    (* How long after b a is (negative if before) *)
+    (* Returns signed duration a - b (positive when a follows b) *)
     diff(a: Instant b: Instant): Duration
     compare(a: Instant b: Instant): Int
     before(a: Instant b: Instant): Bool
 
     (* ---- Calendar dates *)
 
-    (* A date and time of day, at offset seconds east of UTC: month 1 to 12,
-     * day 1 to 31, hour 0 to 23, minute and second 0 to 59, nanosecond 0 to
-     * 999,999,999 *)
+    (* Represents a date and time of day at offset seconds east of UTC:
+     * month 1..12, day 1..31, hour 0..23, minute/second 0..59, nanosecond
+     * 0..999,999,999 *)
     Def Date = Tuple
         year: Int
         month: Int
@@ -79,14 +78,14 @@ export
         nanosecond: Int
         offset: Int
     end
-    (* i's date in UTC, in the local zone (its offset at i), and at offset *)
+    (* Converts instant i to a calendar Date in UTC, local zone at i, or fixed
+     * UTC offset *)
     utc(i: Instant): Date
     local(i: Instant): Date
     atOffset(i: Instant offset: Int): Date
-    (* The instant d names, d's fields checked; raises error for a date that
-     * does not exist *)
+    (* Validates d and returns its Instant, raising error for invalid dates *)
     instant(d: Date): Instant
-    (* 0 for Sunday to 6 for Saturday; 1 to 366 *)
+    (* weekday returns 0..6 (Sunday..Saturday); yearDay returns 1..366 *)
     weekday(d: Date): Int
     yearDay(d: Date): Int
     isLeapYear(year: Int): Bool
@@ -94,23 +93,20 @@ export
 
     (* ---- Text *)
 
-    (* d written by pattern's directives: %Y year, %m %d %H %M %S two
-     * digits, %f nanoseconds (nine digits), %j day of year, %y two-digit
-     * year, %I %p 12-hour clock, %a %A %b %B English names, %z offset
-     * (+hhmm), %e day padded with a space, %u %w weekday numbers, %% a %;
-     * raises error for any other *)
+    (* Formats d using pattern directives (%Y year, %m/%d/%H/%M/%S two digits,
+     * %f 9-digit ns, %j day of year, %y 2-digit year, %I/%p 12-hour clock,
+     * %a/%A/%b/%B English names, %z +hhmm, %e space-padded day, %u/%w weekday,
+     * %%); raises error on unknown directives *)
     format(d: Date pattern: String): String
-    (* The date s is in pattern, if it is one: the directives as format
-     * writes them, but numbers with fewer digits (one or two for %m %d %H %M
-     * %S %I %y, %e's space optional, %f one to nine), names and %p in either
-     * case, and %z as +hhmm, +hh:mm, or Z. Fields it does not give are
-     * 1970-01-01 00:00:00 at offset 0 (%j gives the month and day, and %y
-     * years 1969 to 2068, as POSIX's strptime); %a %A %u %w are read and not
-     * checked. Raises error for an unknown directive *)
+    (* Parses s according to pattern, returning none on mismatch or error on
+     * unknown directives. Accepts 1-2 digits for %m/%d/%H/%M/%S/%I/%y,
+     * optional space for %e, 1-9 digits for %f, case-insensitive names/%p,
+     * and %z as +hhmm, +hh:mm, or Z. Omitted fields default to
+     * 1970-01-01 00:00:00+00:00 (%j fills month/day; %y maps 1969..2068 per
+     * POSIX strptime; %a/%A/%u/%w are consumed without validation). *)
     parse(s: String pattern: String): maybe.T(Date)
-    (* i as RFC 3339 in UTC: 2026-11-17T21:37:41Z, with a fraction when i has
-     * one (2026-11-17T21:37:41.250Z); and such text read back, with Z or an
-     * offset (+08:00), if it is one *)
+    (* Formats i in RFC 3339 UTC ("2026-11-17T21:37:41Z", with fractional
+     * seconds if nonzero) or parses RFC 3339 with Z or +hh:mm offset *)
     iso8601(i: Instant): String
     parseIso8601(s: String): maybe.T(Instant)
 end

@@ -37,7 +37,7 @@ export
     (* Exception raised on out-of-bounds access or empty vector operations *)
     let error: Exception = exception error: Ok end
 
-    (* Create a new empty vector *)
+    (* Creates a new empty vector *)
     let new(A::TYPE): T(A) =
         tuple
             var data = array of :A end
@@ -45,7 +45,7 @@ export
             var capacityHint = 0
         end
 
-    (* Create a new empty vector with preallocated capacity hint *)
+    (* Creates a new empty vector with preallocated capacity hint *)
     let newWithCapacity(A::TYPE)(capacity: Int): T(A) =
         tuple
             var data = array of :A end
@@ -53,15 +53,15 @@ export
             var capacityHint = if capacity > 0 then capacity else 0 end
         end
 
-    (* Return the number of elements in a vector *)
+    (* Returns the number of elements in a vector *)
     let length(A::TYPE)(v: T(A)): Int =
         v.length
 
-    (* Test whether a vector is empty *)
+    (* Returns true if v is empty *)
     let empty(A::TYPE)(v: T(A)): Bool =
         v.length is 0
 
-    (* Return the element at the specified index, or raise error *)
+    (* Returns the element at index, or raises error if out of bounds *)
     let get(A::TYPE)(v: T(A) index: Int): A =
         if {index < 0} \/ {index >= v.length} then
             raise error end
@@ -69,7 +69,7 @@ export
             v.data[index]
         end
 
-    (* Update the element at the specified index, or raise error *)
+    (* Updates the element at index, or raises error if out of bounds *)
     let set(A::TYPE)(v: T(A) index: Int value: A): Ok =
         if {index < 0} \/ {index >= v.length} then
             raise error end
@@ -77,7 +77,7 @@ export
             v.data[index] := value
         end
 
-    (* Return the first element of a vector, or raise error if empty *)
+    (* Returns the first element of v, or raises error if empty *)
     let first(A::TYPE)(v: T(A)): A =
         if v.length is 0 then
             raise error end
@@ -85,7 +85,7 @@ export
             v.data[0]
         end
 
-    (* Return the last element of a vector, or raise error if empty *)
+    (* Returns the last element of v, or raises error if empty *)
     let last(A::TYPE)(v: T(A)): A =
         if v.length is 0 then
             raise error end
@@ -93,7 +93,7 @@ export
             v.data[v.length - 1]
         end
 
-    (* Append a new element to the end of a vector *)
+    (* Appends value to the end of v *)
     let append(A::TYPE)(v: T(A) value: A): Ok =
         begin
             let cap: Int = extent v.data
@@ -117,8 +117,8 @@ export
             ok
         end
 
-    (* Helper to overwrite cleared slot and shrink backing storage when
-     * utilization is low *)
+    (* Overwrites vacated slots and shrinks backing storage when utilization
+     * drops to 25% or below *)
     let shrinkAfterRemoval(A::TYPE)(v: T(A)): Ok =
         if v.length is 0 then
             v.data := array of :A end
@@ -142,8 +142,7 @@ export
             ok
         end
 
-    (* Remove and return the last element of a vector, or raise error if
-     * empty *)
+    (* Removes and returns the last element of v, or raises error if empty *)
     let pop(A::TYPE)(v: T(A)): A =
         if v.length is 0 then
             raise error end
@@ -154,7 +153,7 @@ export
             res
         end
 
-    (* Remove the last element of a vector, or raise error if empty *)
+    (* Removes the last element of v, or raises error if empty *)
     let removeLast(A::TYPE)(v: T(A)): Ok =
         if v.length is 0 then
             raise error end
@@ -163,8 +162,8 @@ export
             shrinkAfterRemoval(:A v)
         end
 
-    (* Delete the element at index and shift subsequent elements left; takes
-     * linear time in vector length *)
+    (* Deletes the element at index and shifts subsequent elements left in
+     * linear time *)
     let delete(A::TYPE)(v: T(A) index: Int): Ok =
         if {index < 0} \/ {index >= v.length} then
             raise error end
@@ -179,7 +178,7 @@ export
             ok
         end
 
-    (* Remove all elements from a vector *)
+    (* Removes all elements from v *)
     let clear(A::TYPE)(v: T(A)): Ok =
         begin
             v.data := array of :A end
@@ -187,7 +186,7 @@ export
             ok
         end
 
-    (* Create a shallow copy of a vector *)
+    (* Returns a shallow copy of v *)
     let copy(A::TYPE)(v: T(A)): T(A) =
         begin
             let n: Int = v.length
@@ -207,7 +206,7 @@ export
             end
         end
 
-    (* Concatenate two vectors into a new vector *)
+    (* Concatenates v1 and v2 into a new vector *)
     let concat(A::TYPE)(v1: T(A) v2: T(A)): T(A) =
         begin
             let n1: Int = v1.length
@@ -242,7 +241,7 @@ export
             end
         end
 
-    (* Create a new vector containing the elements of an array *)
+    (* Creates a new vector containing the elements of arr *)
     let fromArray(A::TYPE)(arr: Array(A)): T(A) =
         begin
             let n: Int = extent arr
@@ -262,7 +261,7 @@ export
             end
         end
 
-    (* Create an array containing the elements of a vector *)
+    (* Creates an array containing the elements of v *)
     let toArray(A::TYPE)(v: T(A)): Array(A) =
         begin
             let n: Int = v.length

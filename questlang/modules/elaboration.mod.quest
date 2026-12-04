@@ -109,8 +109,8 @@ export
             while iter.more(kinds) do symbols.declareKind(into iter.next(kinds)) end
         end
 
-    (* body with the current scope s, in an unsound module or not (where
-     * 'external' may be used), both restored even if body raises an exception *)
+    (* Runs body with current scope s and isUnsound flag (enabling 'external'),
+     * restoring both even if body raises *)
     let inScope(A::TYPE e: env.T s: Scope isUnsound: Bool body: All() A): A =
         begin
             let saved = e.currentScope
@@ -993,11 +993,11 @@ export
                     for i = 0 upto {extent types - 1} do
                         let entry = types[i]
                         if maybe.isSome(entry.value.definition) then
-                            (* Match the bootstrap's external type naming: when
-                             * compiling a whole program (not a standalone unit),
-                             * qualify the name as module.T to match
-                             * extractModuleExternalTypes; when compiling a unit
-                             * file, keep the binding's own name *)
+                            (* Match the bootstrap's external type naming:
+                             * when compiling a whole program (not a standalone
+                             * unit), qualify as module.T matching
+                             * extractModuleExternalTypes; when compiling a
+                             * unit file, keep the binding's own name. *)
                             let def = maybe.unwrap(entry.value.definition)
                             let named =
                                 case def.form

@@ -21,14 +21,14 @@ import
     questlang/types/model : questlang/types/Model
     questlang/types/symbols : questlang/types/Symbols
 export
-    (* A typed program lowered to a Core IR unit: echo prints every phrase's
-     * result, printResult the last one's *)
+    (* Lowers a typed program to a Core IR unit; echo prints every phrase's
+     * result and printResult prints only the last one *)
     lowerProgram(program: typedAst.Program e: env.T sourceMap: maybe.T(location.SourceMap) echo: Bool
             printResult: Bool):
             nodes.Unit
-    (* A module file's typed module lowered to a unit of the module alone, with
-     * its exports, its offsets those of the file numbered file
-     * (nodes.fileOffset: 0 but for the modules driver/whole merges) *)
+    (* Lowers a standalone module binding into a Core IR unit with its exports,
+     * numbering source offsets with file (nodes.fileOffset uses 0 except when
+     * driver/whole merges units) *)
     lowerModuleFile(m: typedAst.Binding e: env.T sourceMap: maybe.T(location.SourceMap) file: Int): nodes.Unit
 
     (* Describes a binding from an earlier REPL input that a phrase unit reads
@@ -39,13 +39,12 @@ export
      * field holds a mutable box for a redefinable interactive slot, keyed by
      * the slot's first symbol id. *)
     Def Earlier = Tuple holder: String field: String recordType: model.Type isVar: Bool boxed: Bool end
-    (* Whether a phrase unit holds a symbol's interactive top-level let slot in
-     * a box (all such slots except those of type Ok) *)
+    (* Returns true if a phrase unit stores sym's interactive top-level let slot
+     * in a mutable box (every slot except those of type Ok) *)
     boxesSlot(e: env.T sym: symbols.ValueSymbol): Bool
-    (* The field of the record of the module whose initializer runs an input's
-     * phrases (repr/symbols.phraseModuleName, whose name begins the names of
-     * the modules the input declares, qj_<number>_<name>) for the binding of
-     * the symbol symbolId *)
+    (* Returns the field name in a phrase module's record
+     * (repr/symbols.phraseModuleName, prefixing declared qj_<number>_<name>
+     * modules) for the binding of symbolId *)
     phraseField(symbolId: Int): String
     (* Lowers REPL input number into a phrase unit (nodes.Phrase), resolving
      * references to earlier inputs' bindings via earlier (keyed by symbol id).

@@ -8,9 +8,9 @@
  * editor, through common/overlays, for the document itself and for any unit
  * that imports it.
  *
- * What is kept for the other requests: the tokens, the syntax tree, the
- * typed phrases that checked (with a module's members that checked, though
- * the module failed), and the document's own scope. *)
+ * Preserves tokens, AST, typed phrases (including successfully typed module
+ * members even when the module fails), and the document's scope for downstream
+ * requests. *)
 
 interface Analysis
 import
@@ -24,14 +24,14 @@ import
     questlang/types/env : questlang/types/Env
     questlang/types/symbols : questlang/types/Symbols
 export
-    (* Where artifacts go, and the directories to search besides the
-     * document's own and the standard library *)
+    (* Configures artifact output directory and extra import search paths *)
     Def Settings = Tuple buildDir: String includePaths: Array(String) end
 
-    (* A place in a file: its absolute path, and byte offsets [start, finish) *)
+    (* Identifies a file span by absolute path and byte offsets [start, finish)
+     *)
     Def Place = Tuple file: String start: Int finish: Int end
 
-    (* A problem found, with the places it also names *)
+    (* Describes one diagnostic with severity and related source locations *)
     Def Problem = Tuple
         place: Place
         message: String
@@ -44,26 +44,24 @@ export
         text: String
         sm: location.SourceMap
         problems: Array(Problem)
-        (* None if the text did not tokenize *)
+        (* Set when tokenization succeeds; none on lex errors *)
         tokens: maybe.T(vector.T(tokens.Token))
-        (* The comments' spans, in order *)
+        (* Comment byte spans recorded during tokenization in source order *)
         comments: vector.T(location.Span)
-        (* None if it did not parse *)
+        (* Set when parsing succeeds; none on syntax errors *)
         syntax: maybe.T(ast.Program)
-        (* The bindings that checked: the program's phrases, or a module's
-         * members *)
+        (* Successfully type-checked bindings (program phrases or module
+         * members) *)
         typed: Array(typedAst.Binding)
-        (* When a binding failed: every expression the check made, which
-         * holds the parts of a failed binding that checked *)
+        (* Individual expressions produced before a failed binding aborted *)
         loose: Array(typedAst.Expr)
-        (* The scope the document's names are declared in: a program's, a
-         * module's internal scope (its imports and members), or an
-         * interface's *)
+        (* Declared symbol scope (program scope, module internal scope, or
+         * interface scope) *)
         scope: maybe.T(symbols.Scope)
-        (* The environment the document was checked in *)
+        (* Type-checking environment used to analyze this document *)
         env: maybe.T(env.T)
     end
 
-    (* Checks the document at path (absolute) whose text is text *)
+    (* Analyzes document text at absolute path using settings *)
     check(path: String text: String settings: Settings): T
 end

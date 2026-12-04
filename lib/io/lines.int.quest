@@ -1,13 +1,15 @@
-(* Lines of a reader: the next one, or an iterator over the rest.
+(* Standard Library: Line Reader (Lines)
+ *
+ * Reads lines sequentially or iterates over remaining lines from a Reader:
  *
  *     while reader.more(rd) do process(lines.getLine(rd)) end
  *     let all = vector.fromIter(lines.iter(rd))
  *
- * A line ends at '\n', which is not part of it, or at the end of the stream:
- * "a\nb" is two lines, "a\n" one, and "" none. Only '\n' ends a line, so a
- * '\r' before it is kept, as any other byte is. A line is read a character at
- * a time through the reader, which holds the position, so these mix freely
- * with reader.getChar, getString, and more on one reader. *)
+ * Lines end at '\n' (stripped from the returned string) or at end of stream:
+ * "a\nb" yields two lines, "a\n" yields one, and "" yields none. Only '\n' ends
+ * a line; any preceding '\r' is preserved like any other byte. Because lines
+ * reads character by character through rd, calls mix freely with
+ * reader.getChar, reader.getString, and reader.more on the same Reader. *)
 
 interface Lines
 import
@@ -15,15 +17,14 @@ import
 
     iterLib = util/iter : util/Iter
 export
-    (* The next line of rd, without its newline; raises reader.error at end of
-     * stream (reader.more(rd) says whether there is another) or if rd is
-     * closed *)
+    (* Reads and returns the next line from rd without its trailing '\n';
+     * raises reader.error at end of stream (check reader.more(rd) first) or if
+     * rd is closed *)
     getLine(rd: reader.T): String
 
-    (* The rest of rd's lines, as getLine reads them. Since the reader holds the
-     * position, two iterators over one reader share it, and reading rd between
-     * nexts moves it. The iterator does not close rd. next raises
-     * iterLib.exhausted at end of stream; more and next raise reader.error if
-     * rd is closed *)
+    (* Returns an iterator yielding remaining lines from rd via getLine.
+     * Iterators share rd's cursor, so concurrent reads move both; closing rd
+     * is left to the caller. Raises iterLib.exhausted at end of stream, or
+     * reader.error if rd is closed. *)
     iter(rd: reader.T): iterLib.T(String)
 end

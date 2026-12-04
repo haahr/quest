@@ -268,8 +268,8 @@ export
     allType(quantifiers: Array(Quantifier) body: Type): Type
     autoType(typeParam: String symbolId: Int kindBound: Kind signature: Array(RecordField)): Type
     typeOperator(params: Array(TypeFormal) body: Type): Type
-    (* An application; F(A)(B) is made the one application F(A B), through
-     * aliases of F(A) *)
+    (* Applies constructor to arguments, flattening nested applications F(A)(B)
+     * into F(A B) through aliases *)
     typeApp(constructor: Type arguments: Array(Type)): Type
     recType(varName: String symbolId: Int bound: Kind body: Type): Type
     recGroupType(bindings: Array(RecBinding) activeIndex: Int): Type
@@ -294,21 +294,18 @@ export
      * 4. Looking up symbols, and lazy evaluation
      * ====================================================================== *)
 
-    (* What evaluation needs of an environment: the definition of a type
-     * symbol, by id (the bootstrap's TypeLookupEnv). Kinds need none, since a
-     * kind definition is expanded where it is used *)
+    (* Provides type-symbol definition lookup during evaluation (the
+     * bootstrap's TypeLookupEnv); kind definitions expand eagerly at use sites
+     * and need no lookup *)
     Def Lookup = Tuple
         typeDefinition: All(symbolId: Int) maybe.T(Type)
     end
-    (* The lookup that finds nothing, as evaluation without an environment
-     * does *)
+    (* Empty Lookup used when evaluating without an environment *)
     noLookup: Lookup
 
-    (* A type with its aliases, applications, and recursive types evaluated
-     * until its outermost constructor shows *)
-    (* The operator Fun(params) body applied to arguments: given fewer than
-     * its parameters, the operator of the rest; given more, its body applied
-     * to the rest *)
+    (* Applies type operator Fun(params) body to arguments, returning a
+     * specialized operator if under-applied or applying remaining arguments to
+     * body if over-applied *)
     applyOperator(params: Array(TypeFormal) body: Type arguments: Array(Type)): Type
     evaluateLazily(t: Type env: Lookup): Type
     evaluateKindLazily(k: Kind env: Lookup): Kind
@@ -346,8 +343,8 @@ export
      * 6. Components and queries
      * ====================================================================== *)
 
-    (* A node's parts in the order of its fields (the bootstrap's type_fields):
-     * its child types and kinds *)
+    (* Collects a node's child types and kinds in field order (the bootstrap's
+     * type_fields) *)
     Def Part = Option
         partType with t: Type end
         partKind with k: Kind end
@@ -370,23 +367,23 @@ export
     (* A power kind's bound *)
     powerBound(k: Kind): Type
 
-    (* Whether a value binding of name with type t is the module bound to that
-     * name *)
+    (* Returns true if a value binding named name with type t binds the module
+     * of that name *)
     bindsModule(name: String t: Type): Bool
     (* The tuple type of an auto value's payload, at a witness, or at its
      * abstract type parameter *)
     autoPayloadType(t: Type witness: maybe.T(Type)): Type
     autoMatchesSubtypes(t: Type): Bool
-    (* A reference to an alias: an alias node, but a builtin primitive's own
-     * name is the primitive *)
+    (* Builds an alias reference node, or returns target directly when naming
+     * a built-in primitive *)
     aliasReference(name: String symbolId: Int target: Type): Type
     unalias(t: Type): Type
     (* The path types occurring in t, in the order found *)
     findPathTypes(t: Type): Array(Type)
     typeMentionsSymbolIds(t: Type ids: hashSet.IntSet): Bool
 
-    (* A type with every alias reference replaced by what replace gives, or kept
-     * (none) *)
+    (* Returns t with each alias reference replaced by replace(alias) when it
+     * returns maybe.some, or kept when none *)
     mapAliases(t: Type replace: All(alias: Type) maybe.T(Type)): Type
     stripAliases(t: Type): Type
 

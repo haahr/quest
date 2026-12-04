@@ -462,20 +462,18 @@ export
     (* =========================================================================
      * Coalescing
      *
-     * The interface's coalesceAndAllocate. The candidates are taken from the
-     * deepest loops out, so that where two of them conflict, the move left is
-     * the one run less often. Two values interfere where one is defined while the
-     * other is live, except a move's source at the move, which holds the same
-     * value as its destination; a block's parameters are defined at its
-     * start, together, so they interfere with each other and with what is
-     * live there. The interference is kept only between candidates, as lists
-     * of neighbours, and the same backward walk marks the candidates that are
-     * ever live where their class is short of registers: where as many values
-     * of the class are live as the class has registers, or, across a call, as
-     * it has callee-saved ones. Merging two groups that do not interfere puts
-     * no more values live anywhere (where both are live, as a move's two
-     * values can be, there is one fewer), so a group with no such member never
-     * gains one, and only those are merged.
+     * The interface's coalesceAndAllocate. Candidates are processed from the
+     * deepest loops outward, so when two moves conflict, the less-frequent
+     * move remains. Two values interfere if one is defined while the other is
+     * live, except a move's source at the move itself, which holds the same
+     * value as its destination; block parameters are defined together on entry,
+     * so they interfere with each other and everything live there. Interference
+     * is tracked only between candidates as neighbor lists, and the same
+     * backward pass marks candidates ever live at a point of register scarcity
+     * (when live values reach the class's register count, or callee-saved count
+     * across a call). Merging non-interfering groups never increases live-value
+     * counts anywhere (and shrinks them by one where a move's source and
+     * destination overlap), so a spill-free group stays spill-free when merged.
      * ====================================================================== *)
 
     (* What coalescing a function knows. Of each value: its class, the

@@ -27,12 +27,13 @@ export
     (* DEF K = Kind, declared in the current scope *)
     elaborateKindBinding(name: String kindVal: ast.KindExpr e: env.T): symbols.KindSymbol
 
-    (* The type bindings one component of a tuple or tuple type declares: a
-     * binding, or a group's members (isGroup), whose names must differ *)
+    (* Collects the type bindings declared by one tuple component (either a
+     * single binding or a group's distinct-named members when isGroup is
+     * true) *)
     tupleTypeBindingMembers(members: vector.T(ast.TypeBinding) isGroup: Bool): vector.T(ast.TypeBinding)
 
-    (* A type binding a tuple component declares, with its symbol and its
-     * declared bound, if any *)
+    (* Pairs an elaborated tuple type binding with its symbol and optional
+     * kind bound *)
     Def TupleTypeBinding = Tuple member: ast.TypeBinding sym: symbols.TypeSymbol bound: maybe.T(model.Kind) end
     (* Elaborates the type bindings of one component of a tuple or tuple type,
      * without declaring them in the tuple's scope. Non-recursive group members
@@ -40,9 +41,9 @@ export
      * group) are elaborated in a scope of their own, as anywhere else. *)
     elaborateTupleTypeBindings(members: vector.T(ast.TypeBinding) isGroup: Bool e: env.T): Array(TupleTypeBinding)
 
-    (* Recursive type operators (Let Rec T(A::K) = ...), alone or as a group
-     * sharing their parameters, elaborated into their symbols, which are not
-     * declared *)
+    (* Elaborates recursive type operators (Let Rec T(A::K) = ...), alone or in
+     * a group sharing parameters, returning their symbols without declaring
+     * them in scope *)
     elaborateRecTypeOperators(members: vector.T(ast.TypeBinding) e: env.T): Array(symbols.TypeSymbol)
 
     (* Elaborates a group of type bindings (Let [Rec] T1 = ... and T2 = ..., or
@@ -50,6 +51,7 @@ export
      * the members do not see one another; with Rec, they are mutually
      * recursive. *)
     elaborateTypeBindingGroup(members: vector.T(ast.TypeBinding) e: env.T): Array(symbols.TypeSymbol)
-    (* Let T = Type or Def T = Type, declared in the current scope *)
+    (* Elaborates Let T = Type or Def T = Type and declares it in the current
+     * scope *)
     elaborateTypeBinding(b: ast.TypeBinding e: env.T): symbols.TypeSymbol
 end

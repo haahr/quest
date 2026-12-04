@@ -32,20 +32,18 @@ export
         exprOk
         exprExternal with symbol: String end
         exprVar with name: String symbol: symbols.ValueSymbol end
-        (* Functions and applications: a function's type parameter ids are those
-         * its body refers to. typeOnly says whether they are its only
-         * parameters, as in fun(A::TYPE) e, whose application to types
-         * computes e; a function of type parameters then value parameters,
-         * even none, as in fun(A::TYPE)() e, can have the same type, but its
-         * application to types is a function. *)
+        (* Function abstractions. typeParamIds lists the type parameters
+         * referenced by body, and typeOnly is true for pure type abstractions
+         * fun(A::TYPE) e (distinguishing them from functions that still take a
+         * possibly empty value parameter list). *)
         exprFun with params: Array(Param) body: Expr typeParamIds: Array(Int) typeOnly: Bool end
         exprApp with func: Expr args: Array(Expr) end
         exprTypeApp with func: Expr typeArgs: Array(model.Type) end
         exprInfix with left: Expr op: String right: Expr end
-        (* Aggregates and projections: a tuple's recGroups and
-         * simultaneousGroups list the indices of components declared together
-         * (recursive and let ... and ... groups), and labels holds the symbol
-         * each component's label binds for later components *)
+        (* Aggregates and projections. In exprTuple, recGroups and
+         * simultaneousGroups group indices declared recursively or via
+         * let...and, and labels holds symbols bound by labeled components for
+         * later components. *)
         exprRecord with fields: Array(RecordField) end
         exprTypeWitness with name: String witnessType: model.Type bound: maybe.T(model.Kind) end
         exprTuple with
@@ -115,8 +113,8 @@ export
     end
     and RecordField = Tuple offset: Int name: String value: Expr isVar: Bool end
     and CaseBranch = Tuple offset: Int tags: Array(String) body: Expr binder: maybe.T(symbols.ValueSymbol) end
-    (* Selected when the inspected type is a subtype of matchType, or if exact,
-     * equal to it *)
+    (* Matches when the inspected type is a subtype of matchType, or equal to
+     * it when exact is true *)
     and InspectBranch = Tuple
         offset: Int
         matchType: model.Type
@@ -128,8 +126,8 @@ export
     and Binding = Tuple offset: Int form: BindingForm end
     and BindingForm = Option
         bindLetValue with value: LetValue end
-        (* Values declared together: mutually recursive with rec (each member's
-         * isRec), else simultaneous *)
+        (* Binds values declared together, mutually recursively when each
+         * member's isRec is true or simultaneously otherwise *)
         bindLetValueGroup with members: Array(LetValue) end
         bindLetType with value: LetType end
         bindLetTypeGroup with members: Array(LetType) end
@@ -151,15 +149,15 @@ export
         end
         bindImport with items: Array(ImportItem) end
     end
-    (* redefines: whether the let redefines an interactive slot in place
-     * (docs/repl.md section 6) *)
+    (* Represents a let binding. redefines is true when it updates an
+     * interactive slot in place (docs/repl.md section 6). *)
     and LetValue = Tuple
         offset: Int name: String value: Expr symbol: symbols.ValueSymbol isRec: Bool redefines: Bool
     end
     and LetType = Tuple offset: Int name: String symbol: symbols.TypeSymbol end
-    (* The canonical names of the imported modules, where they are not the paths
-     * as written, and the ids of the value symbols the names bind to modules
-     * (none for a name that imports a type, value, or kind of the interface) *)
+    (* Records an import item, including canonical module paths when different
+     * from the written paths and bound module value symbol ids (none for
+     * imported types, values, or kinds) *)
     and ImportItem = Tuple
         offset: Int
         names: Array(String)
@@ -175,12 +173,11 @@ export
     (* An expression of a form at an offset, with its type *)
     expr(offset: Int type: model.Type form: ExprForm): Expr
 
-    (* Between these, every expression expr makes is kept, and stopRecording
-     * gives them, in the order made. The language server records a check, so
-     * that the parts of a binding that checked before the binding failed,
-     * which the typed program does not hold, can still be shown
-     * (docs/lsp.md section 5). Off, as in a build, expr only tests a
-     * flag *)
+    (* Enables recording every expression built by expr in creation order and
+     * returns them on stopRecording. The language server records checks so
+     * partial results from failing bindings remain inspectable (docs/lsp.md
+     * section 5); normal builds leave recording off so expr checks one flag.
+     *)
     startRecording(): Ok
     stopRecording(): Array(Expr)
     binding(offset: Int form: BindingForm): Binding
@@ -209,8 +206,8 @@ export
      * (exception E end) *)
     declaredException(b: Binding): maybe.T(Expr)
 
-    (* A child of a node: an expression or a binding, in the order of the node's
-     * fields *)
+    (* Identifies a direct child AST node as an expression or a binding, in
+     * field order *)
     Def Child = Option
         childExpr with e: Expr end
         childBinding with b: Binding end

@@ -74,10 +74,10 @@ export
     primIsnot: Prim
     primNot: Prim
     primExtent: Prim
-    (* A primitive's spelling in Quest; the primitive spelled name *)
+    (* Returns the Quest spelling of primitive p *)
     primName(p: Prim): String
     primNamed(name: String): Prim
-    (* Whether a primitive is is or isnot *)
+    (* Returns true if p is identity comparison (is or isnot) *)
     comparesIdentity(p: Prim): Bool
 
     (* The kinds of conversion plans (docs/ir.md section 8.3) *)
@@ -191,11 +191,11 @@ export
         hint: String
         type: Type
         isMutable: Bool
-        (* Set by the represent pass for a variable of a record or variant type
-         * held boxed *)
+        (* Marks a record or variant variable held boxed by the represent pass
+         *)
         var boxed: Bool
-        (* Set by questlang/ir/unbox for a variable of a tuple type held as its
-         * components, never allocated *)
+        (* Marks a tuple variable held unboxed by questlang/ir/unbox without
+         * heap allocation *)
         var unboxed: Bool
     end
     (* A constant: an Int, Real, Bool, Char, or String, or ok *)
@@ -242,19 +242,18 @@ export
     (* An offset table's two types' static descriptors, by which the runtime
      * finds the table for a dynamic value *)
     and Registered = Tuple view: StaticDescriptor layout: StaticDescriptor end
-    (* A static offset table (docs/c-representation.md section 5.2): where each
-     * field of the record type view is in a record laid out as the record
-     * type layout. registered is set when both types are closed. id is view's
-     * shape's id, by which the verifier checks that a table is listed. *)
+    (* Static offset table mapping fields of record view view into a record laid
+     * out as layout (docs/c-representation.md section 5.2). registered is set
+     * once both types are closed, and id holds view's shape id for verifier
+     * checks. *)
     and OffsetTable = Tuple id: Int view: Type layout: Type var registered: maybe.T(Registered) end
-    (* A static table that maps a variant's tags from source's numbering to
-     * that of its supertype target, for a variantTags plan; id is target's
-     * shape's id *)
+    (* Static table remapping variant tags from source's numbering to
+     * supertype target's for variantTags conversion plans; id holds target's
+     * shape id *)
     and TagMap = Tuple id: Int target: Type source: Type end
-    (* The static descriptors and tables a unit's operations refer to (after the
-     * describe pass), which a backend emits, each listed once; and types, the
-     * types whose aggregates (tuples, records, options, variants, and those
-     * inside them) a backend declares (docs/ir.md section 8.4) *)
+    (* Holds deduplicated descriptors and static tables emitted by backends
+     * after describe, along with aggregate types whose C structs backends
+     * declare (docs/ir.md section 8.4) *)
     and StaticData = Tuple
         descriptors: vector.T(StaticDescriptor)
         offsetTables: vector.T(OffsetTable)
@@ -263,9 +262,9 @@ export
     end
     and TypeParam = Tuple name: String symbolId: Int kind: model.Kind bound: maybe.T(Shape) end
 
-    (* A plan's layout: the polymorphic callee's type parameters' instantiation
-     * (its symbols in the order they were bound, as the bootstrap's dictionary
-     * keeps them), and whether the value goes to the generic layout *)
+    (* Describes how a generic plan instantiates a polymorphic callee's type
+     * parameters in binding order (matching the bootstrap dictionary) and
+     * whether conversion moves to the generic layout *)
     and PlanLayout = Tuple subst: model.Subst keys: vector.T(Int) toGeneric: Bool end
     (* How convert changes a value's representation from source's to target's
      * (docs/ir.md section 8.3, which lists the kinds). The represent pass sets
@@ -409,30 +408,22 @@ export
             var typeArgs: Array(Type)
             var descriptors: Array(Descriptor)
         end
-        (* A value a closure captured, read from the environment env of the
-         * function it runs: its index'th capture. Closure conversion binds
-         * one at a function's start for each variable it captures. *)
+        (* Reads the index-th captured variable from closure environment env,
+         * bound at function entry by closure conversion *)
         opEnvField with var env: Atom index: Int end
-        (* A value changed from one representation to another, as plan says
-         * (made by the represent pass) *)
+        (* Converts a value from one representation to another using plan (set
+         * by the represent pass) *)
         opConvert with var value: Atom var plan: Plan end
-        (* A tuple of its value components, args. typeComponents are its type
-         * components' names and types, which compiled code erases, for the
-         * IR's dumps and its interpreter. embedded (set by the represent
-         * pass) lists the positions of the records and variants the tuple's
-         * own allocation boxes, rather than a box of their own (a box is
-         * immutable, so it may be shared). *)
+        (* Builds a tuple from value components args; typeComponents preserves
+         * type names for dumps and the interpreter, and embedded (set by
+         * represent) lists components boxed directly inside this tuple *)
         opMakeTuple with var args: Array(Atom) typeComponents: Array(TypeComponent) var embedded: Array(Int) end
         opTupleField with var tup: Atom var index: Int var access: Access var viewMap: maybe.T(Variable) end
-        (* A record, made in its box. embedded is as a tuple's. The represent
-         * pass sets runtimeOffsets when the offset table of the view the let
-         * binds it at (docs/c-representation.md section 5.2) cannot be known
-         * statically, since the view is not the record's type or a supertype
-         * by width alone. The describe pass sets descriptor, that of the
-         * record's own type (its fields' atoms' types), which the record
-         * carries, and either offsets, the static offset table of its view,
-         * or with runtime offsets viewDescriptor, the view's descriptor, by
-         * which the runtime finds the table (quest_record_dict). *)
+        (* Allocates a boxed record. embedded matches opMakeTuple, and represent
+         * sets runtimeOffsets when the target view cannot be resolved by
+         * width alone (docs/c-representation.md section 5.2). describe sets
+         * descriptor for the concrete record type plus either static offsets or
+         * viewDescriptor for runtime lookup via quest_record_dict. *)
         opMakeRecord with
             var fields: Array(FieldAtom)
             var embedded: Array(Int)
@@ -441,11 +432,10 @@ export
             var offsets: maybe.T(OffsetTable)
             var viewDescriptor: maybe.T(Descriptor)
         end
-        (* A record's field. The represent pass sets stored for an immutable
-         * field that a subtype's record may hold at another type
-         * (docs/c-representation.md section 5.2): it is read through the
-         * offset table's stored types and converted to the field's type,
-         * whose descriptor the describe pass sets. *)
+        (* Reads a record field. represent sets stored when an immutable field's
+         * subtype storage differs from the view (docs/c-representation.md
+         * section 5.2), requiring conversion via the describe-supplied target
+         * descriptor. *)
         opRecordField with
             var recordAtom: Atom
             name: String
@@ -454,12 +444,9 @@ export
             var viewMap: maybe.T(Variable)
         end
         opMakeVariant with tag: String var payload: maybe.T(Atom) end
-        (* An option of case tag, or with ordinalAtom, of the case whose
-         * index in cases is its value, computed at run time; cases are the
-         * names of the cases of the option's type as written
-         * (reduce.optionCaseNames), not its shape's order. A payload is a
-         * tuple of the case's components, which access says how to read
-         * (set by the represent pass). *)
+        (* Builds an option of case tag (or runtime ordinalAtom indexed into
+         * cases in written order per reduce.optionCaseNames); represent fills
+         * access for reading tuple payload components *)
         opMakeOption with
             tag: maybe.T(String)
             var payload: maybe.T(Atom)
@@ -468,15 +455,13 @@ export
             cases: Array(String)
             var access: Array(Access)
         end
-        (* Whether a variant or option is of case tag (v?tag) *)
+        (* Tests whether a variant or option carries tag (v?tag) *)
         opIsTag with var value: Atom tag: String var access: Access var viewMap: maybe.T(Variable) end
-        (* The payload of case tag (v!tag, raising if it is another): a
-         * variant's, or an option's components as a new tuple, which starts
-         * with ordinalIndex, the case's index in the option's type as written
-         * (docs/ir.md section 5). access says how the tag is read, and
-         * components (set by the represent pass) says how the components are.
-         * When decided is true (set by the simplifier), the tag is already
-         * known to be tag, so it is not tested again. *)
+        (* Extracts case tag's payload (v!tag, raising on mismatch). Options
+         * produce a tuple starting with ordinalIndex (written case index;
+         * docs/ir.md section 5). access and components describe tag/payload
+         * reads (set by represent), and decided (set by simplifier) skips
+         * redundant tag tests when already proved. *)
         opPayload with
             var value: Atom
             tag: String
@@ -487,17 +472,15 @@ export
             var viewMap: maybe.T(Variable)
             var decided: Bool
         end
-        (* An option's ordinal: its case's index in cases, as opMakeOption's *)
+        (* Reads an option's case index in written cases order *)
         opOrdinal with var value: Atom cases: Array(String) var access: Access var viewMap: maybe.T(Variable) end
         opMakeArray with var args: Array(Atom) end
-        (* An array of count copies of init *)
+        (* Allocates an array initialized with count copies of init *)
         opArrayRep with var count: Atom var init: Atom offset: maybe.T(Int) end
         opIndex with var arr: Atom var index: Atom offset: maybe.T(Int) end
-        (* An auto value of type autoType (Auto A::K with ... end,
-         * docs/c-representation.md section 8.1): witness, its type component,
-         * the type A stands for in it, and payload, a tuple of its other
-         * components. The describe pass sets descriptor, the witness's, which
-         * the value carries, for inspect to test. *)
+        (* Packages an auto value of autoType (docs/c-representation.md section
+         * 8.1) with witness type and payload tuple; describe attaches witness's
+         * runtime descriptor for inspect dispatch *)
         opMakeAuto with witness: Type autoType: Type var payload: Atom var descriptor: maybe.T(Descriptor) end
         (* A new exception (exceptions are generative), with the type of the
          * payload it carries, if any *)
@@ -512,9 +495,9 @@ export
          * (@t.f, through a proxy the original's slot), or an array's element
          * (@a[i]) *)
         opAddrVar with var v: Variable end
-        (* Whether a variable declared without a value (an out argument's
-         * cell, ir.md section 8.3) has been assigned since: its storage, a
-         * single reference, starts null (Bool) *)
+        (* Tests whether an uninitialized variable (such as an out-argument
+         * cell, ir.md section 8.3) has been assigned since creation by checking
+         * its nullable storage reference *)
         opIsSet with var v: Variable end
         opAddrCell with var init: Atom end
         opAddrField with var base: Atom name: String var viewMap: maybe.T(Variable) end
@@ -524,16 +507,13 @@ export
         opLoad with var address: Atom end
     end
 
-    (* A parameter and its mode: "value", "var", or "out" *)
+    (* Pairs a parameter variable with its passing mode (value, var, or out) *)
     and ParamEntry = Tuple v: Variable mode: shapes.ParamMode end
-    (* A function: v names it; after closure conversion, a function is one of
-     * the unit's, and env, if any, is the environment of the closure it runs,
-     * from which its body reads the values it captured (opEnvField).
-     * traceName is its frame's name in tracebacks (docs/exceptions.md section
-     * 2.3), none for the thunks the passes make. The describe pass sets
-     * descriptorParams, a descriptor variable for each of its type
-     * parameters, in order, and viewMaps, those its body reads values of
-     * bounded type parameters through (see viewMapType). *)
+    (* Represents a function in Core IR. After closure conversion, all functions
+     * sit at unit top level with optional env for captured opEnvField reads
+     * and traceName for tracebacks (none for generated thunks;
+     * docs/exceptions.md section 2.3). describe sets descriptorParams and
+     * viewMaps (see viewMapType). *)
     and Function = Tuple
         id: Int
         var v: Variable
@@ -545,14 +525,13 @@ export
         var traceName: maybe.T(String)
         var descriptorParams: Array(DescriptorParam)
         var viewMaps: Array(ViewMapParam)
-        (* Set by questlang/ir/unbox: the function returns its tuple result's
-         * components *)
+        (* Marks a function whose tuple result is returned unboxed by components
+         * (set by questlang/ir/unbox) *)
         var unboxedResult: Bool
     end
-    (* A case of a switch: the tags it matches, its body, and the variable
-     * bound to the payload, if any. An option's payload is a new tuple of the
-     * case's components, read as components says (set by the represent
-     * pass). *)
+    (* Represents a switch arm matching tags, with body and optional payload
+     * binder; represent fills components with per-element access modes for
+     * options *)
     and Case = Tuple tags: Array(String) var body: Body var binder: maybe.T(Variable) var components: Array(Access) end
     and DescriptorPair = Tuple source: Descriptor target: Descriptor end
     (* How an inspect case of an auto value obtains its components from the
@@ -869,44 +848,40 @@ export
          * functions are called directly (questlang/repr/externals) *)
         libPath: maybe.T(String)
     end
-    (* A reference to a module: one the unit defines, or one it imports (by
-     * identity, never by name) *)
+    (* Identifies a unit-local module or an imported module by identity *)
     and ModuleRef = Option
         refModule with m: Module end
         refImport with i: Import end
     end
 
-    (* A source position: the file's number in its unit (0 for the unit's
-     * own source, k + 1 for its kth merged one), and its line and column,
-     * from 1 *)
+    (* Represents a 1-based line and column source position within file (0 for
+     * the unit's own source, k + 1 for the kth merged module) *)
     Def SourcePos = Tuple file: Int line: Int col: Int end
 
-    (* A phrase unit, one input of the REPL: its number, and whether the
-     * results its phrases show are captured, for the REPL, rather than
-     * written. Its top level is the initializer of a module of its own
-     * (qj_<number>), whose record holds its bindings, which later inputs read
-     * as an import's members (ir/lower). *)
+    (* Describes a REPL phrase unit qj_<number>, recording whether displayed
+     * phrase results are captured rather than printed so subsequent inputs can
+     * import its module record members (ir/lower, docs/jit.md section 3.2) *)
     Def Phrase = Tuple number: Int capture: Bool end
 
-    (* A compilation unit: a program's, with a main (and with --whole-program,
-     * the modules it imports, driver/whole), or a module file's *)
+    (* Represents a compiled program unit (with optional merged modules under
+     * --whole-program in driver/whole) or standalone module unit *)
     Def Unit = Tuple
         var isProgram: Bool
         var main: Body
         var modules: vector.T(Module)
         var imports: Array(Import)
-        (* The unit's top-level functions: empty until closure conversion
-         * lifts every function here; the thunks pass adds its thunks *)
+        (* Holds top-level functions populated when closure conversion lifts
+         * functions and extended by thunks *)
         var functions: vector.T(Function)
-        (* The last stage the unit has reached *)
+        (* Records the latest pipeline stage reached by this unit *)
         var stage: stages.Stage
         var sourceMap: maybe.T(location.SourceMap)
-        (* With --whole-program, the maps of the files of the modules merged
-         * into the unit (driver/whole): file k's offsets are
-         * fileOffset(k + 1 ...) *)
+        (* Holds source maps of modules merged by --whole-program in file
+         * number order starting at file 1 *)
         var mergedSources: vector.T(maybe.T(location.SourceMap))
         var staticData: maybe.T(StaticData)
-        (* A phrase unit's (docs/jit.md section 3.2), compiled for the JIT *)
+        (* Holds REPL phrase metadata when compiled for the JIT (docs/jit.md
+         * section 3.2) *)
         var phrase: maybe.T(Phrase)
     end
 
@@ -919,33 +894,28 @@ export
     bodyOf(statements: Array(Stmt)): Body
     newStaticDescriptor(t: Type echo: Bool): StaticDescriptor
     newPlan(kind: PlanKind source: Type target: Type): Plan
-    (* Whether plan p is of kind k *)
+    (* Returns true if plan p has kind k *)
     planIs(p: Plan k: PlanKind): Bool
-    (* A parameter mode's name, as the IR's dump writes it: value, var, or
-     * out *)
+    (* Returns the IR dump spelling of parameter mode m (value, var, or out) *)
     modeName(m: shapes.ParamMode): String
-    (* The mode of a parameter that is var, out, or neither *)
+    (* Returns the parameter mode matching isVar and isOut *)
     modeOf(isVar: Bool isOut: Bool): shapes.ParamMode
     newFunction(v: Variable typeParams: Array(TypeParam) params: Array(ParamEntry) resultType: Type body: Body
             traceName: maybe.T(String)): Function
-    (* How many of f's type parameters its closure supplies, as captures (the
-     * enclosing functions'), rather than its callers: those its type's
-     * quantifiers do not bind, which come first *)
+    (* Counts leading type parameters supplied via closure captures rather than
+     * by callers (those not bound by the function type's quantifiers) *)
     capturedDescriptors(f: Function): Int
     newMembers(): Members
     addMember(m: Members name: String v: Variable): Ok
     member(m: Members name: String): maybe.T(Variable)
-    (* The type of module m's member name (which it must have) *)
+    (* Returns the type of module m's member name, which must exist *)
     memberType(m: Module name: String): Type
-    (* The name of the member of module m that v is bound to, if it is one
-     * (the first, in the members' order) *)
+    (* Returns the first member name bound to v in module m, if any *)
     memberName(m: Module v: Variable): maybe.T(String)
-    (* The type a call or a type application takes its callee at, from its
-     * callee, moduleRef, member, and calleeType fields: the callee's own
-     * type; for a member of one of the unit's modules, the member's type at
-     * the module's own types (called from outside the module at its
-     * interface's types, its arguments and result convert at the boundary);
-     * and otherwise calleeType (an import's member's, or none) *)
+    (* Computes the callee type for a call or type application. Returns the
+     * callee's own type when known, the module member's internal type for
+     * intra-unit module members (calls from outside convert at the boundary),
+     * or calleeType for external imports. *)
     calleeType(callee: maybe.T(Variable) moduleRef: maybe.T(ModuleRef) member: maybe.T(String)
             calleeType: maybe.T(Type)): maybe.T(Type)
     newModule(name: String interfaceName: String init: Body members: Members): Module
@@ -953,14 +923,14 @@ export
             libPath: maybe.T(String)): Import
     newUnit(main: Body modules: vector.T(Module) imports: Array(Import) sourceMap: maybe.T(location.SourceMap)): Unit
 
-    (* The offset in a unit of offset in its file numbered file: 0 for the
-     * unit's own source, k + 1 for its kth merged one *)
+    (* Returns the unit-encoded offset for offset inside file (0 for the unit's
+     * own source, k + 1 for merged file k) *)
     fileOffset(file: Int offset: Int): Int
-    (* The site of a raise or a check at offset in unit u, as "file:line:col",
-     * if its file is known *)
+    (* Returns the "file:line:col" raise or check site for offset in u, if
+     * mapped to a known source file *)
     site(u: Unit offset: Int): maybe.T(String)
-    (* The position of offset in unit u, and the name of the unit's file
-     * numbered file, if they are known *)
+    (* Returns the decoded SourcePos for offset in u, and sourceFile returns
+     * the file path for file index file *)
     sourcePos(u: Unit offset: Int): maybe.T(SourcePos)
     sourceFile(u: Unit file: Int): maybe.T(String)
 
@@ -998,48 +968,42 @@ export
      * ====================================================================== *)
 
     same(a: Variable b: Variable): Bool
-    (* Whether two types are one type to the passes: one node, nodes whose
-     * normal forms (reduce.normalizeType, which sees through aliases) are one,
-     * or equal types (subtyping.isTypeEqual: each a subtype of the other, as
-     * function types differing only in their parameters' names are). Node
-     * identity alone is not enough: a module elaborated from source names its
-     * types through aliases of its own, whose symbols differ from those of the
-     * aliases its loaded interface gives, so two nodes of one type would tell
-     * a pass different things depending on how a unit's imports were loaded,
-     * which in a parallel build is a race; and IR variables carry their types
-     * as written, so a copy between a parameter and its argument would stay
-     * when their types are spelled otherwise. *)
+    (* Returns true if passes treat a and b as the same type: identical nodes,
+     * identical normalized forms (reduce.normalizeType), or equal types
+     * (subtyping.isTypeEqual, e.g. differing only in parameter names). Node
+     * identity alone is insufficient because source-elaborated modules use
+     * different alias symbols than loaded interfaces (which would race across
+     * parallel build orderings) and variables store types as written. *)
     sameType(a: model.Type b: model.Type): Bool
-    (* The source position of a statement that makes code where it is (a let,
-     * a store, a branch, a jump, a raise; not a loop, a try, a join point, or
-     * functions, whose bodies have their own): an offset in the unit, as
-     * fileOffset numbers it, or ~1 if unknown or not such a statement *)
+    (* Returns the encoded source offset for statements that emit code at their
+     * site (lets, stores, branches, jumps, raises; not loops, trys, joins, or
+     * functions), or ~1 if absent or not applicable *)
     stmtPos(s: Stmt): Int
     (* Sets the position of such a statement s to pos if it has none *)
     positionAt(s: Stmt pos: Int): Ok
-    (* Whether control never goes on past s: a return, jump, break, continue,
-     * raise, reraise, or unreachable, which must end its body *)
+    (* Returns true if control never continues past s (return, jump, break,
+     * continue, raise, reraise, or unreachable) *)
     isTerminator(s: Stmt): Bool
-    (* Whether b's last statement is a terminator *)
+    (* Returns true if b's final statement is a terminator *)
     terminated(b: Body): Bool
-    (* The variable an atom is, if it is one *)
+    (* Returns the variable inside atom a, if a is a variable atom *)
     atomVarOf(a: Atom): maybe.T(Variable)
-    (* The type of an atom: a variable's, or a constant's shape's *)
+    (* Returns the type of atom a (either its variable's type or its
+     * constant's shape) *)
     atomType(a: Atom): Type
     moduleRefName(r: ModuleRef): String
-    (* The canonical name of the inlined module m copies, if it is an opened
-     * module (ir/opened), whose name is the module's prefixed by opened/, so
-     * that its C symbols are not the compiled module's *)
+    (* Returns the canonical name of the inlined module copied by m if m is an
+     * opened module (ir/opened), whose module name carries an opened/ prefix
+     * to avoid symbol collisions with the compiled module *)
     openedModuleName(m: Module): maybe.T(String)
-    (* The name an opened module copying the module named canonical has *)
+    (* Returns the opened-module name corresponding to canonical *)
     openedModuleNameFor(canonical: String): String
-    (* The modules whose initializers a unit runs before its own code, by
-     * name, in order: the modules it imports (by canonical path), then its
-     * own modules. A program's main (and a JIT phrase's entry, exported false)
-     * runs all of its own; a module file's exported initializer (exported
-     * true), which is one of them, runs only the copies of inlined modules
-     * (openedModuleName), which read the modules' members. *)
+    (* Returns module initializer names run before unit's code in dependency
+     * order: imported modules followed by unit's own modules. Whole programs
+     * and JIT entries (exported false) run all own modules; exported module
+     * initializers run only opened inlined module copies (openedModuleName).
+     *)
     initOrder(unit: Unit exported: Bool): Array(String)
-    (* Whether the unit is at the given stage or a later one *)
+    (* Returns true if unit has reached at least stage *)
     atLeast(unit: Unit stage: stages.Stage): Bool
 end

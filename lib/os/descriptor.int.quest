@@ -20,15 +20,16 @@ export
     (* A descriptor, or null where a type has no such part *)
     T::TYPE
 
-    (* The descriptor of a type; a word as one, and one as a word (an auto
-     * value's first word is its witness's) *)
+    (* Returns the descriptor of A, converts between descriptors and words
+     * (an auto value's first word holds its witness descriptor), and tests
+     * whether d is null *)
     ofType(A::TYPE): T
     ofWord(w: value.T): T
     word(d: T): value.T
     isNull(d: T): Bool
 
-    (* Every operation below raises value.error for a null descriptor, and
-     * for one whose kind lacks what is asked *)
+    (* Every operation below raises value.error when given a null descriptor
+     * or a descriptor whose kind lacks the queried property. *)
 
     (* =========================================================================
      * Kinds
@@ -49,56 +50,57 @@ export
     kindFun: Int
     kindAuto: Int
     kindException: Int
-    (* An abstract type, or an external one; isWord tells word.T, the one
-     * external type the dynamic format writes *)
+    (* Identifies an abstract or external type. isWord distinguishes word.T,
+     * the only external type serialized by the dynamic format. *)
     kindOpaque: Int
-    (* A type parameter of an enclosing auto or polymorphic function type,
-     * which boundIndex counts outward from the reference *)
+    (* Identifies a type parameter of an enclosing auto or polymorphic
+     * function type; boundIndex counts binders outward from the reference *)
     kindBoundVar: Int
-    (* A type stored as generic code stores a type parameter's value: inner
-     * is the type, and storage the bound in whose representation the value
-     * is (null for the word itself), which convert takes to the type's own *)
+    (* Identifies a type stored in generic representation. inner returns the
+     * true type and storage returns the bound whose representation holds the
+     * value (null for a generic word), which convert converts back. *)
     kindStored: Int
 
     isWord(d: T): Bool
     boundIndex(d: T): Int
     storage(d: T): T
     isViewed(d: T): Bool
-    (* A function type's type parameters: zero unless it is polymorphic *)
+    (* Returns the number of type parameters on a function type, or 0 if
+     * monomorphic *)
     quantifiers(d: T): Int
 
-    (* The type as text, for display; an abstract type's global name *)
+    (* Returns a display name for d, or the global name of an abstract type *)
     name(d: T): String
-    (* The bytes of the object a tuple, a record's payload, or an option is;
-     * a word's otherwise *)
+    (* Returns the allocation size in bytes for a tuple, record payload, or
+     * option, or the size of one word otherwise *)
     size(d: T): Int
 
     (* =========================================================================
      * Parts
      *
-     * A tuple's elements, a record's fields (in name order), a variant's or
-     * an option's cases (in tag order), a function type's parameters, an auto
-     * type's components, and the arguments of an abstract type operator's
-     * application. Every other kind has none.
+     * Parts are a tuple's elements, a record's fields (in name order), a
+     * variant's or option's cases (in tag order), a function type's parameters,
+     * an auto type's components, and the arguments applied to an abstract type
+     * operator. Every other kind has zero parts.
      * ====================================================================== *)
 
     count(d: T): Int
-    (* Null for a case with no payload. An option's case's is the tuple type
-     * of its components. *)
+    (* Returns the type of part i, or null for a case with no payload. For an
+     * option case, this is the tuple type of its components. *)
     partType(d: T i: Int): T
-    (* "" for an anonymous element, and for a parameter or an argument *)
+    (* Returns the label of part i, or "" for an anonymous tuple element,
+     * function parameter, or abstract type argument *)
     partName(d: T i: Int): String
-    (* The bytes from the start of the object (a tuple, a record's payload
-     * laid out as this type, an auto value's payload) to the part's word; a
-     * case's tag *)
+    (* Returns the byte offset of part i within a tuple, a record payload laid
+     * out as d, or an auto payload, or returns the integer tag of a case *)
     partOffset(d: T i: Int): Int
     partIsVar(d: T i: Int): Bool
     partIsOut(d: T i: Int): Bool
 
-    (* The one type inside: an array's element type, an exception's payload
-     * type, a function type's result, an auto type's bound (or null), a
-     * stored type's type, and an abstract type's representation as its
-     * module registered it (null if no linked module does) *)
+    (* Returns the enclosed type: element type of an array, payload type of an
+     * exception, result type of a function, bound of an auto type (or null),
+     * target type of a stored type, or registered representation of an
+     * abstract type (null if no linked module registered one). *)
     inner(d: T): T
 
     (* =========================================================================
@@ -106,78 +108,73 @@ export
      * ====================================================================== *)
 
     isSubtype(sub: T sup: T): Bool
-    (* A value's word at type `from`, a subtype of `to`, as its word at `to` *)
+    (* Converts word w from subtype descriptor `from` to supertype `to` *)
     convert(w: value.T from: T to: T): value.T
-    (* The offset table for viewing a payload laid out as record type layout
-     * at record type view: each of view's fields' offsets, in name order,
-     * then a pointer to the types the payload stores them at where they
-     * differ, or null. Null if the layout lacks a field. *)
+    (* Builds the field-offset table for viewing a payload with layout as
+     * record type view. The table holds each view field's byte offset in name
+     * order, followed by a pointer to differing stored field types (or null).
+     * Returns null if layout is missing any field required by view. *)
     recordDict(view: T layout: T): value.T
 
-    (* A tuple or an option upcast to a type at which its components change
-     * view is a proxy of the original (docs/c-representation.md section
-     * 5.8), a tagged pointer and not an object: its components are read
-     * through these, which serve a value that is not a proxy as well. t is
-     * the value's type. *)
+    (* When a tuple or option is upcast so its components change type, the
+     * result is a tagged proxy pointer rather than a newly allocated object
+     * (docs/c-representation.md section 5.8). These helpers inspect both
+     * proxies and unproxied values; t is the value's descriptor. *)
     isProxy(w: value.T): Bool
-    (* The object: a proxy's original, or the value itself *)
+    (* Returns the underlying object wrapped by proxy w, or w itself *)
     unproxy(w: value.T): value.T
     tupleElement(tup: value.T t: T i: Int): value.T
     optionTag(opt: value.T): Int
     optionElement(opt: value.T t: T i: Int): value.T
 
     (* =========================================================================
-     * Descriptors Made
+     * Building Descriptors
      *
-     * dynamic.intern makes the descriptor of each type in a document's type
-     * table. A descriptor is reserved with the count of its parts, so that
-     * a recursive type's parts can refer to it, and its parts are then set.
-     * Every part of a made type is one word, at 8 bytes times its index
-     * (after a record's header, and an option's tag), and nothing checks
-     * that every part was set.
+     * dynamic.intern builds a descriptor for each type in a document's type
+     * table. It reserves each descriptor with its part count first so
+     * recursive types can reference it, then fills in parts and inner types.
+     * Every part occupies one 8-byte word after any header or option tag;
+     * nothing checks that all parts are populated before use.
      * ====================================================================== *)
 
-    (* A record type (its parts to be set in the order of their names), a
-     * tuple type, a variant or an option type (its cases in the order of
-     * their names, which numbers their tags), a function type, or an auto
-     * type, of n parts; an array or an exception type, of none *)
+    (* Allocates a mutable descriptor of the given kind and part count n. Use
+     * n for record fields (in name order), tuple elements, variant/option
+     * cases (in tag order, which assigns tags), function parameters, or auto
+     * components, and 0 for arrays or exceptions. *)
     reserve(kind: Int n: Int): T
-    (* An abstract type by its global name, applied to n arguments *)
+    (* Allocates an abstract-type descriptor for global name with n arguments *)
     reserveAbstract(name: String n: Int): T
-    (* The type parameter of the auto type depth auto types out; null past
-     * the depth the runtime has descriptors for *)
+    (* Returns the type-parameter descriptor depth binders outward, or null
+     * beyond the depth preallocated by the runtime *)
     param(depth: Int): T
-    (* t is null for a case with no payload; name is "" for a tuple's
-     * anonymous element, a parameter, and an argument *)
+    (* Populates part i of d. Pass null t for a payloadless case and "" name
+     * for an anonymous tuple element, function parameter, or type argument. *)
     setPart(d: T i: Int name: String t: T isVar: Bool isOut: Bool): Ok
-    (* What inner gives: an array's element type, an exception's payload
-     * type, a function type's result, an auto type's bound, and the
-     * representation a document records for an abstract type *)
+    (* Sets d's inner type: array element, exception payload, function result,
+     * auto bound, or document-provided abstract representation *)
     setInner(d: T t: T): Ok
-    (* Once an abstract type's parts and representation are set: false if
-     * a linked module registers the type with another representation.
-     * A type so registered has the module's from then on; one that no
-     * linked module registers keeps the document's, and false if an
-     * earlier document gave its name another number of arguments or, at
-     * the same arguments, another representation. *)
+    (* Validates abstract descriptor d after its parts and representation are
+     * set. Returns false if a linked module registers this type with a
+     * different representation (registered types always keep the module's
+     * own). Unregistered types adopt the document's, returning false if an
+     * earlier document gave the same name a different arity or rep. *)
     checkAbstract(d: T): Bool
 
     (* =========================================================================
      * Objects
      *
-     * Each is zeroed, and whole to the collector as it is: its words are
-     * then stored with os/value's put and putScalar.
+     * Each allocation is zero-initialized and GC-valid as returned; fill
+     * fields afterward using os/value's put and putScalar.
      * ====================================================================== *)
 
-    (* A record of type d, laid out as d and viewed at it: the box a
-     * record's word is, whose first word is the payload *)
+    (* Allocates a record value of type d (a box holding the payload pointer) *)
     newRecord(d: T): value.T
-    (* An object of bytes bytes, any word of which may come to be a pointer:
-     * a tuple, an option, an auto value's components *)
+    (* Allocates a zeroed heap object of bytes size whose words may hold
+     * pointers, used for tuples, options, and auto-value payloads *)
     newObject(bytes: Int): value.T
-    (* An array of n elements: its length, then the elements *)
+    (* Allocates a zeroed array holding n element slots after its length *)
     newArray(n: Int): value.T
     newVariant(tag: Int payload: value.T): value.T
-    (* An auto value of a witness and its components' object *)
+    (* Allocates an auto value wrapping witness descriptor and payload object *)
     newAuto(witness: T payload: value.T): value.T
 end

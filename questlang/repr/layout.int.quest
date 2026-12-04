@@ -20,128 +20,120 @@ import
     questlang/repr/shapes : questlang/repr/Shapes
     questlang/types/model : questlang/types/Model
 export
-    (* s, or for a type variable or abstract type bounded by POWER(T), the shape
-     * its bounds resolve to *)
+    (* Resolves POWER(T) bounds on type variables or abstract types to their
+     * underlying shape, returning other shapes unchanged *)
     resolvedShape(s: shapes.Shape): shapes.Shape
-    (* Whether values of shape s, of a type with a bound, are held viewed at the
-     * bound: a module's abstract type, an abstract type elaborated as such, or
-     * a path type *)
+    (* Reports whether values of bounded shape s use viewed representation at
+     * their bound (module abstract types and path types) *)
     heldAtBound(s: shapes.Shape): Bool
-    (* Whether s is a bounded type parameter's shape, whose values generic code
-     * holds at their own view *)
+    (* Reports whether s is a bounded type parameter whose values use own-view
+     * storage in generic code *)
     ownView(s: shapes.Shape): Bool
-    (* Whether t is Word.T, which is laid out as 64 unsigned bits *)
+    (* Reports whether t is Word.T (laid out as unsigned 64-bit bits) *)
     isWordShaped(t: model.Type): Bool
 
-    (* How a value is represented, whatever its C type: nothing (Ok), a word
-     * (an Int, a Word.T, or a QVal), a byte (a Bool or Char), a Real, a record
-     * or a variant (two words each), or a pointer (or another C word) *)
+    (* Classifies value representation independently of C type spelling: void
+     * (Ok), full words (Int, Word.T, QVal), bytes (Bool, Char), Real,
+     * two-word record/variant values, or heap/other C pointers *)
     Def Representation = Option
         repVoid repInt repWord repBool repChar repReal repRecord repVariant repPointer repQVal
     end
-    (* The representation of a value of t, and of shape s, as resolved to its
-     * bound: the primary answer, which the C types below spell *)
+    (* Returns the primary layout Representation of type t or resolved shape
+     * s *)
     representation(t: model.Type): Representation
     shapeRepresentation(s: shapes.Shape): Representation
-    (* Whether s is represented as a QVal *)
+    (* Returns true if s uses tagged generic QVal representation *)
     isQVal(s: shapes.Shape): Bool
-    (* Whether s is represented as a C pointer: a repPointer, but for an
-     * external type whose C name is not a pointer's (uint64_t, say) *)
+    (* Returns true if s represents as a C pointer (repPointer, excluding
+     * non-pointer external C types such as uint64_t) *)
     isPointer(s: shapes.Shape): Bool
-    (* Whether s's slot (shapeSlotCType) holds a QVal (a QVal's or Ok's), and
-     * whether it holds a pointer (a record's or variant's box, or a
-     * pointer's) *)
+    (* Returns true if s's aggregate slot holds a QVal (QVal/Ok) or a C pointer
+     * (boxed record/variant or pointer) *)
     slotIsQVal(s: shapes.Shape): Bool
     slotIsPointer(s: shapes.Shape): Bool
-    (* Whether values of s and t are held alike, as values and in slots: in
-     * the same representation and, for pointers, to the same kind of object,
-     * so that one serves as the other without a cast *)
+    (* Returns true if s and t share compatible representations (as values or
+     * slots, matching both representation and pointed-to object kind) so no
+     * runtime conversion is needed *)
     heldAlike(s: shapes.Shape t: shapes.Shape): Bool
     slotsHeldAlike(s: shapes.Shape t: shapes.Shape): Bool
-    (* The runtime's C type for a value of t, spelled from its
-     * representation *)
+    (* Returns the runtime C value type name for type t or shape s *)
     cType(t: model.Type): String
     shapeCType(s: shapes.Shape): String
-    (* The C type of a value of t in an aggregate slot or a QVal word *)
+    (* Returns the C type used inside aggregate slots or QVal words *)
     slotCType(t: model.Type): String
     shapeSlotCType(s: shapes.Shape): String
-    (* The C type of the location a var or out parameter points to (or a Var
-     * cell is) *)
+    (* Returns the C pointed-to type for var/out parameters and Var cells *)
     locationCType(t: model.Type): String
     shapeLocationCType(s: shapes.Shape): String
 
-    (* Whether a value of shape s, a tuple or option, may be a proxy
+    (* Returns true if a tuple or option of shape s can hold a view proxy
      * (docs/c-representation.md section 5.8) *)
     mayBeProxied(s: shapes.Shape): Bool
-    (* Whether a component of shape s may change view when its tuple or option
-     * is upcast *)
+    (* Returns true if components of s can change representation view upon
+     * tuple or option upcasting *)
     changesView(s: shapes.Shape): Bool
-    (* Whether a slot holds values of shape s boxed: records and variants *)
+    (* Returns true if aggregate slots store values of shape s behind a heap
+     * box (records and variants) *)
     isBoxedInSlots(s: shapes.Shape): Bool
 
-    (* How a value is held in a QVal word (as generic code holds a value of a
-     * type parameter, and a slot holds one in its QVal form), which says how
-     * every backend converts between the value and the word (docs/arm64.md
-     * section 7.5) *)
+    (* Classifies how a value packs into a 64-bit QVal word for generic code
+     * and QVal slots, guiding word-conversion codegen across backends
+     * (docs/arm64.md section 7.5) *)
     Def WordForm = Option
-        (* already a QVal word: a value of a type parameter *)
+        (* Already a QVal word (value of a generic type parameter) *)
         wordItself
-        (* Ok, which has no value: the word 0 *)
+        (* Ok carries no payload and encodes as 0 *)
         wordOk
-        (* a record or a variant, 16 bytes: a pointer to an immutable box of
-         * them *)
+        (* Boxed 16-byte record or variant pointer *)
         wordRecordBox
         wordVariantBox
-        (* a Word: its 64 bits *)
+        (* Raw 64-bit Word.T bit pattern *)
         wordBits
-        (* an Int, Bool, or Char: the integer, extended to 64 bits (a Char
-         * as a QChar, an unsigned byte) *)
+        (* 64-bit sign- or zero-extended integer (Int, Bool, or QChar byte) *)
         wordInteger
-        (* a Real: its 64 bits *)
+        (* IEEE-754 64-bit Real bit pattern *)
         wordReal
-        (* any other value, which is a pointer *)
+        (* Any heap pointer value *)
         wordPointer
     end
-    (* The word form of values of shape s, as resolved to its bound *)
+    (* Returns the QVal WordForm of shape s after resolving bounds *)
     wordForm(s: shapes.Shape): WordForm
 
-    (* These functions give aggregate struct layouts in bytes on a 64-bit
-     * target (docs/c-representation.md section 5) for backends that lay them
-     * out themselves (docs/arm64.md section 3.3); the C backend asserts them.
-     * Every slot is one 8-byte word. *)
-    (* A struct of n slots, which C gives a char of its own when n is 0 *)
+    (* Computes 64-bit aggregate struct sizes and offsets in bytes matching
+     * docs/c-representation.md section 5 for native backends (docs/arm64.md
+     * section 3.3); C codegen asserts agreement. Each slot is 8 bytes. *)
+
+    (* Returns C struct byte size for n slots (1 byte when n = 0 to match C
+     * dummy fields) *)
     slotsBytes(n: Int): Int
-    (* The words an object of n slots takes, and their bytes: an object of no
-     * slots still takes a word, so that each allocation is its own *)
+    (* Returns heap object word count and byte size for n slots (empty objects
+     * allocate one word for object identity) *)
     words(n: Int): Int
     allocationBytes(n: Int): Int
-    (* The offset of slot i of an option's payload: after its tag, in the
-     * runtime's QOptionHeader *)
+    (* Returns byte offset of option payload slot i past QOptionHeader *)
     optionComponentOffset(i: Int): Int
-    (* The structs of a tuple, record, or option shape; each raises
-     * shapes.noShape for a shape of another kind. *)
-    (* A tuple's struct: its value components, slot i at 8i *)
+    (* Aggregate struct layout queries raise shapes.noShape on other kinds *)
+
+    (* Returns byte size of a tuple struct (8 * component count) *)
     tupleBytes(s: shapes.Shape): Int
-    (* A record's struct: its header (the layout's descriptor), then its
-     * fields in the order of their names, the k'th at 8 + 8k *)
+    (* Returns byte size of a record payload (header plus sorted fields at
+     * 8 + 8k) and field byte offset *)
     recordBytes(s: shapes.Shape): Int
     recordFieldOffset(s: shapes.Shape name: String): Int
-    (* An option's struct: its tag at 0, then the union of its cases'
-     * payloads at 8, each a struct of its components' slots *)
+    (* Returns byte size of an option struct (tag at 0, case payload union at
+     * 8) *)
     optionBytes(s: shapes.Shape): Int
-    (* The bytes of a value of t as a variable holds it (its representation) *)
+    (* Returns byte size of a value of type t in variable storage *)
     representationBytes(t: model.Type): Int
 
-    (* A deterministic, valid C identifier component for a type, and for the
-     * types of shape s *)
+    (* Derives deterministic C identifier fragments and aggregate struct names
+     * for type t or shape s *)
     typeTag(t: model.Type): String
     shapeTag(s: shapes.Shape): String
     tupleStructName(t: model.Type): String
     optionStructName(t: model.Type): String
 
-    (* The shape a value of type t is held in, if it is of the given kind: t's
-     * shape, or for a type parameter the shape its bound resolves to
-     * (resolvedShape), since a value of a bounded type parameter is read
-     * through its bound's structure *)
+    (* Returns the resolved shape of t if it has kind `kind` (following bounds
+     * for type parameters whose values are read through bound structure) *)
     heldShape(t: model.Type kind: shapes.ShapeKind): maybe.T(shapes.Shape)
 end

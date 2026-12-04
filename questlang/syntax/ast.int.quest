@@ -86,10 +86,9 @@ export
         isRec: Bool
         isDef: Bool
     end
-    (* A component of a signature, which a tuple type or an interface is: a
-     * value's signature, an abstract type, a type binding (Let [Rec] or Def
-     * [Rec]), a group of type bindings joined by and, or a kind binding
-     * (DEF) *)
+    (* Represents one item of a tuple type or interface signature: a value
+     * field, abstract type, type binding (Let/Def), and-joined type binding
+     * group, or kind binding (DEF) *)
     Def SignatureOf(T::TYPE) = Option
         sigValue with val: FieldSigOf(T) end
         sigType with val: TypeFormalOf(T) end
@@ -97,8 +96,7 @@ export
         sigTypeBindingGroup with offset: Int val: vector.T(TypeBindingOf(T)) end
         sigKindBinding with val: Tuple offset: Int name: String kindVal: T end end
     end
-    (* An option's case: its tag and its payload's signature, which is a tuple
-     * type's *)
+    (* Pairs an option case's tag with its payload's tuple-style signature *)
     Def OptionFieldSigOf(T::TYPE) = Tuple offset: Int tag: String payloadSig: vector.T(SignatureOf(T)) end
 
     Def Rec TypeForm = Option
@@ -235,8 +233,9 @@ export
         typeAnnot: maybe.T(TypeExpr)
         isVar: Bool
     end
-    (* A component of a tuple: a value, values joined by and (without rec), or a
-     * declaration (a type, a kind, or recursive values) *)
+    (* Represents one component of a tuple expression: a value binding, a
+     * non-recursive and-joined group, or a declaration (type, kind, or let
+     * rec) *)
     Def TupleFieldOf(E::TYPE) = Option
         fieldVal with val: TupleFieldBindingOf(E) end
         fieldGroup with offset: Int val: vector.T(TupleFieldBindingOf(E)) end
@@ -519,9 +518,8 @@ export
             interfacePath: maybe.T(String)
             ): ImportItem
 
-    (* The paths of an import's modules and interface: modulePaths and
-     * interfacePath where the import writes them, else the local names
-     * (names, interfaceName) *)
+    (* Returns item's explicit modulePaths and interfacePath when given, falling
+     * back to its local names and interfaceName *)
     effectiveModulePaths(item: ImportItem): vector.T(String)
     effectiveInterfacePath(item: ImportItem): String
 end

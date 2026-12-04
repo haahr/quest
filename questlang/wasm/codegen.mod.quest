@@ -4261,9 +4261,8 @@ export
             case o
                 when opAtom with x then
                     atom(f x.atom)
-                    (* a record or variant copied between a variable that holds it
-                     * boxed (a var parameter's, whose slot holds it so) and one
-                     * that does not *)
+                    (* Box or unbox when copying a record or variant between a
+                     * boxed var slot and an unboxed variable. *)
                     if maybe.isSome(target) then
                         let v = maybe.unwrap(target)
                         let boxedHere = isBoxedVar(x.atom)
@@ -4350,11 +4349,12 @@ export
                     atom(f x.exc)
                     runtimeCall(f "payloadOf")
                     if maybe.isSome(target) then unboxFor(f maybe.unwrap(target).type target) end
-                (* the handler's state, a $raised, which raised.reraise throws *)
+                (* Push the handler's $raised state so raised.reraise can
+                 * rethrow it. *)
                 when opCaughtException with x then atom(f x.exc)
                 when opMakeVariant with x then
-                    (* its tag, in its type's numbering, and its payload as a
-                     * slot holds it; a case with none holds ok *)
+                    (* Store the type-specific tag and boxed payload (or ok when
+                     * empty). *)
                     emit(f model.i32Const(shapes.tagIndex(shapeOf(targetType()) x.tag)))
                     if maybe.isSome(x.payload) then
                         boxedAtom(f maybe.unwrap(x.payload))
@@ -4364,7 +4364,7 @@ export
                     end
                     if maybe.unwrap(target).boxed then box(f targetType()) end
                 when opMakeAuto with x then
-                    (* its witness's descriptor and its other components' tuple *)
+                    (* Push the witness descriptor and components tuple. *)
                     if maybe.isNone(x.descriptor) then fail(:Ok "an auto value without its witness") end
                     emit(f model.i32Const(0))
                     descriptor(f maybe.unwrap(x.descriptor))

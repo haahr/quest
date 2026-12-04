@@ -43,23 +43,22 @@ import
 export
     Def Selection = Tuple
         f: machine.Function
-        (* Each instruction's operation, by its index *)
+        (* Maps each instruction index to its arm64 operation *)
         ops: vector.T(minst.Op)
-        (* Each instruction's source position (its SSA instruction's or
-         * terminator's), by its index; none for what allocation adds *)
+        (* Maps each instruction index to its source location (none for
+         * instructions inserted during register allocation) *)
         locs: vector.T(ssa.Loc)
-        (* Each virtual register's SSA type, by its index (an SSA value's
-         * own) *)
+        (* Maps each virtual register index to its SSA type *)
         types: vector.T(ssa.Type)
-        (* The blocks, in the order their code is laid out *)
+        (* Block indices ordered for linear assembly emission *)
         layout: vector.T(Int)
         prefix: String
-        (* The bytes of the outgoing arguments' area, each stack slot's offset
-         * from sp, and the offset past the slots *)
+        (* Byte size of outgoing argument area, sp-relative stack slot offsets,
+         * and total slots area end offset *)
         outgoing: Int
         slotAt: Array(Int)
         slotsEnd: Int
-        (* Whether the function enters a try *)
+        (* True when the function contains a try block *)
         entersTry: Bool
     end
 
@@ -73,13 +72,13 @@ export
      * operation to s.ops, marking the first minst.results(i.op) registers as
      * written and the rest as read *)
     make(s: Selection kind: machine.Kind i: minst.Inst): machine.Inst
-    (* Whether an instruction may be made again wherever its result is
-     * needed: a constant, a symbol's address, or an address in the frame *)
+    (* Reports whether i can be rematerialized at uses instead of spilled
+     * (constants, symbol addresses, and stack-frame addresses) *)
     rematerializable(s: Selection i: machine.Inst): Bool
-    (* Whether selection fuses op's value into the instruction that uses it
-     * in the same block (a branch, a select, a bit test, or an address), so
-     * that value numbering should keep its equal in that block *)
+    (* Reports whether instruction selection fuses op's value into same-block
+     * consumers (branches, selects, bit tests, or addressing modes), guiding
+     * value numbering to retain duplicate occurrences per block *)
     fuses(op: ssa.Opcode): Bool
-    (* The selection as text, a virtual register %N *)
+    (* Formats selection s with virtual registers written as %N *)
     format(s: Selection): String
 end

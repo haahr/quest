@@ -11,95 +11,93 @@ export
     (* The polymorphic hash set type constructor *)
     T::ALL(A::TYPE) TYPE
 
-    (* Create a new empty hash set with custom equality and hash functions *)
+    (* Creates a new empty hash set with custom equality and hash functions *)
     new: All(A::TYPE)
             All(equal: All(a1: A a2: A) Bool
                     hash: All(a: A) word.T)
             T(A)
 
-    (* Create a new empty hash set using object identity equality and hashing *)
+    (* Creates a new empty hash set using object identity equality and hashing
+     *)
     newIdentitySet: All(A::TYPE) T(A)
 
-    (* Create a new hash set with preallocated initial capacity *)
+    (* Creates a new hash set with preallocated initial capacity *)
     newWithCapacity: All(A::TYPE)
             All(capacity: Int
                     equal: All(a1: A a2: A) Bool
                     hash: All(a: A) word.T)
             T(A)
 
-    (* Create a new hash set using object identity with preallocated initial
+    (* Creates a new hash set using object identity with preallocated initial
      * capacity *)
     newIdentitySetWithCapacity: All(A::TYPE) All(capacity: Int) T(A)
 
-    (* Sets of Ints and of Strings, as most sets are: transparent, so every
-     * operation here applies to them as it is; the constructors supply the
-     * element's equality and hash *)
+    (* Transparent Int and String sets usable with any HashSet operation while
+     * newIntSet and newStringSet supply equality and hashing *)
     Def IntSet = T(Int)
     Def StringSet = T(String)
     newIntSet(): IntSet
     newStringSet(): StringSet
 
-    (* Return the number of elements in the set *)
+    (* Returns the number of elements in the set *)
     size: All(A::TYPE) All(s: T(A)) Int
 
-    (* Check if the set is empty *)
+    (* Returns true if the set is empty *)
     empty: All(A::TYPE) All(s: T(A)) Bool
 
-    (* Check if an element exists in the set *)
+    (* Returns true if elem is present in the set *)
     contains: All(A::TYPE) All(s: T(A) elem: A) Bool
 
-    (* Insert an element into the set. Returns true if newly added, false if
+    (* Inserts elem into the set, returning true if newly added or false if
      * already present *)
     insert: All(A::TYPE) All(s: T(A) elem: A) Bool
 
-    (* Insert an element into the set, as insert does without its answer *)
+    (* Inserts elem into the set without returning whether it was new *)
     add: All(A::TYPE) All(s: T(A) elem: A) Ok
 
-    (* Remove an element from the set. Returns true if element was found and
-     * removed *)
+    (* Removes elem from the set, returning true if it was found and removed *)
     delete: All(A::TYPE) All(s: T(A) elem: A) Bool
 
-    (* Clear all elements from the set *)
+    (* Removes all elements from the set *)
     clear: All(A::TYPE) All(s: T(A)) Ok
 
-    (* Return all elements as a vector in insertion order *)
+    (* Returns all elements as a vector in insertion order *)
     elements: All(A::TYPE) All(s: T(A)) vector.T(A)
 
-    (* Iterate over all elements in insertion order *)
+    (* Calls action on each element in insertion order *)
     forEach: All(A::TYPE)
             All(s: T(A) action: All(elem: A) Ok)
             Ok
 
-    (* Create a shallow copy of the set *)
+    (* Returns a shallow copy of the set *)
     copy: All(A::TYPE) All(s: T(A)) T(A)
 
-    (* Return the union of s1 and s2 (elements in s1 or s2) *)
+    (* Returns the union of s1 and s2 (elements in either set) *)
     union: All(A::TYPE) All(s1: T(A) s2: T(A)) T(A)
 
-    (* Return the intersection of s1 and s2 (elements in both s1 and s2) *)
+    (* Returns the intersection of s1 and s2 (elements in both sets) *)
     intersection: All(A::TYPE) All(s1: T(A) s2: T(A)) T(A)
 
-    (* Return the set difference s1 \ s2 (elements in s1 that are not in s2) *)
+    (* Returns the set difference s1 \ s2 (elements in s1 but not in s2) *)
     difference: All(A::TYPE) All(s1: T(A) s2: T(A)) T(A)
 
-    (* Check if s1 is a subset of s2 (every element in s1 is in s2) *)
+    (* Returns true if every element of s1 is also in s2 *)
     isSubset: All(A::TYPE) All(s1: T(A) s2: T(A)) Bool
 
-    (* Check if s1 and s2 are equal (same size and every element of s1 is in
-     * s2) *)
+    (* Returns true if s1 and s2 contain the same elements *)
     equal: All(A::TYPE) All(s1: T(A) s2: T(A)) Bool
 
-    (* Retain only elements satisfying the predicate *)
+    (* Returns a new set containing elements that satisfy pred *)
     filter: All(A::TYPE)
             All(s: T(A) pred: All(elem: A) Bool)
             T(A)
 
-    (* Fold over elements in insertion order *)
+    (* Folds over all elements in insertion order starting from init *)
     fold: All(A::TYPE Acc::TYPE)
             All(s: T(A) init: Acc f: All(acc: Acc elem: A) Acc)
             Acc
 
-    (* Transform elements into a new set with equality and hash functions for
+    (* Maps each element through f into a new set with equality and hash for
      * B *)
     map: All(A::TYPE B::TYPE)
             All(s: T(A)
@@ -108,8 +106,8 @@ export
                     f: All(elem: A) B)
             T(B)
 
-    (* Combined map and filter into a new set with equality and hash functions
-     * for B *)
+    (* Maps elements through f and retains non-none results in a new set for
+     * B *)
     filterMap: All(A::TYPE B::TYPE)
             All(s: T(A)
                     equal: All(b1: B b2: B) Bool
@@ -117,11 +115,12 @@ export
                     f: All(elem: A) maybe.T(B))
             T(B)
 
-    (* An iterator of the elements, in insertion order; it reads s as it is
-     * at each step (docs/libraries.md, util/iter) *)
+    (* Returns an iterator over elements in insertion order that observes live
+     * mutations to s between steps (docs/libraries.md, util/iter) *)
     iter: All(A::TYPE) All(s: T(A)) iterLib.T(A)
 
-    (* A new set, with equality and hash, of the elements of it *)
+    (* Builds a set with the given equality and hash functions from all
+     * elements yielded by it *)
     fromIter: All(A::TYPE) All(it: iterLib.T(A) equal: All(a1: A a2: A) Bool hash: All(a: A) word.T) T(A)
 
     (* The elements as text, in insertion order, each written by elem: [1, 2,

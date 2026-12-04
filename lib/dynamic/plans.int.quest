@@ -29,37 +29,38 @@ export
     kString: Int
     kOkay: Int
     kWord: Int
-    (* A box of the payload and the view's offset table: labels and parts by
-     * field, each field's descriptor in types, and in offsets where each
-     * field is in a payload laid out as this type *)
+    (* Pre-quoted field keys ("\"name\":") go in labels, field descriptors in
+     * types, byte offsets in offsets, and field plans in parts. *)
     kRecord: Int
-    (* An object, or a proxy of one: offsets and parts by component *)
+    (* A tuple object, or a proxy of one: element offsets go in offsets and
+     * element plans in parts. *)
     kTuple: Int
-    (* A box of the tag and the payload's word; labels, bare, and parts by
-     * case, and each case's tag in offsets *)
+    (* Tag and payload word: labels holds quoted case names, bare holds whether
+     * a case's payload is Ok, parts holds payload plans, and offsets holds the
+     * variant's case tags. *)
     kVariant: Int
-    (* An object of the tag and the case's components, or a proxy of one:
-     * labels, bare, and parts by case, a part being the plan of the case's
-     * tuple of components, and each case's tag in offsets *)
+    (* Tagged option object, or a proxy of one: labels holds quoted case names,
+     * bare holds whether a case's payload is Ok, parts holds payload plans, and
+     * offsets holds the case tags. *)
     kOption: Int
-    (* Its length and elements: parts has the element's plan *)
+    (* Array header and elements: parts[0] holds the element type's plan. *)
     kArray: Int
-    (* The witness's descriptor and the components' object: offsets and parts
-     * by component *)
+    (* Auto value holding a witness descriptor and payload components: offsets
+     * holds component byte offsets and parts holds component plans. *)
     kAuto: Int
-    (* An auto value of one component a of the type parameter: a dynamic
-     * value *)
+    (* An auto value of type Auto A::TYPE with a: A end, walked as a Dynamic *)
     kDynamic: Int
-    (* A value of the type parameter of the auto type depth auto types out:
-     * walked by that auto value's witness's plan *)
+    (* Type parameter depth auto types outward, walked using the witness plan
+     * pushed for that enclosing auto value *)
     kParam: Int
-    (* A value held in the representation of another type (from), to be
-     * converted to its own (to) and walked by parts[0] *)
+    (* Value stored in another type's representation (from), which must be
+     * converted to its own type (to) before walking with parts[0] *)
     kStored: Int
-    (* A value of an abstract type, walked by its representation's plan,
-     * parts[0] *)
+    (* Value of a module's abstract type, walked using its registered
+     * representation's plan in parts[0] *)
     kAbstract: Int
-    (* A function or an exception: its type is written, and no value of it *)
+    (* A function or exception type whose type node can be written even though
+     * its values cannot *)
     kUnwritten: Int
 
     Def Rec Plan = Tuple
@@ -78,30 +79,28 @@ export
         var from: descriptor.T
         var to: descriptor.T
         var depth: Int
-        (* The bytes of the object a reader makes for a value: a tuple, an
-         * option (its tag and the largest case's components), an auto
-         * value's components *)
+        (* Byte size of the object a reader allocates for a tuple, option, or
+         * auto payload *)
         var size: Int
-        (* The type's ref if it is a built-in type, and otherwise its node's
-         * shape and the plans of the node's children *)
+        (* The type's ref name if built-in; otherwise shape holds its node shape
+         * and children holds the plans of its type-table children. *)
         var builtin: String
         var shape: dt.Shape
         var children: Array(Plan)
-        (* For the maker of a table: the walk that last numbered this plan's
-         * node, and the number *)
+        (* seen records the walk serial that last numbered this plan's node,
+         * and index records its assigned node number in that walk. *)
         var seen: Int
         var index: Int
-        (* For a writer: a document's text up to its value, where the type
-         * is the document's and no auto value in the value adds a type to
-         * its table; "" until one is written *)
+        (* Cached document prefix up to the "value": field when this plan is the
+         * root type and contains no auto values that extend the type table;
+         * empty until populated. *)
         var opening: String
     end
 
-    (* The plan of a descriptor's type. Raises error for a type the format
-     * has no node for: a polymorphic function type, an abstract type no
-     * module registered, an external type other than word.T. *)
+    (* Builds or retrieves the cached Plan for descriptor d. Raises error for
+     * types the dynamic format cannot represent: polymorphic function types,
+     * unregistered abstract types, and external types other than word.T. *)
     planOf(d: descriptor.T): Plan
-    (* The plan whose node stands for p's type: p, or what a stored plan
-     * stores *)
+    (* Returns p, or the target plan inside p when p is a kStored wrapper *)
     typeOf(p: Plan): Plan
 end

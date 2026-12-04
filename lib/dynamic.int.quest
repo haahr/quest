@@ -1,36 +1,41 @@
+(* Standard Library: Dynamic Values
+ *
+ * A dynamic value pairs any runtime value with a descriptor of its type, so
+ * programs can check types at run time and serialize values to and from JSON.
+ * See Cardelli, Typeful Programming section 9.1, and docs/dynamic.md. *)
+
 interface Dynamic
 import
     reader : Reader
     writer : Writer
 export
-    (* A value packaged with its type (Cardelli, Typeful Programming section
+    (* Value packaged with its type (Cardelli, Typeful Programming section
      * 9.1). His appendix writes the component unnamed (Auto A::TYPE with :A
      * end), but an unnamed component cannot be selected, so this follows
-     * section 9.1 *)
+     * section 9.1. *)
     Def T = Auto A::TYPE with a: A end
     (* Exception raised by be on a type mismatch, and by copy, intern, and
      * extern when they fail *)
     error: Exception
-    (* Package a value of any type with its type *)
+    (* Packages a with its type A as a dynamic value *)
     new(A::TYPE a: A): T
-    (* The value packaged in d, if its type is a subtype of A; otherwise raise
+    (* The value packaged in d if its type is a subtype of A; otherwise raises
      * error *)
     be(A::TYPE d: T): A
-    (* A new dynamic value with d's type and d's value. The copy is shallow:
-     * a mutable value inside (a record, an array) is shared with d, not
-     * copied *)
+    (* Returns a shallow copy of d with the same type and value. Any mutable
+     * value inside (such as a record or an array) is shared with d, not
+     * copied. *)
     copy(d: T): T
-    (* Read a dynamic value from rd, as one JSON document that extern wrote
-     * (docs/dynamic.md section 2), with the sharing and cycles it had when
-     * written (section 2.5). Raises error if the document is malformed or its
-     * types or values do not fit (section 2.6) *)
+    (* Reads a dynamic value from rd as one JSON document that extern wrote
+     * (docs/dynamic.md section 2), preserving the sharing and cycles it had
+     * when written (section 2.5). Raises error if the document is malformed or
+     * if its types or values do not match (section 2.6). *)
     intern(rd: reader.T): T
-    (* Write d to wr as one JSON document holding its type and its value
-     * (docs/dynamic.md section 2), which intern reads back. Objects reached
-     * more than once are written once, so sharing and cycles within d are
-     * kept (section 2.5), but not across separate calls. Raises error if d
-     * holds a value that cannot be written: a function, reader, writer, or
-     * exception, or a value of a type the format cannot encode (section
-     * 2.6) *)
+    (* Writes d to wr as one JSON document holding its type and its value
+     * (docs/dynamic.md section 2), which intern can read back. Objects reached
+     * more than once are written once so sharing and cycles within d are kept
+     * (section 2.5), though not across separate calls. Raises error if d holds
+     * a value that cannot be written (such as a function, reader, writer, or
+     * exception) or a type the format cannot encode (section 2.6). *)
     extern(wr: writer.T d: T): Ok
 end

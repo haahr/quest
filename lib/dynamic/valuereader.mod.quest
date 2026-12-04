@@ -72,21 +72,21 @@ export
         var used: Int
         var dense: Int
         var sparse: hashMap.T(Int Int)
-        (* Whether sparse is this reading's own: it is made when an id is
-         * first entered in it, since most documents enter none *)
+        (* True once sparse has been allocated for this read, since most
+         * documents enter no ids *)
         var mapped: Bool
-        (* What a read that may give up (fastRecord) read *)
+        (* Result stored by fastRecord when it succeeds *)
         var last: value.T
-        (* Set for a second reading of a value whose first raised: late has
-         * where each object begins whose "@id" is not its first member
-         * (lateIds), which is then read by its members *)
+        (* Set when retrying after a failure; late holds byte offsets of
+         * objects whose "@id" follows another member, forcing members-based
+         * parsing *)
         var careful: Bool
         var late: hashMap.T(Int Bool)
     end
 
     let newIds(): hashMap.T(Int Int) = hashMap.newIntMap(:Int)
     let newPlaces(): hashMap.T(Int Bool) = hashMap.newIntMap(:Bool)
-    (* What a reading has until it needs its own: never entered in *)
+    (* Empty shared placeholder maps used until a Read needs its own *)
     let noIds = newIds()
     let noPlaces = newPlaces()
 
@@ -94,15 +94,15 @@ export
      * Text
      * ====================================================================== *)
 
-    (* The character at the scanner's position, or NUL at the end *)
+    (* Returns the byte at s.pos, or NUL at end of input *)
     let at(s: Scanner): Char = if s.pos < stringOp.length(s.text) then stringOp.getChar(s.text s.pos) else '\x00' end
 
-    (* Past whitespace, of which a writer's document has none *)
+    (* Advances s past JSON whitespace, which writer output omits *)
     let space(s: Scanner): Ok = if ascii.val(at(s)) <= 32 then json.skipSpace(s) end
 
-    (* An integer. One of at most 18 digits is read here, and what follows
-     * it decides whether it was one; any other, and anything that is not an
-     * integer, is the scanner's to read or refuse. *)
+    (* Reads an integer token from s. Numbers up to 18 digits are parsed
+     * inline unless followed by fractional or exponent markers; everything else
+     * falls back to json.scanInt to accept or reject. *)
     let int(s: Scanner): Int =
         begin
             let text = s.text
@@ -133,7 +133,7 @@ export
             end
         end
 
-    (* After whitespace, the character c *)
+    (* Skips optional whitespace in s and consumes character c, or fails *)
     let expect(s: Scanner c: Char): Ok =
         begin
             space(s)
@@ -141,18 +141,17 @@ export
             s.pos := s.pos + 1
         end
 
-    (* Whether text has all of whole at pos *)
+    (* Returns whether text contains whole at byte offset pos *)
     let hasAt(text: String pos: Int whole: String): Bool =
         begin
             let n = stringOp.length(whole)
             {{pos + n} <= stringOp.length(text)} andif stringOp.equalSub(text pos n whole 0 n)
         end
 
-    (* Whether the bytes of lit are next, which are then passed. A label as
-     * a plan keeps it is a key as every writer writes it, quotes and all, so
-     * a document a writer made is read by comparing bytes; a key spelled
-     * another way (an escape no writer uses, a space before the colon) is
-     * not matched, and the slower reading takes it. *)
+    (* Consumes lit at s.pos and returns true if it matches byte-for-byte.
+     * Plans store member labels in canonical writer key syntax (quoted with
+     * colon), so writer output matches directly while non-canonical spellings
+     * fall back to the general member reader. *)
     let matches(s: Scanner lit: String): Bool =
         begin
             if hasAt(s.text s.pos lit) then
@@ -169,7 +168,7 @@ export
     let typeKey = "\"@type\":"
     let valueKey = "\"@value\":"
 
-    (* Past the string whose opening quote is at the scanner's position *)
+    (* Advances s past the JSON string whose opening quote is at s.pos *)
     let skipString(s: Scanner): Ok =
         begin
             let text = s.text
@@ -186,8 +185,8 @@ export
             s.pos := i
         end
 
-    (* Past one value, by its brackets and strings alone: what is inside is
-     * checked when it is read *)
+    (* Advances s past one JSON value using only bracket and string structure;
+     * nested contents are validated when that member is actually read *)
     let skip(s: Scanner): Ok =
         begin
             let text = s.text
@@ -261,12 +260,12 @@ export
             count
         end
 
-    (* An object's members, for an object not read by matching: each key,
-     * and where its value begins and ends. A key twice is refused. *)
+    (* Holds key names and [start, end) value spans for a JSON object parsed
+     * out of canonical order. Duplicate keys are rejected during scanning. *)
     Let Members = Tuple keys: vector.T(String) starts: vector.T(Int) ends: vector.T(Int) end
 
-    (* The members of the object whose brace is at the scanner's position,
-     * which is left after the object *)
+    (* Scans the JSON object starting at s.pos into a Members table, leaving
+     * s.pos immediately after the closing brace *)
     let members(s: Scanner): Members =
         begin
             let ms: Members =
@@ -303,7 +302,7 @@ export
             ms
         end
 
-    (* The member of the key, or ~1 *)
+    (* Returns the index of key in ms, or ~1 if absent *)
     let find(ms: Members key: String): Int =
         begin
             let var found = ~1
@@ -313,12 +312,11 @@ export
             found
         end
 
-    (* The text of the type table read last (tableOf), "" before any is: the
-     * next document's is most often the same, and is then passed over by
-     * comparing the two, which is one call *)
+    (* Caches the raw text of the most recently parsed type table so identical
+     * consecutive documents match it with a single substring comparison *)
     let recent = tuple let var table = "" end
 
-    (* Where a document's members are: each one's beginning and end *)
+    (* Records [start, end) byte spans of a document's four top-level fields *)
     Let Top = Tuple
         var quest: Int
         var questEnd: Int
@@ -330,12 +328,10 @@ export
         var valueEnd: Int
     end
 
-    (* A document's members. One written as writers write it is found by
-     * its keys, in their order, with its table's extent and its value's
-     * taken as what lies between them: the value is then not passed over
-     * before it is read, and what it is, and where it ends, is the reading's
-     * to check. Any other is taken apart as any object is, and must have
-     * the four members and no other. *)
+    (* Locates a document's top-level members in s. Canonical writer output is
+     * matched directly by its fixed key order without skipping over value,
+     * leaving read to validate and bound value; any other formatting falls back
+     * to members and must contain exactly the four required keys. *)
     let top(s: Scanner): Top =
         begin
             let text = s.text
@@ -427,8 +423,8 @@ export
             if maybe.isSome(found) then maybe.unwrap(found) else ~1 end
         end
 
-    (* An object is entered before its parts are read, so that an "@ref"
-     * inside it finds it *)
+    (* Inserts object w (read at descriptor d) under id before reading its
+     * children so nested "@ref" entries can resolve to it *)
     let enter(r: Read id: Int w: value.T d: descriptor.T): Ok =
         begin
             if slotOf(r id) >= 0 then fail(:Ok) end
@@ -464,8 +460,8 @@ export
             r.used := slot + 1
         end
 
-    (* Forgets the objects entered since there were mark of them: a read
-     * that gave up part way is made again from its start *)
+    (* Discards all objects entered since r.used equaled mark so a failed
+     * speculative read can be retried cleanly from its start *)
     let forget(r: Read mark: Int): Ok =
         begin
             for slot = mark upto {r.used - 1} do
@@ -476,9 +472,9 @@ export
             r.used := mark
         end
 
-    (* The object of an "@ref", at the type d. It was read at its own type,
-     * which must be a subtype of d, and is converted: a record viewed at d,
-     * a tuple perhaps through a proxy, an array at its own type only. *)
+    (* Resolves an "@ref" to id at expected type d. The referenced object was
+     * read at its own type, which must be a subtype of d, and is converted to
+     * d when their descriptors differ. *)
     let shared(r: Read id: Int d: descriptor.T): value.T =
         begin
             let slot = slotOf(r id)
@@ -492,17 +488,15 @@ export
             end
         end
 
-    (* Notes in r.late each object between two places of the text that has
-     * an "@id" after another member. Writers put it first, and a record is
-     * read on that understanding (fastRecord): where it is not so, an "@ref"
-     * to the record from inside it is met before the record is known to
-     * have an id, and refused. *)
+    (* Records in r.late each object in [from, to) whose "@id" appears after
+     * another key. fastRecord assumes "@id" comes first; if not, an inner
+     * "@ref" cannot see it until the fallback members-based pass runs. *)
     let lateIds(r: Read from: Int to: Int): Ok =
         begin
             let s = r.s
             let text = s.text
-            (* Where each object the scan is inside begins, ~1 for an array,
-             * and how many keys of it have been passed *)
+            (* Enclosing container start positions (~1 for arrays) and counts
+             * of keys already seen in each container *)
             let starts = vector.new(:Int)
             let keys = vector.new(:Int)
             let var isKey = false
@@ -677,17 +671,10 @@ export
             descs
         end
 
-    (* Node i is one a value is read at, or a part of one. An abstract type
-     * among them must have the representation its module registers, or the
-     * one the documents before gave it (descriptor.checkAbstract), which an
-     * abstract type no value's type reaches is not held to: it is no type of
-     * the document's value, as the interpreters, which make a node's type
-     * when it is reached, have it. It must also have a representation that
-     * is not abstract, through
-     * the abstract types between: a table may make one its own
-     * representation, or two each other's, and a value read at it would be
-     * read without end. No chain in a table is longer than the table, and
-     * the program's own, which a registered type goes on with, end. *)
+    (* Validates node i and all nodes reachable from it. Every reachable
+     * abstract node must match the representation registered by its module (or
+     * by earlier documents) and must unwrap through a bounded chain to a
+     * non-abstract or word representation so recursive reads terminate. *)
     let rec visit(r: Read i: Int): Ok =
         if not(r.reached[i]) then
             r.reached[i] := true
@@ -701,8 +688,8 @@ export
                     steps := steps + 1
                     if descriptor.isNull(d) orif {steps > {extent r.nodes + 1000}} then fail(:Ok) end
                 end
-                (* after that, so that a type refused for it is not kept as
-                 * its name's for the documents after *)
+                (* Check after validating the representation chain so a rejected
+                 * node does not register its representation globally. *)
                 if not(descriptor.checkAbstract(r.descs[i])) then fail(:Ok) end
             end
             for c = 0 upto {extent node.children - 1} do
@@ -712,17 +699,14 @@ export
             depth.leave(r.depth)
         end
 
-    (* The tables read last, by their text, each with its nodes and the
-     * descriptors made of them, so that many documents of one type make
-     * their descriptors, and the plans those have, once
-     * (docs/dynamic.md section 3.6). The tables are few, since each
-     * holds its descriptors and nothing frees one, and the oldest gives its
-     * place to a new one.
+    (* Ring cache of recently parsed type tables keyed by raw JSON text so
+     * repeated documents of the same type reuse their descriptors and plans
+     * (docs/dynamic.md section 3.6). The cache stays small because descriptor
+     * allocations persist for the process lifetime.
      *
-     * A table with an abstract type keeps no descriptors, and they are made
-     * of its nodes for each document: an abstract type's descriptor has the
-     * document's representation only while no module registers the type,
-     * and a module may be loaded between two documents. *)
+     * Tables containing abstract types omit cached descriptors and rebuild
+     * them per document because a module may register that abstract type
+     * between documents. *)
     Let Table = Tuple text: String nodes: Array(dt.Node) descs: Array(descriptor.T) abstract: Bool end
     let kept = 8
     let noTable: Table =
@@ -735,14 +719,12 @@ export
     let tables = array of(kept noTable)
     let turn = tuple let var last = 0 let var next = 0 end
 
-    (* The table whose text is s's from from to to, with its descriptors *)
-    (* The brackets a type table's text may be inside at once. The format's
-     * own tables go a third as deep (docs/dynamic.md section 2.3) *)
+    (* Limits bracket nesting inside a type table to 16; the format's own
+     * tables nest a third as deep (docs/dynamic.md section 2.3) *)
     let tableLevels = 16
 
-    (* Refuses the text from from to to if it nests deeper than a table does.
-     * util/json's parser recurses a level of the text and has no guard of
-     * its own, so a table is given to it only once this has passed *)
+    (* Rejects type-table text in [from, to) nested past tableLevels because
+     * util/json recurses without a depth guard *)
     let checkLevels(text: String from: Int to: Int): Ok =
         begin
             let var level = 0
@@ -764,6 +746,7 @@ export
             end
         end
 
+    (* Returns the parsed Table for the type-table text in [from, to) *)
     let tableOf(s: Scanner from: Int to: Int): Table =
         begin
             let here(t: Table): Bool = {stringOp.length(t.text) is to - from} andif hasAt(s.text from t.text)
@@ -808,8 +791,8 @@ export
             end
         end
 
-    (* The type a ref at the scanner's position names: a built-in type's
-     * name, or a node's index *)
+    (* Reads a JSON type reference (built-in name or node index) at s.pos and
+     * returns its descriptor *)
     let typeAt(r: Read): descriptor.T =
         begin
             let s = r.s
@@ -824,9 +807,8 @@ export
             end
         end
 
-    (* The witness an "@type" names. A param node is the parameter of an
-     * auto type around the value, and stands for that auto value's
-     * witness *)
+    (* Reads the witness descriptor named by "@type", resolving any param
+     * descriptor against the enclosing auto-value witnesses stack *)
     let witnessAt(r: Read): descriptor.T =
         begin
             let d = typeAt(r)
@@ -947,12 +929,10 @@ export
             end
         end
 
-    (* The object whose brace is at start, which has an "@as" among its
-     * members: it was written at the type that names, which must be a
-     * subtype of p's and not the same, with an "@id". It is read at that
-     * type, from a text of its own that has the "@id" first and no "@as",
-     * and is entered at it; the value is that object as p's type has it.
-     * The scanner is left after the object *)
+    (* Reads an object starting at start that contains an "@as" member naming a
+     * strict subtype of p. Rewrites it to put its "@id" first without "@as",
+     * reads and registers it at that subtype, leaves outer positioned after
+     * the object, and converts the result to p. *)
     and readAs(r: Read p: Plan start: Int): value.T =
         begin
             let outer = r.s
@@ -1018,7 +998,8 @@ export
             descriptor.convert(w d p.desc)
         end
 
-    (* The value that is the whole of member i *)
+    (* Reads and returns member i of ms at plan p, checking that it consumes
+     * the member's full span *)
     and readMember(r: Read p: Plan ms: Members i: Int): value.T =
         begin
             r.s.pos := vector.get(ms.starts i)
@@ -1027,9 +1008,10 @@ export
             w
         end
 
-    (* {"@type": ref, "@value": v}. A dynamic value's v is its one component,
-     * at the witness; another auto value's is the list of its components,
-     * within which the type parameter is the witness. *)
+    (* Reads an auto value encoded as {"@type": ref, "@value": v}. A Dynamic
+     * encodes its single component at the witness type, while other auto
+     * values encode a component array whose type parameters refer to the
+     * witness. *)
     and readAuto(r: Read p: Plan): value.T =
         begin
             let s = r.s
@@ -1080,7 +1062,7 @@ export
             if matched then
                 result
             else
-                (* Nothing has been made: the members again, in any order *)
+                (* Fast path left no allocations; re-parse keys in any order *)
                 s.pos := start
                 let ms = members(s)
                 let after = s.pos
@@ -1113,9 +1095,8 @@ export
             end
         end
 
-    (* An auto value of the witness, its "@value" at the scanner's
-     * position, entered under id if it has one: before its components are
-     * read, since one may refer to it *)
+    (* Reads an auto value's "@value" payload for witness descriptor, entering
+     * its "@id" before reading components so circular references resolve *)
     and components(r: Read p: Plan witness: descriptor.T hasId: Bool id: Int): value.T =
         if p.kind is plans.kDynamic then
             if hasId then fail(:Ok) end
@@ -1146,10 +1127,9 @@ export
             made
         end
 
-    (* A record: {"@ref": n}, or its fields, after an "@id" if it has one.
-     * Writers put the "@id" first and the fields in the order of their
-     * names, which is a plan's, so each key is matched where it should be;
-     * an object that is not so is read again by its members. *)
+    (* Reads a record from {"@ref": n} or a field object (optionally starting
+     * with "@id"). Tries the fast canonical-order path first unless r.careful
+     * flags a late "@id"; falls back to order-independent member lookup. *)
     and readRecord(r: Read p: Plan): value.T =
         begin
             let s = r.s
@@ -1177,8 +1157,8 @@ export
                         if count isnot {n + if id >= 0 then 1 else 0 end} then fail(:Ok) end
                         let made = descriptor.newRecord(p.desc)
                         let payload = value.load(made 0)
-                        (* Before any field, whichever comes first in the
-                         * text: a field may refer to the record *)
+                        (* Enter the record before reading fields that may
+                         * reference it with "@ref" *)
                         if id >= 0 then
                             enter(r intAt(s vector.get(ms.starts id) vector.get(ms.ends id)) made p.desc)
                         end
@@ -1194,9 +1174,9 @@ export
             end
         end
 
-    (* The record at the scanner's position if it is written as writers
-     * write one, into r.last; false at the first thing that is not, with the
-     * scanner anywhere and objects perhaps entered *)
+    (* Attempts to read a canonical-format record into r.last. Returns false
+     * without cleaning up partial scanner motion or entered objects if the
+     * input deviates from canonical writer syntax. *)
     and fastRecord(r: Read p: Plan): Bool =
         begin
             let s = r.s
@@ -1255,8 +1235,8 @@ export
             end
         end
 
-    (* A tuple or an array: its items in brackets, or {"@id": n, "@items":
-     * [...]}, or {"@ref": n} *)
+    (* Reads a tuple or array from [...], {"@id": n, "@items": [...]}, or
+     * {"@ref": n} *)
     and readSequence(r: Read p: Plan): value.T =
         begin
             let s = r.s
@@ -1286,8 +1266,8 @@ export
                         space(s)
                         if matches(s itemsKey) then
                             space(s)
-                            (* The object is entered from here on, and no
-                             * other reading of this text would do better *)
+                            (* Enter and read the sequence; a canonical header
+                             * cannot improve on parsing items directly *)
                             result := readItems(r p true id)
                             expect(s '}')
                             matched := true
@@ -1326,15 +1306,15 @@ export
             end
         end
 
-    (* The tuple or array whose items' bracket is at the scanner's position,
-     * entered under id if it has one *)
+    (* Reads the bracketed items of a tuple or array at s.pos, registering it
+     * under id if hasId is true *)
     and readItems(r: Read p: Plan hasId: Bool id: Int): value.T =
         begin
             let s = r.s
             if at(s) isnot '[' then fail(:Ok) end
             if {p.kind is plans.kArray} andif hasId then
-                (* An "@ref" inside it may find it, so it is made before any
-                 * element, and its length is needed to make it *)
+                (* Count elements first so we allocate and register the array
+                 * before reading elements that might "@ref" it *)
                 let n = countItems(s)
                 let arr = descriptor.newArray(n)
                 enter(r id arr p.desc)
@@ -1347,9 +1327,8 @@ export
                 expect(s ']')
                 arr
             elsif p.kind is plans.kArray then
-                (* Nothing finds it before it is whole: its elements are
-                 * read into an array that grows, and it is not counted
-                 * first *)
+                (* Without an "@id", nothing can reference this array before it
+                 * finishes, so grow it dynamically without counting first *)
                 let e = p.parts[0]
                 let scalar = isScalar(e.kind)
                 let var arr = descriptor.newArray(8)
@@ -1576,8 +1555,8 @@ export
      * Documents
      * ====================================================================== *)
 
-    (* {"quest": 1, "types": [...], "type": ref, "value": v}, its members in
-     * any order *)
+    (* Parses a serialized Dynamic document {"quest": 1, "types": [...],
+     * "type": ref, "value": v} with members in any order *)
     let document(text: String): value.T =
         begin
             let s = json.scanner(text json.parsingDynamic)
@@ -1612,8 +1591,8 @@ export
             if s.pos isnot ms.typeEnd then fail(:Ok) end
             let inside = plans.planOf(witness)
             let component = descriptor.newObject(value.length)
-            (* The value, which topMembers may have given the whitespace
-             * after it *)
+            (* Reads the value member; top may leave trailing whitespace in
+             * [ms.value, ms.valueEnd) when matching fast writer syntax *)
             let whole(): value.T =
                 begin
                     s.pos := ms.value
@@ -1624,8 +1603,9 @@ export
                 end
             let w =
                 try whole() when error then
-                    (* Once more, the objects whose "@id" is late read by
-                     * their members; what was made is left to the collector *)
+                    (* Retry with r.late populated so objects whose "@id" trails
+                     * other fields use order-independent member lookup; stale
+                     * objects from the failed pass become garbage. *)
                     begin
                         forget(r 0)
                         vector.clear(r.witnesses)
@@ -1646,8 +1626,7 @@ export
             fail()
         end)
 
-    (* A reader that is closed, or fails, is dynamic.error too, as it was the
-     * runtime's reader's *)
+    (* Translate reader failures into dynamic.error like the runtime reader *)
     let intern(rd: readerLib.T): Dynamic =
         ofString(try json.take(rd) when json.error then fail() when readerLib.error then fail() end)
 end

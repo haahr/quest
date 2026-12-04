@@ -28,26 +28,26 @@ export
         constant: Array(Int)
     end
     definitions(f: ssa.Function): Defs
-    (* The instruction that defines v, which must have one; whether v is
-     * defined by an instruction of opcode op *)
+    (* Returns the defining instruction of v (which must have one), or tests
+     * whether v is defined by opcode op *)
     defOf(d: Defs v: Int): ssa.Inst
     definedBy(d: Defs v: Int op: ssa.Opcode): Bool
 
     (* True if v is a proxy-tag test and(ptrToInt(p), QUEST_PROXY_TAG) on a
      * pointer p for which tracked(p) holds *)
     isProxyTest(d: Defs v: Int tracked: All(p: Int) Bool): Bool
-    (* Fill reach with the blocks reachable from the entry block, treating any
-     * branch whose condition satisfies isTest as taking only its false arm *)
+    (* Fills reach with blocks reachable from entry while treating branches
+     * whose conditions satisfy isTest as taking only their false arm *)
     reachable(d: Defs reach: Array(Bool) isTest: All(v: Int) Bool): Ok
-    (* The targets of a reached block's terminator that are taken: a branch
-     * on a folded proxy test takes only its false one *)
+    (* Returns the targets taken by term while folding proxy tests satisfying
+     * isTest to their false arm *)
     takenTargets(term: ssa.Terminator isTest: All(v: Int) Bool): Array(ssa.Target)
-    (* Whether every use of v in the blocks reach marks is an instruction
-     * whose result isTest holds of (a proxy test, which folds) *)
+    (* Returns true if every use of v within blocks marked in reach is a
+     * folded proxy test satisfying isTest *)
     onlyProxyTests(f: ssa.Function reach: Array(Bool) v: Int isTest: All(v: Int) Bool): Bool
-    (* Compute tracked pointers and reachable blocks to a fixed point, since
+    (* Computes tracked pointers and reachable blocks to a fixed point because
      * block-parameter pointers depend on reachable edges and reachable edges
-     * depend on folded proxy tests. This marks all blocks reachable and then
+     * depend on folded proxy tests. Marks all blocks reachable and then
      * alternates pointers() and reachable() until reach stops changing. *)
     settle(d: Defs reach: Array(Bool) pointers: All() Ok isTest: All(v: Int) Bool): Ok
 

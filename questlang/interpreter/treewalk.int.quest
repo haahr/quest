@@ -21,41 +21,41 @@ export
      * Frames
      * ====================================================================== *)
 
-    (* The root frame: true, false, ok, and the operators as functions; units is
-     * the type checker's graph *)
+    (* Creates the root frame populated with true, false, ok, and operator
+     * functions over type-checker unit graph units *)
     newRoot(units: graph.UnitGraph): model.Frame
     pushScope(f: model.Frame): model.Frame
-    (* A variable's value, outward from f; at the root, a standard library
-     * module used without an import *)
+    (* Looks up name outward from f, falling back at the root to a standard
+     * library module referenced without an import *)
     lookup(f: model.Frame name: String offset: maybe.T(Int)): model.Value
 
     (* ======================================================================
      * Evaluation
      * ====================================================================== *)
 
-    (* A program's phrases in order, each with its value, and the frame the
-     * phrases after these would be evaluated in, where the REPL's next input
-     * runs; on gives each phrase's result as soon as it is evaluated *)
+    (* Evaluates p's phrases in order inside f, passing each result to on as it
+     * finishes and returning all results paired with the updated REPL frame *)
     Def PhraseResult = Tuple phrase: typedAst.Binding value: model.Value end
     Def Evaluated = Tuple results: Array(PhraseResult) frame: model.Frame end
     evalProgramPhrasesIn(p: typedAst.Program f: model.Frame on: All(r: PhraseResult) Ok): Evaluated
-    (* Records on an error the frames running where it was raised, the first
-     * time it leaves a frame *)
+    (* Records on e the call frames active where it was raised when first
+     * leaving a frame *)
     noteFrames(e: model.RunError f: model.Frame): Ok
 
-    (* For the IR interpreter (questlang/interpreter/irinterp), which runs
-     * imported modules and closures here: *)
-    (* Loads and runs module name, imported through expectedInterface, once per
+    (* Helpers used by questlang/interpreter/irinterp to execute imported
+     * modules and closures in the tree-walking frame *)
+    (* Loads and runs module name (imported via expectedInterface) once per
      * program (load_module_for_interpreter) *)
     loadModuleForInterpreter(name: String expectedInterface: String f: model.Frame canonicalName: maybe.T(String)):
             model.Value
-    (* A closure applied to arguments (run_closure), at offset, the call's *)
+    (* Runs closure c with args at call offset (run_closure) *)
     runClosure(c: model.Closure args: Array(model.Value) offset: maybe.T(Int)): model.Value
-    (* A function of either interpreter applied to arguments, at offset, and
-     * then each call it makes in tail position, in its place (run_call,
-     * docs/interpreter.md section 3.3) *)
+    (* Invokes callee (from either interpreter) with args at offset, then
+     * trampolines any tail-position calls it leaves in Root.pendingCall
+     * (run_call, docs/interpreter.md section 3.3) *)
     runCall(root: model.Root callee: model.TailCallable args: Array(model.Value) offset: maybe.T(Int)): model.Value
-    (* A closure with its next unbound type parameters bound to typeArgs *)
+    (* Returns closure c with its next unbound type parameters bound to
+     * typeArgs *)
     instantiate(c: model.Closure typeArgs: Array(tm.Type)): model.Closure
 
     (* Registers a callback polled on each loop iteration and function call;

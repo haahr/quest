@@ -21,55 +21,53 @@ export
     Def Override = Tuple unit: String backend: String end
     Def Alternative = Tuple unit: String name: String end
     Def T = Tuple default: String overrides: Array(Override) variants: Array(Alternative) end
-    (* The backends there are *)
+    (* Lists all supported backend names *)
     backends: Array(String)
     isBackend(name: String): Bool
-    (* Every unit compiled by the C printer *)
+    (* Configures every unit to compile with the standard C printer *)
     standard: T
-    (* The name a program's unit has *)
+    (* Canonical unit name assigned to the main program *)
     programUnit: String
-    (* The backend that compiles a unit: the last override naming it, or the
-     * default *)
+    (* Returns the backend assigned to unit (the last override matching it, or
+     * the default) *)
     forUnit(c: T unit: String): String
-    (* The backend that compiles unit; currently identical to forUnit even
-     * when library is true, because all backends including wasm compile the
+    (* Returns the backend assigned to unit; identical to forUnit even when
+     * library is true because every backend including wasm compiles the
      * standard library (docs/wasm.md section 5.1) *)
     forFile(c: T unit: String library: Bool): String
-    (* The variant a unit's source is chosen as: the last --variant naming
-     * it, or the name of its backend *)
+    (* Returns the source variant selected for unit (the last --variant entry
+     * naming it, or the unit's backend name) *)
     variantFor(c: T unit: String): String
-    (* Whether every unit is compiled by the C printer *)
+    (* Reports whether every unit compiles using the standard C printer *)
     allC(c: T): Bool
-    (* --unit-backend's value, UNIT=BACKEND, if it is one *)
+    (* Parses a --unit-backend argument of the form UNIT=BACKEND, or none *)
     parseOverride(s: String): maybe.T(Override)
     (* Parses a --variant argument of the form UNIT=VARIANT, where VARIANT
      * consists of ASCII letters and digits *)
     parseVariant(s: String): maybe.T(Alternative)
-    (* The options that make another driver's choice c *)
+    (* Formats CLI flags reconstructing c for a child driver process *)
     arguments(c: T): Array(String)
-    (* Whether a backend writes assembly rather than C: arm64 *)
+    (* Reports whether backend emits assembly ("arm64") rather than C *)
     isAssembly(backend: String): Bool
-    (* Whether a backend writes C from the SSA: ssac *)
+    (* Reports whether backend emits C via the SSA pipeline ("ssac") *)
     isSsac(backend: String): Bool
-    (* Whether a backend compiles through the SSA (ssa/): arm64 or ssac *)
+    (* Reports whether backend compiles via the SSA pipeline ("arm64" or
+     * "ssac") *)
     isNative(backend: String): Bool
-    (* Whether a backend writes WebAssembly modules, which are run by an
-     * engine rather than linked (docs/wasm.md) *)
+    (* Reports whether backend emits standalone WebAssembly modules run by an
+     * external engine rather than linked natively (docs/wasm.md) *)
     isWasm(backend: String): Bool
-    (* Whether backend represents a heap pointer and a QVal (tagged runtime
-     * value) identically, in one register or one WebAssembly eqref, so a
-     * closure whose parameters and result differ only between the two needs
-     * no wrapper adapter (shapes.referencesAlike). True for arm64 and wasm;
-     * false for C backends, where their C types differ. *)
+    (* Reports whether backend stores heap pointers and QVals identically (in a
+     * register or WebAssembly eqref) so closures differing only between those
+     * representations need no adapter (shapes.referencesAlike). True for arm64
+     * and wasm; false for C backends where C types differ. *)
     referencesAlike(backend: String): Bool
-    (* Whether backend holds every word-sized scalar (an Int, a Word.T, a
-     * Bool or a Char, which the code a closure points to passes as a word)
-     * and a QVal alike, in one general register, so that a closure whose
-     * parameters and result differ only between the two needs no wrapper
-     * adapter either: arm64's. Not WebAssembly's, whose Int is an i64 and a
-     * QVal an eqref, nor C's, whose C types differ *)
+    (* Reports whether backend represents word-sized scalars (Int, Word.T, Bool,
+     * Char) and QVals identically in one general register so closures
+     * differing only between them need no adapter. True only for arm64; false
+     * for wasm (i64 vs eqref) and C (distinct C types). *)
     wordsAlike(backend: String): Bool
-    (* A unit's code file, from its C file's path (x.mod.c), as its backend
-     * writes it *)
+    (* Returns a unit's backend-specific code file path derived from cFile
+     * (x.mod.c) *)
     codeFile(cFile: String backend: String): String
 end

@@ -18,16 +18,17 @@ import
     questlang/types/model : questlang/types/Model
 export
     Def Analysis = Tuple
-        (* The functions funs statements bind, by their variables' ids *)
+        (* Maps variable ids bound by funs statements to their functions *)
         functions: hashMap.IntMap(nodes.Function)
-        (* Each function's strongly connected component, by its variable's id:
-         * functions that name one another, directly or not, share one *)
+        (* Maps each function variable id to its strongly connected component
+         * id so mutually referencing functions share one *)
         components: hashMap.IntMap(Int)
-        (* Whether each function names itself, directly or not *)
+        (* Records whether each function references itself, directly or
+         * indirectly *)
         recursive: hashMap.IntMap(Bool)
-        (* Whether each function calls an external function with type arguments
-         * (external calls pass polymorphic values as uniform QVal words, which
-         * a call specialized to concrete types would not box) *)
+        (* Records whether each function calls an external with type arguments,
+         * which passes polymorphic values as uniform QVal words that concrete
+         * type specialization would otherwise unbox *)
         callsExternalAtTypes: hashMap.IntMap(Bool)
         (* For each self-recursive function (not mutually recursive) with at
          * least one static parameter, a boolean mask over its parameters by
@@ -35,23 +36,23 @@ export
          * passes it unchanged at the function's own type parameters, and the
          * function is never referenced except as the callee of such calls. *)
         static: hashMap.IntMap(Array(Bool))
-        (* Each function's size *)
+        (* Maps each function variable id to its statement size *)
         sizes: hashMap.IntMap(Int)
-        (* The size of the unit's bodies and functions *)
+        (* Holds the total size of the unit's bodies and functions *)
         size: Int
     end
 
     (* Analyzes all functions bound in bodies as they currently stand *)
     analyze(bodies: Array(nodes.Body)): Analysis
 
-    (* A body's statement count, including nested bodies and functions, with
-     * each call weighted by callSize (2) *)
+    (* Computes a body's statement count, including nested bodies and
+     * functions, weighting each call by callSize (2) *)
     size(b: nodes.Body): Int
     callSize: Int
 
-    (* A variable f names and does not bind, and what the copy reads in its
-     * place (a module's member, for one of its module's variables named from
-     * outside the module) *)
+    (* Pairs a free variable f names with the operation a clone reads in its
+     * place (such as a module's member when reading an external module's
+     * variable from outside) *)
     Def Read = Tuple v: nodes.Variable op: nodes.Op end
 
     (* Returns the free variables of f in first-use order (such as module
@@ -73,16 +74,13 @@ export
     expand(f: nodes.Function typeArgs: Array(model.Type) args: Array(nodes.Atom)
             byRef: Array(maybe.T(nodes.Variable)) reads: Array(Read) into: maybe.T(nodes.Variable) pos: Int
             rest: Array(nodes.Stmt) labels: clone.Labels): Array(nodes.Stmt)
-    (* The static argument transformation: specializes a self-recursive
-     * function f to the call's arguments for its static parameters, followed
-     * by rest (docs/ir.md section 8.6); not the specialize pass's type
-     * specialization (ir/specialize). Emits
-     * bindings for reads (and any constant static arguments), then a recursive
-     * funs statement defining a local function over only f's non-static
-     * parameters, with typeArgs substituted, static parameters replaced by
-     * their call-site arguments, and recursive calls rewritten to target the
-     * local function. Finally binds into (or a fresh variable) to a call to
-     * the local function on the remaining arguments, followed by rest. *)
+    (* Performs the static argument transformation, specializing self-recursive
+     * function f to its call-site static arguments followed by rest (docs/ir.md
+     * section 8.6; distinct from ir/specialize's type specialization). Emits
+     * bindings for reads and constant static arguments, then defines a local
+     * recursive function over only non-static parameters with typeArgs
+     * substituted and static parameters replaced, finally binding into (or a
+     * fresh variable) to a call on the remaining arguments before rest. *)
     staticArgumentTransform(f: nodes.Function static: Array(Bool) typeArgs: Array(model.Type) args: Array(nodes.Atom)
             reads: Array(Read) into: maybe.T(nodes.Variable) pos: Int rest: Array(nodes.Stmt) labels: clone.Labels)
             : Array(nodes.Stmt)

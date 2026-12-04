@@ -16,45 +16,45 @@ export
      * finish leaves the state empty, as new, so it can be reused.
      * ====================================================================== *)
 
-    (* A digest state: an algorithm and the bytes added since it was made or
-     * last finished *)
+    (* Holds an algorithm state and the bytes added since creation or last
+     * finish *)
     T::TYPE
 
-    (* A new SHA-256 state (FIPS 180-4) *)
+    (* Returns a new SHA-256 digest state (FIPS 180-4) *)
     sha256(): T
 
-    (* The number of bytes finish returns: 32 for SHA-256 *)
+    (* Returns the digest byte length returned by finish (32 for SHA-256) *)
     size(d: T): Int
 
-    (* Add the bytes of text *)
+    (* Feeds the bytes of text into d *)
     add(d: T text: String): Ok
 
-    (* Add the substring of text of the given size at start; raises
-     * string.error, as string.getSub does, if size < 0 or the range is not
-     * within text *)
+    (* Feeds the substring of text of length size starting at start into d;
+     * raises string.error like string.getSub if out of bounds or size < 0 *)
     addSub(d: T text: String start: Int size: Int): Ok
 
-    (* Add one byte, the character c *)
+    (* Feeds single byte c into d *)
     addChar(d: T c: Char): Ok
 
-    (* The digest of the bytes added, as a String of size(d) bytes, after
-     * which d is empty *)
+    (* Finalizes and returns the digest as a string of size(d) bytes, leaving
+     * d empty for reuse *)
     finish(d: T): String
 
-    (* bytes in lowercase hexadecimal, two digits a byte, most significant
-     * first *)
+    (* Encodes bytes as lowercase hexadecimal, two digits per byte, most
+     * significant nibble first *)
     hex(bytes: String): String
 
-    (* The SHA-256 of text, as 32 bytes and as 64 hexadecimal digits *)
+    (* Return the SHA-256 digest of text as 32 raw bytes or 64 lowercase hex
+     * digits *)
     sha256Of(text: String): String
     sha256Hex(text: String): String
 
-    (* The CRC-32 of text (IEEE 802.3, as zlib, gzip, zip, and PNG compute
-     * it), from 0 to 2^32 - 1 *)
+    (* Returns the IEEE 802.3 CRC-32 checksum of text (as used by zlib, gzip,
+     * zip, and PNG) as an integer in 0..2^32 - 1 *)
     crc32(text: String): Int
 
-    (* The CRC-32 continued with text from crc, the CRC-32 of the bytes so
-     * far: crc32Add(0 text) = crc32(text), and
+    (* Updates an existing IEEE 802.3 CRC-32 checksum with the bytes of text:
+     * crc32Add(0 text) = crc32(text) and
      * crc32Add(crc32(a) b) = crc32(a <> b) *)
     crc32Add(crc: Int text: String): Int
 end

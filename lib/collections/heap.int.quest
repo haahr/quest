@@ -1,38 +1,41 @@
+(* Standard Library: Binary Min-Heaps (Heap) *)
+
 interface Heap
 import
     collections/vector : collections/Vector
     iterLib = util/iter : util/Iter
 export
-    (* A priority queue: the least element by its comparison comes out first
-     * (sort.reverse of a comparison, for the greatest) *)
+    (* A priority queue ordered so the least element under compare pops
+     * first; pass sort.reverse(compare) for a max-heap *)
     T::ALL(A::TYPE) TYPE
 
-    (* Raised by pop and peek of an empty heap *)
+    (* Raised by pop and peek on an empty heap *)
     error: Exception
 
     new: All(A::TYPE) All(compare: All(a: A b: A) Int) T(A)
-    (* A heap of v's elements, made in linear time; v is unchanged *)
+    (* Builds a heap from v's elements in linear time without modifying v *)
     fromVector: All(A::TYPE) All(v: vector.T(A) compare: All(a: A b: A) Int) T(A)
 
     size: All(A::TYPE) All(h: T(A)) Int
     empty: All(A::TYPE) All(h: T(A)) Bool
     push: All(A::TYPE) All(h: T(A) elem: A) Ok
-    (* Takes the least element out, and gives it *)
+    (* Removes and returns the least element *)
     pop: All(A::TYPE) All(h: T(A)) A
-    (* The least element, left in *)
+    (* Returns the least element without removing it *)
     peek: All(A::TYPE) All(h: T(A)) A
-    (* push then pop, in one step: elem itself if it is least *)
+    (* Pushes elem and pops the least element in one step; returns elem if
+     * it is smaller than every element already in h *)
     pushPop: All(A::TYPE) All(h: T(A) elem: A) A
     clear: All(A::TYPE) All(h: T(A)) Ok
-    (* The elements, in no particular order; h is unchanged *)
+    (* Returns h's elements in arbitrary heap order without modifying h *)
     elements: All(A::TYPE) All(h: T(A)) vector.T(A)
 
-    (* An iterator of the elements in no particular order (the heap's), which
-     * reads h as it is at each step; and one that pops them, least first,
-     * until h is empty (docs/libraries.md, util/iter) *)
+    (* iter yields elements in internal heap order reading h's live state;
+     * drain pops and yields elements in ascending order until h is empty
+     * (docs/libraries.md, util/iter). *)
     iter: All(A::TYPE) All(h: T(A)) iterLib.T(A)
     drain: All(A::TYPE) All(h: T(A)) iterLib.T(A)
-    (* A heap, ordered by compare, of the elements of it *)
+    (* Builds a heap ordered by compare from the elements of it *)
     fromIter: All(A::TYPE) All(it: iterLib.T(A) compare: All(a: A b: A) Int) T(A)
 
     (* The elements as text, in the heap's order (its array's, the least

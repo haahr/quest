@@ -16,25 +16,23 @@ import
 export
     Let Function = ssa.Function
 
-    (* A word of a group's layout: nothing known of it (no member stores it
-     * and nothing loads it), a value of one type, or a pointer to an object
-     * of another group, at an offset, whose own words it stands for *)
+    (* Word layout classification in a union-find group: wordNone holds no known
+     * stores/loads, wordScalar holds a scalar or unnested pointer, and
+     * wordNested points to another group's object whose words replace it. *)
     let wordNone = 0
     let wordScalar = 1
     let wordNested = 2
 
-    (* Analysis state for one function. An origin is what creates an object: a
-     * quest_alloc of a constant size, or the address of a word in read-only
-     * static data (such as a constant option). Origins whose pointers meet at
-     * a block parameter or are loaded from the same word of a group belong to
-     * one union-find group, whose objects are replaced by their words
-     * together. *)
-    (* An origin: the value it makes, whether it is static data, its size in
-     * words, the static words from its address on, and for an allocation,
-     * the value each word is stored by the stores that initialize it (~1 for
-     * none), and the index in its block of the last of them (its own index if
-     * none); its parent in the origins' groups (a union-find forest), and
-     * whether it is left alone, and why *)
+    (* Analysis state for one function. An origin represents an allocation
+     * source: a constant-size quest_alloc or a pointer into read-only static
+     * data (such as a constant option). Origins whose pointers merge at a block
+     * parameter or load from the same group word share a union-find group and
+     * undergo scalar replacement together. *)
+
+    (* Describes one allocation origin: its SSA value id, static-data flag, size
+     * in words, static words (if static), initializing store instruction index
+     * per word (~1 if uninitialized) and index of the last initializing store
+     * in its block, union-find parent, and eligibility/rejection state. *)
     Let Origin = Tuple
         value: Int
         datum: Bool

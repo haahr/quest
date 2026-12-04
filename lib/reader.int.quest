@@ -1,38 +1,35 @@
+(* Standard Library: Character Input Streams (Reader) *)
+
 interface Reader export
-    (* Abstract character stream reader type *)
+    (* An abstract character input stream *)
     T::TYPE
-    (* Exception raised on reader stream errors *)
+    (* Raised on stream open, read, or closed-stream errors *)
     error: Exception
-    (* Standard input stream reader *)
+    (* Standard input stream *)
     input: T
-    (* Open a reader stream for the file with the given name; raises error if
-     * it cannot be opened *)
+    (* Opens a character input stream reading from file name, or raises error *)
     file(name: String): T
-    (* Whether a character is left to read, false at end of stream. It reads
-     * one character ahead to know, so it can block; raises error if reader
-     * is closed *)
+    (* Reports whether at least one character remains (false at EOF). May read
+     * one character ahead and block; raises error if reader is closed. *)
     more(reader: T): Bool
-    (* 1 if a character, or the end of the stream, can be read without
-     * waiting: one more read ahead, one buffered, or input that has arrived;
-     * else 0. It never blocks, and 0 means only that a read might wait (an
-     * implementation that cannot see its buffer may answer 0 when one would
-     * not). WebAssembly has no way to poll, and answers as more does, which
-     * may wait. The language server reads it to tell whether more messages
-     * wait before it checks a document; raises error if reader is closed *)
+    (* Returns 1 if a byte or EOF can be read without blocking (lookahead,
+     * buffered data, or OS-ready input), or 0 if a read might wait (even when
+     * an underlying buffer cannot be inspected). Never blocks, except under
+     * WebAssembly where polling is unavailable and it behaves like more. The
+     * language server uses it to poll incoming requests without blocking
+     * diagnostics. Raises error if reader is closed. *)
     ready(reader: T): Int
-    (* Read the next character from the reader stream; raises error at end of
-     * stream or if reader is closed *)
+    (* Reads and returns the next character, or raises error on EOF or closed
+     * stream *)
     getChar(reader: T): Char
-    (* Read up to size characters, as a new string, shorter than size only at
-     * end of stream ("" there); raises error if size < 0 or reader is
-     * closed *)
+    (* Reads up to size characters into a new string, returning fewer only at
+     * EOF ("" at EOF); raises error if size < 0 or reader is closed *)
     getString(reader: T size: Int): String
-    (* Read exactly size characters into string, in place, at offsets start to
-     * start + size - 1. Raises error if that range is not within string, if
-     * reader is closed, or at end of stream before size characters, having
-     * stored those it read *)
+    (* Reads exactly size characters into string starting at offset start.
+     * Raises error if [start, start + size) is out of bounds, if reader is
+     * closed, or on premature EOF (leaving any characters already read). *)
     getSubString(reader: T string: String start: Int size: Int): Ok
-    (* Close the reader stream; closing it again does nothing. Every other
-     * operation on a closed reader raises error *)
+    (* Closes reader (no-op if already closed); any other operation on a
+     * closed reader raises error *)
     close(reader: T): Ok
 end

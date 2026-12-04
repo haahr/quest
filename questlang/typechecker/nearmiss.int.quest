@@ -20,28 +20,27 @@ import
     questlang/types/model : questlang/types/Model
     questlang/types/symbols : questlang/types/Symbols
 export
-    (* Help for a type name that is not a type: a module's name, whose type
-     * is name.T, or an interface's, whose module has the type *)
+    (* Suggests a correction when type lookup fails because name is a module
+     * (suggesting name.T) or an interface whose lowercased module exports that
+     * type *)
     typeHelp(e: env.T name: String): maybe.T(String)
 
-    (* Help for a value name that is not a value: an interface's name, whose
-     * module is imported under the name lowercased *)
+    (* Suggests a correction when value lookup fails because name is an
+     * interface whose lowercased module is in scope *)
     valueHelp(e: env.T name: String): maybe.T(String)
 
-    (* Help for a member a module does not export as a value: a type of the
-     * module's *)
+    (* Suggests a correction when moduleName.member fails value lookup because
+     * member is exported as a type *)
     memberHelp(moduleName: String scope: symbols.Scope member: String): maybe.T(String)
 
-    (* Help for a call of a module's name: one of its functions, new, when it
-     * has one *)
+    (* Suggests calling new when a module name is called as a function and
+     * exports new *)
     callHelp(e: env.T name: String): maybe.T(String)
 
-    (* Help for a subtype failure between synthesized and expected: the first
-     * place, in the two types walked together through type applications and
-     * array, var, and out types, where one is a type through an interface's
-     * name (Iter.T) and the other its module's (iter.T), or one is a type
-     * operator (vector.T) and the other the operator applied (vector.T(?A)).
-     * Both are declarations the checker accepts, which fail only where a value
-     * meets them. *)
+    (* Suggests a fix when subtyping fails between synthesized and expected.
+     * Walks parallel applications and array/var/out constructors to find the
+     * first pair mixing interface vs module qualification (Iter.T vs iter.T) or
+     * unapplied vs applied type operators (vector.T vs vector.T(?A)). Both
+     * forms pass declarations and only surface at type mismatch sites. *)
     mismatchHelp(synthesized: model.Type expected: model.Type): maybe.T(String)
 end

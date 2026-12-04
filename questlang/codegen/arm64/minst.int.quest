@@ -28,11 +28,11 @@ export
     (* Relocation kinds for addressing a symbol: the symbol's own page and
      * offset, or its GOT (Global Offset Table) entry for external symbols *)
     Def Reloc = Option relocPage relocGot end
-    (* Memory addressing modes relative to a base register: base plus
-     * immediate offset, base alone, pre-indexed (update base before access),
-     * post-indexed (update base after access), base plus a symbol's page
-     * offset, or base plus an index register (the instruction's last
-     * register) shifted left by shift (0 or log2 of the access width) *)
+    (* Represents an addressing mode relative to a base register: a base plus
+     * immediate offset, the base alone, pre-indexed or post-indexed updates to
+     * base, a base plus a symbol's page offset, or a base plus an index
+     * register (the last register operand) shifted left by 0 or log2 of the
+     * access width *)
     Def Mode = Option
         modeOffset with imm: Int end
         modeBase
@@ -41,8 +41,7 @@ export
         modePageOff with symbol: String reloc: Reloc end
         modeIndex with shift: Int end
     end
-    (* A load's width and extension: 8 bytes (into an x or d register), 4
-     * sign-extended, 1 sign-extended, or 1 zero-extended; a store's width *)
+    (* Classifies a load's width and sign extension, or a store's width *)
     Def Load = Option load64 loadS32 loadS8 loadU8 end
     Def Store = Option store64 store32 store8 end
 
@@ -162,44 +161,46 @@ export
     condVc: Cond
     (* The condition that holds where c does not *)
     inverse(c: Cond): Cond
-    (* Flags (n, z, c, and v, from bit 3 to bit 0) under which c is false *)
+    (* Returns the 4-bit nzcv flags (bits 3 down to 0) under which c is
+     * false *)
     falsifying(c: Cond): Int
-    (* Whether n is a logical immediate: a rotation of a run of ones (not all
-     * of them), in each element of 2, 4, 8, 16, 32, or 64 bits, repeated *)
+    (* Returns true if n is a logical immediate: a repeated element of 2, 4,
+     * 8, 16, 32, or 64 bits formed by rotating a non-empty, non-full run of
+     * ones *)
     isLogical(n: Int): Bool
-    (* The halfword shift (0 to 3) at which n is its one nonzero halfword (0
-     * for 0), or ~1 *)
+    (* Returns the halfword shift (0..3) at which n has its sole nonzero
+     * halfword (0 for 0), or ~1 if more than one halfword is nonzero *)
     soleHalfword(n: Int): Int
-    (* Whether one mov makes n: movz of its one nonzero halfword, movn of its
-     * complement's, or orr of a logical immediate *)
+    (* Returns true if n can be loaded in one movz, movn, or logical-immediate
+     * orr instruction *)
     isMovImm(n: Int): Bool
-    (* What an operation is, apart from its own fields. info lists every
-     * operation's facts in one exhaustive case, so that a new operation is
-     * classified in one place, and the backend's passes read these rather
-     * than listing operations themselves. *)
+    (* Summarizes an operation's side effects and properties independently of
+     * its fields. info lists every operation in one exhaustive match so new
+     * operations are classified once and passes consult Info rather than
+     * matching operations directly. *)
     Def Info = Tuple
-        (* How many leading registers in its register array it writes *)
+        (* Counts how many leading registers in regs the operation writes *)
         defs: Int
-        (* Whether it is a pure value computation, with no memory, flag,
+        (* True if the operation computes a pure value with no memory, flag,
          * control, or partial-register effects *)
         pure: Bool
-        (* Whether it touches only registers and flags, so that a load or a
-         * store may be moved across it (a load's mode decides for a load) *)
+        (* True if the operation touches only registers and flags so loads or
+         * stores may move past it; loads check their addressing mode instead *)
         registersOnly: Bool
-        (* Whether it emits no machine instruction: a label, a jump table's
-         * start or end, an unwind directive, a source position *)
+        (* True if the operation emits no machine instruction, such as a label,
+         * jump table marker, unwind directive, or source location *)
         directive: Bool
-        (* Whether it makes its result from no register, the same wherever
-         * it is made (a constant, a symbol's address) *)
+        (* True if the operation produces a constant value without reading any
+         * register, such as an immediate or symbol address *)
         constant: Bool
     end
     info(op: Op): Info
-    (* How many leading registers in its register array op writes *)
+    (* Counts how many leading registers in regs op writes *)
     results(op: Op): Int
-    (* Whether op is a pure value computation (Info's pure) *)
+    (* Returns true if op is a pure value computation (matching Info.pure) *)
     pure(op: Op): Bool
-    (* op with the label it branches to or refers to replaced by l: a branch,
-     * an adr, or a jump table's entry; any other operation is op itself *)
+    (* Returns op with its target or entry label replaced by l for branches,
+     * adr, and jump table entries, or op unchanged otherwise *)
     withLabel(op: Op l: String): Op
 
     arithAdd: Arith

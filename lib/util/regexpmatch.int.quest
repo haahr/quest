@@ -6,19 +6,18 @@ export
     (* =========================================================================
      * Regular Expression Matching (RegexpMatch)
      *
-     * A program (util/regexpProgram) run over a subject (docs/regexp.md
-     * section 3.3): a literal search for a program that is one, a bounded
-     * backtracker for a small program that records groups, and otherwise a
-     * Pike VM, every thread the program could be in advanced together a
-     * byte at a time; each is linear in the subject. util/regexp's, not for
-     * programs to import.
+     * Executes compiled regexp programs (util/regexpProgram) against input
+     * strings in linear time (docs/regexp.md section 3.3). Dispatches across
+     * literal search, bounded backtracking for small capturing patterns, and
+     * a Pike VM advancing all active threads byte by byte. Internal helper
+     * for util/regexp; programs should not import it directly.
      * ====================================================================== *)
 
-    (* The leftmost-first match of p in s that begins at start or later (only
-     * at start if anchored), and that ends at s's end if full. The bytes
-     * before start are still seen by ^ and \b. The result is the match's
-     * capture slots, 2 * (p.groups + 1) offsets, group i's start and end at 2i
-     * and 2i + 1 (~1 for a group that took no part). If captures is false,
-     * only whether there is a match is found, and its array is empty *)
+    (* Finds the leftmost-first match of p in s starting at or after start
+     * (only at start if anchored) and ending at s's end if full. ^ and \b
+     * still inspect bytes before start. Returns none on no match, or an array
+     * of 2 * (p.groups + 1) offsets holding group i's [start, end) at 2i and
+     * 2i + 1 (~1 for uncaptured groups), or an empty array when captures is
+     * false. *)
     search(p: prog.Program s: String start: Int anchored: Bool full: Bool captures: Bool): maybe.T(Array(Int))
 end

@@ -5,14 +5,14 @@ export
     (* =========================================================================
      * Regular Expression Syntax (RegexpSyntax)
      *
-     * The patterns of util/regexp as trees (docs/regexp.md section 3.1):
-     * what parse makes of a pattern in the syntax of section 2, and what
-     * regexp's functions build. The tree is regexp.RE's representation; this
-     * module is util/regexp's, not for programs to import.
+     * Defines the AST representation used by util/regexp (docs/regexp.md
+     * section 3.1), constructed by parsing pattern strings (section 2) or via
+     * regexp builder functions. Internal representation for regexp.RE; programs
+     * should not import this module directly.
      * ====================================================================== *)
 
-    (* A zero-width test: ^ and $ of the multiline flag (a line's start and
-     * end), \A and \z, or ^ and $ without it (the subject's), \b and \B *)
+    (* Represents a zero-width assertion: multiline line anchors (^/$), subject
+     * anchors (\A/\z, or ^/$ without multiline), or word boundaries (\b/\B) *)
     Def Assertion = Option
         lineStart
         lineEnd
@@ -22,11 +22,11 @@ export
         notWordBoundary
     end
 
-    (* A pattern. A byteSet's set is a bitset.T of size 256, never changed once
-     * the node is made, so nodes may share it. A repeat's max is ~1 for no
-     * limit. A capture's name is "" for an unnamed group; groups are numbered
-     * in the order a left-to-right walk meets them. A caseless node's body
-     * matches ASCII letters of either case; simplify folds it away *)
+    (* Represents a parsed or constructed regexp syntax node. byteSet holds an
+     * immutable 256-bit bitset shared across nodes. repeat uses max = ~1 for
+     * unbounded repetition. capture uses name = "" when unnamed, numbered in
+     * left-to-right preorder. caseless folds ASCII case into child byte
+     * matchers during simplify. *)
     Def Rec Node = Option
         empty
         bytes with s: String end
@@ -39,31 +39,28 @@ export
         caseless with body: Node end
     end
 
-    (* What parse raises for a pattern that is not one: why, and where in the
-     * pattern (a byte offset) *)
+    (* Carries failure reason and byte offset for invalid regexp syntax *)
     Def SyntaxError = Tuple message: String offset: Int end
     syntax: Exception(SyntaxError)
 
-    (* The most a counted repetition may count, x{n,m}'s n and m (RE2's
-     * limit) *)
+    (* Maximum repetition count allowed in x{n,m}, matching RE2's limit *)
     maxRepeat: Int
 
-    (* The tree a pattern is; raises syntax *)
+    (* Parses RE2-syntax pattern into a syntax tree; raises syntax on error *)
     parse(pattern: String): Node
 
-    (* n with caseless nodes folded into byte sets, nested concatenations and
-     * alternations flattened, adjacent bytes merged, a set of one byte made
-     * a byte, and repetitions of {1,1} removed, and of {0,0} unless they hold
-     * a group (whose number they keep): the tree a program is compiled from
-     * (section 4.2). Counted repetitions stay counted *)
+    (* Normalizes n for bytecode compilation (section 4.2): folds caseless into
+     * byte sets, flattens nested concat/alternate nodes, merges adjacent bytes,
+     * converts singleton byteSets to bytes, drops {1,1} repeats, and drops
+     * {0,0} repeats unless they contain capture groups (preserving numbering).
+     * Counted repetitions remain explicit. *)
     simplify(n: Node): Node
 
-    (* n written out as an s-expression, for tests: "ab", [a-z], (cat ...),
-     * (alt ...), (rep MIN MAX x) with MAX inf for no limit and a ? after rep
-     * for a lazy one, (cap x), (cap NAME x), (caseless x), the assertions by
-     * name, and empty *)
+    (* Formats n as a simplified S-expression for tests and debugging: "ab",
+     * [a-z], (cat ...), (alt ...), (rep MIN MAX x) / (rep? ...), (cap x),
+     * (cap NAME x), (caseless x), assertion names, and empty *)
     show(n: Node): String
 
-    (* A new set of 256 bytes, empty *)
+    (* Allocates an empty 256-bit byte set *)
     newSet(): bitset.T
 end

@@ -15,44 +15,41 @@ import
     questlang/repr/staticdata : questlang/repr/StaticData
     questlang/types/model : questlang/types/Model
 export
-    (* The C expression of a descriptor: expr, or the address of
-     * quest_type_<tag> *)
+    (* Returns the C expression evaluating to descriptor f (inline expr or
+     * &quest_type_<tag>) *)
     cExpr(f: staticdata.DescriptorForm): String
 
-    (* The C type of a value of t: its representation *)
+    (* Returns the C representation type for Quest type t *)
     qtypeToCType(t: model.Type): String
 
-    (* A value as a QVal word, and back (a value of a bounded type parameter is
-     * a value of its bound) *)
+    (* Wrap expression e into a QVal word or unwrap a QVal back to its type or
+     * shape (bounded type parameters wrap/unwrap as their bound type) *)
     qvalWrap(e: String t: model.Type): String
     shapeQvalWrap(e: String s: shapes.Shape): String
     qvalUnwrap(e: String t: model.Type): String
     shapeQvalUnwrap(e: String s: shapes.Shape): String
-    (* A value held in a slot (a record or variant read from its box), and a
-     * value as a slot holds it (a record or variant in a new box) *)
+    (* Load a record or variant from a boxed slot, or box a value for storage
+     * in an aggregate slot *)
     shapeSlotLoad(e: String s: shapes.Shape): String
     shapeSlotStore(e: String s: shapes.Shape): String
-    (* A slot's contents as a QVal word, and back (a box is its QVal form) *)
+    (* Convert a slot value to a QVal word and back (boxed types are already in
+     * QVal pointer form) *)
     shapeSlotToQval(e: String s: shapes.Shape): String
     shapeQvalToSlot(e: String s: shapes.Shape): String
 
-    (* The C type code a closure points to takes or returns a value of C type
-     * c as: a Bool or a Char as a whole word (QBoolSlot, QCharSlot), zero
-     * extended, Quest's own convention for such code (docs/ssa.md section
-     * 2.2), and anything else as c *)
+    (* Maps C type c to the calling convention used by compiled function code:
+     * Bool and Char widen to full-word slots (QBoolSlot, QCharSlot) zero-
+     * extended (docs/ssa.md section 2.2), and all other types keep c *)
     codeCType(c: String): String
-    (* The C type a closure's code takes or returns a value of C type c as:
-     * its code convention's (codeCType), but a Real as its bits in a QVal
-     * word, passed in a general register; a lifted function or thunk that
-     * takes or returns a Real natively has an entry of this convention,
-     * which its closures point to (docs/c-representation.md section 6.2).
-     * closureArg passes an argument e of C type c so, and closureResult
-     * reads a result e of C type c back *)
+    (* Maps C type c to the indirect closure calling convention: like
+     * codeCType, except Reals pass as raw bits in QVal general-purpose
+     * registers (docs/c-representation.md section 6.2). closureArg marshals e
+     * of C type c into closure convention, and closureResult converts e back
+     * to c. *)
     closureCType(c: String): String
     closureArg(e: String c: String): String
     closureResult(e: String c: String): String
-    (* The C function pointer type a closure of a (possibly polymorphic)
-     * function type is called through, of the closure convention
-     * (closureCType) *)
+    (* Returns the C function pointer type matching t under the closure
+     * convention (closureCType) *)
     closureFnPtrType(t: model.Type): String
 end

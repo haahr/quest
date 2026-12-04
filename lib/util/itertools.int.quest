@@ -1,16 +1,18 @@
-(* More iterators, after Python's itertools (docs/iter.md section 4): sources
- * without end, stages that group, window, or interleave, the combinatoric
- * ones, and a few consumers, all built on util/iter's more, next, and make.
- * util/iter has the common stages (map, filter, take, zip, concat, and the
- * rest); this module has the ones a program reaches for less often.
+(* Standard Library: Additional Iterators (IterTools)
  *
- * As in util/iter, a stage pulls from what it is given only as it is pulled,
- * and an iterator is one-shot: a function that walks its source more than once
- * takes an All() iter.T(A) (cycleFrom). The stages that hand out arrays (batched,
- * windows, groupBy, and the combinatoric ones) make a fresh one for each
- * element, which the caller may keep or change. The sources without end
- * (count, repeat, cycle, cycleFrom, iterate) need a take, a takeWhile, or a consumer that
- * stops, such as iter.find. *)
+ * Provides infinite sources, windowing, grouping, interleaving, and
+ * combinatoric iterators modeled on Python's itertools (docs/iter.md section
+ * 4), built on util/iter's more, next, and make. util/iter provides the common
+ * stages (map, filter, take, zip, concat, and the rest); this module supplies
+ * the less common ones.
+ *
+ * As in util/iter, each stage pulls lazily from its inputs, and iterators are
+ * one-shot: functions that traverse a source more than once accept a factory
+ * All() iter.T(A) (such as cycleFrom). Stages that emit arrays (batched,
+ * windows, groupBy, and the combinatoric iterators) allocate a fresh array per
+ * item so the caller can mutate or retain it. Infinite sources (count, repeat,
+ * cycle, cycleFrom, iterate) require take, takeWhile, or a short-circuiting
+ * consumer such as iter.find. *)
 
 interface IterTools
 import
@@ -19,142 +21,139 @@ import
     util/iter : util/Iter
     util/maybe : util/Maybe
 export
-    (* A run of consecutive elements with equal keys, as groupBy returns *)
+    (* Represents a run of consecutive elements sharing key in groupBy *)
     Def Group = Fun(K::TYPE A::TYPE) Record key: K values: Array(A) end
 
-    (* Raised for a size, count, or step out of range, as each operation
-     * says *)
+    (* Raised for an out-of-range size, count, or step as noted per
+     * operation *)
     error: Exception
 
     (* Sources *)
 
-    (* start, start + step, start + 2 * step, ..., without end *)
+    (* Yields start, start + step, start + 2 * step, ... indefinitely *)
     count: All(start: Int step: Int) iter.T(Int)
 
-    (* a, without end; a, n times (none if n <= 0) *)
+    (* repeat yields a indefinitely; repeatN yields a n times (none if
+     * n <= 0) *)
     repeat: All(A::TYPE) All(a: A) iter.T(A)
     repeatN: All(A::TYPE) All(a: A n: Int) iter.T(A)
 
-    (* The elements of it, then the same elements again, and so on, without
-     * end; none if it has none. The elements are kept as they are first
-     * pulled, so that they can be handed out again. *)
+    (* Yields the elements of it repeatedly without end (empty if it is empty).
+     * Elements are cached during the first pass so they can be replayed. *)
     cycle: All(A::TYPE) All(it: iter.T(A)) iter.T(A)
 
-    (* The elements of source(), then of another source(), and so on, without
-     * end; none if an iterator source returns has none. Nothing is kept, so
-     * this is cycle without its copy where a source can be walked again. *)
+    (* Repeatedly calls source() and yields its elements without caching;
+     * stops if an iterator returned by source is empty *)
     cycleFrom: All(A::TYPE) All(source: All() iter.T(A)) iter.T(A)
 
-    (* a, f(a), f(f(a)), ..., without end; f is called as each element is
-     * pulled *)
+    (* Yields a, f(a), f(f(a)), ... indefinitely, calling f lazily on each
+     * step *)
     iterate: All(A::TYPE) All(a: A f: All(a: A) A) iter.T(A)
 
     (* Stages *)
 
-    (* The running results of f: the first element, then f of that and the
-     * second, and so on *)
+    (* Yields running reductions under f: first element, then f(acc elem) *)
     accumulate: All(A::TYPE) All(it: iter.T(A) f: All(acc: A a: A) A) iter.T(A)
 
-    (* init, then f(init e1), then f of that and e2, and so on: one more element
-     * than it has *)
+    (* Yields init followed by running fold states f(acc elem), producing one
+     * more element than it *)
     scan: All(A::TYPE Acc::TYPE) All(it: iter.T(A) init: Acc f: All(acc: Acc a: A) Acc) iter.T(Acc)
 
-    (* The elements of each iterator of its, in turn *)
+    (* Yields the elements of each iterator from its in sequence *)
     flatten: All(A::TYPE) All(its: iter.T(iter.T(A))) iter.T(A)
 
-    (* The elements of it for which p fails *)
+    (* Yields the elements of it for which p returns false *)
     reject: All(A::TYPE) All(it: iter.T(A) p: All(a: A) Bool) iter.T(A)
 
-    (* The elements of it whose element of selectors is true, until either
-     * ends *)
+    (* Yields elements of it whose corresponding selector is true until either
+     * iterator ends *)
     compress: All(A::TYPE) All(it: iter.T(A) selectors: iter.T(Bool)) iter.T(A)
 
-    (* The first element of it and every step-th after it; raises error if
-     * step < 1 *)
+    (* Yields the first element of it and every step-th element thereafter;
+     * raises error if step < 1 *)
     stepBy: All(A::TYPE) All(it: iter.T(A) step: Int) iter.T(A)
 
-    (* The elements of it at positions lo, lo + step, ..., below hi, as
+    (* Yields elements of it at indices lo, lo + step, ... below hi, matching
      * Python's islice; raises error if lo < 0 or step < 1 *)
     slice: All(A::TYPE) All(it: iter.T(A) lo: Int hi: Int step: Int) iter.T(A)
 
-    (* Each element of it with the one after it: n - 1 pairs of n elements *)
+    (* Yields adjacent pairs (n - 1 pairs for n elements) *)
     pairwise: All(A::TYPE) All(it: iter.T(A)) iter.T(iter.Pair(A A))
 
-    (* Every n consecutive elements of it, overlapping: n - size + 1 windows of
-     * n elements; raises error if size < 1 *)
+    (* Yields overlapping slices of size consecutive elements (n - size + 1
+     * windows for n elements); raises error if size < 1 *)
     windows: All(A::TYPE) All(it: iter.T(A) size: Int) iter.T(Array(A))
 
-    (* The elements of it in arrays of size, the last one shorter if they do
-     * not divide evenly; raises error if size < 1 *)
+    (* Splits it into non-overlapping arrays of length size (the last may be
+     * shorter); raises error if size < 1 *)
     batched: All(A::TYPE) All(it: iter.T(A) size: Int) iter.T(Array(A))
 
-    (* The runs of consecutive elements of it whose keys are equal by eq,
-     * each with its key, as Python's groupby; key is called once for each
-     * element. Elements with equal keys that are not consecutive are in
-     * separate groups. *)
+    (* Groups consecutive elements whose keys match under eq, calling key once
+     * per element as in Python's groupby. Non-adjacent elements with equal
+     * keys form separate groups. *)
     groupBy: All(K::TYPE A::TYPE)
             All(it: iter.T(A) key: All(a: A) K eq: All(x: K y: K) Bool) iter.T(Group(K A))
 
-    (* The first element of each run of elements of it equal by eq *)
+    (* Yields the first element of each consecutive run equal under eq *)
     uniqueRuns: All(A::TYPE) All(it: iter.T(A) eq: All(x: A y: A) Bool) iter.T(A)
 
-    (* The elements of it not equal to one before them, kept in a hash set
-     * by equal and hash *)
+    (* Yields elements not equal under equal to any earlier element, tracked
+     * in a hash set keyed by equal and hash *)
     unique: All(A::TYPE) All(it: iter.T(A) equal: All(x: A y: A) Bool hash: All(a: A) word.T) iter.T(A)
 
-    (* The elements of it with sep between each two *)
+    (* Yields the elements of it with sep inserted between adjacent items *)
     intersperse: All(A::TYPE) All(it: iter.T(A) sep: A) iter.T(A)
 
-    (* An element of each iterator of its in turn, skipping those that have
-     * ended, until all have, as Python's roundrobin recipe *)
+    (* Pulls round-robin from its, skipping exhausted iterators until all end
+     * (analogous to Python's roundrobin recipe) *)
     interleave: All(A::TYPE) All(its: Array(iter.T(A))) iter.T(A)
 
-    (* The elements of a and b in pairs until both end, the one that ends
-     * first filled out with its fill *)
+    (* Pairs elements from a and b until both end, padding the shorter input
+     * with fillA or fillB *)
     zipLongest: All(A::TYPE B::TYPE) All(a: iter.T(A) b: iter.T(B) fillA: A fillB: B) iter.T(iter.Pair(A B))
 
-    (* n iterators of the elements of it, each walking them all on its own;
-     * the elements one has pulled from it and another has not yet reached
-     * are kept until it does. it must not be pulled otherwise from then on.
-     * Raises error if n < 0. *)
+    (* Splits it into n independent iterators, buffering items already pulled
+     * by leading consumers until trailing ones catch up. Do not pull it
+     * directly afterward. Raises error if n < 0. *)
     tee: All(A::TYPE) All(it: iter.T(A) n: Int) Array(iter.T(A))
 
-    (* Combinatoric iterators, over arrays, each element a fresh array of
-     * elements, in Python's order: by the positions chosen, earlier ones
-     * changing slowest. Each raises error if r < 0. *)
+    (* Combinatoric iterators yield fresh arrays ordered lexicographically by
+     * chosen positions (earlier indices vary slowest), matching Python. Each
+     * raises error if r < 0. *)
 
-    (* Every pair of an element of a and one of b *)
+    (* Yields every pair (x, y) with x from a and y from b *)
     product: All(A::TYPE B::TYPE) All(a: Array(A) b: Array(B)) iter.T(iter.Pair(A B))
 
-    (* Every array of one element from each of pools, in order; one empty
-     * array if pools is empty *)
+    (* Yields arrays picking one element from each array in pools in order, or
+     * one empty array if pools is empty *)
     productOf: All(A::TYPE) All(pools: Array(Array(A))) iter.T(Array(A))
 
-    (* Every array of r elements of a, repeats allowed: productOf of r a's *)
+    (* Yields r-tuples over a with repetition (equivalent to r copies of a in
+     * productOf) *)
     power: All(A::TYPE) All(a: Array(A) r: Int) iter.T(Array(A))
 
-    (* Every ordering of r of the elements of a, at different positions *)
+    (* Yields every ordering of r distinct positions from a *)
     permutations: All(A::TYPE) All(a: Array(A) r: Int) iter.T(Array(A))
 
-    (* Every choice of r of the elements of a, at different positions, in the
-     * order of their positions *)
+    (* Yields every r-element choice from distinct positions of a in index
+     * order *)
     combinations: All(A::TYPE) All(a: Array(A) r: Int) iter.T(Array(A))
 
-    (* Every choice of r of the elements of a, a position chosen any number of
-     * times, in the order of their positions *)
+    (* Yields every r-element choice from a in index order allowing repeated
+     * positions *)
     combinationsWithReplacement: All(A::TYPE) All(a: Array(A) r: Int) iter.T(Array(A))
 
     (* Consumers *)
 
-    (* The element of it at position n, pulling those before it; raises error
-     * if n < 0 *)
+    (* Advances it to position n and returns that element if present; raises
+     * error if n < 0 *)
     nth: All(A::TYPE) All(it: iter.T(A) n: Int) maybe.T(A)
 
-    (* Whether every element of it is equal by eq to the first; true if it has
-     * none *)
+    (* Reports whether every element of it equals the first under eq (true if
+     * it is empty) *)
     allEqual: All(A::TYPE) All(it: iter.T(A) eq: All(x: A y: A) Bool) Bool
 
-    (* The elements of it for which p holds (first) and those for which it
-     * fails (second), in order *)
+    (* Splits it into two arrays preserving order: elements matching p first,
+     * remaining elements second *)
     partition: All(A::TYPE) All(it: iter.T(A) p: All(a: A) Bool) iter.Pair(Array(A) Array(A))
 end

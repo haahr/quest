@@ -1,100 +1,102 @@
+(* Standard Library: Unsigned 64-Bit Machine Words (Word) *)
+
 interface Word export
-    (* Abstract 64-bit unsigned word type *)
+    (* An unsigned 64-bit machine word *)
     T::TYPE
 
-    (* Exception raised on word arithmetic errors *)
+    (* Raised on invalid word arithmetic or bit-range operations *)
     error: Exception
 
-    (* Number of bits in Word.T *)
+    (* Bit width of Word.T (64) *)
     bits: Int
 
-    (* Bitwise NOT *)
+    (* Returns the bitwise NOT of w *)
     notBits(w: T): T
 
-    (* Bitwise AND *)
+    (* Returns the bitwise AND of w1 and w2 *)
     andBits(w1: T w2: T): T
 
-    (* Bitwise OR *)
+    (* Returns the bitwise OR of w1 and w2 *)
     orBits(w1: T w2: T): T
 
-    (* Bitwise XOR *)
+    (* Returns the bitwise XOR of w1 and w2 *)
     xorBits(w1: T w2: T): T
 
-    (* Logical shift: left if count > 0, right if count < 0, 0 if |count| >=
-     * 64 *)
+    (* Shifts w logically left when count > 0, right when count < 0, and
+     * returns 0 when |count| >= 64 *)
     shift(w: T count: Int): T
 
-    (* Circular bitwise rotation: left if count > 0, right if count < 0 (modulo
-     * 64) *)
+    (* Rotates w circularly left when count > 0 or right when count < 0
+     * modulo 64 *)
     rotate(w: T count: Int): T
 
-    (* Extract width bits starting at bit pos, returned right-aligned *)
+    (* Extracts width bits starting at bit pos and returns them
+     * right-aligned *)
     extract(w: T pos: Int width: Int): T
 
-    (* Replace width bits in w starting at bit pos with the lowest width bits of
-     * val *)
+    (* Replaces width bits in w starting at bit pos with the low width bits
+     * of val *)
     replace(w: T val: T pos: Int width: Int): T
 
-    (* Number of set bits (population count / Hamming weight) *)
+    (* Returns the number of 1 bits (population count) in w *)
     popCount(w: T): Int
 
-    (* Number of leading zero bits (64 if w is 0) *)
+    (* Returns the number of leading 0 bits in w (64 if w is 0) *)
     countLeadingZeros(w: T): Int
 
-    (* Number of trailing zero bits (64 if w is 0) *)
+    (* Returns the number of trailing 0 bits in w (64 if w is 0) *)
     countTrailingZeros(w: T): Int
 
-    (* Unsigned 64-bit addition modulo 2^64 *)
+    (* Returns the unsigned 64-bit sum w1 + w2 modulo 2^64 *)
     add(w1: T w2: T): T
 
-    (* Unsigned 64-bit subtraction modulo 2^64 *)
+    (* Returns the unsigned 64-bit difference w1 - w2 modulo 2^64 *)
     sub(w1: T w2: T): T
 
-    (* Unsigned 64-bit multiplication modulo 2^64 *)
+    (* Returns the low 64 bits of the unsigned product w1 * w2 *)
     mul(w1: T w2: T): T
 
-    (* The high 64 bits of the unsigned 128-bit product of w1 and w2, whose low
-     * 64 bits are mul's *)
+    (* Returns the high 64 bits of the unsigned 128-bit product w1 * w2
+     * (pairing with mul for the low 64 bits) *)
     mulHi(w1: T w2: T): T
 
-    (* Unsigned 64-bit division, raises error if w2 is 0 *)
+    (* Returns unsigned quotient w1 / w2, raising error when w2 is 0 *)
     div(w1: T w2: T): T
 
-    (* Unsigned 64-bit modulo, raises error if w2 is 0 *)
+    (* Returns unsigned remainder w1 mod w2, raising error when w2 is 0 *)
     mod(w1: T w2: T): T
 
-    (* Convert word to signed 64-bit integer (two's complement
-     * interpretation) *)
+    (* Reinterprets 64-bit word w as a signed two's-complement Int *)
     toInt(w: T): Int
 
-    (* Convert signed 64-bit integer to word (two's complement bit pattern) *)
+    (* Reinterprets signed two's-complement Int n as an unsigned 64-bit word *)
     fromInt(n: Int): T
 
-    (* Returns true if w1 < w2 as unsigned 64-bit words *)
+    (* Reports whether w1 < w2 as unsigned 64-bit words *)
     lt(w1: T w2: T): Bool
 
-    (* Returns true if w1 <= w2 as unsigned 64-bit words *)
+    (* Reports whether w1 <= w2 as unsigned 64-bit words *)
     le(w1: T w2: T): Bool
 
-    (* Returns true if w1 > w2 as unsigned 64-bit words *)
+    (* Reports whether w1 > w2 as unsigned 64-bit words *)
     gt(w1: T w2: T): Bool
 
-    (* Returns true if w1 >= w2 as unsigned 64-bit words *)
+    (* Reports whether w1 >= w2 as unsigned 64-bit words *)
     ge(w1: T w2: T): Bool
 
-    (* Convert word to 64-bit IEEE-754 floating point real; raises error for a
-     * NaN bit pattern *)
+    (* Reinterprets w as an IEEE-754 binary64 Real; raises error if w encodes
+     * a NaN *)
     toReal(w: T): Real
 
-    (* Convert 64-bit IEEE-754 floating point real to word bit pattern *)
+    (* Returns the IEEE-754 binary64 bit pattern of r as a 64-bit word *)
     fromReal(r: Real): T
 
-    (* Returns true if bit at index pos (0 <= pos < 64) is set *)
+    (* Reports whether bit pos (0 <= pos < 64) in w is 1 *)
     getBit(w: T pos: Int): Bool
 
-    (* Returns word with bit at index pos set to 1 *)
+    (* Returns w with bit pos set to 1 *)
     setBit(w: T pos: Int): T
 
-    (* Returns word with bit at index pos cleared to 0 *)
+    (* Returns w with bit pos cleared to 0 *)
     clearBit(w: T pos: Int): T
 end

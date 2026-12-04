@@ -1,19 +1,21 @@
+(* Standard Library: Ordered Maps (SortedMap) *)
+
 interface SortedMap
 import
     collections/vector : collections/Vector
     iterLib = util/iter : util/Iter
     util/maybe : util/Maybe
 export
-    (* A map whose keys are in the order its comparison gives *)
+    (* A map storing keys in the order defined by its comparison function *)
     T::ALL(K::TYPE) ALL(V::TYPE) TYPE
     Def Entry = Fun(K::TYPE V::TYPE) Tuple key: K value: V end
 
-    (* Raised by find of a missing key, and by a walk of a map changed while
-     * it is walked *)
+    (* Raised by find on a missing key or by an iterator when the map is
+     * modified during traversal *)
     error: Exception
 
-    (* A new empty map, its keys ordered by compare (~1, 0, or 1, as
-     * sort.intCompare); keys compare 0 are one key *)
+    (* Returns an empty map ordered by compare (~1, 0, or 1 as in
+     * sort.intCompare); keys comparing equal (0) denote the same entry *)
     new: All(K::TYPE V::TYPE) All(compare: All(a: K b: K) Int) T(K V)
 
     (* Maps keyed by an Int and by a String, in the Int's order and the
@@ -29,25 +31,26 @@ export
     get: All(K::TYPE V::TYPE) All(m: T(K V) key: K) maybe.T(V)
     contains: All(K::TYPE V::TYPE) All(m: T(K V) key: K) Bool
     find: All(K::TYPE V::TYPE) All(m: T(K V) key: K) V
-    (* Sets key's value; whether key is new *)
+    (* Associates key with value, returning true if key was not already
+     * present *)
     insert: All(K::TYPE V::TYPE) All(m: T(K V) key: K value: V) Bool
-    (* Takes key out; its value, if it was there *)
+    (* Removes key from m and returns its previous value if present *)
     delete: All(K::TYPE V::TYPE) All(m: T(K V) key: K) maybe.T(V)
     clear: All(K::TYPE V::TYPE) All(m: T(K V)) Ok
     copy: All(K::TYPE V::TYPE) All(m: T(K V)) T(K V)
 
     (* ---- By order *)
 
-    (* The entries with the least and the greatest keys *)
+    (* Returns the entries with the least and greatest keys *)
     least: All(K::TYPE V::TYPE) All(m: T(K V)) maybe.T(Entry(K V))
     greatest: All(K::TYPE V::TYPE) All(m: T(K V)) maybe.T(Entry(K V))
-    (* The entry with the greatest key at most key, the least at least key,
-     * the greatest below key, and the least above it *)
+    (* Returns the greatest entry <= key (floor), least >= key (ceiling),
+     * greatest < key (below), and least > key (above) *)
     floor: All(K::TYPE V::TYPE) All(m: T(K V) key: K) maybe.T(Entry(K V))
     ceiling: All(K::TYPE V::TYPE) All(m: T(K V) key: K) maybe.T(Entry(K V))
     below: All(K::TYPE V::TYPE) All(m: T(K V) key: K) maybe.T(Entry(K V))
     above: All(K::TYPE V::TYPE) All(m: T(K V) key: K) maybe.T(Entry(K V))
-    (* Takes the least or the greatest entry out, and gives it *)
+    (* Removes and returns the least or greatest entry if non-empty *)
     removeLeast: All(K::TYPE V::TYPE) All(m: T(K V)) maybe.T(Entry(K V))
     removeGreatest: All(K::TYPE V::TYPE) All(m: T(K V)) maybe.T(Entry(K V))
 
@@ -57,32 +60,32 @@ export
     values: All(K::TYPE V::TYPE) All(m: T(K V)) vector.T(V)
     entries: All(K::TYPE V::TYPE) All(m: T(K V)) vector.T(Entry(K V))
     forEach: All(K::TYPE V::TYPE) All(m: T(K V) action: All(k: K v: V) Ok) Ok
-    (* The entries with keys from lo, included, to hi, excluded *)
+    (* Visits or collects entries with keys in [lo, hi) *)
     forEachInRange: All(K::TYPE V::TYPE) All(m: T(K V) lo: K hi: K action: All(k: K v: V) Ok) Ok
     entriesInRange: All(K::TYPE V::TYPE) All(m: T(K V) lo: K hi: K) vector.T(Entry(K V))
-    (* The number of keys less than key: its position, if it is a key *)
+    (* Returns the count of keys strictly less than key (its zero-based index
+     * if present) *)
     rank: All(K::TYPE V::TYPE) All(m: T(K V) key: K) Int
 
-    (* A new map with m's comparison, from each key k to f(k v); m is
-     * unchanged *)
+    (* Builds a new map with m's comparison without mutating m *)
     map: All(K::TYPE V::TYPE W::TYPE) All(m: T(K V) f: All(k: K v: V) W) T(K W)
     (* map's result with f given each value alone *)
     mapValues: All(K::TYPE V::TYPE W::TYPE) All(m: T(K V) f: All(v: V) W) T(K W)
     filter: All(K::TYPE V::TYPE) All(m: T(K V) pred: All(k: K v: V) Bool) T(K V)
 
-    (* ---- Iterators, in key order, raising error if a key is added or
+    (* ---- Iterators, in key order, raising error if keys are added or
      * removed while one is in use (docs/libraries.md, util/iter) *)
 
-    (* The entries (a tuple each), all, from key lo, included, and from lo,
-     * included, to hi, excluded *)
+    (* Yields entries (all, >= lo, or in [lo, hi)), keys, or values in key
+     * order *)
     entryIter: All(K::TYPE V::TYPE) All(m: T(K V)) iterLib.T(Entry(K V))
     entryIterFrom: All(K::TYPE V::TYPE) All(m: T(K V) lo: K) iterLib.T(Entry(K V))
     entryIterInRange: All(K::TYPE V::TYPE) All(m: T(K V) lo: K hi: K) iterLib.T(Entry(K V))
     keyIter: All(K::TYPE V::TYPE) All(m: T(K V)) iterLib.T(K)
     valueIter: All(K::TYPE V::TYPE) All(m: T(K V)) iterLib.T(V)
 
-    (* A new map, ordered by compare, of the entries of it; a key repeated
-     * keeps its last value *)
+    (* Returns a new map ordered by compare populated from it; duplicate keys
+     * keep their last value *)
     fromEntries: All(K::TYPE V::TYPE) All(it: iterLib.T(Entry(K V)) compare: All(a: K b: K) Int) T(K V)
 
     (* The entries as text, in key order, as hashMap.toString writes them *)

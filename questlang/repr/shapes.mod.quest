@@ -357,16 +357,16 @@ export
                 let s =
                     case t.form
                         when typeAlias with x then shapeOf(x.target)
-                        (* A recursive type that does not use its variables is the
-                         * type it unfolds to, and has its shape, so that its values
-                         * are its unfolding's however its type is written *)
+                        (* A recursive type that does not reference its binder
+                         * has the shape of its unfolding so values keep a
+                         * consistent shape regardless of how it is written *)
                         when typeRec then shapeOf(model.unfoldLazily(t))
                         when typeRecGroup then shapeOf(model.unfoldLazily(t))
                         when typeApp then
                             let reduced = reduce.normalizeType(t)
                             if model.same(reduced t) then build(t) else shapeOf(reduced) end
-                        (* Equal types whose cases are listed in different orders
-                         * have one shape, its cases ordered by name *)
+                        (* Equal types whose cases are listed in different
+                         * orders share one shape with cases sorted by name. *)
                         when typeVariant then
                             let ordered = casesByName(t)
                             if model.same(ordered t) then build(t) else shapeOf(ordered) end

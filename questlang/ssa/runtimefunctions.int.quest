@@ -15,21 +15,18 @@ import
 
     ssa = questlang/ssa/nodes : questlang/ssa/Nodes
 export
-    (* What a function does to memory: nothing, reads it, or writes it (and
-     * reads it) *)
+    (* Classifies what a function does to memory: none, read, or write (and
+     * read) *)
     Def Memory = Option memoryNone memoryReads memoryWrites end
-    (* A function's effects: what it does to memory, whether it may raise,
-     * whether it allocates, and whether it never returns. One that does
-     * nothing to memory, cannot raise, and does not allocate is pure. *)
+    (* Summarizes a function's memory effects, exception-raising behavior,
+     * heap allocation, and non-return status. Functions that leave memory
+     * untouched, never raise, and never allocate are pure. *)
     Def Effects = Tuple memory: Memory raises: Bool allocates: Bool noReturn: Bool end
-    (* A function: its name, its C result type and parameter types, its
-     * effects, and two facts the passes use:
-     * - fresh: its result is a new object, so never null (an allocation, an
-     *   array made, and each function that returns a string);
-     * - registration: it records something for the runtime (types,
-     *   functions, dictionaries, roots, frames, or a barrier's entry in the
-     *   collector's log) and reads no global of the program's, so that the
-     *   constants pass need not take it as reading one *)
+    (* Describes a registered runtime helper by name, C return/parameter types,
+     * and optimization facts. fresh is true when results are newly allocated
+     * non-null objects; registration is true when the call registers runtime
+     * tables or barriers without reading program globals so the constants pass
+     * ignores it. *)
     Def Function = Tuple
         name: String
         result: String
@@ -39,13 +36,13 @@ export
         registration: Bool
     end
     functions: Array(Function)
-    (* The function of the table a symbol names, if any *)
+    (* Looks up a runtime function entry by symbol name *)
     lookup(symbol: String): maybe.T(Function)
-    (* The function of a name; raises ssa/verify's verifyError if the table has
-     * none *)
+    (* Returns the entry named name, raising ssa/verify's verifyError if missing
+     *)
     function(name: String): Function
-    (* Whether symbol names a function of the table that is fresh, or a
-     * registration *)
+    (* Returns true if symbol names a fresh-allocating or runtime-registering
+     * entry in functions *)
     returnsFresh(symbol: String): Bool
     registers(symbol: String): Bool
     isPure(f: Function): Bool

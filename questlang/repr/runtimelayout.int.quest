@@ -13,37 +13,35 @@ interface RuntimeLayout
 import
     util/maybe : util/Maybe
 export
-    (* A member of a struct: its offset and size in bytes (an array member
-     * that ends a struct has size 0) *)
+    (* Describes one field of a runtime C struct (trailing flexible-array
+     * members have byte size 0) *)
     Def Member = Tuple name: String offset: Int bytes: Int end
-    (* A struct of the runtime: its C name, its size in bytes (of the struct
-     * without its final array member, when it has one), and its members *)
+    (* Describes a runtime C struct (size excludes any trailing flexible array)
+     *)
     Def Struct = Tuple name: String bytes: Int members: Array(Member) end
     structs: Array(Struct)
-    (* The struct named name, if the table has it *)
+    (* Returns the table entry for struct name, or none *)
     struct(name: String): maybe.T(Struct)
-    (* The offset of member in the struct named structName; raises unknown if
-     * the table lacks the struct or the struct the member *)
+    (* Returns the byte offset of member within structName; raises unknown if
+     * missing *)
     unknown: Exception(String)
     offset(structName: String member: String): Int
 
-    (* A constant of the header: its C name and value (QTypeKind's, and the
-     * others generated code uses) *)
+    (* Pairs a runtime header constant's C name with its integer value *)
     Def Constant = Tuple name: String value: Int end
     constants: Array(Constant)
-    (* The value of the constant named name; raises unknown if the table
-     * lacks it *)
+    (* Returns the value of constant name, or raises unknown *)
     constant(name: String): Int
-    (* The header's Real constants, and the macros that name the addresses of
-     * runtime objects (quest_writer_output is &quest_writer_output_val) *)
+    (* Pair runtime Real constants and address macros (such as
+     * quest_writer_output -> &quest_writer_output_val) *)
     Def RealConstant = Tuple name: String value: Real end
     realConstants: Array(RealConstant)
     Def Address = Tuple name: String symbol: String end
     addresses: Array(Address)
-    (* The header's Real constants that have no literal (QUEST_REAL_INFINITY),
-     * by their bits *)
+    (* Runtime Real constants without finite literals (such as
+     * QUEST_REAL_INFINITY) represented by IEEE-754 bit patterns *)
     realBits: Array(Constant)
-    (* The runtime's variables that generated code reads as values
-     * (quest_system_args) *)
+    (* Runtime global variables read directly as values by generated code (such
+     * as quest_system_args) *)
     variables: Array(String)
 end

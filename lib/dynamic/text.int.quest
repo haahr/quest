@@ -1,25 +1,26 @@
 (* Standard Library: The Dynamic Format's Text, Written
  *
- * The scalars of a serialized dynamic value (docs/dynamic.md section 2.4)
- * appended to a buffer, each as every implementation writes it: a string
- * with a \u00XX escape for each byte that is not printable ASCII, a real in
- * conv.real's digits with JSON's sign, and an infinity as a string.
- * dynamic/writer writes a whole document into one buffer with these, and the
- * buffer to its writer when the document is whole. *)
+ * Formats scalar values for serialized dynamic documents (docs/dynamic.md
+ * section 2.4) and appends them to a StringBuilder buffer. Strings escape every
+ * non-printable byte as \u00XX, reals use conv.real's shortest round-trip
+ * digits with JSON signs, and infinities are written as quoted strings.
+ * dynamic/valueWriter builds a complete document in one buffer before writing
+ * it to the output writer. *)
 
 interface Text
 import
     sb = util/stringBuilder : util/StringBuilder
 export
-    (* n as a JSON integer *)
+    (* Appends n to b as a JSON integer *)
     int(b: sb.T n: Int): Ok
-    (* s as a JSON string, with its quotes *)
+    (* Appends s to b as a quoted JSON string *)
     string(b: sb.T s: String): Ok
-    (* The same as a string of its own: a label, which a plan keeps written *)
+    (* Returns s formatted as a standalone quoted JSON string (used to cache
+     * field and case labels in plans) *)
     quoted(s: String): String
-    (* c as a JSON string of one character *)
+    (* Appends c to b as a single-character quoted JSON string *)
     char(b: sb.T c: Char): Ok
-    (* r as a JSON number, or the string "Infinity" or "-Infinity". False,
-     * with nothing appended, for a NaN, which is no Real's value *)
+    (* Appends r to b as a JSON number, or as "Infinity" or "-Infinity".
+     * Returns false without modifying b when r is NaN. *)
     real(b: sb.T r: Real): Bool
 end

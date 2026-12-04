@@ -99,10 +99,10 @@ export
         blockIndex with index: Int end
     end
 
-    (* A try_table catch clause: catch delivers a tag's payload values,
-     * catch_ref also delivers the exception reference (exnref), and catch_all
-     * / catch_all_ref match any exception. Each clause branches to label,
-     * whose depth is counted from outside the try_table. *)
+    (* Describes a try_table catch clause: catch delivers a tag's payload
+     * values, catch_ref also delivers the exception reference (exnref), and
+     * catch_all / catch_all_ref match any exception. Each clause branches to
+     * label, counting depth from outside the try_table. *)
     Def CatchKind = Option catchTag catchTagRef catchAll catchAllRef end
     Def Catch = Tuple kind: CatchKind tag: Int label: Int end
 
@@ -134,9 +134,9 @@ export
      * Modules
      * ====================================================================== *)
 
-    (* An import's kind: a function of a type, the memory (min and max in
-     * 64 KB pages, max ~1 for none), a global, or a tag of a function type
-     * with no results *)
+    (* Identifies what kind of item a module imports: a typed function, linear
+     * memory in 64 KB pages (max ~1 for unbounded), a global, or a tag whose
+     * function type has no results *)
     Def ImportKind = Option
         importFunc with type: Int end
         importMemory with min: Int max: Int end
@@ -153,9 +153,9 @@ export
     Def ExportKind = Option exportFunc exportMemory exportGlobal exportTag end
     Def Export = Tuple field: String kind: ExportKind index: Int end
 
-    (* A function of a function type, its parameters' names (one for each
-     * parameter, "" for none), its other locals, and its body, without the
-     * end that closes it *)
+    (* Describes a WebAssembly function by type index, parameter names ("" for
+     * unnamed parameters), locals, and body without its closing end
+     * instruction *)
     Def Local = Tuple name: String type: ValType end
     Def Function = Tuple
         name: String
@@ -165,8 +165,8 @@ export
         body: vector.T(Inst)
     end
 
-    (* A data segment: passive (offset ~1), as array.new_data reads one, or
-     * active, at offset in the memory *)
+    (* Represents a data segment, either passive (offset ~1, as read by
+     * array.new_data) or active starting at offset in linear memory *)
     Def Data = Tuple name: String bytes: String offset: Int end
 
     (* A WebAssembly module, with fields ordered to match the text format.
@@ -190,8 +190,8 @@ export
     (* A module with nothing in it *)
     newModule(name: String): Module
 
-    (* The type at index i, counting every recursion group's members; raises
-     * malformed if there is none *)
+    (* Returns the type at index i across all recursion groups, raising
+     * malformed if i is out of range *)
     typeAt(m: Module i: Int): SubType
 
     (* The number of imports of each kind *)

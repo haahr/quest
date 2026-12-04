@@ -1,44 +1,45 @@
+(* Standard Library: Byte String Operations (StringOp) *)
+
 interface StringOp export
-    (* Exception raised on string manipulation errors *)
+    (* Raised on invalid sizes or out-of-bounds string indices *)
     error: Exception
-    (* Allocate a new string of given size initialized with character init;
-     * raises error if size < 0 *)
+    (* Allocates a new string of size copies of init; raises error if
+     * size < 0 *)
     new(size: Int init: Char): String
-    (* Test whether a string is empty (length 0) *)
+    (* Reports whether string has length 0 *)
     isEmpty(string: String): Bool
-    (* Return the byte length of a string *)
+    (* Returns the byte length of string *)
     length(string: String): Int
-    (* Extract the character at 0-based index from string; raises error
-     * unless 0 <= index < length(string) *)
+    (* Returns the byte character at 0-based index; raises error unless
+     * 0 <= index < length(string) *)
     getChar(string: String index: Int): Char
-    (* Update the character at 0-based index in string, in place; raises
-     * error unless 0 <= index < length(string) *)
+    (* Overwrites the character at 0-based index in place; raises error unless
+     * 0 <= index < length(string) *)
     setChar(string: String index: Int char: Char): Ok
-    (* A new string of the size characters of source from offset start;
-     * raises error if size < 0 or the range is not within source *)
+    (* Returns a new substring of size bytes starting at start; raises error if
+     * size < 0 or out of bounds *)
     getSub(source: String start: Int size: Int): String
-    (* Copy sourceSize characters of source from sourceStart into dest, in
-     * place, from destStart (the two may be the same string, overlapping);
-     * raises error if sourceSize < 0 or either range is not within its
-     * string *)
+    (* Copies sourceSize bytes from source[sourceStart..] into
+     * dest[destStart..] in place (overlapping slices in the same string are
+     * safe); raises error if sourceSize < 0 or either slice is out of bounds *)
     setSub(dest: String destStart: Int source: String sourceStart: Int sourceSize: Int): Ok
-    (* Concatenate two strings *)
+    (* Returns the concatenation of s1 and s2 *)
     cat(s1: String s2: String): String
-    (* Concatenate substrings of two strings, each given by start and size;
-     * raises error if a size is negative or a range is not within its
-     * string *)
+    (* Concatenates slices of s1 and s2; raises error if either size < 0 or out
+     * of bounds *)
     catSub(s1: String start1: Int size1: Int s2: String start2: Int size2: Int): String
-    (* Concatenate an array of strings into a single string *)
+    (* Concatenates all strings in array a into a single string *)
     conc(a: Array(String)): String
-    (* Test if two strings have equal contents *)
+    (* Reports whether s1 and s2 contain identical bytes *)
     equal(s1: String s2: String): Bool
-    (* Test if two substrings have equal contents; raises error as catSub
-     * does *)
+    (* Reports whether the given slices of s1 and s2 are byte-identical; raises
+     * error under the same bounds rules as catSub *)
     equalSub(s1: String start1: Int size1: Int s2: String start2: Int size2: Int): Bool
-    (* Test if string s1 precedes or equals s2, comparing bytes as unsigned
-     * numbers, a prefix before the longer string *)
+    (* Reports whether s1 is lexicographically <= s2 by unsigned byte order
+     * (prefixes precede longer extensions) *)
     precedes(s1: String s2: String): Bool
-    (* Test if substring of s1 precedes or equals substring of s2, as
-     * precedes compares; raises error as catSub does *)
+    (* Reports whether the slice of s1 precedes or equals the slice of s2 by
+     * unsigned byte order; raises error with the same bounds rules as
+     * catSub *)
     precedesSub(s1: String start1: Int size1: Int s2: String start2: Int size2: Int): Bool
 end

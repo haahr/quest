@@ -102,69 +102,65 @@ import
     questlang/codegen/machine/machine : questlang/codegen/machine/Machine
     targets = questlang/codegen/machine/target : questlang/codegen/machine/Target
 export
-    (* Where a value is when it is in memory rather than a register *)
+    (* Sentinel home index indicating a value lives in memory instead of a
+     * physical register *)
     memory: Int
 
-    (* A move just before the instruction at position at, where a virtual
-     * register's (value, by its index) piece in register to starts, and its
-     * previous piece was in from: another register, or memory *)
+    (* Records a register move immediately before instruction index at, where
+     * virtual register value transitions from `from` (register or memory) to
+     * `to` *)
     Def Move = Tuple at: Int value: Int from: Int to: Int end
 
     Def Allocation = Tuple
-        (* Each virtual register's pieces, by its index: where each starts, in
-         * order, and its register, or memory *)
+        (* Map each virtual register index to its piece start positions and
+         * assigned homes (physical register or memory) *)
         starts: Array(Array(Int))
         homes: Array(Array(Int))
-        (* Whether each virtual register has a piece in memory and is therefore
-         * stored to its spill slot when defined, unless rematerialized. Values
-         * with no pieces (never live) or no reads are never stored. *)
+        (* Mark whether each virtual register holds a memory piece and is stored
+         * at definition unless rematerialized (unreferenced/never-live values
+         * are not stored) *)
         spilled: Array(Bool)
-        (* Whether one is rematerialized rather than stored *)
+        (* True when a spilled value is recomputed at uses instead of stored *)
         remat: Array(Bool)
-        (* The moves to pieces in registers that start inside blocks, in order
-         * of their positions, each made just before the instruction there *)
+        (* Holds intra-block register moves sorted by instruction index at
+         * (executed just before each instruction) *)
         moves: Array(Move)
-        (* Each block's first position, negative for one not reached *)
+        (* First linearized instruction position per block, negative if
+         * unreachable *)
         blockStart: Array(Int)
-        (* What each block's edges in must move: the virtual registers (by
-         * index) live into it *)
+        (* Lists virtual registers (by index) live on entry to each block so
+         * incoming edges insert required moves *)
         liveIn: Array(Array(Int))
-        (* The callee-saved registers given to any, which the function must
-         * save and restore for its caller *)
+        (* Callee-saved registers used anywhere in the function that prologue/
+         * epilogue must preserve *)
         calleeUsed: Array(Int)
-        (* Each block's estimated frequency *)
+        (* Estimated dynamic execution frequency per block *)
         frequency: Array(Int)
-        (* Each virtual register's first and last positions, by its index,
-         * over all its pieces: where its slot, if it has one, holds it *)
+        (* Record first and last linearized positions across all pieces of each
+         * virtual register, bounding any stack-slot lifetime *)
         first: Array(Int)
         last: Array(Int)
     end
 
-    (* The allocation of a function's virtual registers to the target's
-     * allocatable registers (a call preserves the callee-saved ones and no
-     * others). rematerializable says which instructions can be made again
-     * wherever their result is needed, rather than the result stored; only
-     * those that read no virtual register and write one are asked. cold says
-     * which blocks are cold. *)
+    (* Allocates virtual registers in f to allocatable registers of target t
+     * (calls preserve only callee-saved registers). rematerializable marks pure
+     * zero-reg-read/single-write instructions that can recompute instead of
+     * spilling; cold identifies low-frequency exception/error blocks. *)
     allocate(f: machine.Function t: targets.Target rematerializable: All(i: machine.Inst) Bool cold: All(b: Int) Bool):
             Allocation
-    (* allocate, after conservative coalescing: values of one class and one
-     * kind (by register, as kind says) that a jump passes to its target's
-     * parameters are joined into one virtual register where they do not
-     * interfere and none of them is ever live where its class is short of
-     * registers, and two groups are not joined whose moves to and from
-     * physical registers name different ones, so that the jump moves nothing.
-     * It leaves f out of SSA form, a joined register defined once for each
-     * value joined, which allocate allows. A function a raise enters is not
-     * coalesced: its handlers read values from their slots, which each value
-     * then needs of its own. *)
+    (* Like allocate, after conservative register coalescing. Jump-passed
+     * values of matching register class and kind are merged when they do not
+     * interfere, never span high register pressure, and agree on fixed physical
+     * registers. Coalescing leaves non-SSA multi-definition registers (accepted
+     * by allocate) and skips functions with raise-entered handlers so each
+     * handler-visible value retains its own stack slot. *)
     coalesceAndAllocate(f: machine.Function t: targets.Target kind: All(r: Int) Int
             rematerializable: All(i: machine.Inst) Bool cold: All(b: Int) Bool): Allocation
-    (* Where a virtual register (by its index) is at a position: its register,
-     * or memory *)
+    (* Returns the assigned register or memory sentinel for virtual register v
+     * at linearized position p *)
     home(a: Allocation v: Int p: Int): Int
-    (* Whether a virtual register (by index) is stored in its memory when it
-     * is defined, and so needs a stack slot *)
+    (* Reports whether virtual register v is stored to a spill slot at
+     * definition *)
     needsSlot(a: Allocation v: Int): Bool
 
     (* Assigns a stack slot number (from 0, or ~1 if none is needed) to each

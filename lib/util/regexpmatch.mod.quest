@@ -206,7 +206,8 @@ export
                         if kind is jobRestore then
                             slots[p.x[pc]] := pos
                         else
-                            (* the path from the job, until it fails or matches *)
+                            (* Advance this thread along its path until it fails
+                             * or matches. *)
                             let var check = false
                             if kind is jobSecond then
                                 pc := p.y[pc]
@@ -356,15 +357,16 @@ export
                                         top := top + 2
                                     end
                                 else
-                                    (* a byte, a class, or the match: a thread *)
+                                    (* Record captures when a thread accepts
+                                     * a byte, class, or full match. *)
                                     for k = 0 upto {nslots - 1} do l.caps[{nslots * i} + k] := work[k] end
                                 end
                             end
                         end
                     end
 
-                (* an anchored pattern is tried at start only, and a search with no
-                 * thread running skips to a byte a match can begin with *)
+                (* Try an anchored pattern only at start; otherwise skip ahead
+                 * past bytes that cannot begin a match when no thread runs. *)
                 let once = anchored \/ p.anchored
                 let skip = p.startSet
                 let canSkip = extent skip > 0
@@ -376,7 +378,7 @@ export
                 while running do
                     if {cur.count is 0} andif not(matched) andif not(once) andif canSkip then
                         if prefixSize > 1 then
-                            (* to the prefix's next occurrence *)
+                            (* Skip ahead to the prefix's next occurrence *)
                             let at(i: Int): Bool =
                                 {{i + prefixSize} <= n} andif {stringOp.getChar(s i) is prefixFirst}
                                     andif stringOp.equalSub(s i prefixSize p.prefix 0 prefixSize)
@@ -384,7 +386,7 @@ export
                         else
                             while {pos < n} andif not(skip[byteAt(s pos)]) do pos := pos + 1 end
                         end
-                        (* a match begins with a byte, and none is left *)
+                        (* Match requires a starting byte, and none remains *)
                         if pos >= n then running := false end
                     end
                     if running andif not(matched) andif {not(once) orif {pos is start}} then add(cur 0 pos unset 0) end
@@ -399,9 +401,8 @@ export
                                 if not(full) orif {pos is n} then
                                     matched := true
                                     for k = 0 upto {nslots - 1} do best[k] := cur.caps[{nslots * i} + k] end
-                                    (* the threads after this one have lower
-                                     * priority; without captures, any match will
-                                     * do *)
+                                    (* Discard lower-priority threads; stop once
+                                     * any match suffices *)
                                     i := cur.count
                                     if not(captures) then running := false end
                                 end
@@ -424,8 +425,7 @@ export
                 end
                 scratch.busy := false
                 if matched then
-                    (* a copy, since a match keeps its slots and the scratch is
-                     * reused *)
+                    (* Copy slots so scratch storage can be reused *)
                     let slots = array of(nslots ~1)
                     for k = 0 upto {nslots - 1} do slots[k] := best[k] end
                     maybe.some(:Array(Int) slots)

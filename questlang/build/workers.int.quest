@@ -14,28 +14,27 @@ import
 
     questlang/build/moduleCompiler : questlang/build/ModuleCompiler
 export
-    (* A module to compile, where its artifacts go, and the settings the
-     * engine passes moduleCompiler.compileModuleFile, which a batch's jobs
-     * share *)
+    (* Describes one module compilation task dispatched to a worker batch
+     * with shared settings *)
     Def Job = Tuple source: String targetDir: String settings: moduleCompiler.Settings end
 
-    (* How a job went: what the child wrote to standard error, and if it
-     * failed, the error it wrote (failure) *)
+    (* Captures a job's stderr output and optional failure message from the
+     * child worker *)
     Def Outcome = Tuple source: String stderr: String failure: maybe.T(String) end
 
-    (* Compiles jobs in at most n child processes of driver, each compiling a
-     * batch of them; their outcomes, in jobs' order *)
+    (* Compiles jobs across up to n worker driver processes in parallel,
+     * returning outcomes in jobs' order *)
     compileAll(jobs: Array(Job) n: Int driver: String): Array(Outcome)
 
-    (* Raises the error a failed outcome records, as the child raised it:
-     * diagnostics.compilerError, or compilerRunner.failure *)
+    (* Re-raises the serialized failure from o (diagnostics.compilerError or
+     * compilerRunner.failure) *)
     raiseFailure(o: Outcome): Ok
 
-    (* Whether a driver's arguments run it in unit mode *)
+    (* Reports whether CLI args invoke unit worker mode *)
     isUnitMode(args: Array(String)): Bool
 
-    (* The child's side: compiles the modules args (the driver's arguments)
-     * describe, in order. If one fails, it writes its index and the error to
-     * standard output, and exits with 1. *)
+    (* Executes worker batches specified by args. On failure, prints the
+     * failing job index and serialized error to stdout and exits with code 1.
+     *)
     unitMain(args: Array(String)): Ok
 end

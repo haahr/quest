@@ -8,62 +8,56 @@ export
     (* =========================================================================
      * Running Code (Code)
      *
-     * What the JIT needs beyond os/value (docs/jit.md section 3.11): regions
-     * of memory to write code and data into, the addresses of the running
-     * binary's symbols, calling code under an exception handler, and the
-     * runtime's registries. Code regions are Darwin arm64's (MAP_JIT). Only an
-     * unsound module may import it, and neither interpreter runs a program
-     * that does:
+     * Provides JIT support beyond os/value (docs/jit.md section 3.11): memory
+     * regions for code and data, symbol lookup in the running binary, guarded
+     * calls that catch exceptions, and GC/traceback registration. Executable
+     * regions use Darwin arm64 MAP_JIT. Only unsound modules may import Code,
+     * and interpreters reject programs that do:
      *
      *     let r = code.reserve(4096 true);
      *     code.write32(r 0 array of 3596551104 end);        (* ret *)
      *     code.call(code.base(r))                          (* none: returned *)
      * ====================================================================== *)
 
-    (* Memory reserved for code (executable, written through write32 and
-     * write64, which keep the instruction cache coherent) or data (readable
-     * and writable), never freed *)
+    (* Permanent executable (write32/write64 with icache flush) or read-write
+     * data region *)
     Region::TYPE
 
-    (* A region of size bytes, zeroed; raises value.error if it cannot be
-     * mapped, or if executable regions are not supported here *)
+    (* Allocates a zeroed region of size bytes; raises value.error if mapping
+     * fails or executable regions are unsupported on this platform *)
     reserve(size: Int executable: Bool): Region
     base(r: Region): value.T
     size(r: Region): Int
 
-    (* Write each of words, as 32 or 64 bits, from offset bytes into r, which
-     * must be aligned to the word's size and leave them inside r; raises
-     * value.error if they would not *)
+    (* Writes words into r starting at byte offset (which must be aligned to 4
+     * or 8 bytes and stay within r), raising value.error if out of bounds or
+     * misaligned *)
     write32(r: Region offset: Int words: Array(Int)): Ok
     write64(r: Region offset: Int words: Array(Int)): Ok
 
-    (* The address of the running binary's symbol name (a C name, without
-     * the leading underscore), if it has one *)
+    (* Returns the address of C symbol name (without leading underscore) in the
+     * running binary, if found *)
     symbol(name: String): maybe.T(value.T)
 
-    (* Call entry, a function of no arguments and no result, under a handler
-     * that catches every exception: none if it returned, else the exception
-     * it raised, with the frames active when it was raised. A fatal error in
-     * it (one no handler catches, which would end the program, as an option
-     * made by an ordinal out of bounds does) ends the call too, as an
-     * exception whose name is "fatal: " and the error's message, no
-     * exception's name, raised at the error's site *)
+    (* Calls no-argument void function entry under a catch-all exception
+     * handler. Returns none on normal return, or the raised exception with
+     * active frames. Fatal runtime errors (such as out-of-bounds option
+     * tags) also unwind cleanly with exceptionName "fatal: " + message,
+     * empty payload, and the failing site. *)
     call(entry: value.T): maybe.T(raised.T)
 
-    (* A raised exception as the runtime reports an uncaught one: its name,
-     * and with a payload of a type other than Ok, " with " the payload and its
-     * type, as the interpreters write them (stack.overflow aside); the site it
-     * was raised at ("" if unknown); and its frames *)
+    (* Format fields of a raised exception just as the runtime reports
+     * uncaught exceptions (excluding stack.overflow): name with typed payload,
+     * raise site ("" if unknown), and call frames *)
     exceptionName(r: raised.T): String
     raiseSite(r: raised.T): String
     frames(r: raised.T): String
 
-    (* Register the words from low up to high as roots of the collector, and
-     * a function's code from start up to limit, so that frames in it are
-     * attributed by the start's entry in the registered function tables *)
+    (* Register [low, high) as GC roots and [start, limit) as compiled code so
+     * backtraces attribute frames using the start address entry *)
     addRoots(low: value.T high: value.T): Ok
     addFunction(start: value.T limit: value.T): Ok
 
-    (* Make args the program's arguments, system.args, from now on *)
+    (* Sets the program arguments visible via system.args going forward *)
     setArgs(args: Array(String)): Ok
 end

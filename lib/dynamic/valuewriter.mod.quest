@@ -23,47 +23,39 @@ export
 
     Let Plan = plans.Plan
 
-    (* One document's writing.
+    (* Holds one document's write state.
      *
-     * keys and marks are the table of the objects met, by address, open
-     * addressing: a key is an object's address (0 for an empty place), and
-     * its mark is the address of the descriptor of the type it was first
-     * reached at, which is a multiple of 4, plus 1 for an object met once
-     * and 2 for one met again and not yet written; and its "@id", negated,
-     * once it is written. The heap does not move
-     * (docs/collector.md), and every object in the table is reached from the
-     * value, so an address is one object's for the length of the walk. An
-     * option value that is entered (a plan's entered) is there by its own
-     * address, which is no tuple's: its case's binder, a tuple, is a word
-     * further on. An auto value that is entered is there by the address of
-     * its components' object plus one, since an inspect's binder is that
-     * object as a tuple, and the two are written apart. types has, for
-     * each, the descriptor of the type it was first reached at.
+     * keys and marks form an open-addressing table of objects seen, keyed by
+     * address (0 marks an empty slot). Each mark stores the descriptor
+     * address of the first-reached type (a multiple of 4) plus 1 when met
+     * once, 2 when met again before emission, or the negated "@id" once
+     * written. Because the heap never moves (docs/collector.md) and every
+     * object stays reachable from the value, each address stays unique for the
+     * walk. Entered option values use their own object address (a word before
+     * their binder tuple), and entered auto values use their components
+     * object address plus one so inspect binders are tracked separately.
      *
-     * A shared object is written at one type, and a reader asks that it be
-     * a subtype of the type at each "@ref". Where the first walk finds an
-     * object at a type that the type it was first reached at is no subtype
-     * of (mixed), the value is walked twice more, and the table by address
-     * is left for entries, an Entry for each object. Phase 1 collects every
-     * type each object is reached at, the object walked at each; the least
-     * of them is then the type it is written at (choose), which "@as"
-     * names where the place it is first written has another; and phase 2
-     * finds the objects reached more than once again, each walked at that
-     * type. An object whose types have no least is written once for each
-     * of the least among them, which no program can tell from one where no
-     * var component is in two of those, and is not written where one is.
+     * A shared object is written at one type while readers require it to be a
+     * subtype of the type at each "@ref". When the first walk encounters an
+     * object at a type unrelated to its first-seen type (mixed), the writer
+     * clears the table into entries (one Entry per object) and runs two more
+     * walks: phase 1 collects every reached type and chooses the least common
+     * subtype (marking "@as" where the first occurrence used a supertype), and
+     * phase 2 tracks shared occurrences at that chosen type. Objects with no
+     * single least type are written once per minimal type when no var
+     * component overlaps, and fail when one does.
      *
-     * roots are the plans of the types the table must hold, in the order
-     * they are met: the document's type, then each auto value's witness.
-     * witnesses are the plans of the auto values the walk is inside,
-     * innermost last, by which a value of a type parameter is walked.
+     * roots lists the type plans that the table must hold in encounter order:
+     * the document's type first, then each auto value's witness. witnesses is
+     * the stack of enclosing auto-value plans, innermost last, used to resolve
+     * type parameters.
      *
-     * depth is how deep the walk is, in the value or in a type: a list may
-     * be as long as it likes, and each walk here recurses a level. *)
-    (* An object at one of the types it is written at: that type's plan, the
-     * object as a value of it, the witnesses it was first met under at it,
-     * whether phase 2 has met it, and met it again, and its "@id" once it
-     * is written (0 before) *)
+     * depth tracks recursion depth across values and types because options
+     * can cycle without tracked objects and lists can nest arbitrarily deep.
+     *)
+    (* Holds an object slot for one output type: chosen plan, value, enclosing
+     * witness stack, phase-2 seen/shared flags, and assigned "@id" (0 before
+     * emission) *)
     Let Slot = Tuple
         least: Plan
         v: value.T
@@ -72,10 +64,8 @@ export
         var shared: Bool
         var id: Int
     end
-    (* An object that may be shared, where the value is walked again: the
-     * types it is reached at, in the order they are met, with the object as
-     * a value of each and the witnesses each was first met under; and for
-     * each the object at the type it is written at *)
+    (* Records every type, value, witness stack, and output Slot encountered for
+     * a shared object during multi-phase mixed serialization *)
     Let Entry = Tuple
         types: vector.T(Plan)
         values: vector.T(value.T)
@@ -118,8 +108,8 @@ export
      * The objects met
      * ====================================================================== *)
 
-    (* Where address a is in a table of the size of keys, or would go:
-     * Fibonacci hashing of its bits, then a linear probe *)
+    (* Returns the slot index for address a in keys (or the first empty slot)
+     * using Fibonacci hashing and linear probing *)
     let place(keys: Array(Int) a: Int): Int =
         begin
             let mask = extent keys - 1
@@ -144,12 +134,12 @@ export
             w.marks := marks
         end
 
-    (* A plan's type, as a word to compare: its descriptor's address. A type
-     * may have a second plan (docs/dynamic.md section 3.6), and has one
-     * descriptor while a walk reaches it *)
+    (* Returns a plan's descriptor address as an integer key; a type may have
+     * two plans (docs/dynamic.md section 3.6) sharing one descriptor during a
+     * walk *)
     let typeOf(p: Plan): Int = int(value.new(:descriptor.T p.desc))
-    (* Whether a's type is a subtype of b's, as a reader asks of the type an
-     * object was read at and the type of an "@ref" to it *)
+    (* Returns true if a's type is a subtype of b's, matching the reader's check
+     * between an object's read type and an "@ref" type *)
     let sub(a: Plan b: Plan): Bool = {typeOf(a) is typeOf(b)} orif descriptor.isSubtype(a.desc b.desc)
     let stackNow(w: Walk): Array(Plan) =
         begin
@@ -214,9 +204,10 @@ export
      * The first walk: sharing, and the auto values' types
      * ====================================================================== *)
 
-    (* The plan a value is walked by, and the value as that plan has it: a
-     * value held as another type's is converted, an abstract type's is its
-     * representation's, and a type parameter's is the witness's *)
+    (* Resolves wrapper plans around v and returns the concrete plan to walk it
+     * by. Stored wrappers convert v to its representation type, abstract
+     * wrappers unwrap to the registered representation, and type parameters
+     * look up the enclosing witness in w.witnesses. *)
     let resolved(w: Walk p0: Plan var v: value.T): Plan =
         begin
             let var p = p0
@@ -237,14 +228,14 @@ export
             p
         end
 
-    (* An auto value's witness's plan, which the table must hold *)
+    (* Returns the plan for auto value a's witness type *)
     let witnessOf(w: Walk a: value.T): Plan =
         begin
             if null(a) orif null(value.load(a 0)) then fail(:Ok) end
             plans.planOf(descriptor.ofWord(value.load(a 0)))
         end
 
-    (* A variant's or an option's case: its tag, within the type's cases *)
+    (* Returns the checked case tag for variant or option value v *)
     let tagOf(p: Plan v: value.T): Int =
         begin
             if null(v) then fail(:Ok) end
@@ -264,8 +255,8 @@ export
             t
         end
 
-    (* A record's field i: at the payload plus its own offset table's entry,
-     * converted to the view's type where the payload stores it at another *)
+    (* Loads field i from a record's payload using its offset table, converting
+     * from any differing stored type to the view's field type p.types[i] *)
     let field(p: Plan payload: value.T table: value.T stored: value.T i: Int): value.T =
         begin
             let f = value.load(payload int(value.load(table 8 * i)))
@@ -403,7 +394,8 @@ export
                     if extent p.offsets > 0 then
                         if null(v) then fail(:Ok) end
                         if descriptor.isProxy(v) then
-                            (* A proxy is shared as the object it views *)
+                            (* Track proxies by their underlying target address
+                             *)
                             if not(met(w int(descriptor.unproxy(v)) p v)) then
                                 for i = 0 upto extent p.parts - 1 do
                                     scan(w p.parts[i] descriptor.tupleElement(v p.desc i))
@@ -460,10 +452,9 @@ export
                 w.depth.level := w.depth.level - 1
             end
         end
-    (* The type an object is written at for each of the types it is reached
-     * at: the first of the least types that is a subtype of it. A type is
-     * least if no other is under it; of types that are each other's
-     * subtypes, the one met first *)
+    (* Selects the emission type for each reached type of e as the first
+     * minimal subtype under it, picking the earliest encountered among mutually
+     * equivalent types *)
     let choose(w: Walk e: Entry): Ok =
         begin
             let n = vector.length(e.types)
@@ -511,8 +502,8 @@ export
      * The second walk: the value
      * ====================================================================== *)
 
-    (* again, where the value was walked again: by the type the object is
-     * written at *)
+    (* Handles a shared object at p when walking in mixed-type mode, using the
+     * chosen slot for that type *)
     let againAt(w: Walk a: Int p: Plan out id: Int): Bool =
         begin
             let s = slotFor(w a p)
@@ -538,9 +529,9 @@ export
             end
         end
 
-    (* Begins an object that may be shared. True if it was written before,
-     * when its "@ref" is all there is to write; else id is its "@id", or 0
-     * if it is reached once. *)
+    (* Begins an object that may be shared. Returns true if it was written
+     * before and emits its "@ref"; otherwise sets id to a fresh "@id" (or 0 if
+     * reached once) and returns false. *)
     let again(w: Walk a: Int p: Plan out id: Int): Bool =
         if w.mixed then
             againAt(w a p @id)
@@ -563,8 +554,8 @@ export
             end
         end
 
-    (* An object's "@id", and after it its "@as" if it is written at
-     * another type than its place's *)
+    (* Writes the object's "@id", followed by "@as" when written at a subtype
+     * different from its enclosing slot *)
     let putId(w: Walk id: Int): Ok =
         begin
             sb.str(w.b "\"@id\":")
@@ -575,7 +566,8 @@ export
             end
         end
 
-    (* A tuple's or an array's opening, with its "@id" if it has one *)
+    (* Writes the opening JSON wrapper for a tuple or array, adding "@id" when
+     * id > 0 *)
     let items(w: Walk id: Int): Ok =
         begin
             if id > 0 then
@@ -786,10 +778,9 @@ export
                 end
             end
 
-            (* A value with no auto value in it has its type's table, which
-             * is the same for every such value of the type: its text, with
-             * the document's around it, is kept with the type's plan, for as
-             * long as the plan is (docs/dynamic.md section 3.6) *)
+            (* When a value contains no auto values, its document header and
+             * canonical type table depend only on its type, so cache the
+             * opening prefix on the root plan (docs/dynamic.md section 3.6). *)
             let alone = vector.length(w.roots) is 1
             if alone andif not(stringOp.isEmpty(root.opening)) then
                 sb.str(w.b root.opening)
@@ -818,8 +809,7 @@ export
             sb.toString(w.b)
         end
 
-    (* A writer that is closed, or fails, is dynamic.error too, as it was the
-     * runtime's writer's *)
+    (* Wrap writer failures as dynamic.error to match the runtime writer *)
     let extern(wr: writerLib.T d: Auto A::TYPE with a: A end): Ok =
         begin
             let text = toString(d)

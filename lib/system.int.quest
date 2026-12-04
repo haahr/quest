@@ -1,39 +1,40 @@
+(* Standard Library: OS & Runtime Environment (System) *)
+
 interface System export
-    (* Exception raised on system errors *)
+    (* Raised on OS or file-system call failures *)
     error: Exception
-    (* Command-line argument strings passed to program *)
+    (* Command-line argument strings passed to the program *)
     args: Array(String)
-    (* Terminate program execution with exit code *)
+    (* Terminates the process with exit code *)
     sysexit(code: Int): Ok
-    (* Retrieve environment variable value by name; "" if it is not set, as
-     * when it is set to "" *)
+    (* Returns environment variable name, or "" if unset or set to "" *)
     getEnv(name: String): String
-    (* Check if file exists at filesystem path *)
+    (* Reports whether an entry exists at path *)
     fileExists(path: String): Bool
-    (* Test if path exists and refers to a regular file *)
+    (* Reports whether path exists and refers to a regular file *)
     isFile(path: String): Bool
-    (* Test if path exists and refers to a directory *)
+    (* Reports whether path exists and refers to a directory *)
     isDirectory(path: String): Bool
-    (* Create directory at path, creating parent directories as needed *)
+    (* Creates directory path along with any missing parent directories *)
     makeDirectory(path: String): Ok
-    (* Remove file at path; raises error if file does not exist *)
+    (* Removes the file at path; raises error if missing *)
     removeFile(path: String): Ok
-    (* Remove empty directory at path; raises error if not empty *)
+    (* Removes empty directory path; raises error if missing or non-empty *)
     removeDirectory(path: String): Ok
-    (* Rename or move a file or directory from oldPath to newPath *)
+    (* Renames or moves oldPath to newPath *)
     renameFile(oldPath: String newPath: String): Ok
-    (* Return the current working directory path *)
+    (* Returns the current working directory path *)
     currentDirectory(): String
-    (* Change the current working directory path *)
+    (* Changes the current working directory to path *)
     changeDirectory(path: String): Ok
-    (* Return the names of entries within a directory (excluding . and ..) *)
+    (* Returns entry names inside directory path excluding "." and ".." *)
     listDirectory(path: String): Array(String)
-    (* Run a program (args[0], found on PATH) with arguments, without a shell,
-     * waiting for it: its exit code (a signal's negated number if one killed
-     * it) and its standard output and error; raises error if it cannot run
-     * (os/process starts programs without waiting for them) *)
+    (* Runs args[0] (resolved via PATH) synchronously without a shell, returning
+     * exit status (negated signal number if killed by signal) plus stdout and
+     * stderr. Raises error if execution fails; use os/process to run without
+     * waiting. *)
     run(args: Array(String)): Tuple code: Int stdout: String stderr: String end
-    (* Test whether file descriptor fd (0 for standard input, 1 for standard
-     * output, 2 for standard error) is open and refers to a terminal *)
+    (* Reports whether file descriptor fd (0 stdin, 1 stdout, 2 stderr) refers
+     * to a terminal *)
     isTerminal(fd: Int): Bool
 end

@@ -1,14 +1,14 @@
 (* Quest Self-Hosted Compiler: The WebAssembly Externals Interface
  *
- * How the wasm backend compiles each external it knows (docs/wasm.md
- * sections 4.2 and 4.5), as typed rows the backend looks up once: the
- * standard library's C externals, which compile to calls of the base runtime
- * or of a Quest runtime unit (wasm/core, util/realconv, util/realmath), to
- * instructions in place, or to a raise where WebAssembly has no equivalent;
- * and the intrinsics, externals named wasm.NAME, which unsound modules (the
- * core above all) declare. Each row says what the backend emits and which
- * runtime unit functions it calls, so the import scan and the emitters read
- * the same entry. The instructions themselves are wasm/codegen's. *)
+ * Describes how the wasm backend compiles each known external (docs/wasm.md
+ * sections 4.2 and 4.5) as typed rows looked up in one place. Standard
+ * library C externals compile to calls into the base runtime or a Quest
+ * runtime unit (wasm/core, util/realconv, util/realmath), to inline
+ * instructions, or to a raise where WebAssembly has no equivalent; intrinsics
+ * named wasm.NAME are declared by unsound modules such as the core. Each row
+ * specifies both the code to emit and the runtime unit functions it imports,
+ * keeping the import scan and emitters in sync, while wasm/codegen builds the
+ * instructions themselves. *)
 
 interface Externals
 import
@@ -16,36 +16,36 @@ import
 
     questlang/wasm/model : questlang/wasm/Model
 export
-    (* A function of a Quest runtime unit, imported by its unit's name and its
-     * field, at its interface type's closure signature: these parameters
-     * after the closure, and these results *)
+    (* Identifies a Quest runtime unit function imported by unit and field name.
+     * params lists the signature after the closure parameter, and results lists
+     * its return types. *)
     Def UnitFunction = Tuple unit: String field: String params: Array(model.ValType) results: Array(model.ValType)
     end
-    (* The key the backend records an imported unit function by, unit.field *)
+    (* The lookup key under which the backend records u, formed as unit.field *)
     key(u: UnitFunction): String
 
-    (* How a library external compiles *)
+    (* Describes how a library external compiles to WebAssembly *)
     Def External = Option
-        (* A function of wasm/core, called after the descriptors with the
-         * arguments, the first boxed when boxedArgument; its result
-         * zero-extended to an i64 when widened *)
+        (* Calls a wasm/core function after descriptors and arguments. Boxes the
+         * first argument when boxedArgument is true, and zero-extends the
+         * result to i64 when widened is true. *)
         extCore with function: UnitFunction boxedArgument: Bool widened: Bool end
-        (* A write to a writer: a standard stream's (an i31) by the base's
-         * function, a file's by the core's, which buffers *)
+        (* Writes to a writer using base's function for an i31 standard stream
+         * or core's buffering function for a file *)
         extWriterPut with function: UnitFunction base: String end
-        (* A function of util/realconv or util/realmath, called with the
+        (* Calls a function of util/realconv or util/realmath with the
          * arguments *)
         extUnit with function: UnitFunction end
-        (* The base's function, called with the arguments *)
+        (* Calls base's function with the arguments *)
         extBase with field: String end
-        (* The arguments, then these instructions *)
+        (* Leaves arguments on the stack and emits ops *)
         extOps with ops: Array(model.Op) end
-        (* A raise of the error, for an external with no WebAssembly
-         * equivalent *)
+        (* Raises error for an external that has no WebAssembly equivalent *)
         extRaise with error: String end
-        (* false, for an external whose answer here is always no *)
+        (* Produces false for an external whose answer on WebAssembly is always
+         * false *)
         extFalse
-        (* Each of the rest is its own instructions *)
+        (* Each remaining variant compiles to its own instruction sequence *)
         extStringLength
         extAsciiChar
         extAsciiVal
@@ -63,42 +63,41 @@ export
         extRealDiv
         extWordToReal
     end
-    (* How the external of the C symbol compiles here, if the backend knows
-     * it *)
+    (* Returns how symbol compiles to WebAssembly, if known to the backend *)
     externalOf(symbol: String): maybe.T(External)
-    (* The runtime unit functions an external calls, which a unit using it
-     * imports *)
+    (* Returns the runtime unit functions that e calls and that an importer must
+     * import *)
     imports(e: External): Array(UnitFunction)
-    (* The functions of a runtime unit that the externals call *)
+    (* Returns the functions of a runtime unit called by externals *)
     unitFunctions(unit: String): Array(UnitFunction)
-    (* util/realmath's pow, which Real's ^^ calls too *)
+    (* util/realmath's pow function, which Real's ^^ operator calls too *)
     realPow: UnitFunction
 
-    (* What an intrinsic, an external named wasm.NAME, compiles to *)
+    (* Describes what an intrinsic external named wasm.NAME compiles to *)
     Def Intrinsic = Option
-        (* the base's function of the field (wasm.base.FIELD), Ok when it
-         * gives nothing *)
+        (* Calls wasm.base.FIELD, producing Ok when it returns nothing *)
         intrBase with field: String end
-        (* the host's function (wasm.host.FIELD), its Ints as i32s *)
+        (* Calls wasm.host.FIELD, passing Int arguments as i32s *)
         intrHost with field: String end
-        (* wasm/print's capture or captured *)
+        (* Calls wasm/print's capture or captured function *)
         intrPrint with function: UnitFunction end
-        (* The arguments, then these instructions *)
+        (* Leaves arguments on the stack and emits ops *)
         intrOps with ops: Array(model.Op) end
-        (* The base's function, called with the arguments *)
+        (* Calls base's function with the arguments *)
         intrRuntime with field: String end
-        (* A test of the first argument's reference type: an i31, or of the
-         * runtime's type of the name *)
+        (* Tests the first argument's reference type as an i31 or a runtime
+         * type of the given name *)
         intrIsSmall
         intrIsA with type: String end
-        (* A tuple's or an array's count, or one of its slots *)
+        (* Accesses a tuple's or array's count or one of its element slots *)
         intrCount with isArray: Bool end
         intrSlot with isArray: Bool end
-        (* A put to a standard stream's writer by the base's function *)
+        (* Writes to a standard stream's writer using base's function *)
         intrPutTo with field: String end
-        (* An auto value's part: its descriptor (1) or its payload (2) *)
+        (* Extracts part index of an auto value: its descriptor (1) or payload
+         * (2) *)
         intrAutoPart with index: Int end
-        (* Each of the rest is its own instructions *)
+        (* Each remaining variant emits its own instruction sequence *)
         intrRaisedName
         intrRaisedSite
         intrFatalReport
@@ -143,10 +142,10 @@ export
         intrHashOf
         intrSetHash
     end
-    (* The intrinsic an external's symbol names, if it is one *)
+    (* Returns the intrinsic named by symbol, if symbol is one *)
     intrinsicOf(symbol: String): maybe.T(Intrinsic)
-    (* The runtime unit functions an intrinsic calls, and whether it needs
-     * wasm/print initialized before it runs *)
+    (* Returns the runtime unit functions that x calls *)
     intrinsicImports(x: Intrinsic): Array(UnitFunction)
+    (* Returns true if x needs wasm/print initialized before it runs *)
     needsPrint(x: Intrinsic): Bool
 end

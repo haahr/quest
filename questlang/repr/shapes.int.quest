@@ -18,9 +18,9 @@ import
 
     questlang/types/model : questlang/types/Model
 export
-    (* The kinds of shapes: scalars (int through bottom) and compound or
-     * opaque kinds; pending is a temporary placeholder while a recursive
-     * shape is built *)
+    (* Names shape kinds for scalars (int..bottom) and compound/opaque types;
+     * pending serves as a temporary placeholder while constructing recursive
+     * shapes *)
     Def ShapeKind = Option shapeInt shapeReal shapeBool shapeChar shapeString shapeOk shapeWord shapeBottom shapeTuple
         shapeRecord shapeVariant shapeOption shapeArray shapeCell shapeOut shapeException shapeFun shapeAll shapeAuto
         shapeTypevar shapeAbstract shapeExternal shapeOperator shapePending end
@@ -48,7 +48,7 @@ export
     shapeExternal: ShapeKind
     shapeOperator: ShapeKind
     shapePending: ShapeKind
-    (* A kind's name, as the bootstrap spells it *)
+    (* Returns the bootstrap spelling of shape kind k *)
     kindName(k: ShapeKind): String
 
     (* The backend's structural view of a type, with fields populated by kind:
@@ -83,71 +83,69 @@ export
         var bound: maybe.T(Shape)
         var name: String
     end
-    (* A named component of a tuple, record, or auto value's signature, or a
-     * case of a variant or option *)
+    (* Holds a named tuple/record/auto component or a variant/option case *)
     and Component = Tuple name: maybe.T(String) shape: maybe.T(Shape) isVar: Bool end
-    (* A parameter of a function shape: its shape and mode *)
+    (* Holds a function parameter's name, shape, and passing mode *)
     and Param = Tuple name: String shape: Shape mode: ParamMode end
-    (* How a parameter is passed: by value, or as a var or out parameter, a
-     * location the callee reads and assigns or only assigns *)
+    (* Distinguishes pass-by-value parameters from var (read/write reference)
+     * and out (write-only reference) parameters *)
     and ParamMode = Option modeValue modeVar modeOut end
-    (* A type parameter of an all shape, or the type component of an auto shape;
-     * bound is the shape of T for a parameter bounded by POWER(T) *)
+    (* Represents a quantified all-type parameter or auto-type component;
+     * bound holds T's shape when bounded by POWER(T) *)
     and TypeParam = Tuple name: String symbolId: Int kind: model.Kind bound: maybe.T(Shape) end
 
-    (* repr's internal error: a type with no shape, or a fact asked of a
-     * shape that has none of it (the bootstrap's ValueError) *)
+    (* Raised when a type has no shape or an accessor mismatches shape kind
+     * (matching bootstrap ValueError) *)
     noShape: Exception(String)
-    (* The shape of a type (which must not contain unsolved metavariables) *)
+    (* Computes and caches the shape of t (must contain no unsolved
+     * metavariables) *)
     shape(t: model.Type): Shape
-    (* Control whether module abstract types with known representations (from
-     * modules elaborated from source) expand to their representation shapes,
-     * as in whole-program compilation (docs/ir.md section 4.1). Must be set
-     * once before any shape is requested; otherwise abstract types keep opaque
-     * shapes. *)
+    (* Enables or disables expanding elaborated module abstract types to their
+     * concrete representations during whole-program compilation (docs/ir.md
+     * section 4.1). Must be set before requesting shapes; otherwise abstract
+     * types stay opaque. *)
     setTransparentAbstractTypes(on: Bool): Ok
     transparentAbstractTypes(): Bool
-    (* The runtime-descriptor shape of t, keeping module abstract types opaque
-     * even when transparentAbstractTypes is enabled (used for descriptors and
-     * echo; docs/ir.md section 4.1). When transparentAbstractTypes is false,
-     * this is identical to shape(t). *)
+    (* Computes t's runtime-descriptor shape while keeping module abstract
+     * types opaque even when transparentAbstractTypes is enabled (used for
+     * descriptors and echo; docs/ir.md section 4.1) *)
     opaqueShape(t: model.Type): Shape
 
     element(s: Shape): Shape
     result(s: Shape): Shape
     body(s: Shape): Shape
-    (* A component's shape, which a case without a payload has none of *)
+    (* Unwraps a component's payload shape; raises noShape for payloadless
+     * cases *)
     componentShape(c: Component): Shape
 
     same(a: Shape b: Shape): Bool
-    (* Whether two kinds are the same *)
+    (* Returns true if a and b name the same shape kind *)
     sameKind(a: ShapeKind b: ShapeKind): Bool
-    (* Whether s is the shape of a recursive type (whose structure is its
-     * unfolding's) *)
+    (* Reports whether s represents a recursive type (structure holds its
+     * unfolding) *)
     isRecursive(s: Shape): Bool
     component(s: Shape name: String): maybe.T(Component)
     caseOf(s: Shape name: String): maybe.T(Component)
-    (* The index of case tag of a variant or option shape s, as tags number
-     * them (its cases are in name order, docs/c-representation.md section
-     * 5.3), and the shape of the case's payload (none for a case without
-     * one). A tag s has no case of is a compiler error: both raise. *)
+    (* tagIndex returns the 0-based tag assigned to sorted case `tag` of a
+     * variant or option shape (docs/c-representation.md section 5.3);
+     * caseShape returns that case's payload shape (none if payloadless). Both
+     * raise noShape if `tag` is absent. *)
     tagIndex(s: Shape tag: String): Int
     caseShape(s: Shape tag: String): maybe.T(Shape)
-    (* A record's fields in name order (the order of its payload's layout) *)
+    (* Returns a record shape's fields sorted by name (matching payload offset
+     * order) *)
     sortedComponents(s: Shape): Array(Component)
-    (* The shapes s refers to directly *)
+    (* Returns all shapes referenced directly by s *)
     children(s: Shape): Array(Shape)
 
-    (* The kinds of shapes in whose representation a type parameter bounded by
-     * one holds its values: records, variants, and options *)
+    (* Reports whether kind uses bounded viewed storage (records, variants,
+     * and options) when held by a bounded type parameter *)
     isViewedKind(kind: ShapeKind): Bool
-    (* The quantifiers of a shape: how many type parameters they bind, nested
-     * ones included (the descriptors a function of its type takes after its
-     * environment), and the shape under them (a function's shape, or for a
-     * type-only function its result's). A shape with no quantifiers has count
-     * 0 and is its own body. *)
+    (* Summarizes all nested type quantifiers of a shape (matching trailing
+     * descriptor arguments passed after a function's environment) together
+     * with the body shape underneath them; unquantified shapes have count 0. *)
     Def Quantified = Tuple count: Int body: Shape end
     quantified(s: Shape): Quantified
-    (* Whether values of type t are functions, polymorphic or not *)
+    (* Reports whether t lowers to a function (polymorphic or monomorphic) *)
     isFunction(t: model.Type): Bool
 end

@@ -5,9 +5,10 @@
  * program directory) to source or prebuilt files and canonical names,
  * memoizing each resolution, so that every consumer of units (the loader, the
  * interface and module compilers, the build engine, the interpreter) receives
- * the same result (docs/build-process.md section 2.1). It also finds the
- * interfaces an interface depends on through its imports. The units loaded are
- * modules/graph's, and where their artifacts go modules/artifacts/placement's. *)
+ * the same result (docs/build-process.md section 2.1). It also computes the
+ * interfaces an interface depends on through its imports. Unit loading lives
+ * in modules/graph, and artifact placement lives in
+ * modules/artifacts/placement. *)
 
 interface Resolution
 import
@@ -41,44 +42,41 @@ export
         prebuilt: maybe.T(String)
         canonical: maybe.T(String)
     end
-    (* The unit's canonical name, which keys it in a graph: its file's path
-     * relative to its root; for a unit without a file, the path imported
-     * (lowercased for an interface). Raises diagnostics.compilerError if the
-     * path is not a valid name. *)
+    (* Returns the unit's canonical name used as a graph key: the file path
+     * relative to its root, or for a unit without a file, the imported path
+     * (lowercased for interfaces). Raises diagnostics.compilerError on invalid
+     * names. *)
     canonicalName(r: Resolved): String
     (* An interface's canonical name as importers record it (util/Path) *)
     interfaceName(r: Resolved): String
-    (* The name an interface's artifacts are placed by under a build directory:
-     * its source's canonical name, or without a source the path imported,
-     * lowercased *)
+    (* Returns the artifact placement name under a build directory: the
+     * source's canonical name, or the lowercased imported path without a
+     * source *)
     artifactName(r: Resolved): String
-    (* The file an interface is loaded from when it has no artifacts of its own
-     * in a build directory: a fresh .qi on the search path if there is one,
-     * else its source (or prebuilt .qi) *)
+    (* Returns the file from which an interface loads when lacking build
+     * artifacts: a fresh .qi on the search path if present, otherwise its
+     * source or prebuilt .qi *)
     freshInterfaceQi(r: Resolved): maybe.T(String)
 
-    (* The resolutions made so far, by kind, path, directory, and roots: each
-     * import is searched for on disk once, and every importer of a path from
-     * one directory shares one Resolved (and so its names). newSession
-     * forgets them. variantOf names the variant a module's source is chosen as
-     * (paths.variantFile), by its canonical name: none ("") unless a build
-     * sets it, before it resolves anything. *)
+    (* Caches import resolutions by kind, path, directory, and roots so each
+     * import searches disk once and every importer from the same directory
+     * shares one Resolved. variantOf maps canonical module names to selected
+     * variants (paths.variantFile), returning "" unless configured before
+     * resolution. *)
     Def Resolver = Tuple memo: hashMap.StringMap(Resolved) var variantOf: All(unit: String) String end
     newResolver(): Resolver
-    (* The unit an import of path from fromDir names, searched for in fromDir,
-     * then roots.searchPaths, then $QUEST_LIB and the library (docs/modules.md
-     * §2.2); found or not, the result is memoized *)
+    (* Resolves interface path imported from fromDir by searching fromDir,
+     * roots.searchPaths, and $QUEST_LIB/stdlib (docs/modules.md section 2.2),
+     * memoizing hits and misses alike *)
     resolveInterface(res: Resolver path: String fromDir: maybe.T(String) roots: Roots): Resolved
     (* Resolves a module import, substituting its variant file if res.variantOf
      * selects a variant that exists for the module's canonical name *)
     resolveModule(res: Resolver path: String fromDir: maybe.T(String) roots: Roots): Resolved
-    (* The unit in a file given directly, rather than imported *)
+    (* Resolves a unit specified directly by file path rather than import *)
     resolveFile(res: Resolver file: String roots: Roots): Resolved
-    (* The .int.quest an interface path imported from fromDir resolves to *)
+    (* Returns the .int.quest path resolved for interface path from fromDir *)
     interfaceSource(res: Resolver path: String fromDir: maybe.T(String) searchPaths: Array(String)): maybe.T(String)
-    (* The interfaces the interface in source depends on: those it imports,
-     * those they import, and so on, each import resolved as compiling the
-     * importing interface resolves it; every import path of every importing
-     * directory appears once, in depth-first order *)
+    (* Returns all transitive interfaces imported by source in depth-first
+     * deduplicated order, resolved relative to each importing interface *)
     interfaceDependencies(res: Resolver source: String searchPaths: Array(String)): Array(paths.InterfaceDependency)
 end

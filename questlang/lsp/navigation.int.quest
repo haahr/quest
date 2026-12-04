@@ -1,13 +1,12 @@
 (* Quest Language Server: Hover, Definition, and References
  *
- * An index of a checked document (docs/lsp.md section 5): each name
- * the typed bindings bind or use, at the token that spells it, with its
- * symbol. A binder is where its symbol is declared, so a use's definition is
- * its symbol's binder in the document. A member of an imported module
- * (m.f) is declared in the module's interface, which is parsed when asked
- * for, and its declaration found by name. A name with no typed node (in a
- * type, or in a binding that failed) is looked up by name in the document's
- * scope, or, after "m.", in the interface of the module m names. *)
+ * Indexes names bound or used in a checked document (docs/lsp.md section 5)
+ * at their spelling tokens alongside their symbols. Because each binder sits
+ * where its symbol is declared, a use's definition resolves to its symbol's
+ * binder in the document. Imported module members (m.f) are declared in the
+ * module's interface, which is parsed on demand and searched by name. Names
+ * without typed AST nodes (such as inside types or failed bindings) are looked
+ * up by name in the document's scope, or in m's interface after "m.". *)
 
 interface Navigation
 import
@@ -18,24 +17,23 @@ export
     T::TYPE
     index(a: analysis.T): T
 
-    (* What the name at offset is, as Markdown: its declaration as the REPL
-     * shows it, and the comment before its declaration *)
+    (* Returns Markdown hover text for the name at offset, showing its
+     * REPL-style declaration and preceding doc comment if present *)
     hover(ix: T offset: Int): maybe.T(String)
-    (* Where the name at offset is declared *)
+    (* Returns the declaration locations for the name at offset *)
     definition(ix: T offset: Int): Array(analysis.Place)
-    (* The uses in the document of the name at offset, and its declaration if
-     * withDeclaration and it is in the document *)
+    (* Returns document uses of the name at offset, including its declaration
+     * when withDeclaration is true and the declaration lies in this document *)
     references(ix: T offset: Int withDeclaration: Bool): Array(analysis.Place)
-    (* The places of the name at offset, in the document, to highlight *)
+    (* Returns document locations to highlight for the name at offset *)
     highlights(ix: T offset: Int): Array(analysis.Place)
 
-    (* A name that could be typed at a cursor: kind is the protocol's
-     * CompletionItemKind, detail its declaration *)
+    (* Represents a completion candidate where kind is LSP CompletionItemKind
+     * and detail is its declaration *)
     Def Completion = Tuple label: String kind: Int detail: String end
-    (* The names completing the one that ends at offset in text, which may be
-     * newer than the index's (docs/lsp.md section 6): after "m.", where m
-     * names an imported module, its interface's members; otherwise the
-     * names the document declares and imports, and the keywords. The
-     * second is where the name begins *)
+    (* Returns completion candidates and the starting offset of the identifier
+     * ending at offset in text, which may be newer than ix (docs/lsp.md
+     * section 6). After "m.", yields members of m's imported interface;
+     * otherwise yields declared/imported names and keywords. *)
     completions(ix: T text: String offset: Int): Tuple items: Array(Completion) start: Int end
 end

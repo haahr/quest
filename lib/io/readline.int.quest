@@ -1,29 +1,30 @@
+(* Standard Library: Interactive Line Editing (Readline) *)
+
 interface Readline export
-    (* Raised on a system error, such as a history file that cannot be
-     * written *)
+    (* Raised on a system error such as failing to write a history file *)
     error: Exception
-    (* Raised by readLine at the end of the input (Ctrl-D on an empty line) *)
+    (* Raised by readLine at end of input (Ctrl-D on an empty line) *)
     endOfInput: Exception
-    (* Raised by readLine when the line is interrupted (Ctrl-C); the line typed
-     * so far is discarded *)
+    (* Raised by readLine when interrupted (Ctrl-C), discarding partial input *)
     interrupted: Exception
 
-    (* Whether readLine edits lines: standard input and output are terminals,
-       TERM is not empty, dumb, or emacs, and the runtime has a line editor *)
+    (* Reports whether readLine enables line editing (stdin and stdout are
+     * terminals, TERM is neither empty, "dumb", nor "emacs", and the runtime
+     * includes a line editor) *)
     editing(): Bool
-    (* Writes prompt and reads a line, without its newline, editing it if
-       editing() is true. Without editing, it reads from the same buffer as
-       reader.input, so a program may use both; a last line without a newline is
-       a line *)
+    (* Writes prompt and reads one line without its trailing newline, using the
+     * line editor when editing() is true. Otherwise reads from reader.input's
+     * buffer so callers may mix both; a final line without newline counts. *)
     readLine(prompt: String): String
 
-    (* The history, which Up and Down move through when editing. A history file
-       holds a line per entry, whatever the line editor, so a line holding a
-       newline is read back as two *)
-    (* Adds a line to the history *)
+    (* History entries navigated with Up and Down during line editing. History
+     * files store one entry per line regardless of backend, so an entry
+     * containing a newline reads back as two entries. *)
+
+    (* Appends line to the in-memory history *)
     addHistory(line: String): Ok
-    (* Adds the lines of a history file to the history, if the file exists *)
+    (* Loads lines from history file path into history if the file exists *)
     readHistory(path: String): Ok
-    (* Writes the history's last maxLines lines to a file *)
+    (* Writes up to the last maxLines history entries to path *)
     writeHistory(path: String maxLines: Int): Ok
 end

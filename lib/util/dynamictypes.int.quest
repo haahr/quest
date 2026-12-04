@@ -35,54 +35,57 @@ import
     collections/vector : collections/Vector
     util/json : util/JSON
 export
-    (* A table no writer makes: readTable raises it *)
+    (* Exception raised by readTable when a type table has an invalid form *)
     error: Exception
     (* The format's version, which a document's "quest" member records *)
     formatVersion: Int
     (* The C type of word.T, the one external type the format encodes *)
     wordType: String
 
-    (* A type ref: a built-in type's name, or a node's index among a writer's
-     * nodes or in a document's table *)
+    (* A type reference: a built-in type's name, or a node's index in a table *)
     Def Ref = Tuple name: String index: Int end
+    (* Unlinked structure of a type node before child refs are added *)
     Def Shape = Tuple kind: String labels: Array(String) flags: Array(Bool) text: String count: Int end
+    (* A node in a type table, combining a constructor shape and its child
+     * references *)
     Def Node = Tuple shape: Shape children: Array(Ref) end
     shape(kind: String labels: Array(String) flags: Array(Bool) text: String count: Int): Shape
-    (* A built-in type's ref, by name, and a node's, by index; whether a ref
-     * names a built-in type; and whether a name is a built-in type's (Ok,
-     * Bool, Char, String, Int, Real, Dynamic) *)
+    (* builtin returns a ref for a built-in type by name, and nodeRef returns
+     * one for a node by index. isBuiltin reports whether r names a built-in
+     * type, and isBuiltinName reports whether name is one of Ok, Bool, Char,
+     * String, Int, Real, or Dynamic. *)
     builtin(name: String): Ref
     nodeRef(index: Int): Ref
     isBuiltin(r: Ref): Bool
     isBuiltinName(name: String): Bool
-    (* A field's label: its name, marked var; whether a label is marked; and
-     * the name without the mark *)
+    (* varLabel encodes a field or component name, prefixing "var " when isVar
+     * holds (or "var" when name is empty). isVarLabel reports whether label has
+     * that prefix, and fieldName returns the underlying name without it. *)
     varLabel(name: String isVar: Bool): String
     isVarLabel(label: String): Bool
     fieldName(label: String): String
 
-    (* Whether the type r reaches a parameter of an auto type among nodes,
-     * and so means what the witnesses around it make it mean *)
+    (* Returns true if type r reaches a parameter of an auto type among nodes
+     * and therefore depends on enclosing witnesses *)
     reachesParam(nodes: vector.T(Node) r: Ref): Bool
-    (* Whether a store through an object at the type a can be seen through
-     * the same object at the type b: a component of both that is a var of
-     * either (for an option, of a case of both). An array's elements always
-     * are. A writer asks it of two types an object is reached at, neither a
-     * subtype of the other, before it writes the object once for each
-     * (docs/dynamic.md section 2.5) *)
+    (* Returns true if mutating an object viewed at type a could be observed at
+     * type b via a shared var component (including any array element). A writer
+     * checks this when an object is reached at unrelated types before emitting
+     * separate copies (docs/dynamic.md section 2.5). *)
     varInBoth(nodes: vector.T(Node) a: Ref b: Ref): Bool
 
-    (* The canonical table of the nodes reachable from roots: types is a
-     * document's "types", and number[i] is node i's index in it, or ~1 for a
-     * node no root reaches. Equivalent nodes have one number. *)
+    (* The canonical type table of the nodes reachable from roots. types is
+     * the JSON array for a document's "types" field, and number[i] is node
+     * i's index in it (~1 if unreachable); equivalent nodes share an index. *)
     Def Table = Tuple types: json.Value number: Array(Int) end
     canonicalTable(nodes: vector.T(Node) roots: vector.T(Ref)): Table
-    (* A ref as a document writes it: a built-in type's name, or its node's
-     * number in the table *)
+    (* Returns r formatted as JSON for a document: either a built-in type's name
+     * or its node's index in t *)
     refJSON(r: Ref t: Table): json.Value
 
-    (* A document's "types" as nodes, node i the table's entry i. Raises error
-     * unless every entry has a form docs/dynamic.md section 2.2 gives and
-     * every ref in it is a built-in type's name or an index in the table. *)
+    (* Parses a document's "types" JSON array into an array of Nodes, with
+     * node i built from entry i. Raises error unless every entry follows
+     * docs/dynamic.md section 2.2 and every reference names a built-in type or
+     * a valid index in the table. *)
     readTable(types: json.Value): Array(Node)
 end

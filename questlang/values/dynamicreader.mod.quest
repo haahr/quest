@@ -85,22 +85,21 @@ export
      * table, raising dynamic.error (fail) on anything ill-formed.
      *
      * newReader takes the table through util/dynamicTypes' readTable, which
-     * checks every entry before anything is read with it. typeOf makes the type of a node, once: a node reached
-     * again while its own type is being made, as a list's option node is
-     * from its payload's tail (dynamicJson's Graph shows one), becomes a
-     * recursive type. value decodes JSON by its type, the reverse of
-     * dynamicWriter's encodeValue: an object with an @id is recorded in
-     * objects as it is made, so that a later {"@ref": n} returns that same
-     * object, shared as it was when written. *)
+     * checks every entry before anything is read with it. typeOf makes each
+     * node's type once; reaching a node again while building its own type (such
+     * as a list's option node from its payload's tail, shown in dynamicJson's
+     * Graph) produces a recursive type. value decodes JSON by its type,
+     * reversing dynamicWriter's encodeValue: an object with an "@id" is
+     * stored in objects as created so later {"@ref": n} lookups return the
+     * exact shared instance. *)
     Let Reader = Tuple
-        (* How deep the reading is, in the value or in a type: a document is
-         * nested as deep as its writer liked *)
+        (* Tracks recursion depth across nested values and types *)
         depth: depth.T
-        (* The type table's entries as nodes, by index *)
+        (* Parsed entries from the document's type table, indexed by table id *)
         table: Array(dt.Node)
-        (* The type of each node made so far, by index, kept only when it
-         * mentions no recursive type's binder and no enclosing auto type's
-         * parameter (a type that does is made again wherever it is reached) *)
+        (* Cached Type for each node built so far by index; types referencing an
+         * enclosing recursive binder or auto parameter are omitted and rebuilt
+         * at each use *)
         types: hashMap.IntMap(Type)
         (* The nodes whose types are being made, and those of them reached
          * again while being made, which become recursive types *)

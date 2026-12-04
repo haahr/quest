@@ -1,9 +1,8 @@
 (* Standard Library: JSON (RFC 8259) Implementation
  *
- * The parser is a recursive descent over the text, and the printer a walk of
- * the tree into a string builder, both as questlang/common/json had them
- * before this library replaced it. Python's json module is the reference for
- * the text: tests/python/test_json.py checks the two agree. *)
+ * Uses recursive descent for parsing and builds formatted output into a
+ * stringBuilder. Python's json module is the formatting reference (verified by
+ * tests/python/test_json.py). *)
 
 module json : JSON
 import
@@ -27,11 +26,9 @@ export
 
     let smallSize: Int = 8
 
-    (* Where every object starts, never written: an object's arrays are
-     * replaced by its first put, and its index by the reindex that its
-     * growing past smallSize makes. A parsed .qi or .qm file is mostly
-     * objects of one or two members, which would otherwise each carry two
-     * empty arrays and an empty table *)
+    (* Shared immutable empty storage for new objects; first put allocates the
+     * arrays, and growing past smallSize builds the index map. Most .qi/.qm
+     * objects have one or two members, so sharing avoids empty allocations. *)
     let noNames = array of :String end
     let noValues = array of :Value end
     let noIndex = hashMap.newStringMap(:Int)

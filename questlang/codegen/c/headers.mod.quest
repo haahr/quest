@@ -172,10 +172,9 @@ export
                                 case maybe.unwrap(concrete).form
                                     when typeRecord with r then
                                         for j = 0 upto {extent r.fields - 1} do
-                                            (* qf_ and the member's identifier, as
-                                             * declarations spells a record's
-                                             * fields, so a field named like a
-                                             * C keyword is a C name *)
+                                            (* Prefix fields with qf_ to match
+                                             * declarations and avoid C keyword
+                                             * collisions. *)
                                             add(lines "    " <> layout.slotCType(r.fields[j].type) <> " qf_"
                                                 <> linked.memberIdent(r.fields[j].name) <> ";")
                                         end
@@ -244,8 +243,8 @@ export
                                             for j = 0 upto {extent f.params - 1} do
                                                 let p = f.params[j]
                                                 let pName0 = if stringOp.length(p.name) > 0 then p.name else "arg" end
-                                                (* A parameter named as a C keyword
-                                                 * is renamed *)
+                                                (* Rename parameters whose
+                                                 * names match C keywords. *)
                                                 let pName = if isCKeyword(pName0) then "q_" <> pName0 else pName0 end
                                                 if p.isVar orif p.isOut then
                                                     add(params layout.locationCType(p.type) <> " *" <> pName)

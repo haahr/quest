@@ -7,51 +7,52 @@
 
 interface Symbols
 export
-    (* An identifier with symbolic characters as a C identifier: qv_sym_ and
-     * its parts, each character spelled by name, joined by underscores *)
+    (* Mangles an identifier containing symbolic characters into a C identifier
+     * starting with qv_sym_, spelling each character name separated by
+     * underscores *)
     mangleSymbolicIdent(name: String): String
-    (* A field's or interface member's name as a C identifier fragment, for
-     * the names built from it (qf_<name>, offset_<name>,
-     * quest_type_<i>_<name>): an alphanumeric name as it is, a symbolic one as
-     * sym_ and its parts, as mangleSymbolicIdent spells them (<+> is
-     * sym_lt_plus_gt) *)
+    (* Returns a field or interface member name as a C identifier fragment for
+     * derived names such as qf_<name>, offset_<name>, and
+     * quest_type_<i>_<name>. Alphanumeric names stay intact, while symbolic
+     * names use sym_ followed by character names as mangleSymbolicIdent formats
+     * them (e.g., <+> becomes sym_lt_plus_gt). *)
     memberIdent(name: String): String
     (* A Quest identifier as a C identifier prefixed with qv_ *)
     mangleIdent(name: String): String
-    (* A hierarchical module name as a C identifier: lowercase, with __ for
-     * each slash and _ for each dot *)
+    (* Returns a lowercase C identifier for a hierarchical module name, using __
+     * for slashes and _ for dots *)
     mangleModuleName(moduleName: String): String
-    (* The C identifier of a module's record, from its mangled name: under its
-     * own prefix, qm_, since under qv_ module m's record would be named as a
-     * user identifier m is *)
+    (* Returns the qm_-prefixed C identifier for a module's record from its
+     * mangled name, kept separate from qv_ so module m does not collide with
+     * a user variable named m *)
     moduleRecordIdent(cleanMod: String): String
-    (* The C identifier of a module unit's interface fingerprint, a C string
-     * the JIT checks (docs/jit.md section 3.3): qh_ and its mangled name *)
+    (* Returns the qh_-prefixed C identifier of a module unit's interface
+     * fingerprint string checked by the JIT (docs/jit.md section 3.3) *)
     fingerprintIdent(cleanMod: String): String
-    (* The C identifier of a module's initializer, from its mangled name:
-     * qv_mod_<module>_init *)
+    (* Returns the qv_mod_<module>_init C identifier for a module's
+     * initializer from its mangled name *)
     moduleInitIdent(cleanMod: String): String
-    (* The C identifier of the flag a module's initializer sets when it first
-     * runs, so later calls return at once: qv_mod_<module>_initialized *)
+    (* Returns the qv_mod_<module>_initialized C identifier of the flag set on
+     * first initialization so later calls return immediately *)
     moduleInitializedIdent(cleanMod: String): String
-    (* Whether a symbol is a module's initializer, as moduleInitIdent names
-     * it *)
+    (* Returns true if symbol is a module initializer name produced by
+     * moduleInitIdent *)
     isModuleInitSymbol(symbol: String): Bool
-    (* The name of the module whose initializer runs a REPL or JIT input's
-     * phrases (docs/jit.md): qj_<number> *)
+    (* Returns the qj_<number> module name whose initializer executes a REPL or
+     * JIT input's phrases (docs/jit.md) *)
     phraseModuleName(number: Int): String
-    (* Whether a module name is a phrase module's, as phraseModuleName names
-     * it *)
+    (* Returns true if name is a phrase module name produced by
+     * phraseModuleName *)
     isPhraseModuleName(name: String): Bool
-    (* The C identifier of a phrase module's entry, which the JIT calls: it
-     * registers the unit's tables and runs its modules' initializers
-     * (docs/jit.md section 3.2): <module>_entry *)
+    (* Returns the <module>_entry C identifier of a phrase module entry point,
+     * which registers the unit's tables, runs module initializers, and is
+     * invoked by the JIT (docs/jit.md section 3.2) *)
     phraseEntryIdent(phraseModule: String): String
-    (* The C identifier of the string a phrase module's entry stores its echo
-     * text in when it captures it: <module>_echo *)
+    (* Returns the <module>_echo C identifier of the string where a phrase
+     * module's entry stores captured echo output *)
     phraseEchoIdent(phraseModule: String): String
-    (* The C identifier of a unit's frame table (docs/collector.md), which
-     * the unit registers with the collector: qr_frames *)
+    (* The C identifier qr_frames of a unit's frame table registered with the
+     * collector (docs/collector.md) *)
     framesIdent: String
     (* A module-scoped identifier as a C identifier prefixed with
      * qv_<module>_ *)

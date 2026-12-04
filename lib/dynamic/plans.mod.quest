@@ -295,8 +295,9 @@ export
                     p.shape := dt.shape("external" noStrings noBools dt.wordType 0)
                     p
                 else
-                    (* A module's abstract type: its arguments, then its
-                     * representation, by which its values are walked *)
+                    (* Type-table children list the type arguments first and the
+                     * registered representation last; values walk by that
+                     * representation in parts[0]. *)
                     let rep = descriptor.inner(d)
                     if descriptor.isNull(rep) then fail(:Ok) end
                     let p = enter(d new(d kAbstract))
@@ -312,7 +313,8 @@ export
                 if isDynamic(d) then
                     scalar(d kDynamic "Dynamic")
                 else
-                    (* Its bound, if it has one, then its components *)
+                    (* List the bound first (if present) and then the component
+                     * plans as children for the type table. *)
                     let p = enter(d new(d kAuto))
                     let bound = descriptor.inner(d)
                     let b = if descriptor.isNull(bound) then 0 else 1 end

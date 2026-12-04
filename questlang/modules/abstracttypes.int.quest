@@ -19,14 +19,14 @@ import
 
     questlang/types/model : questlang/types/Model
 export
-    (* One representation recorded by a serialized value for a type from a
-     * module the program does not link: rep is what the type applied to args
-     * (empty when the type is not a type operator) stands for *)
+    (* Records one serialized representation recorded for a type from an
+     * unlinked module: rep represents the abstract type applied to args
+     * (empty when non-parameterized) *)
     Def Instance = Tuple args: Array(model.Type) rep: model.Type end
-    (* An abstract type exported by a module. linked is true if the program
-     * links the module, rep holds its concrete representation once the module
-     * has been elaborated from source, and instances holds the representations
-     * read by dynamic.intern when the module is not linked. *)
+    (* Holds an abstract type exported by a module: linked indicates whether
+     * the module is linked, rep holds the concrete representation after source
+     * elaboration, and instances caches representations seen by dynamic.intern
+     * when unlinked *)
     Def ModuleAbstractType = Tuple
         globalName: String
         typeVar: model.Type
@@ -35,19 +35,17 @@ export
         instances: vector.T(Instance)
     end
 
-    (* The symbol id of globalName's opaque type, allocated on first use and
-     * the same after, until renewAbstractTypeSymbolId *)
+    (* Returns the opaque symbol id for globalName, allocating one on first
+     * call until renewAbstractTypeSymbolId resets it *)
     abstractTypeSymbolId(globalName: String): Int
-    (* Allocates globalName a new symbol id, which abstractTypeSymbolId gives
-     * from now on, with a name of its own, globalName#id, for its descriptors
-     * and abstractTypeGlobalName. A module declared again at the REPL is a new
-     * module, whose abstract types are not the old one's: values made at the
-     * old ones keep the old ids and names. *)
+    (* Assigns a fresh symbol id and descriptor name (globalName#id) for
+     * subsequent lookups of globalName. Used when re-declaring a module at
+     * the REPL so values from earlier declarations retain their older ids. *)
     renewAbstractTypeSymbolId(globalName: String): Ok
-    (* Whether abstractTypeSymbolId allocated symbolId *)
+    (* Reports whether symbolId was allocated by abstractTypeSymbolId *)
     isAbstractTypeSymbol(symbolId: Int): Bool
-    (* The global name associated with symbolId by abstractTypeSymbolId, if
-     * any *)
+    (* Returns the global name registered for symbolId by abstractTypeSymbolId,
+     * if present *)
     abstractTypeGlobalName(symbolId: Int): maybe.T(String)
     (* Records that a linked module exports globalName with opaque type
      * typeVar, as each elaboration of its export scope does. Its
@@ -59,40 +57,34 @@ export
      * setRegisteringApart is on, marks globalName as belonging to a separately
      * compiled module. *)
     registerAbstractTypeRepresentation(globalName: String typeVar: model.Type rep: model.Type): Ok
-    (* Records an abstract type read from a module the program does not link *)
+    (* Registers an abstract type imported from a module not linked into the
+     * program *)
     registerUnlinkedAbstractType(globalName: String typeVar: model.Type): ModuleAbstractType
-    (* The entry for an opaque type's symbol id *)
+    (* Returns the entry associated with opaque symbolId, if present *)
     abstractTypeBySymbol(symbolId: Int): maybe.T(ModuleAbstractType)
-    (* A substitution mapping each eligible abstract type's symbol id to its
-     * concrete representation, so a whole program can see through abstract
-     * types of modules merged into its compilation unit (shapes.transparent
-     * lays such a type out as its representation). It includes each type whose
-     * representation is known, that has no upper bound (a bounded type is seen
-     * at its bound outside its module), and whose module was not compiled
-     * separately (registered while setRegisteringApart was on). *)
+    (* Returns a substitution mapping each eligible merged abstract symbol to
+     * its concrete representation so whole-program compilation can lay it out
+     * transparently (shapes.transparent). Excludes bounded types (whose
+     * outside views use their bound) and separately compiled modules. *)
     representations(): model.Subst
     (* Controls whether representations registered via
      * registerAbstractTypeRepresentation belong to a separately compiled
      * module rather than one merged into the current compilation unit *)
     setRegisteringApart(on: Bool): Ok
-    (* Whether setRegisteringApart is on *)
+    (* Reports whether setRegisteringApart is currently enabled *)
     registeringApart(): Bool
-    (* Marks the abstract types of the module canonical (by its canonical
-     * name, in any case) as belonging to a separately compiled module, before
-     * any is registered: a whole program's module kept apart (--apart) is
-     * elaborated from source in the program, and laid out opaquely in its own
-     * object, so the program must see it so too *)
+    (* Marks abstract types exported by module canonical (case-insensitive) as
+     * separately compiled before registration so whole-program builds using
+     * --apart treat them opaquely *)
     markModuleApart(canonical: String): Ok
-    (* Whether e has no upper bound and can therefore be laid out as its
-     * concrete representation in a whole-program build, when known *)
+    (* Reports whether e has no upper bound and can therefore be represented
+     * concretely in whole-program builds *)
     unbounded(e: ModuleAbstractType): Bool
-    (* How many representations have been registered: a caller that caches
-     * representations() (shapes.transparent) makes it again only when this
-     * has changed *)
+    (* Returns the number of registered representations, allowing callers like
+     * shapes.transparent to invalidate cached substitutions when unchanged *)
     representationCount(): Int
-    (* The entry for a global name *)
+    (* Returns the registered entry for globalName, if present *)
     abstractTypeByName(globalName: String): maybe.T(ModuleAbstractType)
-    (* The abstract types the module with canonical name canon exports, with
-     * their representations, by name *)
+    (* Returns all abstract types exported by module canon sorted by name *)
     moduleAbstractTypes(canon: String): Array(ModuleAbstractType)
 end

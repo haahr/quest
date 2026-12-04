@@ -17,54 +17,48 @@ export
      * toString empties the builder, which can then be reused.
      * ====================================================================== *)
 
-    (* A builder *)
+    (* A mutable string accumulation buffer *)
     T::TYPE
 
-    (* Create a new empty string builder *)
+    (* Returns a new empty string builder *)
     new(): T
 
-    (* Append a string, copying it, so that changing s later does not change
-     * the result *)
+    (* Appends a copy of s to b so later mutations to s do not affect b *)
     str(b: T s: String): Ok
 
-    (* Append a string without copying it: b may keep s itself until its next
-     * toString or clear, and the caller promises not to change s until then.
-     * If s is changed before then, the result holds the old text or the new,
-     * unspecified which *)
+    (* Appends s without copying. b may retain a reference to s until the next
+     * toString or clear; mutating s before then produces unspecified output. *)
     strShared(b: T s: String): Ok
 
-    (* Append a single character *)
+    (* Appends single character c to b *)
     char(b: T c: Char): Ok
 
-    (* Append an integer in decimal, with ~ for negative numbers, as
-     * conv.int does *)
+    (* Appends integer n formatted in base 10 with '~' for negatives like
+     * conv.int *)
     int(b: T n: Int): Ok
 
-    (* Append a real number, as conv.real formats it *)
+    (* Appends real r formatted as conv.real does *)
     real(b: T r: Real): Ok
 
-    (* Append "true" or "false" *)
+    (* Appends "true" or "false" for v *)
     bool(b: T v: Bool): Ok
 
-    (* Append an unsigned 64-bit word in decimal *)
+    (* Appends unsigned 64-bit word w in base 10 *)
     word(b: T w: wordLib.T): Ok
 
-    (* Append the substring of s of the given size at start; raises
-     * string.error, as string.getSub does, if the substring is not within
-     * s *)
+    (* Appends the slice of s of length size at offset start; raises
+     * string.error like string.getSub if out of bounds or size < 0 *)
     sub(b: T s: String start: Int size: Int): Ok
 
-    (* Append n copies of character c; raises string.error if n is
-     * negative *)
+    (* Appends n copies of character c; raises string.error if n < 0 *)
     repeat(b: T c: Char n: Int): Ok
 
-    (* Reset the builder to empty *)
+    (* Resets b to empty *)
     clear(b: T): Ok
 
-    (* The number of characters accumulated *)
+    (* Returns the number of characters currently accumulated in b *)
     length(b: T): Int
 
-    (* A new string holding the accumulated characters, after which the
-     * builder is empty, as clear leaves it *)
+    (* Returns the accumulated text as a new string and clears b for reuse *)
     toString(b: T): String
 end

@@ -56,9 +56,10 @@ export
         vRaised with e: RunError end
         vTypeValue with t: TypeValue end
     end
-    (* Fields by name; printed in sorted order *)
+    (* Stores record fields keyed by name and prints them in sorted order *)
     and RecordValue = Tuple fields: hashMap.StringMap(Value) end
-    (* Components, and their labels if the tuple's type gives them *)
+    (* Stores tuple components along with optional labels and a name-to-index
+     * map when the tuple's type supplies them *)
     and TupleValue = Tuple
         elements: Array(Value)
         labels: maybe.T(Array(maybe.T(String)))
@@ -70,14 +71,15 @@ export
         body: typedAst.Expr
         env: Frame
         name: maybe.T(String)
-        (* A polymorphic function's type parameters (symbol ids), and the types
-         * bound to them by type applications *)
+        (* Lists the polymorphic function's type parameter symbol ids and any
+         * types bound to them by type applications *)
         typeParamIds: Array(Int)
         typeBindings: hashMap.IntMap(tm.Type)
-        (* Whether the type parameters are its only parameters, so that
-         * applying it to types runs it (typedAst's exprFun) *)
+        (* True when type parameters are the only parameters so applying it to
+         * types evaluates the body (matching typedAst.exprFun) *)
         typeOnly: Bool
-        (* The closure's frame in tracebacks (docs/exceptions.md section 2.3) *)
+        (* Names this closure's frame in tracebacks (docs/exceptions.md
+         * section 2.3) *)
         traceName: String
     end
     and Builtin = Tuple name: String fn: All(args: Array(Value)) Value end
@@ -90,46 +92,47 @@ export
         tupleElement with tup: TupleValue index: Int end
     end
     and Cell = Tuple var value: Value end
-    (* An auto value: its components (a tuple) packaged with the closed type
-     * that determines their shape *)
+    (* Packages an auto value's payload tuple together with the closed type
+     * determining its shape *)
     and AutoValue = Tuple value: Value type: tm.Type end
     and ExceptionValue = Tuple name: String end
     and TypeValue = Tuple type: tm.Type bound: maybe.T(tm.Kind) name: maybe.T(String) end
 
-    (* A frame of the interpreter's lexically scoped environment (the
-     * bootstrap's RuntimeEnvironment) *)
+    (* A frame in the interpreter's lexically scoped environment (mirroring
+     * the bootstrap's RuntimeEnvironment) *)
     and Frame = Tuple
         parent: maybe.T(Frame)
         var bindings: hashMap.StringMap(Value)
-        (* The types bound to the type parameters (by symbol id) of the
-         * polymorphic functions being run *)
+        (* Maps active polymorphic type parameter symbol ids to their bound
+         * types *)
         typeBindings: hashMap.IntMap(tm.Type)
         var currentDir: maybe.T(String)
-        (* The source map of the file whose code runs in this frame, where its
-         * errors are located *)
+        (* Holds the source map of the file running in this frame for error
+         * location reporting *)
         var sourceMap: maybe.T(location.SourceMap)
         root: Root
     end
-    (* What every frame of an environment shares *)
+    (* Holds shared state visible across every frame of an environment *)
     and Root = Tuple
         var includePaths: Array(String)
         var programDir: maybe.T(String)
         var units: graph.UnitGraph
-        (* The values of the modules run so far, by canonical name *)
+        (* Maps canonical names of initialized modules to their values *)
         moduleValues: hashMap.StringMap(Value)
-        (* The frames running, outermost first (docs/exceptions.md section 4) *)
+        (* Tracks active call frames from outermost to innermost
+         * (docs/exceptions.md section 4) *)
         callStack: vector.T(String)
-        (* The call in tail position that the call running makes next, in its
-         * place (treewalk.runCall, docs/interpreter.md section 3.3) *)
+        (* Holds the next tail-position call deferred for treewalk.runCall
+         * (docs/interpreter.md section 3.3) *)
         var pendingCall: maybe.T(PendingCall)
-        (* The IR interpreter's closures, by their builtin values, which
-         * treewalk.runCall runs in its loop of tail calls *)
+        (* Maps IR-interpreter builtin closures to TailCallable descriptors run
+         * inside treewalk.runCall's tail-call trampoline *)
         tailCallables: hashMap.T(Builtin TailCallable)
     end
     and PendingCall = Tuple callee: Value args: Array(Value) offset: maybe.T(Int) end
-    (* A function run by treewalk.runCall: in the frame traceName, if any, one
-     * call of it, which leaves Root.pendingCall set if it ended with a call in
-     * tail position *)
+    (* Represents a callable dispatched by treewalk.runCall. run executes one
+     * call under optional frame traceName and sets Root.pendingCall when it
+     * ends with a tail call. *)
     and TailCallable = Tuple traceName: maybe.T(String) run: All(args: Array(Value)) Value end
     (* An error raised while running (Errors raised while running, below) *)
     and Cause = Option
@@ -138,11 +141,12 @@ export
     end
     and RunError = Tuple
         cause: Cause
-        (* Where it was raised, in the file of sourceMap; none for an error
-         * without a raise site *)
+        (* Records the source offset and source map where the error was raised,
+         * or none when no raise site applies *)
         var offset: maybe.T(Int)
         var sourceMap: maybe.T(location.SourceMap)
-        (* The frames running where it was raised, most recent first *)
+        (* Captures the active call frames at the raise site, most recent
+         * first *)
         var frames: maybe.T(Array(String))
     end
 
@@ -172,34 +176,34 @@ export
      * Operations
      * ====================================================================== *)
 
-    (* The value a reference refers to; a tuple component that itself holds a
-     * reference is read through that reference *)
+    (* Reads the value referenced by r, dereferencing through any intermediate
+     * reference held in a tuple component *)
     deref(r: Ref): Value
-    (* Stores v where r refers, through a reference a tuple component holds,
-     * as deref reads *)
+    (* Stores v at r's target, following any intermediate reference in a tuple
+     * component just as deref does *)
     assign(r: Ref v: Value): Ok
-    (* v, or what the chain of references v is ends at *)
+    (* Follows a chain of reference values starting at v and returns the
+     * underlying non-reference value *)
     unwrapRefs(v: Value): Value
-    (* A record's field, read through its cell if it is a var field; none if
-     * the record has no such field *)
+    (* Looks up field name on record r, reading through its cell if mutable, or
+     * returns none if the field is absent *)
     fieldGet(r: RecordValue name: String): maybe.T(Value)
-    (* Stores v in a record's field: in its cell, for a var field *)
+    (* Stores v into field name of record r, writing through its mutable cell *)
     fieldSet(r: RecordValue name: String v: Value): Ok
 
-    (* A polymorphic function's type bindings after a type application: bound,
-     * with the first of its type parameters (params) that bound leaves
-     * unbound bound to args, in order *)
+    (* Extends bound by binding the first unbound entries of params to args in
+     * order *)
     bindTypeArguments(bound: hashMap.IntMap(tm.Type) params: Array(Int) args: Array(tm.Type)): hashMap.IntMap(tm.Type)
-    (* Whether applying a polymorphic function to types runs it, in either
-     * interpreter: when its type parameters are its only parameters
-     * (typeOnly), and every one of them is bound *)
+    (* Returns true if a polymorphic function executes upon type application,
+     * which holds when typeOnly is true and every parameter in params is
+     * bound *)
     runsWhenApplied(typeOnly: Bool params: Array(Int) bound: hashMap.IntMap(tm.Type)): Bool
 
-    (* A tuple's component by label; none if it has none, which in a
-     * well-typed program is the interpreter's error, not the program's *)
+    (* Looks up a tuple's component by label; returns none if missing, which in
+     * a well-typed program indicates an interpreter bug *)
     tupleGet(t: TupleValue name: String): maybe.T(Value)
-    (* Stores v in a tuple's component by label, or by position for a numeric
-     * name (n or _n); false if there is no such component *)
+    (* Stores v into a tuple's component by label or numeric field name (n or
+     * _n), returning false if no matching component exists *)
     tupleSetByName(t: TupleValue name: String v: Value): Bool
     (* The human-readable type name of a value (QValue.type_name) *)
     typeName(v: Value): String
@@ -236,15 +240,15 @@ export
     raiseException(A::TYPE exc: ExceptionValue offset: maybe.T(Int)): A
     (* Raises an error of the interpreter (QuestRuntimeError) *)
     internalError(A::TYPE message: String offset: maybe.T(Int)): A
-    (* An error's message: "Exception: name", with a payload other than ok and
-     * its type, or the internal message *)
+    (* Formats e's message as "Exception: name" (including non-Ok payloads and
+     * their types) or returns its internal error message *)
     runErrorMessage(e: RunError): String
-    (* Raised by the dynamic format's reader and writer, as by the dynamic
-     * module *)
+    (* Represents the Dynamic module's exception raised by dynamic readers and
+     * writers *)
     dynamicError: ExceptionValue
 
-    (* The values being printed, for cycles: the aggregates and references on
-     * the way down; whether v is one of them *)
+    (* Tracks aggregates and references currently being printed to break
+     * cycles, and reports whether v is already on the active path *)
     Def Visited = vector.T(Value)
     isVisited(visited: Visited v: Value): Bool
     (* The parts joined by single spaces *)

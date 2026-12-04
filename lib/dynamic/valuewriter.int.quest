@@ -1,22 +1,23 @@
 (* Standard Library: Dynamic Values Written (dynamic.extern)
  *
- * A dynamic value as a document of the dynamic format (docs/dynamic.md
- * section 2), byte for byte what every implementation writes. The value is
- * walked twice by its type's plan (dynamic/plans): once to find the records,
- * tuples, and arrays reached more than once and the types of the auto values
- * inside, and once to write. The document is written to its writer only when
- * it is whole, so a value that can't be written writes nothing. *)
+ * Serializes a dynamic value into the JSON dynamic format (docs/dynamic.md
+ * section 2), matching the C runtime's output byte for byte. Walking the value
+ * twice by its type's plan (dynamic/plans) first records shared or cyclic
+ * records, tuples, and arrays along with embedded auto-value witnesses, then
+ * formats the canonical document into a buffer. extern writes to its writer
+ * only after serialization succeeds, so errors leave the output untouched. *)
 
 interface ValueWriter
 import
     writerLib = writer : Writer
 export
-    (* dynamic.error, the runtime's: a value with a function, an exception,
-     * or a NaN in it, or a type the format has no node for *)
+    (* Runtime dynamic.error exception, raised when a value contains an
+     * unserializable value (such as a function, exception, or NaN) or an
+     * unsupported type *)
     error: Exception
 
-    (* The document of d *)
+    (* Serializes d to a JSON dynamic document string *)
     toString(d: Auto A::TYPE with a: A end): String
-    (* The same, written to wr *)
+    (* Serializes d and writes the resulting document to wr *)
     extern(wr: writerLib.T d: Auto A::TYPE with a: A end): Ok
 end

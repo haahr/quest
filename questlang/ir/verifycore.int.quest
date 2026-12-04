@@ -16,58 +16,57 @@ import
     questlang/ir/nodes : questlang/ir/Nodes
 export
     Def Ids = hashSet.IntSet
-    (* A join point in scope: its label and the number of values a jump to it
-     * passes *)
+    (* Identifies an in-scope join point by label and parameter count *)
     Def JoinPoint = Tuple label: String arity: Int end
-    (* What the checks find: the problems so far, the variables bound so far,
-     * and what the unit defines *)
+    (* Holds verification state: accumulated error messages, bound variable
+     * ids, and unit-level module/function context *)
     Def Verifier = Tuple
         problems: vector.T(String)
         bound: Ids
-        (* Ids of modules defined or imported by the unit, for checking module
+        (* Module ids defined or imported by the unit, for validating module
          * references *)
         modules: Ids
-        (* After closure conversion, the unit's function ids, which closures
-         * must target *)
+        (* Function ids available after closure conversion for checking closure
+         * targets *)
         var functions: maybe.T(Ids)
-        (* Whether the unit is past the represent pass, before which no
-         * operation may be a convert *)
+        (* True once the unit has passed represent (convert ops are invalid
+         * earlier) *)
         var represented: Bool
     end
-    (* Lexical scope at the current verification point: variables, join points,
-     * loops, and enclosing-function state. Whereas the bootstrap verifier uses
-     * immutable scopes extended per statement, this verifier mutates one scope
-     * in place, undoing body-local bindings via logs when a body ends and
+    (* Tracks lexical scope at the current verification point: variables, join
+     * points, loops, and enclosing-function state. While the bootstrap verifier
+     * uses immutable scopes extended per statement, this verifier mutates one
+     * scope in place, undoing body-local bindings via logs when a body ends and
      * saving/restoring the other fields around each function. *)
     Def Scope = Tuple
         vars: Ids
         var joins: vector.T(JoinPoint)
         var loops: vector.T(String)
         var inFunction: Bool
-        (* Mutable variables of enclosing functions, which a nested function
-         * must not use *)
+        (* Mutable variable ids from enclosing functions, which nested
+         * functions may not reference *)
         var outerMutables: Ids
-        (* Mutable variables of the current function (or top level), and whether
-         * this is a top level *)
+        (* Mutable variable ids bound in the current function or top level *)
         var localMutables: Ids
         var topLevel: Bool
-        (* The variables added in each body being checked, removed when it
-         * ends *)
+        (* Variables added in each active body, popped from vars when the body
+         * exits *)
         logs: vector.T(vector.T(nodes.Variable))
     end
     newIds(): Ids
     newScope(vars: Ids): Scope
     copyIds(ids: Ids): Ids
-    (* Notes that x is bound (in where, as problems name it), a problem if it
-     * was bound before *)
+    (* Records binding of x at location label where, logging a problem if x was
+     * already bound *)
     bind(v: Verifier x: nodes.Variable where: String): Ok
-    (* The checks of o: that it may occur at the unit's stage, refers only to
-     * the unit's modules and imports, and uses only variables in scope *)
+    (* Checks o for stage legality, valid module/import references, and
+     * in-scope variable operands *)
     operation(v: Verifier o: nodes.Op scope: Scope where: String): Ok
-    (* The checks of f and its body, in scope with f's parameters and
-     * environment: the enclosing join points and loops are out of scope in
-     * it, and the enclosing functions' mutable variables may not be used *)
+    (* Checks f and its body in a nested scope with f's parameters and
+     * closure environment, excluding outer join points, loops, and outer
+     * mutable variables *)
     function(v: Verifier f: nodes.Function scope: Scope): Ok
-    (* The checks of b's statements; what b binds leaves scope at its end *)
+    (* Checks every statement in b; bindings introduced by b leave scope when b
+     * finishes *)
     body(v: Verifier b: nodes.Body scope: Scope where: String): Ok
 end

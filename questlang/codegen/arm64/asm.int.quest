@@ -12,10 +12,10 @@ import
     questlang/codegen/arm64/minst : questlang/codegen/arm64/Minst
     ssa = questlang/ssa/nodes : questlang/ssa/Nodes
 export
-    (* A C symbol as the assembler names it *)
+    (* Formats C symbol name as a Darwin assembler symbol *)
     symbol(name: String): String
-    (* An Int as the assembler spells it (conv.int spells a negative one
-     * with ~) *)
+    (* Formats integer n in assembler decimal syntax (using '-' instead of '~')
+     *)
     decimal(n: Int): String
     (* Returns name with a relocation modifier for use as an instruction
      * operand: either the 4 KB page address or the offset within that page
@@ -24,12 +24,12 @@ export
      * entry is a word the linker or loader fills with the symbol's address so
      * code can reach a symbol defined in another binary image. *)
     reference(name: String reloc: minst.Reloc pageOffset: Bool): String
-    (* The directives that begin a function's code, and end it *)
+    (* Emit directives bracketing a compiled function body *)
     functionStart(name: String exported: Bool): Array(String)
     functionEnd: Array(String)
-    (* A datum's directives *)
+    (* Emits assembly directives defining static datum d *)
     data(d: ssa.Data): Array(String)
-    (* The directives that begin and end a unit *)
+    (* Emit directives bracketing a compiled assembly unit *)
     unitStart: Array(String)
     unitEnd: Array(String)
 
@@ -38,25 +38,17 @@ export
      * from 1 so minst's loc instructions can refer to them by index, and
      * skips empty paths that represent unknown files. *)
     files(paths: Array(String)): Array(String)
-    (* A function, for the debugging information: its symbol, and the label
-     * just past its code *)
+    (* Identifies a compiled function's symbol and end label for DWARF info *)
     Def DebugFunction = Tuple symbol: String endLabel: String end
-    (* Emits the DWARF debugging sections that a debugger uses to read the
-     * line table, since the assembler does not synthesize them from .loc
-     * directives alone. The output includes a compile unit named for file
-     * (an absolute path) with a subprogram entry for each function so that
-     * dsymutil and lldb map each function's lines to its address, followed by
-     * the line table section that the assembler populates from .loc
-     * directives. *)
+    (* Emits DWARF debug sections linking assembler .loc directives to
+     * function ranges so dsymutil and lldb map addresses to source lines.
+     * Emits a compile unit for file (an absolute path), subprogram entries for
+     * functions, and the line table section. *)
     debugInfo(file: String functions: Array(DebugFunction)): Array(String)
-    (* The debugging information's DWARF 4 abbreviations, as the bytes of
-     * __debug_abbrev, with the producer and the language code that the
-     * compile unit gives, which the JIT's debugging objects share
-     * (jit/debugObject): abbreviation 1, the compile unit, has a producer
-     * (a string), a language (data2), a name (a string), a stmt_list
-     * (sec_offset), a comp_dir (a string), a low_pc (addr), and a high_pc (a
-     * length, data4); abbreviation 2, a subprogram, a low_pc, a high_pc, and a
-     * name, in that order. *)
+    (* Encodes the DWARF 4 __debug_abbrev table shared with jit/debugObject:
+     * abbreviation 1 defines compile units (producer string, data2 language,
+     * name, stmt_list sec_offset, comp_dir, low_pc addr, high_pc data4
+     * length); abbreviation 2 defines subprograms (low_pc, high_pc, name). *)
     debugAbbreviations: Array(Int)
     dwarfProducer: String
     dwarfLanguage: Int

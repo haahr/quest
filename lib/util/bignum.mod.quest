@@ -85,10 +85,10 @@ export
     let isZero(t: T): Bool = {extent t is 1} andif {t[0] is zeroW}
     (* The limb that t's representation continues with past its last *)
     let signWord(t: T): L = if negative(t) then onesW else zeroW end
-    (* Whether a last limb leaves room for a carry: its top two bits are the
-     * same, so that adding another such limb and a carry cannot overflow *)
+    (* Returns true if top limb w has room for a carry (equal top two bits),
+     * ensuring adding another such limb and carry cannot overflow *)
     let roomy(w: L): Bool = begin let n = word.toInt(w) {n >= ~4611686018427387904} andif {n < 4611686018427387904} end
-    (* r's first k limbs, in a new array *)
+    (* Returns a new array containing r's first k limbs *)
     let copy(r: T k: Int): T =
         begin
             let c = array of(k zeroW)
@@ -96,15 +96,15 @@ export
             c
         end
 
-    (* Whether limb k - 1 of r only extends limb k - 2's sign *)
+    (* Returns true if limb k - 1 of r only sign-extends limb k - 2 *)
     let redundant(r: T k: Int): Bool =
         begin
             let t = r[k - 1]
             if highBit(r[k - 2]) then t is onesW else t is zeroW end
         end
 
-    (* The value whose representation is r's first n limbs: r itself, if they
-     * are r and canonical, or a copy of as many as are *)
+    (* Normalizes r's first n limbs by stripping redundant sign limbs,
+     * returning r itself when already canonical or a shorter copy otherwise *)
     let finish(r: T n: Int): T =
         begin
             let var k = n
@@ -339,10 +339,9 @@ export
             end
         end
 
-    (* The product of a and b, schoolbook, in la + lb limbs, which hold any
-     * product of their values: the product of the arrays as unsigned
-     * numbers, less b's shifted by la limbs if a is negative and a's shifted
-     * by lb if b is, modulo 2^(64 (la + lb)) *)
+    (* Computes the schoolbook two's-complement product of a and b in la + lb
+     * limbs by multiplying arrays unsigned modulo 2^(64 (la + lb)) and
+     * subtracting shifted b or a for negative operands *)
     let mulLimbs(a: T b: T): T =
         begin
             let la = extent a
@@ -377,9 +376,9 @@ export
      * 5. Division
      * ====================================================================== *)
 
-    (* The quotient of the two-limb (u1, u0) by d, for d with its high bit
-     * set and u1 < d, by halves (Hacker's Delight, figure 9-3): only for
-     * reciprocal, once a division *)
+    (* Divides two-limb (u1, u0) by normalized d (high bit set, u1 < d) in
+     * half-words via Hacker's Delight figure 9-3; used once per division to
+     * compute the reciprocal *)
     let divideWords(u1: L u0: L d: L): L =
         begin
             let b = word.shift(oneW 32)
@@ -388,8 +387,8 @@ export
             let dn0 = word.andBits(d mask)
             let un1 = word.shift(u0 ~32)
             let un0 = word.andBits(u0 mask)
-            (* A half of the quotient, from what is left of the dividend and
-             * its next half, at most one too large for each test it fails *)
+            (* Estimates one half-word of quotient from remaining dividend and
+             * next half, correcting by at most 1 per failed test *)
             let half(top: L next: L): L =
                 begin
                     let var q = word.div(top dn1)
@@ -412,9 +411,9 @@ export
      * 2011) *)
     let reciprocal(d: L): L = divideWords(word.notBits(d) onesW d)
 
-    (* The quotient of (u1, u0) by d, for d with its high bit set, u1 < d, and
-     * inv d's reciprocal (Möller and Granlund, algorithm 4); the remainder is
-     * u0 - q d, modulo 2^64 *)
+    (* Divides (u1, u0) by normalized d (high bit set, u1 < d) using
+     * reciprocal inv (Möller and Granlund, algorithm 4); the caller recovers
+     * the remainder as u0 - q d mod 2^64 *)
     let quotient(u1: L u0: L d: L inv: L): L =
         begin
             let p0 = word.mul(inv u1)
@@ -449,12 +448,10 @@ export
             r
         end
 
-    (* The magnitude u's first ul limbs divided by v's first vl, v[vl - 1] not
-     * zero and ul >= vl: the quotient in ul - vl + 2 limbs and the remainder
-     * in vl + 1, the last of each zero. Knuth's algorithm D (The Art of
-     * Computer Programming, volume 2, section 4.3.1), each quotient limb
-     * estimated from the dividend's top two limbs by the reciprocal of the
-     * divisor's top limb, shifted to set its high bit. *)
+    (* Divides u's first ul limbs by v's first vl limbs (v[vl - 1] nonzero,
+     * ul >= vl) via Knuth's algorithm D (TAOCP vol. 2, section 4.3.1),
+     * returning quotient in ul - vl + 2 limbs and remainder in vl + 1 limbs
+     * each zero-terminated *)
     let divideMagnitudes(u: T ul: Int v: T vl: Int): QR =
         if vl is 1 then
             let q = array of(ul + 1 zeroW)
@@ -676,11 +673,10 @@ export
     let digitChar(d: Int): Char =
         if d < 10 then ascii.char(ascii.val('0') + d) else ascii.char({ascii.val('a') + d} - 10) end
 
-    (* A chunk at a time: the largest power of the radix up to 2^62 (10^18
-     * for decimal), divided out of |t| in place until it is zero, then each
-     * chunk's digits, the first without leading zeros. A decimal Int, what
-     * toString is mostly given, goes to conv.int instead: the loop takes
-     * 2.2 times its instructions on one-limb values *)
+    (* Formats t in radix by repeatedly dividing |t| in place by the largest
+     * power of radix up to 2^62 and emitting each chunk's digits. One-limb
+     * base-10 values delegate to conv.int instead because the chunk loop uses
+     * roughly 2.2x as many instructions on single Ints. *)
     let toRadixString(t: T radix: Int): String =
         if {radix < 2} orif {radix > 36} then raise domain end
         elsif {radix is 10} andif {extent t is 1} then conv.int(word.toInt(t[0]))
@@ -750,9 +746,9 @@ export
             if i is start then
                 maybe.none(:T)
             else
-                (* The magnitude, times 10^18 and plus each chunk in turn,
-                 * the first the digits past a multiple of 18; 10^19 > 2^64,
-                 * so digits / 19 + 1 limbs hold it, and one more stays zero *)
+                (* Accumulate chunks by multiplying by 10^18 and adding each
+                 * chunk; since 10^19 > 2^64, digits / 19 + 1 limbs suffice with
+                 * one extra trailing zero limb. *)
                 let digits = i - start
                 let m = array of({digits / 19} + 2 zeroW)
                 let var len = 1
@@ -905,10 +901,9 @@ export
             r
         end
 
-    (* The magnitude's top 53 bits, rounded by hand on the bits below them (to
-     * even on a tie), which is a real exactly, then scaled back in two
-     * halves, so that neither factor overflows where the product would not;
-     * one limb is an Int, which real.int rounds alike *)
+    (* Converts t to Real by rounding its top 53 magnitude bits to nearest
+     * even and scaling in two halves so neither factor overflows when the
+     * product does not; single-limb Ints delegate to real.int *)
     let toReal(t: T): Real =
         if extent t is 1 then
             real.int(word.toInt(t[0]))

@@ -1,13 +1,12 @@
 (* Quest Self-Hosted Compiler: Source Overlays Interface
  *
- * Texts that stand in for files on disk: the language server's open
- * documents, which an editor holds unsaved (docs/lsp.md section 3).
- * common/files consults the table before the disk, so every reader of a
- * source (the loader, the interface compiler, the fingerprints, the import
- * graph) sees an overlay's text and its stamp, which stands for the file's
- * modification time, so that an artifact built before the last edit is
- * stale. With the table empty, as it is in every build, nothing changes, and
- * files does not look up a path. *)
+ * Manages in-memory source texts that stand in for files on disk, supporting
+ * the language server's open unsaved documents (docs/lsp.md section 3).
+ * common/files consults this table before reading from disk so every reader
+ * (loader, interface compiler, fingerprinter, and import graph) sees each
+ * overlay's text and synthetic modification stamp, ensuring previously built
+ * artifacts look stale after edits. When empty during normal builds, nothing
+ * changes and files skips the lookup. *)
 
 interface Overlays
 import
@@ -22,6 +21,6 @@ export
     remove(path: String): Ok
     (* The overlay of path (absolute and normalized), if it has one *)
     get(path: String): maybe.T(Overlay)
-    (* Whether the table holds no overlay *)
+    (* Returns true if the overlay table is empty *)
     isEmpty(): Bool
 end

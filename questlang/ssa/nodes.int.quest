@@ -29,28 +29,23 @@ export
         opMulHiU opSelect opUnproxy
     end
 
-    (* How C passes a parameter or a result under ARM64's calling convention,
-     * AAPCS64 (docs/ssa.md section 2.2): an integer or pointer in a word; a
-     * double; the first or second word of a 16-byte composite (a pair), in two
-     * registers or on the stack; a byte (a C bool or char), which Darwin's
-     * AAPCS64 packs on the stack and leaves with unspecified upper bits in a
-     * register; a 32-bit C int (such as main's argc), whose upper bits are
-     * unspecified; or a composite larger than 16 bytes, passed as the address
-     * of a copy. A result may also be an Ok's word (passOk): a word, always
-     * Q_OK_VAL, which a closure's code returns for an Ok so that it agrees
-     * with code returning a QVal (docs/ssa.md section 2.2), and which the
-     * tail-call pass knows every such function returns *)
+    (* Describes how C passes a parameter or result under ARM64 AAPCS64
+     * (docs/ssa.md section 2.2): passWord (int/ptr), passReal (double),
+     * passPair/passPairRest (two-word 16-byte composite), passByte (bool/char
+     * with unspecified upper bits), passInt32 (32-bit C int such as argc),
+     * passMemory (address of copy for >16-byte composite), or passOk (a
+     * synthetic Q_OK_VAL result returned by closure code to match QVal calls,
+     * which tail-call optimization relies on) *)
     Def Passed = Option
         passWord passOk passReal passPair passPairRest passByte passInt32
         passMemory with bytes: Int end
     end
-    (* A function's or a call's: how C passes each parameter (each argument of
-     * a call, an indirect call's function a word) and each result *)
+    (* Describes the C passing convention for a function's parameters and
+     * results (including an indirect call's callee word) *)
     Def Signature = Tuple params: Array(Passed) results: Array(Passed) end
 
-    (* A source position, for the native code's line table: a file, by its
-     * number in the unit (Unit.files, from 1), a line, and a column; or
-     * none, file 0 *)
+    (* Records a source position for native line tables using a 1-based file
+     * index into Unit.files, or file 0 when unknown *)
     Def Loc = Tuple file: Int line: Int col: Int end
 
     (* An instruction. For a load or store, width is 8, 4, or 1 bytes and
@@ -73,35 +68,32 @@ export
         var invariant: Bool
     end
 
-    (* A jump's destination: a block, and the values bound to its
-     * parameters *)
+    (* Identifies a branch destination block and the SSA arguments passed to its
+     * block parameters *)
     Def Target = Tuple block: Int var args: Array(Int) end
 
-    (* How a block ends: where control goes next (docs/ssa.md section 3) *)
+    (* Marks how a basic block transfers control (docs/ssa.md section 3) *)
     Def Terminator = Option
-        (* A block being built has none yet *)
+        (* Block still under construction with no terminator yet *)
         termNone
-        (* Go to target *)
+        (* Jumps unconditionally to target *)
         termJump with target: Target end
-        (* Go to ifTrue if the int cond is nonzero, else to ifFalse *)
+        (* Branches to ifTrue when cond is nonzero, or to ifFalse otherwise *)
         termBranch with cond: Int ifTrue: Target ifFalse: Target end
-        (* Go to targets[k] if the int value is cases[k], else to default.
-         * cases and targets have the same length and no case repeats. *)
+        (* Branches to targets[k] when value matches cases[k] (unique, parallel
+         * arrays of equal length), or to default otherwise *)
         termSwitch with value: Int cases: Array(Int) targets: Array(Target) default: Target end
-        (* Return values, as many as the function has results *)
+        (* Returns values matching the function's result count *)
         termReturn with values: Array(Int) end
-        (* A call in tail position, whose results are the function's
-         * (marked by questlang/ssa/passes/tailCalls) *)
+        (* Transfers control directly via a tail call marked by
+         * questlang/ssa/passes/tailCalls *)
         termTailCall with call: Inst end
-        (* Enter a try: go to body; if an exception is raised in the body or in
-         * anything it calls, go to block handler instead. slot is the stack
-         * slot holding the handler record (a QExceptionHandler) that the
-         * builder has already pushed onto the runtime's handler chain. The
-         * handler block has no parameters and no other predecessor, so the
-         * values it uses are those defined before the try; the SSA-to-C
-         * backend enters it when _setjmp returns a second time. *)
+        (* Enters body with exception handler block handler; slot holds the
+         * pushed QExceptionHandler record. handler has no parameters and no
+         * other predecessors so SSA-to-C enters it on _setjmp's second
+         * return using values defined before the try. *)
         termTry with slot: Int body: Target handler: Int end
-        (* Control never reaches the end of the block *)
+        (* Marks an unreachable block end *)
         termUnreachable
     end
 
@@ -118,47 +110,45 @@ export
         var termLoc: Loc
     end
 
-    (* A stack slot: its size and alignment in bytes *)
+    (* Stores a stack slot's size and alignment in bytes *)
     Def Slot = Tuple bytes: Int align: Int end
 
     Def Function = Tuple
-        (* Its C symbol, and whether other units call it *)
+        (* Holds the C symbol name and whether other units may call it *)
         symbol: String
         exported: Bool
-        (* The types of its parameters (the entry block's) and results, and
-         * how C passes them (a function of two results returns a pair) *)
+        (* Holds parameter and result SSA types plus their C ABI passing
+         * convention (two-result functions return a pair) *)
         paramTypes: vector.T(Type)
         resultTypes: vector.T(Type)
         var signature: Signature
-        (* The type of each value, by number *)
+        (* Maps each SSA value number to its type *)
         types: vector.T(Type)
         blocks: vector.T(Block)
         slots: vector.T(Slot)
-        (* The source position of the instructions and terminators being
-         * built, which append and terminate give those that have none *)
+        (* Tracks the default source position attached to newly appended
+         * instructions and terminators that omit an explicit location *)
         var at: Loc
     end
 
-    (* A word of static data: an integer, or a symbol's address plus a byte
-     * offset *)
+    (* Represents one static data word: a constant integer or symbol + addend *)
     Def Word = Option
         wordInt with n: Int end
         wordSymbol with symbol: String addend: Int end
     end
-    (* What a datum holds: zero bytes, a C string's bytes and its NUL, or
-     * words *)
+    (* Represents static datum contents as zero bytes, a NUL-terminated C
+     * string, or initialized words *)
     Def Contents = Option
         contentsZero with bytes: Int end
         contentsText with text: String end
         contentsWords with words: Array(Word) end
     end
-    (* A unit's static datum (docs/ssa.md section 5): its symbol, whether
-     * other units refer to it, and whether it is written at run time;
-     * aligned to 8 bytes *)
+    (* Represents an 8-byte-aligned static datum in the unit (docs/ssa.md
+     * section 5), recording linkage visibility and mutability *)
     Def Data = Tuple symbol: String exported: Bool writable: Bool contents: Contents end
 
-    (* A unit, and the names of the source files its positions are in, by
-     * their numbers less 1 *)
+    (* Packages a unit's functions, static data, and 1-based source file table
+     *)
     Def Unit = Tuple
         functions: vector.T(Function)
         data: vector.T(Data)
@@ -178,7 +168,7 @@ export
     passPairRest: Passed
     passByte: Passed
     passInt32: Passed
-    (* s with its parameter k passed as passed; with its one result passed as
+    (* Returns s updated with parameter k (or the single result) passed using
      * passed *)
     withParam(s: Signature k: Int passed: Passed): Signature
     withResult(s: Signature passed: Passed): Signature
@@ -252,8 +242,8 @@ export
     termUnreachable: Terminator
 
     newUnit(): Unit
-    (* No source position; whether a position is one, and whether two are the
-     * same *)
+    (* Represents an empty source position (file 0), tests whether a
+     * position is present, and compares two positions *)
     noLoc: Loc
     hasLoc(l: Loc): Bool
     sameLoc(a: Loc b: Loc): Bool
@@ -280,19 +270,17 @@ export
     (* Appends an instruction to block b (which has no terminator yet), at
      * f.at if it has no position *)
     append(f: Function b: Int inst: Inst): Ok
-    (* An instruction with its other fields at their defaults, not
-     * appended *)
+    (* Builds an unappended instruction with default metadata fields *)
     inst(op: Opcode args: Array(Int) results: Array(Int)): Inst
-    (* An instruction of every field, not appended *)
+    (* Builds an unappended instruction specifying all metadata fields *)
     instruction(op: Opcode args: Array(Int) results: Array(Int) imm: Int symbol: String width: Int signed: Bool
             s: Signature): Inst
-    (* An instruction with every field of i but its arguments and results,
-     * which are args and results; a field added to Inst is copied here, so
-     * that each pass that copies an instruction keeps it *)
+    (* Returns a copy of i with new args and results while preserving all
+     * metadata; new Inst fields must be copied here so passes preserve them *)
     copyInst(i: Inst args: Array(Int) results: Array(Int)): Inst
 
-    (* The rest append an instruction to block b and return its results; emit
-     * appends one of one result, of type t *)
+    (* Appends an instruction to block b and returns its result value(s); emit
+     * appends a single-result instruction of type t *)
     emit(f: Function b: Int op: Opcode args: Array(Int) t: Type): Int
     constant(f: Function b: Int n: Int): Int
     (* A Real of the bits n *)
@@ -313,9 +301,8 @@ export
     (* A load of what is not written once made (Inst.invariant) *)
     invariantLoad(f: Function b: Int address: Int offset: Int width: Int signed: Bool t: Type): Int
     store(f: Function b: Int address: Int offset: Int width: Int value: Int): Ok
-    (* A call of symbol (or, with symbol "", of the function pointer that is
-     * the first argument) of signature s: its results, of the types
-     * results *)
+    (* Emits a call to symbol (or to function pointer args[0] when symbol is
+     * ""), returning result values typed by results *)
     call(f: Function b: Int symbol: String args: Array(Int) s: Signature results: Array(Type)): Array(Int)
     (* Terminates block b with a call in tail position *)
     tailCall(f: Function b: Int symbol: String args: Array(Int) s: Signature results: Array(Type)): Ok
@@ -325,27 +312,26 @@ export
     jump(block: Int args: Array(Int)): Terminator
     isTerminated(f: Function b: Int): Bool
 
-    (* The values a terminator uses, the blocks it may go to, and its
-     * targets, whose arguments can be changed in place *)
+    (* Returns SSA values used by terminator t, successor block indices, and
+     * target records whose argument arrays may be updated in place *)
     terminatorUses(t: Terminator): Array(Int)
     successors(t: Terminator): Array(Int)
     targets(t: Terminator): Array(Target)
-    (* The values a terminator uses other than its targets' arguments: a
-     * branch's condition, a switch's value, a return's values, and a tail
-     * call's arguments; and t with each of those replaced by what map makes
-     * of it, in new arrays (a terminator's arrays may be shared with another
-     * block's, as two returns of one value can be) *)
+    (* Returns the non-target SSA values used by t (branch condition, switch
+     * value, return values, and tail-call arguments). mapOperands returns a
+     * copy with fresh arrays (since a terminator's arrays may be shared with
+     * another block) where each operand is mapped by map. *)
     operands(t: Terminator): Array(Int)
     mapOperands(t: Terminator map: All(v: Int) Int): Terminator
-    (* t with each of its targets replaced by what map makes of it *)
+    (* Returns t with each Target transformed by map *)
     mapTargets(t: Terminator map: All(target: Target) Target): Terminator
-    (* t with each block it may go to (its targets', and a try's handler)
-     * replaced by what map makes of it *)
+    (* Returns t with each successor block index (including a try's handler)
+     * transformed by map *)
     mapBlocks(t: Terminator map: All(b: Int) Int): Terminator
-    (* Replaces each use of a value in f, as an instruction's argument or a
-     * terminator's operand, with what replace says *)
+    (* Replaces each value use in f (across instruction arguments and
+     * terminator operands) with replace(v) *)
     replaceUses(f: Function replace: All(v: Int) Int): Ok
-    (* Whether an instruction's opcode is op; whether it is a call *)
+    (* Returns true if i has opcode op, or is a direct or indirect call *)
     isOp(i: Inst op: Opcode): Bool
     isCall(i: Inst): Bool
     typeName(t: Type): String
@@ -353,15 +339,15 @@ export
     (* The opcode of a name, if one has it *)
     opcodeNamed(name: String): maybe.T(Opcode)
 
-    (* What an instruction does besides make its results: nothing (it is
-     * pure), read memory, write it, or call a function *)
+    (* Classifies an instruction's side effect besides producing results as
+     * pure, reading memory, writing memory, or calling a function *)
     Def Effect = Option effectPure effectReads effectWrites effectCalls end
-    (* What a comparison's operands are: none, when the opcode is not one;
-     * ints or pointers; two reals; or one real, tested for being a NaN *)
+    (* Classifies comparison operand kinds as none, integers/pointers, two
+     * reals, or a single NaN-tested real *)
     Def Compares = Option comparesNone comparesInts comparesReals comparesNaN end
-    (* An opcode's facts, which the passes and the backends read rather than
-     * list opcodes of their own (docs/ssa.md section 4.1). Each is one
-     * exhaustive case in nodes, so that an opcode added must say each.
+    (* Summarizes an opcode's properties for passes and backends (docs/ssa.md
+     * section 4.1). Each opcode uses an exhaustive match in nodes so new
+     * opcodes must define every property:
      * - name: as printed and parsed;
      * - effect;
      * - traps: whether it may fault (a division, by zero);
@@ -382,8 +368,8 @@ export
      * - reinterprets: a conversion that changes no bits, its value kept in an
      *   integer register (a real's bits, which move to another, are not);
      * - addressFrom: the arguments whose address the result may carry, offset
-     *   or converted: an addition's or a subtraction's, a conversion's,
-     *   a copy's, an unproxy's, and a select's two choices. *)
+     *   or converted (addition/subtraction, conversion, copy, unproxy, and
+     *   both select choices). *)
     Def OpInfo = Tuple
         name: String
         effect: Effect
@@ -402,23 +388,21 @@ export
     (* Every opcode, once *)
     opcodes: Array(Opcode)
 
-    (* What a backend tells the passes (ssa/pipeline): whether loops rotates
-     * every loop it can (ssac's clang does its own), and which opcodes value
-     * numbering keeps an equal of within its block, rather than reuse one
-     * from a dominating block: rematerializable ones, and any a backend fuses
-     * into the instruction that uses them *)
+    (* Configures backend preferences for ssa/pipeline. rotateAll rotates
+     * eligible loops (disabled for ssac, which relies on clang);
+     * rematerializable identifies ops kept local to each block rather than
+     * reused from a dominating block, including ops fused into uses. *)
     Def Policy = Tuple rotateAll: Bool rematerializable: All(op: Opcode) Bool end
 
-    (* The instruction defining each value of f, by value, if one does (none
-     * for a block's parameter) *)
+    (* Returns the defining instruction for each value in f, or none for block
+     * parameters *)
     definitions(f: Function): Array(maybe.T(Inst))
-    (* The integer v is, if defs (definitions') says a const defines it *)
+    (* Returns the integer constant defining v if defs holds an opConst *)
     constantOf(defs: Array(maybe.T(Inst)) v: Int): maybe.T(Int)
-    (* The word of static data that v is, if defs says an opConst or an
-     * opSymbol defines it: an integer, or a symbol's address plus the
-     * immediate *)
+    (* Returns the static data Word defining v if defs holds an opConst
+     * (integer) or opSymbol (symbol address plus immediate) *)
     wordOf(defs: Array(maybe.T(Inst)) v: Int): maybe.T(Word)
-    (* How many times each of f's values is used, as an instruction's argument
-     * or by a terminator, its targets' arguments included *)
+    (* Counts uses of each value in f across instruction arguments, terminator
+     * operands, and jump target arguments *)
     useCounts(f: Function): Array(Int)
 end

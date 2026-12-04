@@ -1,13 +1,13 @@
-(* Standard Library: Paths as Values Interface
+(* Standard Library: Paths as Values (Path)
  *
- * Paths as values, T, and the file system over them; util/path has the same
- * operations on paths as strings, which these are built on.
+ * Provides value-typed paths (T) and file-system operations over them, built
+ * on util/path's string operations.
  *
- * A T is a path normalized as Python's PurePath normalizes one: repeated
- * separators collapse, and "." components and a trailing separator are
- * dropped, but ".." components stay, since cancelling them needs the file
- * system (normalize cancels them lexically). So two paths that name the same
- * way are equal strings, and equal and hash make T a hashMap key. *)
+ * Each T normalizes like Python's PurePath: collapsing repeated separators and
+ * dropping "." segments and trailing slashes, while retaining ".." segments
+ * because resolving them requires filesystem access (call normalize to cancel
+ * ".." lexically). Equal lexical paths produce identical strings, and equal and
+ * hash let T serve as a hashMap key. *)
 
 interface Path
 import
@@ -24,7 +24,8 @@ export
 
     T::TYPE
 
-    (* The path that s spells, normalized.
+    (* Parses string s into a normalized path value.
+     *
      * Examples:
      *   toString(fromString("a//b/./c/")) => "a/b/c"
      *   toString(fromString("./a/../b"))  => "a/../b"
@@ -32,16 +33,17 @@ export
      *)
     fromString(s: String): T
 
-    (* The path as a string *)
+    (* Converts p back to its path string *)
     toString(p: T): String
 
     equal(a: T b: T): Bool
     hash(p: T): word.T
 
-    (* The final component, or "" for "/" and "." *)
+    (* Returns the final path component, or "" for "/" and "." *)
     name(p: T): String
 
-    (* The path without its final component.
+    (* Returns p without its final component.
+     *
      * Examples:
      *   parent(fromString("/a/b")) => "/a"
      *   parent(fromString("a"))    => "."
@@ -49,85 +51,80 @@ export
      *)
     parent(p: T): T
 
-    (* The final component's extension, including its dot, as util/path's
-     * extension *)
+    (* Returns the final component's extension including '.', like
+     * util/path.extension *)
     suffix(p: T): String
 
-    (* The final component without its extension, as util/path's stem *)
+    (* Returns the final component without its extension, like util/path.stem *)
     stem(p: T): String
 
-    (* The path with its final component's extension replaced, as
-     * util/path's withExtension does; raises util/path's error if the path has
-     * no final component *)
+    (* Replaces the extension on p's final component like
+     * util/path.withExtension; raises util/path.error if p has no final
+     * component *)
     withSuffix(p: T newSuffix: String): T
 
-    (* The components, with "/" first for an absolute path, as util/path's
-     * parts *)
+    (* Splits p into path components (starting with "/" if absolute), like
+     * util/path.parts *)
     parts(p: T): vector.T(String)
 
-    (* p with s appended (s itself if it is absolute) *)
+    (* Appends string s to p, returning s itself if s is absolute *)
     child(p: T s: String): T
 
-    (* q relative to p (q itself if it is absolute) *)
+    (* Joins q onto p, returning q itself if q is absolute *)
     join(p: T q: T): T
 
     isAbsolute(p: T): Bool
 
-    (* The path with ".." components cancelled lexically, as util/path's
-     * normalize *)
+    (* Cancels ".." components lexically via util/path.normalize *)
     normalize(p: T): T
 
-    (* The path relative to base, as util/path's relativeTo; raises util/path's
-     * error if one is absolute and the other relative *)
+    (* Computes p relative to base via util/path.relativeTo; raises
+     * util/path.error if one path is absolute and the other relative *)
     relativeTo(p: T base: T): T
 
-    (* The path made absolute against the current directory, as util/path's
-     * resolve *)
+    (* Resolves relative p against cwd and normalizes via util/path.resolve *)
     resolve(p: T): T
 
     (* ======================================================================
      * The File System, over T
      * ====================================================================== *)
 
-    (* Whether the path names anything (following symlinks) *)
+    (* Reports whether p resolves to any existing entry (following symlinks) *)
     exists(p: T): Bool
 
-    (* Whether the path names a regular file (following symlinks) *)
+    (* Reports whether p resolves to a regular file (following symlinks) *)
     isFile(p: T): Bool
 
-    (* Whether the path names a directory (following symlinks) *)
+    (* Reports whether p resolves to a directory (following symlinks) *)
     isDir(p: T): Bool
 
-    (* What fileStats.stat and fileStats.find say about the path *)
+    (* Delegate to fileStats.stat and fileStats.find for path p *)
     stat(p: T): fileStats.T
     find(p: T): maybe.T(fileStats.T)
 
-    (* The entries of a directory, as children of p, sorted by name; raises
-     * system.error if p is not a directory *)
+    (* Returns sorted child paths inside directory p; raises system.error if p
+     * is not a directory *)
     iterDir(p: T): Array(T)
 
-    (* Create the directory p, and with parents its missing parents too;
-     * raises system.error if p exists, or if without parents its parent is
-     * not a directory *)
+    (* Creates directory p (and missing parents when parents is true); raises
+     * system.error if p already exists or if its parent is not a directory *)
     mkdir(p: T parents: Bool): Ok
 
-    (* Remove the file p; raises system.error if there is none *)
+    (* Removes file p; raises system.error if p does not exist *)
     unlink(p: T): Ok
 
-    (* Rename p to q *)
+    (* Renames p to q *)
     rename(p: T q: T): Ok
 
-    (* The text of the file p; raises what reader.file and reader.getString
-     * raise if it cannot be read *)
+    (* Reads the entire contents of file p; propagates reader errors *)
     readText(p: T): String
 
-    (* Write text to the file p, replacing what it held; raises what
-     * writer.file and writer.putString raise if it cannot be written *)
+    (* Writes text to file p, overwriting existing contents; propagates writer
+     * errors *)
     writeText(p: T text: String): Ok
 
     (* ======================================================================
-     * os/files, over T: each as the function of its name there, raising
-     * files.error
+     * os/files, over T: delegate to os/files and raise files.error on failure
      * ====================================================================== *)
 
     copy(p: T q: T): Ok
@@ -135,16 +132,16 @@ export
     removeTree(p: T): Ok
     move(p: T q: T): Ok
 
-    (* files.walk of p: each path under it, its stats (not following a
-     * symlink), and its depth; visit's result says whether to enter a
-     * directory *)
+    (* Walks p recursively via files.walk without following symlinks on
+     * descendants; visit returns whether to descend into each directory *)
     walk(p: T visit: All(q: T stats: fileStats.T depth: Int) Bool): Ok
 
-    (* files.globIn of p: the paths under p that pattern, relative, matches,
-     * as children of p, sorted *)
+    (* Matches relative glob pattern under p via files.globIn, returning sorted
+     * child paths *)
     glob(p: T pattern: String): vector.T(T)
 
-    (* files.makeTempDirectory and makeTempFile, and withTempDirectory *)
+    (* Wrap files.makeTempDirectory, files.makeTempFile, and
+     * files.withTempDirectory returning T paths *)
     makeTempDirectory(prefix: String): T
     makeTempFile(prefix: String suffix: String): T
     withTempDirectory(A::TYPE prefix: String action: All(dir: T) A): A

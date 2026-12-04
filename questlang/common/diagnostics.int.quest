@@ -71,8 +71,8 @@ export
     addNote(d: Diagnostic note: String): Ok
     setHelp(d: Diagnostic h: String): Ok
     setCode(d: Diagnostic c: String): Ok
-    (* For an uncaught exception, the frames running where it was raised, most
-     * recent first, rendered after the source line and any notes
+    (* Attaches the active call frames at an uncaught exception's raise site
+     * (most recent first), rendered after the source line and any notes
      * (docs/exceptions.md section 2.1) *)
     setTrace(d: Diagnostic frames: Array(String)): Ok
 
@@ -81,23 +81,16 @@ export
      * ====================================================================== *)
 
     severityString(sev: Severity): String
-    (* The source maps of the files diagnostics may be in, besides the one
-     * format is given (units the program imports), by file name *)
+    (* Registers source map sm by filename so diagnostics originating in
+     * imported units can render their source lines alongside format's main sm
+     *)
     registerSource(sm: location.SourceMap): Ok
-    (* Formats d as the user sees it, with each line ending in a newline: its
-     * location, severity, and message; the source line with carets under its
-     * span (at least one, and none past the end of the line); each secondary
-     * label as ::: file:line:col, its line, and dashes under it; the notes,
-     * the help, and an uncaught exception's frames. For example:
-     *
-     *     two.quest:1:14: error: Type mismatch: ...
-     *         let x: Int = "a"
-     *                      ^
-     *
-     * The source comes from the map registered for d's file, else sm. A
-     * diagnostic without a location (no file, or a negative offset) has
-     * neither the location nor the source line. The code (setCode) is not
-     * printed. docs/diagnostics.md §5 describes the layout. *)
+    (* Formats d for terminal output (each line ending in '\n'): location,
+     * severity, message, caret-underlined source span (at least one caret),
+     * secondary `::: file:line:col` labels with dash underlines, notes, help,
+     * and uncaught-exception stack frames (docs/diagnostics.md §5). Reads
+     * source from the map registered for d's file or falls back to sm; skips
+     * location/source lines when unlocated and omits setCode error codes. *)
     format(d: Diagnostic sm: location.SourceMap): String
     (* Writes format(d sm) to w *)
     render(d: Diagnostic sm: location.SourceMap w: writer.T): Ok
@@ -105,11 +98,10 @@ export
     (* =========================================================================
      * Errors raised where they are found
      *
-     * As the bootstrap's QuestCompilerError and its subclasses (KindError,
-     * QuestTypeError, ...), an error is raised where it is found, located by an
-     * offset in the unit being checked (0 where the raiser does not know
-     * where), and the code that reports it makes a diagnostic of it in that
-     * unit's file.
+     * Like the bootstrap's QuestCompilerError and its subclasses (KindError,
+     * QuestTypeError, ...), errors are raised at the site found with a byte
+     * offset in the checked unit (0 if unknown) and later converted into
+     * diagnostics in that unit's file.
      * ====================================================================== *)
 
     Def CompilerError = Tuple
@@ -119,72 +111,67 @@ export
         isFatal: Bool
         help: maybe.T(String)
         notes: vector.T(String)
-        (* The file of the unit the error was raised in, once it propagates out
-         * of it (the bootstrap's in_unit) *)
+        (* Unit filename where the error was raised once it crosses unit
+         * boundaries (matching bootstrap in_unit) *)
         file: maybe.T(String)
-        (* An error that is not reported: a use of a symbol a failed declaration
-         * poisoned, which fails the binding that uses it without another error
-         * (docs/diagnostics.md section 4.5) *)
+        (* Suppresses diagnostic reporting for uses of poisoned symbols after a
+         * failed declaration (docs/diagnostics.md section 4.5) *)
         silent: Bool
-        (* Secondary labels: the imports that loaded the unit the error was
-         * raised in *)
+        (* Secondary labels tracing the import chain that loaded the failing
+         * unit *)
         labels: vector.T(Label)
     end
 
     compilerError: Exception(CompilerError)
 
-    (* An error with every field given, as a build worker's error is read back
-     * (build/workers); the others below are made by it *)
+    (* Constructs a CompilerError with all fields explicit (used when decoding
+     * parallel build-worker failures and as the base for constructors below) *)
     errorOf(message: String offset: Int length: Int isFatal: Bool help: maybe.T(String) notes: vector.T(String)
             file: maybe.T(String) silent: Bool labels: vector.T(Label)): CompilerError
-    (* An error, of length 1 and without help or notes *)
+    (* Returns a span-1 CompilerError without help or notes *)
     errorAt(message: String offset: Int): CompilerError
-    (* A fatal error, otherwise as errorAt's *)
+    (* Returns a fatal span-1 CompilerError *)
     fatalAt(message: String offset: Int): CompilerError
-    (* A silent error *)
+    (* Returns a suppressed poisoned-use CompilerError *)
     silentError: CompilerError
-    (* e with this help, these notes, or this place, which is in file if
-     * there is one *)
+    (* Return copies of e updated with help, notes, or span/file location *)
     withHelp(e: CompilerError help: maybe.T(String)): CompilerError
     withNotes(e: CompilerError notes: Array(String)): CompilerError
     locatedAt(e: CompilerError offset: Int length: Int file: maybe.T(String)): CompilerError
-    (* Raises an error (of any type, as raise has) *)
+    (* Raises compilerError carrying e *)
     raiseError(A::TYPE e: CompilerError): A
     (* Raises errorAt(message offset) *)
     fail(A::TYPE message: String offset: Int): A
-    (* Raises errorAt(message offset) with help, if there is any *)
+    (* Raises errorAt(message offset) with optional help text *)
     failWithHelp(A::TYPE message: String offset: Int help: maybe.T(String)): A
-    (* Raises the fatal error "internal: " <> what at offset (0 where the
-     * raiser does not know it): the compiler's own failure, not the program's.
-     * No recovery point reports it and goes on; it stops the compilation, as
-     * docs/diagnostics.md section 4.5 says. Every internal error of the front
-     * end is raised by this. *)
+    (* Raises a fatal "internal: " <> what error at offset (0 if unknown) for
+     * compiler bugs. Bypasses error recovery and aborts compilation directly
+     * (docs/diagnostics.md section 4.5). *)
     internal(A::TYPE what: String offset: Int): A
-    (* An error located in file, unless it already is (the bootstrap's
-     * in_unit) *)
+    (* Tags e with file unless it already carries a unit filename (matching
+     * bootstrap in_unit) *)
     inFile(e: CompilerError file: String): CompilerError
-    (* Updates e as it propagates out of an import at offset in file (like the
-     * bootstrap's at_import): locates an unlocated error at the import, leaves
-     * an error already in file unchanged, and adds an "imported here" label to
-     * an error from another file *)
+    (* Updates e as it crosses an import at offset in file (matching bootstrap
+     * at_import): locates unlocated errors at the import, leaves errors from
+     * file unchanged, and appends an "imported here" label for errors from
+     * other files *)
     atImport(e: CompilerError offset: Int length: Int file: String): CompilerError
-    (* The diagnostic of an error, in its file, or else in file *)
+    (* Converts e into a Diagnostic using e's file or fallback file *)
     errorDiagnostic(e: CompilerError file: String): Diagnostic
-    (* A warning the type checker recorded, located as errorDiagnostic locates
-     * an error *)
+    (* Converts a type-checker warning into a Diagnostic located like
+     * errorDiagnostic *)
     warningDiagnostic(e: CompilerError file: String): Diagnostic
 
     (* ======================================================================
      * The frames of tracebacks (docs/exceptions.md section 2.3)
      * ====================================================================== *)
 
-    (* The program's phrases *)
+    (* Traceback label for top-level program phrases *)
     mainFrame: String
-    (* A module's initializer *)
+    (* Returns traceback label for a module's initializer *)
     initFrame(moduleName: String): String
-    (* The name of a function bound to binder (none if it is not let-bound) by
-     * code running in the frame enclosing: the binder, or <anon>, qualified by
-     * the module's name in a module's initializer, by the enclosing function's
-     * name in a function, and not at all in the program's phrases *)
+    (* Formats traceback frame name for a function bound to binder (or "<anon>")
+     * inside enclosing: qualified by module name in initializers, by outer
+     * function in nested functions, and unqualified at top level *)
     frameName(enclosing: String binder: maybe.T(String)): String
 end

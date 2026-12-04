@@ -1,3 +1,5 @@
+(* Standard Library: Ordered Sets (SortedSet) *)
+
 interface SortedSet
 import
     collections/vector : collections/Vector
@@ -19,7 +21,8 @@ export
     size: All(A::TYPE) All(s: T(A)) Int
     empty: All(A::TYPE) All(s: T(A)) Bool
     contains: All(A::TYPE) All(s: T(A) elem: A) Bool
-    (* Whether elem was not there before; whether it was *)
+    (* insert adds elem and returns true if absent; delete removes elem and
+     * returns true if present *)
     insert: All(A::TYPE) All(s: T(A) elem: A) Bool
     delete: All(A::TYPE) All(s: T(A) elem: A) Bool
     clear: All(A::TYPE) All(s: T(A)) Ok
@@ -40,7 +43,7 @@ export
     elementsInRange: All(A::TYPE) All(s: T(A) lo: A hi: A) vector.T(A)
     rank: All(A::TYPE) All(s: T(A) elem: A) Int
 
-    (* As hashSet's, each a new set with s1's comparison *)
+    (* Mirror hashSet's set operations; constructed sets use s1's comparison *)
     union: All(A::TYPE) All(s1: T(A) s2: T(A)) T(A)
     intersection: All(A::TYPE) All(s1: T(A) s2: T(A)) T(A)
     difference: All(A::TYPE) All(s1: T(A) s2: T(A)) T(A)
@@ -48,14 +51,14 @@ export
     equal: All(A::TYPE) All(s1: T(A) s2: T(A)) Bool
     filter: All(A::TYPE) All(s: T(A) pred: All(elem: A) Bool) T(A)
 
-    (* Iterators of the elements in order: all, from lo, included, and from
-     * lo, included, to hi, excluded; each raises error if an element is added
-     * or removed while it is in use (docs/libraries.md, util/iter) *)
+    (* iter, iterFrom, and iterInRange yield elements in order (all, >= lo,
+     * or in [lo, hi)), raising error if the set is modified while in use
+     * (docs/libraries.md, util/iter) *)
     iter: All(A::TYPE) All(s: T(A)) iterLib.T(A)
     iterFrom: All(A::TYPE) All(s: T(A) lo: A) iterLib.T(A)
     iterInRange: All(A::TYPE) All(s: T(A) lo: A hi: A) iterLib.T(A)
 
-    (* A new set, ordered by compare, of the elements of it *)
+    (* Returns a new set ordered by compare containing the elements of it *)
     fromIter: All(A::TYPE) All(it: iterLib.T(A) compare: All(a: A b: A) Int) T(A)
 
     (* The elements as text, in order, as hashSet.toString writes them *)

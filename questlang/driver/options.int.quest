@@ -12,27 +12,25 @@ import
 
     questlang/codegen/choice : questlang/codegen/Choice
 export
-    (* Phase lists: IR stages (docs/ir.md section 9) for ir_STAGE and
-     * run_ir_STAGE, all recognized phases, SSA phases, and backend phases *)
+    (* List pipeline phase tables: IR stages (docs/ir.md section 9) for
+     * ir_STAGE and run_ir_STAGE, all phases, SSA phases, and backend phases *)
     irStages: Array(String)
     phases: Array(String)
     ssaPhases: Array(String)
     backendPhases: Array(String)
-    (* Whether the command is `compile`, and the program's name in errors that
-     * are not diagnostics *)
+    (* True when invoked as `compile`; programName appears in non-diagnostic
+     * errors *)
     compileMode: Bool
-    (* Whether the command is `fmt` (questlang/format), whose arguments are its
-     * own: none of them is parsed here *)
+    (* True when invoked as `fmt` (questlang/format), whose flags are parsed by
+     * the formatter itself *)
     fmtMode: Bool
-    (* Whether the command is `lsp`, the language server (questlang/lsp) *)
+    (* True when invoked as `lsp`, the language server (questlang/lsp) *)
     lspMode: Bool
     programName: String
-    (* Prints message and the usage to standard error, and exits with 2 *)
+    (* Prints message and usage text to stderr and exits with status 2 *)
     usage(message: String): Ok
-    (* The command line, parsed: the phase to stop after (and whether one was
-     * given), the program (a file, standard input, -e's code, or the REPL's
-     * inputs, as file names it), the options of output and dumps, of the
-     * build, and of running, and the program's arguments *)
+    (* Holds parsed CLI flags: stop phase (and whether requested), input
+     * origin and name, output/dump flags, build flags, and program arguments *)
     Def T = Tuple
         stopAfter: String
         file: String
@@ -49,19 +47,18 @@ export
         verbose: Bool
         jobs: Int
         wholeProgram: Bool
-        (* The modules a whole program compiles apart rather than merging
-         * (--apart, for measuring what merging them gains:
-         * docs/benchmarks.md section 36) *)
+        (* Modules compiled separately rather than merged in --whole-program
+         * (--apart, for measuring merge speedup; docs/benchmarks.md section
+         * 36) *)
         apart: Array(String)
-        (* The modules a separately compiled unit inlines, besides the
-         * library's (--inline-module, by canonical name), and whether the
-         * library's are (no --no-inline-library): modules/inlined *)
+        (* Additional modules (by canonical name) inlined during separate
+         * compilation via --inline-module, and whether standard library
+         * modules are inlined (disabled by --no-inline-library) *)
         inlineModules: Array(String)
         inlineLibrary: Bool
         backends: choice.T
-        (* The engine for wasm runs (wasmtime or node), and whether --backend
-         * wasm FILE runs directly like a native program (forwarding stdout,
-         * stderr, and exit status) *)
+        (* WebAssembly runner ("wasmtime" or "node"), and whether --backend wasm
+         * FILE executes directly while forwarding stdout, stderr, and status *)
         wasmEngine: String
         runWasm: Bool
         expectedExit: Int
@@ -75,25 +72,22 @@ export
         compileOnly: Bool
         emitC: Bool
         nogc: Bool
-        (* --report-inferable's mode: "equal" or "exact", or empty if it is not
-         * given (typechecker/application's reportInferable) *)
+        (* Requested --report-inferable mode ("equal", "exact", or "" when
+         * disabled; see typechecker/application.reportInferable) *)
         reportInferable: String
     end
     options: T
 
-    (* What the driver does with its command line, decided once:
-     * - fmt formats files and lsp serves the language server, with arguments
-     *   of their own;
-     * - a worker of a parallel build compiles one module (build/workers);
-     * - a unit file (an interface or module) is compiled alone, unless a phase
-     *   or -e asks for it to be run;
-     * - a program goes to the build engine (build) when it is to be built
-     *   into a binary (compile, or -o) and nothing asks for another path: no
-     *   --whole-program, no phase or dump, no --echo, no compile --emit-c or
-     *   --print-result, a file rather than -e or standard input, and a backend
-     *   other than wasm, whose programs run builds and runs (docs/wasm.md
-     *   section 8.2);
-     * - anything else runs through the phases (run). *)
+    (* Classifies the driver dispatch target from parsed options:
+     * - fmt and lsp delegate to questlang/format and questlang/lsp;
+     * - commandWorker runs a parallel build worker (build/workers);
+     * - commandUnitFile compiles a standalone .int.quest/.mod.quest file unless
+     *   a phase or -e requests execution;
+     * - commandBuild invokes the build engine when building a binary (compile
+     *   or -o) from a file without --whole-program, phase/dump flags, --echo,
+     *   compile --emit-c, --print-result, or --backend wasm;
+     * - commandRun executes through driver phases (docs/wasm.md section 8.2).
+     *)
     Def Command = Option commandFmt commandLsp commandWorker commandUnitFile commandBuild commandRun end
     command: Command
 end

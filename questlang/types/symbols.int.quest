@@ -111,11 +111,11 @@ export
         parent: maybe.T(Scope)
         name: String
         var moduleName: maybe.T(String)
-        (* Whether this is an unsound interface's scope *)
+        (* True when this scope belongs to an unsound interface *)
         var isUnsound: Bool
-        (* Whether the var variables it declares are local (env.localScoped),
-         * not global: a block's, a function's, a tuple's, a branch's, a for
-         * loop's *)
+        (* True when var declarations in this scope are local rather than
+         * global (for blocks, functions, tuples, match branches, and for
+         * loops, matching env.localScoped) *)
         var isLocal: Bool
         var declarations: vector.T(Symbol)
         var values: hashMap.StringMap(ValueSymbol)
@@ -161,13 +161,13 @@ export
     typeSymbolById(symbolId: Int): maybe.T(TypeSymbol)
     kindSymbolById(symbolId: Int): maybe.T(KindSymbol)
 
-    (* The definitions and kinds of symbols by id, globally, for lazy
+    (* Provides global symbol-id lookup of type and kind definitions for lazy
      * evaluation *)
     lookup: model.Lookup
 
-    (* meaningGeneration returns a counter incremented whenever a symbol id
-     * gains or changes a meaning after a lookup saw it undefined; cached type
-     * judgments (the subtype cache) go stale only then *)
+    (* Returns a counter incremented whenever a symbol id gains or changes a
+     * meaning after a lookup saw it undefined; cached subtype judgments go
+     * stale only then *)
     meaningGeneration(): Int
 
     (* =========================================================================

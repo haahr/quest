@@ -41,8 +41,8 @@ import
 export
     let eq(a: String b: String): Bool = stringOp.equal(a b)
 
-    (* The directories a module file's C translation is compiled with, where its
-     * interface's header is found *)
+    (* Returns search directories containing interface headers needed when
+     * compiling a module's C output *)
     let headerSearchDirs(outputDir: String e: env.T includePaths: Array(String)): vector.T(String) =
         begin
             let dirs = vector.new(:String)
@@ -267,14 +267,12 @@ export
             let typed = x.typed
             let name = if stringOp.length(canonicalName) > 0 then canonicalName else decl.name end
 
-            (* 4. Its interface's header, which its C translation includes,
-             * brought up to date and found *)
+            (* Generate and locate the interface header included by C *)
             let header = interfaceHeaders.ensureImportedInterfaceHeader(decl.interfaceName e)
             let dirs = headerSearchDirs(outputDir e includePaths)
             let interfaceHeader = findInterfaceHeader(decl.interfaceName dirs header)
 
-            (* 5. Its C (exporting the interface's members), and 6. its
-             * object *)
+            (* Translate the module to C and choose its backend *)
             let library = strutil.startsWith(files.absolute(sourceFile) files.join(paths.projectDir() "lib") <> "/")
             let backend = choice.forFile(backends name library)
             (* Turn backend and IR pass failures into compiler diagnostics *)
@@ -289,13 +287,13 @@ export
             let cFile = choice.codeFile(files.join(outputDir base <> ".mod.c") backend)
             let oFile = files.join(outputDir base <> ".o")
             let qmFile = files.join(outputDir base <> ".qm")
-            (* The directories without repetitions, in order *)
+            (* Deduplicate header search directories while preserving order *)
             let unique = vector.new(:String)
             for i = 0 upto {vector.length(dirs) - 1} do
                 let d = vector.get(dirs i)
                 if not(vector.any(unique fun(u: String): Bool eq(u d))) then vector.append(unique d) end
             end
-            (* 7. Its manifest *)
+            (* Record the unit manifest and object output *)
             writeUnit(tuple
                 let name = name
                 let interfaceName = maybe.some(x.targetName)

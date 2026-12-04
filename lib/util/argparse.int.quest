@@ -1,3 +1,5 @@
+(* Standard Library: Command-Line Argument Parsing (ArgParse) *)
+
 interface ArgParse
 import
     writer : Writer
@@ -5,10 +7,10 @@ import
     collections/vector : collections/Vector
     util/maybe : util/Maybe
 export
-    (* Exception raised on argument parsing or configuration errors *)
+    (* Raised on invalid argument syntax or parser configuration errors *)
     error: Exception
 
-    (* Opaque parser configuration and parsed results *)
+    (* Opaque parser configuration and parsed argument values *)
     Parser::TYPE
     Results::TYPE
 
@@ -16,29 +18,24 @@ export
      * Parser Construction
      * ====================================================================== *)
 
-    (* Create a new argument parser with program name and description.
-     * Automatically registers "-h" and "--help", which make parse print the
-     * help and raise error.
-     *)
+    (* Creates an argument parser with program name and description,
+     * registering "-h" and "--help" (which print help and raise error) *)
     new(prog: String description: String): Parser
 
     (* ======================================================================
      * Option Registration
      * ====================================================================== *)
 
-    (* Add a boolean flag (e.g. name="echo", flags="-e --echo").
-     * Evaluates to true if present on CLI, false otherwise.
-     *)
+    (* Registers a boolean flag (for example name="echo", flags="-e --echo")
+     * that evaluates to true when passed on the CLI *)
     addFlag(p: Parser name: String flags: String help: String): Ok
 
-    (* Add a string option expecting a value (e.g. name="output", flags="-o
-     * --output"). If not provided on CLI, defaultVal is used.
-     *)
+    (* Registers a string option (for example name="output", flags="-o
+     * --output"), defaulting to defaultVal when omitted *)
     addString(p: Parser name: String flags: String defaultVal: String help: String): Ok
 
-    (* Add a string option with restricted valid choices.
-     * Raises error if the CLI value is not in choices.
-     *)
+    (* Registers a string option restricted to choices, raising error if the
+     * CLI value is outside choices *)
     addChoice(
             p: Parser
             name: String
@@ -48,83 +45,76 @@ export
             help: String
             ): Ok
 
-    (* Add an integer option (e.g. name="exitCode", flags="--expected-exit").
-     * Automatically validates integer format.
-     *)
+    (* Registers an integer option (for example name="exitCode",
+     * flags="--expected-exit"), validating integer syntax during parsing *)
     addInt(p: Parser name: String flags: String defaultVal: Int help: String): Ok
 
-    (* Add an accumulating multi-value option (e.g. name="include", flags="-I
-     * --include"). Can appear multiple times; all values are collected in order
-     * into a vector.
-     *)
+    (* Registers a repeatable multi-value option (for example name="include",
+     * flags="-I --include") collecting values in CLI order *)
     addMulti(p: Parser name: String flags: String help: String): Ok
 
-    (* Configure positional arguments name and help description *)
+    (* Sets the placeholder name and help text for positional arguments *)
     addPositional(p: Parser name: String help: String): Ok
 
     (* ======================================================================
      * Parsing
      * ====================================================================== *)
 
-    (* Parse an array of command-line arguments.
-     * On error, writes message to writer.err and raises error. Given -h or
-     * --help, prints the help to writer.output and raises error: the caller,
-     * not the library, decides how the program ends.
-     * Stops option parsing at "--".
-     *)
+    (* Parses CLI array args, stopping option parsing after "--". Writes errors
+     * to writer.err and raises error; prints help to writer.output and raises
+     * error on "-h"/"--help" so the caller chooses how to exit. *)
     parse(p: Parser args: Array(String)): Results
 
-    (* Parse a vector of argument strings, as parse does an array. The
-     * arguments, taken in order:
+    (* Parses a vector of CLI arguments in order using these forms:
      *
      *   --              every later argument goes to targetArgs
-     *   --name=value    a long option with its value
-     *   --name value    a long option, its value the next argument
-     *   --name          a long flag
-     *   -x              a short flag or option, its value the next argument
-     *   -xvalue         a short option with its value attached (-Ipath)
-     *   -xyz            short flags bundled, each of x, y, z a flag
-     *   anything else   a positional argument, "-" included
+     *   --name=value    long option with attached value
+     *   --name value    long option taking the next argument as value
+     *   --name          long flag
+     *   -x              short flag, or short option taking the next argument
+     *   -xvalue         short option with attached value (-Ipath)
+     *   -xyz            bundled short flags x, y, and z
+     *   anything else   positional argument (including "-")
      *
-     * A value that is the next argument is taken even if it starts with "-".
-     * A flag given =value ignores the value. An unknown option, a missing
-     * value, a bad integer or choice, or a bundled option that takes a value
-     * writes a message to writer.err and raises error. Options not given get
-     * their defaults, except that a string or choice default of "" leaves the
-     * option unset (getString gives none) *)
+     * Option arguments are consumed even when starting with "-". Passing
+     * "=value" to a flag ignores the value. Unknown options, missing values,
+     * invalid integers or choices, or bundled value-taking options write to
+     * writer.err and raise error. Unspecified options receive their defaults,
+     * except a "" default on string or choice options leaves the option unset
+     * (getString returns none). *)
     parseVector(p: Parser args: vector.T(String)): Results
 
-    (* Format and print help message to specified writer *)
+    (* Writes formatted usage and option help text to writer w *)
     printHelp(p: Parser w: writer.T): Ok
 
-    (* Format help text to string *)
+    (* Returns formatted usage and option help text as a string *)
     formatHelp(p: Parser): String
 
     (* ======================================================================
      * Result Inspection
      * ====================================================================== *)
 
-    (* Query boolean flag value *)
+    (* Returns whether boolean flag name was set *)
     getBool(r: Results name: String): Bool
 
-    (* Query string option value *)
+    (* Returns string option value for name, or none if unset *)
     getString(r: Results name: String): maybe.T(String)
 
-    (* Query string option with fallback *)
+    (* Returns string option value for name, falling back to defaultVal *)
     getStringOr(r: Results name: String defaultVal: String): String
 
-    (* Query integer option value *)
+    (* Returns integer option value for name, or none if unset *)
     getInt(r: Results name: String): maybe.T(Int)
 
-    (* Query integer option with fallback *)
+    (* Returns integer option value for name, falling back to defaultVal *)
     getIntOr(r: Results name: String defaultVal: Int): Int
 
-    (* Query accumulating multi-value option as a Vector of strings *)
+    (* Returns all values passed for repeatable option name in CLI order *)
     getMulti(r: Results name: String): vector.T(String)
 
-    (* Return positional arguments in order *)
+    (* Returns positional arguments in CLI order *)
     positionals(r: Results): vector.T(String)
 
-    (* Return arguments specified after "--", if any *)
+    (* Returns arguments passed after "--", if any *)
     targetArgs(r: Results): vector.T(String)
 end

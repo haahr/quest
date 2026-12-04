@@ -6,44 +6,42 @@ export
     (* =========================================================================
      * B-Trees (BTree)
      *
-     * The ordered map that collections/sortedMap and collections/sortedSet are
-     * (docs/libraries.md section 2.5); theirs, not for programs to import.
-     * A B-tree of minimum degree 16: nodes of 15 to 31 keys (the root fewer),
-     * each knowing how many keys are below it, for rank.
+     * Internal ordered map backing collections/sortedMap and
+     * collections/sortedSet (docs/libraries.md section 2.5); not intended for
+     * direct program import. Nodes use minimum degree 16 (15 to 31 keys per
+     * non-root node) and track subtree counts to support rank queries.
      * ====================================================================== *)
 
     T::ALL(K::TYPE) ALL(V::TYPE) TYPE
     Def Entry = Fun(K::TYPE V::TYPE) Tuple key: K value: V end
 
-    (* Raised by a walk of a tree a key was added to or removed from while it
-     * walked *)
+    (* Raised if keys are inserted or deleted during traversal or iteration *)
     error: Exception
 
     new: All(K::TYPE V::TYPE) All(compare: All(a: K b: K) Int) T(K V)
     compareOf: All(K::TYPE V::TYPE) All(t: T(K V)) All(a: K b: K) Int
     size: All(K::TYPE V::TYPE) All(t: T(K V)) Int
     get: All(K::TYPE V::TYPE) All(t: T(K V) key: K) maybe.T(V)
-    (* Sets key's value; whether key is new *)
+    (* Inserts key with value, returning true if key was not already present *)
     insert: All(K::TYPE V::TYPE) All(t: T(K V) key: K value: V) Bool
     delete: All(K::TYPE V::TYPE) All(t: T(K V) key: K) maybe.T(V)
     clear: All(K::TYPE V::TYPE) All(t: T(K V)) Ok
 
     least: All(K::TYPE V::TYPE) All(t: T(K V)) maybe.T(Entry(K V))
     greatest: All(K::TYPE V::TYPE) All(t: T(K V)) maybe.T(Entry(K V))
-    (* The entry with the greatest key below key (at most key, if orEqual),
-     * and with the least above it (at least key, if orEqual) *)
+    (* Return the greatest entry below key (<= key if orEqual) and the least
+     * entry above key (>= key if orEqual), respectively *)
     before: All(K::TYPE V::TYPE) All(t: T(K V) key: K orEqual: Bool) maybe.T(Entry(K V))
     after: All(K::TYPE V::TYPE) All(t: T(K V) key: K orEqual: Bool) maybe.T(Entry(K V))
-    (* The number of keys less than key *)
+    (* Returns the number of keys strictly less than key *)
     rank: All(K::TYPE V::TYPE) All(t: T(K V) key: K) Int
 
-    (* Each entry with a key from lo (if given), included, to hi (if given),
-     * excluded, in order; raises error if a key is added or removed meanwhile *)
+    (* Visits each entry in [lo, hi) (bounds omitted when none) in key
+     * order, raising error if keys are added or removed during traversal *)
     walk: All(K::TYPE V::TYPE) All(t: T(K V) lo: maybe.T(K) hi: maybe.T(K) action: All(k: K v: V) Ok) Ok
 
-    (* An iterator of read(k v) for each entry with a key from lo (if given),
-     * included, to hi (if given), excluded, in order; it raises error if a key
-     * is added or removed while it is in use *)
+    (* Returns an iterator yielding read(k v) for each entry in [lo, hi) in
+     * key order; raises error if keys are added or removed while in use *)
     cursor: All(K::TYPE V::TYPE R::TYPE)
             All(t: T(K V) lo: maybe.T(K) hi: maybe.T(K) read: All(k: K v: V) R) iterLib.T(R)
 end

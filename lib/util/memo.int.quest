@@ -1,80 +1,85 @@
-(* Memoization (docs/libraries.md section 1.17): a function of one argument
- * wrapped with a table of the results it has returned, keyed by equal and
- * hash as collections/hashMap is, as Python's functools.cache and lru_cache.
+(* Standard Library: Memoization (Memo)
  *
- *     let area = memo.memoize(fun(s: String): Int slowArea(s) stringOp.equal hash.string);
+ * Wraps a single-argument function with a result cache keyed by equal and hash
+ * as in collections/hashMap, analogous to Python's functools.cache and
+ * lru_cache (docs/libraries.md section 1.17).
  *
- * A function of several arguments takes them as one, a tuple or record, with
- * an equal and a hash for it (hash.combine). A result is kept only when the
- * function returns: one that raises keeps nothing, and is called again the
- * next time. A recursive function's own calls are memoized only if it calls
- * the memoized version: makeRecursive and memoizeRecursive pass it in as self.
+ *     let area = memo.memoize(fun(s: String): Int slowArea(s)
+ *         stringOp.equal hash.string);
+ *
+ * Multi-argument functions bundle their arguments into a tuple or record with
+ * matching equal and hash (for example via hash.combine). Results are cached
+ * only on normal return; exceptions leave nothing cached so the next call
+ * retries. Recursive functions memoize their own self-calls only by invoking
+ * the self parameter provided by makeRecursive or memoizeRecursive.
  *
  *     let fib = memo.memoizeRecursive(fun(self: All(n: Int) Int n: Int): Int
  *         if n < 2 then n else self(n - 1) + self(n - 2) end
  *         fun(a: Int b: Int): Bool a is b hash.int);
  *
- * A bounded cache keeps the capacity most recently used results, dropping
- * the least recently used one to make room for another. *)
+ * Bounded caches keep the capacity most recently used entries, evicting the
+ * least recently used entry when full. *)
 
 interface Memo
 import
     word : Word
 export
-    (* A function from K to V, with its table of results *)
+    (* A memoized cache wrapping a function from K to V *)
     T::ALL(K::TYPE) ALL(V::TYPE) TYPE
 
-    (* Raised by makeBounded and makeBoundedRecursive for a capacity below 1 *)
+    (* Raised by makeBounded and makeBoundedRecursive when capacity < 1 *)
     error: Exception
 
-    (* f, memoized, keeping every result *)
+    (* Returns a memoized cache around f that retains every computed result *)
     make: All(K::TYPE V::TYPE)
             All(f: All(k: K) V equal: All(k1: K k2: K) Bool hash: All(k: K) word.T) T(K V)
 
-    (* f, memoized, keeping the capacity most recently used results *)
+    (* Returns an LRU-bounded memoized cache retaining at most capacity
+     * entries *)
     makeBounded: All(K::TYPE V::TYPE)
             All(f: All(k: K) V capacity: Int equal: All(k1: K k2: K) Bool hash: All(k: K) word.T) T(K V)
 
-    (* f, memoized, with the memoized function passed to it as self, so that
-     * its own calls are memoized too *)
+    (* Returns a memoized cache around recursive f, passing the memoized wrapper
+     * as f's self argument *)
     makeRecursive: All(K::TYPE V::TYPE)
             All(f: All(self: All(k: K) V k: K) V equal: All(k1: K k2: K) Bool hash: All(k: K) word.T) T(K V)
 
-    (* makeRecursive, keeping the capacity most recently used results *)
+    (* Returns an LRU-bounded recursive memoized cache keeping at most capacity
+     * entries *)
     makeBoundedRecursive: All(K::TYPE V::TYPE)
             All(f: All(self: All(k: K) V k: K) V capacity: Int equal: All(k1: K k2: K) Bool hash: All(k: K) word.T)
             T(K V)
 
-    (* The function's result for k: the one kept, if any, else computed and
-     * kept *)
+    (* Returns the cached result for k if present, or computes, caches, and
+     * returns it *)
     apply: All(K::TYPE V::TYPE) All(c: T(K V) k: K) V
 
-    (* apply of c, as a function *)
+    (* Wraps cache c as a plain function calling apply *)
     asFunction: All(K::TYPE V::TYPE) All(c: T(K V)) All(k: K) V
 
-    (* asFunction of make, for the common case *)
+    (* Shorthand returning asFunction(make(...)) *)
     memoize: All(K::TYPE V::TYPE)
             All(f: All(k: K) V equal: All(k1: K k2: K) Bool hash: All(k: K) word.T) All(k: K) V
 
-    (* asFunction of makeRecursive, for the common recursive case *)
+    (* Shorthand returning asFunction(makeRecursive(...)) *)
     memoizeRecursive: All(K::TYPE V::TYPE)
             All(f: All(self: All(k: K) V k: K) V equal: All(k1: K k2: K) Bool hash: All(k: K) word.T) All(k: K) V
 
-    (* Whether a result for k is kept; neither computes it nor counts as a
-     * use *)
+    (* Reports whether k is currently cached without computing it or updating
+     * LRU order *)
     contains: All(K::TYPE V::TYPE) All(c: T(K V) k: K) Bool
 
-    (* How many results are kept *)
+    (* Returns the number of cached entries currently stored in c *)
     size: All(K::TYPE V::TYPE) All(c: T(K V)) Int
 
-    (* Drops the result for k, if one is kept; whether one was *)
+    (* Removes k from c if cached and returns whether an entry was present *)
     forget: All(K::TYPE V::TYPE) All(c: T(K V) k: K) Bool
 
-    (* Drops every result kept; hits and misses are left as they are *)
+    (* Evicts all cached entries from c without resetting hits or misses *)
     clear: All(K::TYPE V::TYPE) All(c: T(K V)) Ok
 
-    (* How many applies found their result kept (hits) and how many computed
-     * it (misses), as Python's cache_info *)
+    (* Return the numbers of cache hits and misses recorded on c, analogous to
+     * Python's cache_info *)
     hits: All(K::TYPE V::TYPE) All(c: T(K V)) Int
     misses: All(K::TYPE V::TYPE) All(c: T(K V)) Int
 end

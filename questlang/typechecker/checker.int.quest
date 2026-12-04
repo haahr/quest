@@ -24,33 +24,31 @@ import
     questlang/types/model : questlang/types/Model
     questlang/types/symbols : questlang/types/Symbols
 export
-    (* An implicit type argument of a polymorphic call whose arguments are being
-     * checked: its metavariable (a placeholder type solved by unification), its
-     * quantifier, and the call's offset *)
+    (* Tracks an inferred type argument during polymorphic call elaboration:
+     * unsolved metavariable, quantifier descriptor, and call byte offset *)
     Def PendingTypeArg = Tuple meta: model.Type quantifier: model.Quantifier offset: Int end
 
     T <: Tuple
         env: env.T
-        (* The number of loops enclosing the code being checked, for checking
-         * exit: one more inside each loop's body (inLoop), and 0 inside a
-         * function's body (inFunction), where exit cannot leave an enclosing
-         * function's loop *)
+        (* Enclosing loop nesting depth for validating exit (incremented in
+         * inLoop, reset to 0 in inFunction because exit cannot cross function
+         * boundaries) *)
         loopDepth: Int
-        (* The number of functions enclosing the code being checked; one more
-         * inside each function body (inFunction). A symbol records the depth
-         * it was declared at, and a use from a deeper function is a capture
+        (* Enclosing function nesting depth (incremented in inFunction).
+         * Symbols record declaration depth so deeper uses detect captures
          * (checkCapturable). *)
         functionDepth: Int
-        (* The type arguments of the polymorphic call whose arguments are being
-         * checked, to which nested calls may defer theirs *)
+        (* Deferred implicit type arguments of the active polymorphic call,
+         * allowing nested calls to defer to enclosing scopes *)
         var pendingTypeArgs: maybe.T(vector.T(PendingTypeArg))
-        (* The errors found, in order *)
+        (* Accumulated type errors in encounter order *)
         errors: vector.T(diagnostics.CompilerError)
-        (* The warnings found, in order, which do not stop elaboration *)
+        (* Accumulated compiler warnings in encounter order (non-fatal) *)
         warnings: vector.T(diagnostics.CompilerError)
     end
 
-    (* A checker of the environment at loopDepth, with its dispatch *)
+    (* Creates a checker for environment e at loopDepth with expression
+     * dispatch hooks *)
     new(e: env.T loopDepth: Int checkHook: All(c: T expr: ast.Expr expected: model.Type) typedAst.Expr
             synthHook: All(c: T expr: ast.Expr isCallee: Bool) typedAst.Expr): T
 
@@ -63,12 +61,12 @@ export
      * c's function depth, that records its errors and warnings in c's. *)
     forBinding(A::TYPE c: T e: env.T loopDepth: Int body: All(c: T) A): A
 
-    (* Checks expr against expected (Gamma |- e <= T) *)
+    (* Checks expr against expected type (Gamma |- e <= T) *)
     checkExpr(c: T expr: ast.Expr expected: model.Type): typedAst.Expr
     (* Synthesizes the type of expr (Gamma |- e => T) *)
     synthExpr(c: T expr: ast.Expr): typedAst.Expr
-    (* Synthesizes the type of a callee: a monadic operator's name may stand
-     * alone there *)
+    (* Synthesizes the type of a callee expression (where monadic operator
+     * names may appear unapplied) *)
     synthCallee(c: T expr: ast.Expr): typedAst.Expr
 
     (* Runs body one loop deeper (inLoop) or inside a function body (inFunction,
@@ -77,15 +75,14 @@ export
     inLoop(A::TYPE c: T body: All() A): A
     inFunction(A::TYPE c: T body: All() A): A
 
-    (* Checks expr against expected if there is one, else synthesizes it *)
+    (* Checks expr against expected when present, or synthesizes its type *)
     elaborateSubexpr(c: T expr: ast.Expr expected: maybe.T(model.Type)): typedAst.Expr
     elaborateOptionalBranch(
             c: T expr: maybe.T(ast.Expr) expected: maybe.T(model.Type)
             ): maybe.T(typedAst.Expr)
-    (* The join of a case's, inspect's, or try's branch bodies, its else
-     * branch, and a try's body before them (checks.joinBranches: the
-     * divergent ones are left out and retyped): its type (Ok if there are no
-     * parts), and the parts, retyped *)
+    (* Holds the joined result type and retyped subexpressions returned by
+     * joinBodies (via checks.joinBranches, stripping divergent branches; type
+     * defaults to Ok if no branch returns normally) *)
     Def JoinedBodies = Tuple
         type: model.Type
         initial: maybe.T(typedAst.Expr)
@@ -118,13 +115,13 @@ export
     (* Runs body and returns its result, or none if it raises a non-fatal error;
      * non-silent errors are reported, and fatal errors propagate *)
     attempt(A::TYPE c: T body: All() A): maybe.T(A)
-    (* attempt(c body), which, if body fails, runs poison to bind the names
-     * body would have declared: each recovery point (a phrase of a program,
-     * a binding of a block or module) *)
+    (* Runs body like attempt and invokes poison if it fails so the names body
+     * would have declared still get bound at each recovery point such as a
+     * program phrase or a block or module binding *)
     recovering(A::TYPE c: T body: All() A poison: All() Ok): maybe.T(A)
     (* Declares name in the current scope for a value that a failed
-     * declaration would have bound: of its declared type, if the
-     * declaration's annotations give one, so that later uses still check;
-     * else poisoned (of type Ok), so that a use fails silently *)
+     * declaration would have bound. If the annotations give a declared type,
+     * later uses still check against it; otherwise it binds a poisoned value of
+     * type Ok so later uses fail silently. *)
     poisonValue(c: T name: String declared: maybe.T(model.Type) isVar: Bool): Ok
 end
