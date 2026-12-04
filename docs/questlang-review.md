@@ -224,23 +224,16 @@ effects and `ssa/barriers`'s values of type `val`, which want a design for
 what would check them; `codegen/c/printer`'s calls, which want every
 operation that emits C to say whether it calls; and `ssa/build/unit`'s
 initialized flag, now said where it is set, where whether the JIT's REPL
-can catch an initializer's exception and go on is still to be checked.
+can catch an initializer's exception and go on is still to be checked. Of
+the rest, those in `types/`, `repr/` and the runtime were done in
+`c57459a0`, but for four: the cycles serialization and printing don't cut,
+which want a change to the dynamic format; the runtime's handles, which
+want a design for finalization; and `wasm/codegen`'s `f.after` and the
+collector's array layouts, which want a design for what would check them.
 
 - **`ssa/runtimeFunctions`.** A wrong entry in the effects table is wrong
   code in value numbering, cells and constants. The prototypes are checked
   against `quest_runtime.h`; the effects are checked by nothing.
-- **`types/subtyping`, the cache and fuel.** `quantified` answers false when
-  the proof has too little fuel left, and a proof that fails caches its
-  false results for good (`commitProof`). A pair refused only for depth
-  inside one deep proof is then refused when asked alone. Results that fuel
-  decided shouldn't be recorded.
-- **`repr/shapes`, the caches and abstract types' representations.** In a
-  whole-program build a type's shape sees through abstract types whose
-  representations are registered. `transparent` reads the registrations
-  again when their count changes, but `asked` (shapes by type id) and
-  `repr/layout`'s per-shape caches keep what they computed under the
-  earlier set. That is right only if every representation is registered
-  before the first transparent shape is asked for, which nothing checks.
 - **`codegen/c/printer`, `emit` and `callsFunction`.** Whether a line of C
   may collect, and so whether objects being initialized need a barrier
   before it, is decided by scanning the line's text for an identifier
@@ -253,50 +246,35 @@ can catch an initializer's exception and go on is still to be checked.
   `f.after`, which each construct must set to none where control doesn't
   fall through (a loop's body, a try's, a let rec's do; a new construct
   must remember to).
-- **`runtime/quest_views.c`, `Q_EQUIV_TRAIL_MAX`.** `quest_layout_equiv_rec`
-  keeps the pairs it is comparing in a table of 64, and answers "not
-  equivalent" when the table is full. For an array or an exception that
-  answer is a fatal error (`converting it would copy mutable data`). It
-  needs two descriptors of one type, as two units make, nested 65 deep.
-  `quest_subtype_in`'s trail grows instead.
-- **`runtime/quest_views.c`, `quest_variant_adapt`.** A case the supertype
-  lacks is given tag 0, as `fieldIndex` gave field 0 to a field it did not
-  find (an internal error since `c3546f01`).
-- **The runtime's trails and a raise.** `quest_reraise` releases every hold
-  on collections, and nothing else: the subtyping and equivalence trails'
-  lengths are thread-local state it leaves. Nothing raises while one is in
-  use today; a comparison that came to raise (or to call Quest code) would
-  leave pairs assumed true for every later comparison.
-- **Serialization and printing, values that hold themselves.** A cycle is
-  cut where it passes a record, a tuple or an array, which
-  `quest_serialization.c`'s table of addresses and `quest_print.c`'s
-  `quest_print_nesting` hold. An auto value, a variant and an option's
-  payload are not entered in either, so a cycle through those alone (an
-  auto value whose `var` component holds it, a variant whose `var` case
-  does) would recurse until the stack ends. No such value was built here.
-  The serializer's table has 1,024 buckets whatever the value's size, and
-  the printer's holds 256 aggregates.
+- **Serialization and printing, values that hold themselves.** The writers
+  give an `"@id"` only to a record, a tuple or an array, and refer back to
+  one already written with `"@ref"`, so a cycle through any of those is
+  written once. An option's payload, a variant's and an auto value's are
+  written inline, with no `"@id"`, and are never entered in the table of
+  objects met. A cycle through those alone has nothing to stop it: for
+
+      Let Rec L = Option nil cons with var next: L end end
+
+  an `l` made a `cons` and then given `next := l` holds itself through its
+  payload, and `dynamic.extern` of it overflows the stack, in
+  `lib/dynamic/valuewriter` (compiled code), in
+  `questlang/values/dynamicwriter` (the self-hosted interpreter) and in the
+  bootstrap's. A variant's `var` case and an auto value's `var` component
+  make the same. Writing them needs the format to say where such an object
+  begins and how a reference to it reads, which is a change to
+  docs/dynamic.md section 2 and to every reader and writer. Echo's printer
+  (`quest_print.c`, `quest_print_nesting`) cuts a cycle only at a tuple, a
+  record or an array too, and holds 256 of them.
 - **`runtime/quest_gc.c`, array layouts.** An object's size is read from
   its count (`quest_gc_object_bytes`) each time it is marked or scanned. A
   count stored after a collection could have run, or one that grows,
   leaves lines unmarked under live elements. Every allocator read stores
   the count before it allocates again.
-- **`runtime/quest_gc.c`, `quest_gc_mark_word`.** The branch for "the
-  object that ends where this one begins" cannot be taken: an object ends
-  at the next one's header, never at its first word. The case it names is
-  handled above it, by `quest_gc_reaches`.
 - **The runtime's handles.** Nothing is finalized: a reader or writer not
   closed keeps its `FILE`, and a process never waited for keeps two
-  descriptors and its place on `quest_process_live`. `quest_writer_close`
-  drops `fclose`'s result, so a write that fails at the close is lost. A
-  path or an argument with a NUL in it is cut there.
-- **`runtime/quest_print.c`.** `quest_print_val` builds `" : " <> type` in
-  256 bytes, and a longer type is cut. Echo capture and
-  `quest_write_exception` assign to `stdout`, which C does not promise
-  can be assigned.
-- **`runtime/quest_runtime.c`.** `quest_string_cat_sub` and
-  `quest_string_conc` fill a buffer and hand it to `quest_string_new`,
-  which copies it into another.
+  descriptors and its place on `quest_process_live`. (A path or an argument
+  with a NUL in it raises, and `writer.close` raises when `fclose` fails,
+  since `c57459a0`.)
 - **`ssa/barriers`, values of type `val`.** The check covers a stored `ptr`,
   and a `val` made from one by `toVal`. Any other `val` (a parameter, a
   load, a call's result) may be a pointer too, and is "left to the builder
@@ -305,11 +283,6 @@ can catch an initializer's exception and go on is still to be checked.
   initializer runs. An exception that leaves the initializer leaves the
   module marked initialized with a zeroed record. Initializers run from
   `main` before any handler exists, which is all that makes this safe.
-- **`types/subtyping`, assumptions.** `assume` never retracts a pair whose
-  proof fails. That is sound only because the prover has no alternatives: a
-  failed goal fails the whole proof, and its trail is dropped. A rule that
-  tried one way and then another would make it wrong, and a comment should
-  say so.
 
 ## 4. Missed optimizations
 
