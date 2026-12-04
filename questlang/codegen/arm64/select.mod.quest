@@ -332,11 +332,7 @@ export
             when opFlt then minst.condMi
             when opFle then minst.condLs
             when opIsNaN then minst.condVs
-            when opConst, opRealConst, opSymbol, opNull, opSlot, opAdd, opSub, opMul, opMulHiU, opDiv, opRem, opAnd,
-                    opOr, opXor, opShl, opLshr, opAshr, opFadd, opFsub, opFmul, opFdiv, opIntToPtr, opPtrToInt,
-                    opRealBits,
-                    opBitsReal, opIntToReal, opSext8, opZext8, opLoad, opStore, opCall, opCallIndirect, opCopy,
-                    opPtrAdd, opToVal, opFromVal, opSelect, opUnproxy then
+            else
                 minst.condEq
         end
     let isComparison(op: ssa.Opcode): Bool =
@@ -358,10 +354,7 @@ export
             when opEq, opNe, opLt, opLe, opGt, opGe, opUlt, opPeq, opPne, opFeq, opFlt, opFle, opFgt, opFge, opIsNaN,
                     opAnd, opMul, opPtrAdd then
                 true
-            when opConst, opRealConst, opSymbol, opNull, opSlot, opAdd, opSub, opDiv, opRem, opOr, opXor, opShl,
-                    opLshr, opAshr, opFadd, opFsub, opFmul, opFdiv, opIntToPtr, opPtrToInt, opRealBits, opBitsReal,
-                    opIntToReal, opSext8, opZext8, opLoad, opStore, opCall, opCallIndirect, opCopy, opToVal, opFromVal,
-                    opMulHiU, opSelect, opUnproxy then
+            else
                 false
         end
     (* The bit an and of a constant with one bit set tests, and the value it
@@ -379,16 +372,7 @@ export
             let rec source(a: Int): Int =
                 if maybe.isSome(defs[a]) then
                     let d = maybe.unwrap(defs[a])
-                    case d.op
-                        when opIntToPtr, opPtrToInt, opCopy, opToVal, opFromVal then source(d.args[0])
-                        when opConst, opRealConst, opSymbol, opNull, opSlot, opAdd, opSub, opMul, opMulHiU, opDiv,
-                                opRem, opAnd, opOr, opXor, opShl, opLshr, opAshr, opEq, opNe, opLt, opLe, opGt, opGe,
-                                opUlt, opPeq, opPne, opFadd, opFsub, opFmul, opFdiv, opFeq, opFlt, opFle, opFgt, opFge,
-                                opIsNaN, opRealBits, opBitsReal, opIntToReal, opSext8, opZext8, opLoad, opStore, opCall,
-                                opCallIndirect,
-                                opPtrAdd, opSelect, opUnproxy then
-                            a
-                    end
+                    if ssa.info(d.op).reinterprets orif ssa.isOp(d ssa.opCopy) then source(d.args[0]) else a end
                 else
                     a
                 end

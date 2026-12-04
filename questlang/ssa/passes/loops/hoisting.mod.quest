@@ -38,19 +38,6 @@ export
 
     let remade(i: ssa.Inst): Bool = ssa.info(i.op).rematerializable
 
-    (* Whether i is a conversion that changes no bits and keeps its value in
-     * an integer register (a real's bits move to another) *)
-    let reinterprets(i: ssa.Inst): Bool =
-        case i.op
-            when opToVal, opFromVal, opPtrToInt, opIntToPtr then true
-            when opConst, opRealConst, opSymbol, opNull, opSlot, opAdd, opSub, opMul, opDiv, opRem, opAnd, opOr, opXor,
-                    opShl, opLshr, opAshr, opEq, opNe, opLt, opLe, opGt, opGe, opUlt, opPeq, opPne, opFadd, opFsub,
-                    opFmul, opFdiv, opFeq, opFlt, opFle, opFgt, opFge, opIsNaN, opRealBits, opBitsReal, opIntToReal,
-                    opSext8, opZext8, opLoad, opStore, opCall, opCallIndirect, opCopy, opPtrAdd, opMulHiU, opSelect,
-                    opUnproxy then
-                false
-        end
-
     (* Whether i makes a value that is rematerialized where it is used: a
      * constant, a symbol, or a null, or a conversion of one that changes no
      * bits. Moved before a loop that calls, such a value would hold a
@@ -60,7 +47,7 @@ export
      * not restore, so the reload took 1.2 times the cycles *)
     let rematerialized(defs: Array(maybe.T(ssa.Inst)) i: ssa.Inst): Bool =
         if remade(i) then true
-        elsif reinterprets(i) andif {extent i.args is 1} andif {i.args[0] < extent defs}
+        elsif ssa.info(i.op).reinterprets andif {extent i.args is 1} andif {i.args[0] < extent defs}
                 andif maybe.isSome(defs[i.args[0]]) then
             remade(maybe.unwrap(defs[i.args[0]]))
         else false
@@ -430,7 +417,8 @@ export
                          * nothing is made once before it *)
                         let real = ssa.isOp(i ssa.opRealConst) andif not(calls)
                         if {movable(i) orif load orif real} andif not(calls andif ssa.isOp(i ssa.opPtrAdd))
-                                andif not(reinterprets(i) andif rematerialized(defs i)) andif argumentsReady(x defs i)
+                                andif not(ssa.info(i.op).reinterprets andif rematerialized(defs i))
+                                andif argumentsReady(x defs i)
                                 andif {not(load) orif safeAddress(x defs i.args[0])} then
                             l.moved[i.results[0]] := true
                             moveTo(x defs l.pre i)

@@ -701,6 +701,31 @@ export
                 maybe.none()
         end
 
+    (* OpInfo's reinterprets *)
+    let reinterpretsOf(op: Opcode): Bool =
+        case op
+            when opToVal, opFromVal, opPtrToInt, opIntToPtr then true
+            when opConst, opRealConst, opSymbol, opNull, opSlot, opAdd, opSub, opMul, opDiv, opRem, opAnd, opOr, opXor,
+                    opShl, opLshr, opAshr, opEq, opNe, opLt, opLe, opGt, opGe, opUlt, opPeq, opPne, opFadd, opFsub,
+                    opFmul, opFdiv, opFeq, opFlt, opFle, opFgt, opFge, opIsNaN, opRealBits, opBitsReal, opIntToReal,
+                    opSext8, opZext8, opLoad, opStore, opCall, opCallIndirect, opCopy, opPtrAdd, opMulHiU, opSelect,
+                    opUnproxy then
+                false
+        end
+
+    (* OpInfo's addressFrom *)
+    let addressFromOf(op: Opcode): Array(Int) =
+        case op
+            when opAdd, opSub, opPtrAdd then array of 0 1 end
+            when opIntToPtr, opPtrToInt, opCopy, opToVal, opFromVal, opUnproxy then array of 0 end
+            when opSelect then array of 1 2 end
+            when opConst, opRealConst, opSymbol, opNull, opSlot, opMul, opDiv, opRem, opAnd, opOr, opXor, opShl, opLshr,
+                    opAshr, opEq, opNe, opLt, opLe, opGt, opGe, opUlt, opPeq, opPne, opFadd, opFsub, opFmul, opFdiv,
+                    opFeq, opFlt, opFle, opFgt, opFge, opIsNaN, opRealBits, opBitsReal, opIntToReal, opSext8, opZext8,
+                    opLoad, opStore, opCall, opCallIndirect, opMulHiU then
+                array of :Int end
+        end
+
     let badOpInfo: Exception(String) = exception badOpInfo: String end
 
     (* Each opcode's facts, by opcodeIndex, made once from the functions
@@ -719,6 +744,8 @@ export
                     let rematerializable = rematerializableOf(op)
                     let propagatesNaN = propagatesNaNOf(op)
                     let identity = identityOf(op)
+                    let reinterprets = reinterpretsOf(op)
+                    let addressFrom = addressFromOf(op)
                 end
             let t = array of(extent opcodes infoOf(opConst))
             for k = 0 upto {extent opcodes - 1} do
