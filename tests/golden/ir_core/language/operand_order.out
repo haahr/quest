@@ -1,0 +1,298 @@
+import conv = "conv" : Conv
+import writer = "writer" : Writer
+main {
+  funs {
+    fun say(s: String): Ok {
+      let %1: writer.T = member writer.output @10:43
+      let %2: String = prim <>(s, "\n") @10:57
+      let %3: Ok = call writer.putString(%1, %2) @10:26
+      return %3
+    }
+  }
+  funs rec {
+    fun bump(var c: Int, n: Int): Int {
+      join k1(r: Int) {
+        return r
+      } in {
+        let %4: Bool = prim >(n, 0) @11:43
+        if %4 { @11:40
+          let %5: Var(Int) = addr c @11:59
+          let %6: Int = prim -(n, 1) @11:62
+          let %7: Int = call bump(%5, %6) @11:54
+          jump k1(%7) @11:40
+        } else {
+          let %8: Int = c @11:85
+          let %9: Int = prim +(%8, 100) @11:85
+          c := %9 @11:80
+          let %10: Int = c @11:93
+          jump k1(%10) @11:40
+        }
+      }
+    }
+  }
+  funs rec {
+    fun pair(a: Int, b: Int, n.1: Int): Int {
+      join k2(r.1: Int) {
+        return r.1
+      } in {
+        let %11: Bool = prim >(n.1, 0) @12:46
+        if %11 { @12:43
+          let %12: Int = prim -(n.1, 1) @12:66
+          let %13: Int = call pair(a, b, %12) @12:57
+          jump k2(%13) @12:43
+        } else {
+          let %14: Int = prim *(a, 1000) @12:79
+          let %15: Int = prim +(%14, b) @12:79
+          jump k2(%15) @12:43
+        }
+      }
+    }
+  }
+  funs {
+    fun plusOne(n.2: Int): Int {
+      let %16: Int = prim +(n.2, 1) @13:28
+      return %16
+    }
+  }
+  funs {
+    fun plusThousand(n.3: Int): Int {
+      let %17: Int = prim +(n.3, 1000) @14:33
+      return %17
+    }
+  }
+  funs {
+    fun inFunction(): Ok {
+      var x: Int = 1 @19:9
+      let %18: Int = x @20:34
+      x := 10 @20:44
+      let %19: Int = x @20:52
+      let %20: Int = prim +(%18, %19) @20:34
+      let %21: String = call conv.int(%20) @20:25
+      let %22: String = prim <>("infix ", %21) @20:13
+      do call say(%22) @20:9
+      var y: Int = 1 @22:9
+      let %23: Int = y @23:38
+      let %24: Var(Int) = addr y @23:45
+      let %25: Int = call bump(%24, 2) @23:40
+      let %26: Int = call pair(%23, %25, 2) @23:33
+      let %27: String = call conv.int(%26) @23:24
+      let %28: String = prim <>("call ", %27) @23:13
+      do call say(%28) @23:9
+      var z: Int = 1 @25:9
+      let %29: Int = z @26:26
+      z := 2 @26:34
+      let %30: Int = z @26:41
+      let %31: Int = z @26:47
+      let a.1: Array(Int) = array(%29, %30, %31) @26:17
+      let %32: Int = index(a.1, 0) @27:34
+      let %33: String = call conv.int(%32) @27:25
+      let %34: Int = index(a.1, 1) @27:59
+      let %35: String = call conv.int(%34) @27:50
+      let %36: Int = index(a.1, 2) @27:84
+      let %37: String = call conv.int(%36) @27:75
+      let %38: String = prim <>(" ", %37) @27:68
+      let %39: String = prim <>(%35, %38) @27:50
+      let %40: String = prim <>(" ", %39) @27:43
+      let %41: String = prim <>(%33, %40) @27:25
+      let %42: String = prim <>("array ", %41) @27:13
+      do call say(%42) @27:9
+      var m: Int = 1 @29:9
+      let %43: Int = m @30:28
+      m := 7 @30:40
+      let %44: Int = m @30:47
+      let %45: Int = m @30:57
+      let r.2: Record a: Int b: Int c: Int end = record(a = %43, b = %44, c = %45) @30:17
+      let %46: Int = record_field(r.2, a) @31:35
+      let %47: String = call conv.int(%46) @31:26
+      let %48: Int = record_field(r.2, b) @31:59
+      let %49: String = call conv.int(%48) @31:50
+      let %50: Int = record_field(r.2, c) @31:83
+      let %51: String = call conv.int(%50) @31:74
+      let %52: String = prim <>(" ", %51) @31:67
+      let %53: String = prim <>(%49, %52) @31:50
+      let %54: String = prim <>(" ", %53) @31:43
+      let %55: String = prim <>(%47, %54) @31:26
+      let %56: String = prim <>("record ", %55) @31:13
+      do call say(%56) @31:9
+      var j: Int = 0 @33:9
+      let arr: Array(Int) = array(10, 20) @34:19
+      let %57: Int = j @35:13
+      j := 1 @35:25
+      store arr[%57] := 99 @35:9
+      let %58: Int = index(arr, 0) @36:34
+      let %59: String = call conv.int(%58) @36:25
+      let %60: Int = index(arr, 1) @36:61
+      let %61: String = call conv.int(%60) @36:52
+      let %62: String = prim <>(" ", %61) @36:45
+      let %63: String = prim <>(%59, %62) @36:25
+      let %64: String = prim <>("index ", %63) @36:13
+      do call say(%64) @36:9
+      let v: Int = 0 @38:39
+      let %65: Tuple var v: Int end = tuple(v) @38:21
+      var t: Tuple var v: Int end = %65 @38:9
+      let first: Tuple var v: Int end = t @39:21
+      let %66: Tuple var v: Int end = t @40:9
+      let v.1: Int = 0 @40:45
+      let %67: Tuple var v: Int end = tuple(v.1) @40:27
+      t := %67 @40:22
+      store %66.#0 := 7 @40:9
+      let %68: Int = tuple_field(first, 0) @41:38
+      let %69: String = call conv.int(%68) @41:29
+      let %70: Tuple var v: Int end = t @41:66
+      let %71: Int = tuple_field(%70, 0) @41:66
+      let %72: String = call conv.int(%71) @41:57
+      let %73: String = prim <>(" ", %72) @41:50
+      let %74: String = prim <>(%69, %73) @41:29
+      let %75: String = prim <>("component ", %74) @41:13
+      do call say(%75) @41:9
+      var g: Fun(n: Int): Int = plusOne @43:9
+      let %76: Fun(n: Int): Int = g @44:35
+      g := plusThousand @44:43
+      let %77: Int = call %76(5) @44:35
+      let %78: String = call conv.int(%77) @44:26
+      let %79: String = prim <>("callee ", %78) @44:13
+      do call say(%79) @44:9
+      var n.4: Int = 5 @46:9
+      var passes: Int = 0 @47:9
+      let %80: Int = n.4 @48:24
+      var i: Int = 1 @48:9
+      let %81: Bool = prim <=(i, %80) @48:9
+      if %81 { @48:9
+        loop L1 {
+          let i.1: Int = i @48:9
+          let %82: Int = passes @49:23
+          let %83: Int = prim +(%82, 1) @49:23
+          passes := %83 @49:13
+          n.4 := 3 @50:13
+          let %84: Bool = prim is(i, %80) @48:9
+          if %84 { @48:9
+            break L1 @48:9
+          }
+          let %85: Int = prim +(i, 1) @48:9
+          i := %85 @48:9
+        }
+      }
+      let %86: Int = passes @52:34
+      let %87: String = call conv.int(%86) @52:25
+      let %88: String = prim <>("bound ", %87) @52:13
+      let %89: Ok = call say(%88) @52:9
+      return %89
+    }
+  }
+  do call inFunction() @54:1
+  var x.1: Int = 1 @56:1
+  let %90: Int = x.1 @57:26
+  x.1 := 10 @57:36
+  let %91: Int = x.1 @57:44
+  let %92: Int = prim +(%90, %91) @57:26
+  let %93: String = call conv.int(%92) @57:17
+  let %94: String = prim <>("infix ", %93) @57:5
+  do call say(%94) @57:1
+  var y.1: Int = 1 @58:1
+  let %95: Int = y.1 @59:30
+  let %96: Var(Int) = addr y.1 @59:37
+  let %97: Int = call bump(%96, 2) @59:32
+  let %98: Int = call pair(%95, %97, 2) @59:25
+  let %99: String = call conv.int(%98) @59:16
+  let %100: String = prim <>("call ", %99) @59:5
+  do call say(%100) @59:1
+  var z.1: Int = 1 @60:1
+  let %101: Int = z.1 @61:18
+  z.1 := 2 @61:26
+  let %102: Int = z.1 @61:33
+  let %103: Int = z.1 @61:39
+  let a.2: Array(Int) = array(%101, %102, %103) @61:9
+  let %104: Int = index(a.2, 0) @62:26
+  let %105: String = call conv.int(%104) @62:17
+  let %106: Int = index(a.2, 1) @62:51
+  let %107: String = call conv.int(%106) @62:42
+  let %108: Int = index(a.2, 2) @62:76
+  let %109: String = call conv.int(%108) @62:67
+  let %110: String = prim <>(" ", %109) @62:60
+  let %111: String = prim <>(%107, %110) @62:42
+  let %112: String = prim <>(" ", %111) @62:35
+  let %113: String = prim <>(%105, %112) @62:17
+  let %114: String = prim <>("array ", %113) @62:5
+  do call say(%114) @62:1
+  var m.1: Int = 1 @63:1
+  let %115: Int = m.1 @64:20
+  m.1 := 7 @64:32
+  let %116: Int = m.1 @64:39
+  let %117: Int = m.1 @64:49
+  let r.3: Record a: Int b: Int c: Int end = record(a = %115, b = %116, c = %117) @64:9
+  let %118: Int = record_field(r.3, a) @65:27
+  let %119: String = call conv.int(%118) @65:18
+  let %120: Int = record_field(r.3, b) @65:51
+  let %121: String = call conv.int(%120) @65:42
+  let %122: Int = record_field(r.3, c) @65:75
+  let %123: String = call conv.int(%122) @65:66
+  let %124: String = prim <>(" ", %123) @65:59
+  let %125: String = prim <>(%121, %124) @65:42
+  let %126: String = prim <>(" ", %125) @65:35
+  let %127: String = prim <>(%119, %126) @65:18
+  let %128: String = prim <>("record ", %127) @65:5
+  do call say(%128) @65:1
+  var j.1: Int = 0 @66:1
+  let arr.1: Array(Int) = array(10, 20) @67:11
+  let %129: Int = j.1 @68:5
+  j.1 := 1 @68:17
+  store arr.1[%129] := 99 @68:1
+  let %130: Int = index(arr.1, 0) @69:26
+  let %131: String = call conv.int(%130) @69:17
+  let %132: Int = index(arr.1, 1) @69:53
+  let %133: String = call conv.int(%132) @69:44
+  let %134: String = prim <>(" ", %133) @69:37
+  let %135: String = prim <>(%131, %134) @69:17
+  let %136: String = prim <>("index ", %135) @69:5
+  do call say(%136) @69:1
+  let v.2: Int = 0 @70:31
+  let %137: Tuple var v: Int end = tuple(v.2) @70:13
+  var t.1: Tuple var v: Int end = %137 @70:1
+  let first.1: Tuple var v: Int end = t.1 @71:13
+  let %138: Tuple var v: Int end = t.1 @72:1
+  let v.3: Int = 0 @72:37
+  let %139: Tuple var v: Int end = tuple(v.3) @72:19
+  t.1 := %139 @72:14
+  store %138.#0 := 7 @72:1
+  let %140: Int = tuple_field(first.1, 0) @73:30
+  let %141: String = call conv.int(%140) @73:21
+  let %142: Tuple var v: Int end = t.1 @73:58
+  let %143: Int = tuple_field(%142, 0) @73:58
+  let %144: String = call conv.int(%143) @73:49
+  let %145: String = prim <>(" ", %144) @73:42
+  let %146: String = prim <>(%141, %145) @73:21
+  let %147: String = prim <>("component ", %146) @73:5
+  do call say(%147) @73:1
+  var g.1: Fun(n: Int): Int = plusOne @74:1
+  let %148: Fun(n: Int): Int = g.1 @75:27
+  g.1 := plusThousand @75:35
+  let %149: Int = call %148(5) @75:27
+  let %150: String = call conv.int(%149) @75:18
+  let %151: String = prim <>("callee ", %150) @75:5
+  do call say(%151) @75:1
+  var n.5: Int = 5 @76:1
+  var passes.1: Int = 0 @77:1
+  let %152: Int = n.5 @78:16
+  var i.2: Int = 1 @78:1
+  let %153: Bool = prim <=(i.2, %152) @78:1
+  if %153 { @78:1
+    loop L2 {
+      let i.3: Int = i.2 @78:1
+      let %154: Int = passes.1 @79:15
+      let %155: Int = prim +(%154, 1) @79:15
+      passes.1 := %155 @79:5
+      n.5 := 3 @80:5
+      let %156: Bool = prim is(i.2, %152) @78:1
+      if %156 { @78:1
+        break L2 @78:1
+      }
+      let %157: Int = prim +(i.2, 1) @78:1
+      i.2 := %157 @78:1
+    }
+  }
+  let %158: Int = passes.1 @82:26
+  let %159: String = call conv.int(%158) @82:17
+  let %160: String = prim <>("bound ", %159) @82:5
+  do call say(%160) @82:1
+}
+

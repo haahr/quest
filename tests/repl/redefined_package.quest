@@ -1,0 +1,36 @@
+(* A package bound again at the REPL, with a value of the same type, shadows
+ * the first rather than taking over its slot: count was checked against the
+ * first k, whose C is a list, and keeps it, so both counts are 3. A package's
+ * type has a type component, and types rooted at it (k.C) would otherwise name
+ * another type than they did. *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+Def Rec List(X::TYPE) = Option nil cons with head: X tail: List(X) end end
+Def Stack(X::TYPE) = Tuple items: Array(X) used: Int end
+Def Collection =
+    Tuple C::ALL(A::TYPE) TYPE empty: All(A::TYPE) C(A)
+        add: All(A::TYPE) All(c: C(A) x: A) C(A)
+        count: All(A::TYPE) All(c: C(A)) Int
+    end
+let rec listCount(A::TYPE)(l: List(A)): Int = case l when nil then 0 when cons with c then 1 + listCount(c.tail) end
+let asList: Collection =
+    tuple
+        Let C::ALL(A::TYPE) TYPE = List
+        let empty = fun(A::TYPE): List(A) option nil of List(A) end
+        let add = fun(A::TYPE)(c: List(A) x: A): List(A) option cons of List(A) with let head = x let tail = c end
+        let count = listCount
+    end
+let asStack: Collection =
+    tuple
+        Let C::ALL(A::TYPE) TYPE = Stack
+        let empty = fun(A::TYPE): Stack(A) tuple let items = array of :A end let used = 0 end
+        let add =
+                fun(A::TYPE)(c: Stack(A) x: A): Stack(A)
+                    tuple let items = array of(c.used + 1 x) let used = c.used + 1 end
+        let count = fun(A::TYPE)(c: Stack(A)): Int c.used
+    end
+let k = asList
+let x = k.add(:Int)(k.add(:Int)(k.add(:Int)(k.empty(:Int) 1) 2) 99)
+let count(c: k.C(Int)): Int = k.count(:Int)(c)
+say(conv.int(count(x)))
+let k = asStack
+say(conv.int(count(x)))

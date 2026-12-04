@@ -20,4 +20,21 @@ writer.putString(writer.output conv.int(c.count) <> "\n")
 tallies.total := 7
 bump(@tallies.total)
 writer.putString(writer.output conv.int(tallies.total) <> "\n")
+
+(* A call of an exported function var calls what the var holds now, not the
+ * function its module's initializer left there: from top level and from a
+ * function, before and after each assignment, and for a polymorphic var too *)
+let calls(): String =
+    conv.int(tallies.step(5)) <> " " <> conv.int(tallies.poly(:Int)(6)) <> " " <> tallies.poly(:String)("s")
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+say(conv.int(tallies.step(5)) <> " " <> conv.int(tallies.poly(:Int)(6)) <> " " <> tallies.poly(:String)("s"))
+say(calls())
+tallies.step := fun(x: Int): Int x + 100
+tallies.poly := fun(T::TYPE)(x: T): T begin say("poly called") x end
+say(conv.int(tallies.step(5)) <> " " <> conv.int(tallies.poly(:Int)(6)) <> " " <> tallies.poly(:String)("s"))
+say(calls())
+let held = tallies.step
+say(conv.int(held(5)))
+tallies.step := tallies.double
+say(conv.int(tallies.step(5)) <> " " <> calls())
 c.count + tallies.total

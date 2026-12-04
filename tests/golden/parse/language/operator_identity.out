@@ -1,0 +1,1645 @@
+(Program
+  :phrases (
+    (LetValueBinding
+      :name 'say'
+      :value (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'writer')
+          :field 'putString'
+        )
+        :args (
+          (ExprSelect
+            :target (ExprId 'writer')
+            :field 'output'
+          )
+          (ExprInfix
+            :left (ExprId 's')
+            :op '<>'
+            :right (ExprString '\n' '"\\n"')
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 's'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Ok'))
+    )
+    (LetValueBinding
+      :name 'b'
+      :value (ExprIf
+        :cond (ExprId 'x')
+        :then_branch (ExprString 'T' '"T"')
+        :else_branch (ExprString 'F' '"F"')
+      )
+      :params (
+        (FormalParam
+          :name 'x'
+          :type_annot (TypePath ('Bool'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('String'))
+    )
+    (TypeBinding
+      :name 'Id'
+      :type_val (TypeFun
+        :params (
+          (TypeFormal
+            :name 'X'
+            :bound (KindType)
+          )
+        )
+        :body (TypePath ('X'))
+      )
+      :is_def True
+    )
+    (TypeBinding
+      :name 'Const'
+      :type_val (TypeFun
+        :params (
+          (TypeFormal
+            :name 'C'
+            :bound (KindType)
+          )
+          (TypeFormal
+            :name 'X'
+            :bound (KindType)
+          )
+        )
+        :body (TypePath ('C'))
+      )
+      :is_def True
+    )
+    (TypeBinding
+      :name 'Opt'
+      :type_val (TypeFun
+        :params (
+          (TypeFormal
+            :name 'X'
+            :bound (KindType)
+          )
+        )
+        :body (TypeOption
+          :variants (
+            (OptionFieldSig 'none' ())
+            (OptionFieldSig
+              :tag 'some'
+              :payload_sig (
+                (FieldSig
+                  :name 'value'
+                  :type_sig (TypePath ('X'))
+                  :mode VALUE
+                )
+              )
+            )
+          )
+        )
+      )
+      :is_def True
+    )
+    (TypeBinding
+      :name 'Color'
+      :type_val (TypeFun
+        :params (
+          (TypeFormal
+            :name 'X'
+            :bound (KindType)
+          )
+        )
+        :body (TypeOption
+          :variants (
+            (OptionFieldSig 'red' ())
+            (OptionFieldSig 'green' ())
+            (OptionFieldSig 'blue' ())
+          )
+        )
+      )
+      :is_def True
+    )
+    (TypeBinding
+      :name 'Compose'
+      :type_val (TypeFun
+        :params (
+          (TypeFormal
+            :name 'X'
+            :bound (KindType)
+          )
+        )
+        :body (TypeApp
+          :constructor (TypePath ('Id'))
+          :arguments (
+            (TypeApp
+              :constructor (TypePath ('Id'))
+              :arguments (
+                (TypePath ('X'))
+              )
+            )
+          )
+        )
+      )
+      :is_def True
+    )
+    (LetValueBinding
+      :name 'same'
+      :value (ExprFun
+        :body (ExprFun
+          :params (
+            (FormalParam
+              :name 'p'
+              :type_annot (TypeApp
+                :constructor (TypePath ('F'))
+                :arguments (
+                  (TypePath ('A'))
+                )
+              )
+              :mode VALUE
+            )
+            (FormalParam
+              :name 'q'
+              :type_annot (TypeApp
+                :constructor (TypePath ('F'))
+                :arguments (
+                  (TypePath ('A'))
+                )
+              )
+              :mode VALUE
+            )
+            (FormalParam
+              :name 'n'
+              :type_annot (TypePath ('Int'))
+              :mode VALUE
+            )
+          )
+          :return_type (TypePath ('Bool'))
+          :body (ExprIf
+            :cond (ExprInfix
+              :left (ExprId 'n')
+              :op '>'
+              :right (ExprInt 0 '0')
+            )
+            :then_branch (ExprApp
+              :func (ExprApp
+                :func (ExprId 'same')
+                :args (
+                  (TypeArgument
+                    :type_val (TypePath ('F'))
+                  )
+                  (TypeArgument
+                    :type_val (TypePath ('A'))
+                  )
+                )
+              )
+              :args (
+                (ExprId 'p')
+                (ExprId 'q')
+                (ExprInfix
+                  :left (ExprId 'n')
+                  :op '-'
+                  :right (ExprInt 1 '1')
+                )
+              )
+            )
+            :else_branch (ExprInfix
+              :left (ExprId 'p')
+              :op 'is'
+              :right (ExprId 'q')
+            )
+          )
+        )
+        :type_params (
+          (TypeFormal
+            :name 'F'
+            :bound (KindAll
+              :param_name 'A'
+              :param_kind (KindType)
+              :body_kind (KindType)
+            )
+          )
+          (TypeFormal
+            :name 'A'
+            :bound (KindType)
+          )
+        )
+      )
+      :type_annot (TypeAll
+        :quantifiers (
+          (Quantifier
+            :name 'F'
+            :bound (KindAll
+              :param_name 'A'
+              :param_kind (KindType)
+              :body_kind (KindType)
+            )
+            :mode VALUE
+            :is_type True
+          )
+          (Quantifier
+            :name 'A'
+            :bound (KindType)
+            :mode VALUE
+            :is_type True
+          )
+        )
+        :result_type (TypeAll
+          :quantifiers (
+            (Quantifier
+              :name 'p'
+              :bound (KindPower
+                :bound (TypeApp
+                  :constructor (TypePath ('F'))
+                  :arguments (
+                    (TypePath ('A'))
+                  )
+                )
+              )
+              :mode VALUE
+            )
+            (Quantifier
+              :name 'q'
+              :bound (KindPower
+                :bound (TypeApp
+                  :constructor (TypePath ('F'))
+                  :arguments (
+                    (TypePath ('A'))
+                  )
+                )
+              )
+              :mode VALUE
+            )
+            (Quantifier
+              :name 'n'
+              :bound (KindPower
+                :bound (TypePath ('Int'))
+              )
+              :mode VALUE
+            )
+          )
+          :result_type (TypePath ('Bool'))
+        )
+      )
+      :is_rec True
+    )
+    (LetValueBinding
+      :name 'plain'
+      :value (ExprFun
+        :body (ExprFun
+          :params (
+            (FormalParam
+              :name 'p'
+              :type_annot (TypePath ('T'))
+              :mode VALUE
+            )
+            (FormalParam
+              :name 'q'
+              :type_annot (TypePath ('T'))
+              :mode VALUE
+            )
+            (FormalParam
+              :name 'n'
+              :type_annot (TypePath ('Int'))
+              :mode VALUE
+            )
+          )
+          :return_type (TypePath ('Bool'))
+          :body (ExprIf
+            :cond (ExprInfix
+              :left (ExprId 'n')
+              :op '>'
+              :right (ExprInt 0 '0')
+            )
+            :then_branch (ExprApp
+              :func (ExprId 'plain')
+              :args (
+                (ExprId 'p')
+                (ExprId 'q')
+                (ExprInfix
+                  :left (ExprId 'n')
+                  :op '-'
+                  :right (ExprInt 1 '1')
+                )
+              )
+            )
+            :else_branch (ExprInfix
+              :left (ExprId 'p')
+              :op 'is'
+              :right (ExprId 'q')
+            )
+          )
+        )
+        :type_params (
+          (TypeFormal
+            :name 'T'
+            :bound (KindType)
+          )
+        )
+      )
+      :type_annot (TypeAll
+        :quantifiers (
+          (Quantifier
+            :name 'T'
+            :bound (KindType)
+            :mode VALUE
+            :is_type True
+          )
+        )
+        :result_type (TypeAll
+          :quantifiers (
+            (Quantifier
+              :name 'p'
+              :bound (KindPower
+                :bound (TypePath ('T'))
+              )
+              :mode VALUE
+            )
+            (Quantifier
+              :name 'q'
+              :bound (KindPower
+                :bound (TypePath ('T'))
+              )
+              :mode VALUE
+            )
+            (Quantifier
+              :name 'n'
+              :bound (KindPower
+                :bound (TypePath ('Int'))
+              )
+              :mode VALUE
+            )
+          )
+          :result_type (TypePath ('Bool'))
+        )
+      )
+      :is_rec True
+    )
+    (LetValueBinding
+      :name 'real'
+      :value (ExprIf
+        :cond (ExprInfix
+          :left (ExprId 'n')
+          :op '>'
+          :right (ExprInt 0 '0')
+        )
+        :then_branch (ExprApp
+          :func (ExprId 'real')
+          :args (
+            (ExprId 'x')
+            (ExprInfix
+              :left (ExprId 'n')
+              :op '-'
+              :right (ExprInt 1 '1')
+            )
+          )
+        )
+        :else_branch (ExprId 'x')
+      )
+      :params (
+        (FormalParam
+          :name 'x'
+          :type_annot (TypePath ('Real'))
+          :mode VALUE
+        )
+        (FormalParam
+          :name 'n'
+          :type_annot (TypePath ('Int'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Real'))
+      :is_rec True
+    )
+    (LetValueBinding
+      :name 'int'
+      :value (ExprIf
+        :cond (ExprInfix
+          :left (ExprId 'n')
+          :op '>'
+          :right (ExprInt 0 '0')
+        )
+        :then_branch (ExprApp
+          :func (ExprId 'int')
+          :args (
+            (ExprId 'x')
+            (ExprInfix
+              :left (ExprId 'n')
+              :op '-'
+              :right (ExprInt 1 '1')
+            )
+          )
+        )
+        :else_branch (ExprId 'x')
+      )
+      :params (
+        (FormalParam
+          :name 'x'
+          :type_annot (TypePath ('Int'))
+          :mode VALUE
+        )
+        (FormalParam
+          :name 'n'
+          :type_annot (TypePath ('Int'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Int'))
+      :is_rec True
+    )
+    (LetValueBinding
+      :name 'text'
+      :value (ExprString 'one' '"one"')
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'say')
+        :args (
+          (ExprInfix
+            :left (ExprString '1 ' '"1 "')
+            :op '<>'
+            :right (ExprInfix
+              :left (ExprApp
+                :func (ExprId 'b')
+                :args (
+                  (ExprApp
+                    :func (ExprApp
+                      :func (ExprId 'same')
+                      :args (
+                        (TypeArgument
+                          :type_val (TypePath ('Id'))
+                        )
+                        (TypeArgument
+                          :type_val (TypePath ('Real'))
+                        )
+                      )
+                    )
+                    :args (
+                      (ExprReal 1.5 '1.5')
+                      (ExprApp
+                        :func (ExprId 'real')
+                        :args (
+                          (ExprReal 1.5 '1.5')
+                          (ExprInt 2 '2')
+                        )
+                      )
+                      (ExprInt 2 '2')
+                    )
+                  )
+                )
+              )
+              :op '<>'
+              :right (ExprInfix
+                :left (ExprApp
+                  :func (ExprId 'b')
+                  :args (
+                    (ExprApp
+                      :func (ExprApp
+                        :func (ExprId 'same')
+                        :args (
+                          (TypeArgument
+                            :type_val (TypePath ('Id'))
+                          )
+                          (TypeArgument
+                            :type_val (TypePath ('Real'))
+                          )
+                        )
+                      )
+                      :args (
+                        (ExprReal 1.5 '1.5')
+                        (ExprApp
+                          :func (ExprId 'real')
+                          :args (
+                            (ExprReal 2.5 '2.5')
+                            (ExprInt 2 '2')
+                          )
+                        )
+                        (ExprInt 2 '2')
+                      )
+                    )
+                  )
+                )
+                :op '<>'
+                :right (ExprInfix
+                  :left (ExprApp
+                    :func (ExprId 'b')
+                    :args (
+                      (ExprApp
+                        :func (ExprId 'plain')
+                        :args (
+                          (ExprReal 1.5 '1.5')
+                          (ExprApp
+                            :func (ExprId 'real')
+                            :args (
+                              (ExprReal 1.5 '1.5')
+                              (ExprInt 2 '2')
+                            )
+                          )
+                          (ExprInt 2 '2')
+                        )
+                      )
+                    )
+                  )
+                  :op '<>'
+                  :right (ExprApp
+                    :func (ExprId 'b')
+                    :args (
+                      (ExprApp
+                        :func (ExprApp
+                          :func (ExprId 'same')
+                          :args (
+                            (TypeArgument
+                              :type_val (TypeApp
+                                :constructor (TypePath ('Const'))
+                                :arguments (
+                                  (TypePath ('Real'))
+                                )
+                              )
+                            )
+                            (TypeArgument
+                              :type_val (TypePath ('Int'))
+                            )
+                          )
+                        )
+                        :args (
+                          (ExprReal 0.5 '0.5')
+                          (ExprApp
+                            :func (ExprId 'real')
+                            :args (
+                              (ExprReal 0.5 '0.5')
+                              (ExprInt 2 '2')
+                            )
+                          )
+                          (ExprInt 2 '2')
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'say')
+        :args (
+          (ExprInfix
+            :left (ExprString '2 ' '"2 "')
+            :op '<>'
+            :right (ExprInfix
+              :left (ExprApp
+                :func (ExprId 'b')
+                :args (
+                  (ExprApp
+                    :func (ExprApp
+                      :func (ExprId 'same')
+                      :args (
+                        (TypeArgument
+                          :type_val (TypePath ('Id'))
+                        )
+                        (TypeArgument
+                          :type_val (TypePath ('Int'))
+                        )
+                      )
+                    )
+                    :args (
+                      (ExprInt 1000000007 '1000000007')
+                      (ExprApp
+                        :func (ExprId 'int')
+                        :args (
+                          (ExprInt 1000000007 '1000000007')
+                          (ExprInt 2 '2')
+                        )
+                      )
+                      (ExprInt 2 '2')
+                    )
+                  )
+                )
+              )
+              :op '<>'
+              :right (ExprInfix
+                :left (ExprApp
+                  :func (ExprId 'b')
+                  :args (
+                    (ExprApp
+                      :func (ExprApp
+                        :func (ExprId 'same')
+                        :args (
+                          (TypeArgument
+                            :type_val (TypePath ('Id'))
+                          )
+                          (TypeArgument
+                            :type_val (TypePath ('Int'))
+                          )
+                        )
+                      )
+                      :args (
+                        (ExprInt 1 '1')
+                        (ExprApp
+                          :func (ExprId 'int')
+                          :args (
+                            (ExprInt 2 '2')
+                            (ExprInt 2 '2')
+                          )
+                        )
+                        (ExprInt 2 '2')
+                      )
+                    )
+                  )
+                )
+                :op '<>'
+                :right (ExprInfix
+                  :left (ExprApp
+                    :func (ExprId 'b')
+                    :args (
+                      (ExprApp
+                        :func (ExprApp
+                          :func (ExprId 'same')
+                          :args (
+                            (TypeArgument
+                              :type_val (TypePath ('Id'))
+                            )
+                            (TypeArgument
+                              :type_val (TypePath ('Bool'))
+                            )
+                          )
+                        )
+                        :args (
+                          (ExprBool True)
+                          (ExprBool True)
+                          (ExprInt 2 '2')
+                        )
+                      )
+                    )
+                  )
+                  :op '<>'
+                  :right (ExprInfix
+                    :left (ExprApp
+                      :func (ExprId 'b')
+                      :args (
+                        (ExprApp
+                          :func (ExprApp
+                            :func (ExprId 'same')
+                            :args (
+                              (TypeArgument
+                                :type_val (TypePath ('Id'))
+                              )
+                              (TypeArgument
+                                :type_val (TypePath ('Char'))
+                              )
+                            )
+                          )
+                          :args (
+                            (ExprChar 'q' "'q'")
+                            (ExprChar 'q' "'q'")
+                            (ExprInt 2 '2')
+                          )
+                        )
+                      )
+                    )
+                    :op '<>'
+                    :right (ExprInfix
+                      :left (ExprApp
+                        :func (ExprId 'b')
+                        :args (
+                          (ExprApp
+                            :func (ExprApp
+                              :func (ExprId 'same')
+                              :args (
+                                (TypeArgument
+                                  :type_val (TypePath ('Id'))
+                                )
+                                (TypeArgument
+                                  :type_val (TypePath ('Char'))
+                                )
+                              )
+                            )
+                            :args (
+                              (ExprChar 'q' "'q'")
+                              (ExprChar 'r' "'r'")
+                              (ExprInt 2 '2')
+                            )
+                          )
+                        )
+                      )
+                      :op '<>'
+                      :right (ExprInfix
+                        :left (ExprApp
+                          :func (ExprId 'b')
+                          :args (
+                            (ExprApp
+                              :func (ExprApp
+                                :func (ExprId 'same')
+                                :args (
+                                  (TypeArgument
+                                    :type_val (TypePath ('Id'))
+                                  )
+                                  (TypeArgument
+                                    :type_val (TypePath ('String'))
+                                  )
+                                )
+                              )
+                              :args (
+                                (ExprId 'text')
+                                (ExprId 'text')
+                                (ExprInt 2 '2')
+                              )
+                            )
+                          )
+                        )
+                        :op '<>'
+                        :right (ExprApp
+                          :func (ExprId 'b')
+                          :args (
+                            (ExprApp
+                              :func (ExprApp
+                                :func (ExprId 'same')
+                                :args (
+                                  (TypeArgument
+                                    :type_val (TypePath ('Id'))
+                                  )
+                                  (TypeArgument
+                                    :type_val (TypePath ('Ok'))
+                                  )
+                                )
+                              )
+                              :args (
+                                (ExprOk)
+                                (ExprOk)
+                                (ExprInt 2 '2')
+                              )
+                            )
+                          )
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'say')
+        :args (
+          (ExprInfix
+            :left (ExprString '3 ' '"3 "')
+            :op '<>'
+            :right (ExprInfix
+              :left (ExprApp
+                :func (ExprId 'b')
+                :args (
+                  (ExprApp
+                    :func (ExprApp
+                      :func (ExprId 'same')
+                      :args (
+                        (TypeArgument
+                          :type_val (TypePath ('Color'))
+                        )
+                        (TypeArgument
+                          :type_val (TypePath ('Int'))
+                        )
+                      )
+                    )
+                    :args (
+                      (ExprOption
+                        :tag 'green'
+                        :option_type (TypeApp
+                          :constructor (TypePath ('Color'))
+                          :arguments (
+                            (TypePath ('Int'))
+                          )
+                        )
+                      )
+                      (ExprOption
+                        :tag 'green'
+                        :option_type (TypeApp
+                          :constructor (TypePath ('Color'))
+                          :arguments (
+                            (TypePath ('Int'))
+                          )
+                        )
+                      )
+                      (ExprInt 2 '2')
+                    )
+                  )
+                )
+              )
+              :op '<>'
+              :right (ExprInfix
+                :left (ExprApp
+                  :func (ExprId 'b')
+                  :args (
+                    (ExprApp
+                      :func (ExprApp
+                        :func (ExprId 'same')
+                        :args (
+                          (TypeArgument
+                            :type_val (TypePath ('Color'))
+                          )
+                          (TypeArgument
+                            :type_val (TypePath ('Int'))
+                          )
+                        )
+                      )
+                      :args (
+                        (ExprOption
+                          :tag 'green'
+                          :option_type (TypeApp
+                            :constructor (TypePath ('Color'))
+                            :arguments (
+                              (TypePath ('Int'))
+                            )
+                          )
+                        )
+                        (ExprOption
+                          :tag 'blue'
+                          :option_type (TypeApp
+                            :constructor (TypePath ('Color'))
+                            :arguments (
+                              (TypePath ('Int'))
+                            )
+                          )
+                        )
+                        (ExprInt 2 '2')
+                      )
+                    )
+                  )
+                )
+                :op '<>'
+                :right (ExprInfix
+                  :left (ExprApp
+                    :func (ExprId 'b')
+                    :args (
+                      (ExprApp
+                        :func (ExprApp
+                          :func (ExprId 'same')
+                          :args (
+                            (TypeArgument
+                              :type_val (TypePath ('Opt'))
+                            )
+                            (TypeArgument
+                              :type_val (TypePath ('Real'))
+                            )
+                          )
+                        )
+                        :args (
+                          (ExprOption
+                            :tag 'none'
+                            :option_type (TypeApp
+                              :constructor (TypePath ('Opt'))
+                              :arguments (
+                                (TypePath ('Real'))
+                              )
+                            )
+                          )
+                          (ExprOption
+                            :tag 'none'
+                            :option_type (TypeApp
+                              :constructor (TypePath ('Opt'))
+                              :arguments (
+                                (TypePath ('Real'))
+                              )
+                            )
+                          )
+                          (ExprInt 2 '2')
+                        )
+                      )
+                    )
+                  )
+                  :op '<>'
+                  :right (ExprApp
+                    :func (ExprId 'b')
+                    :args (
+                      (ExprApp
+                        :func (ExprApp
+                          :func (ExprId 'same')
+                          :args (
+                            (TypeArgument
+                              :type_val (TypePath ('Compose'))
+                            )
+                            (TypeArgument
+                              :type_val (TypePath ('Real'))
+                            )
+                          )
+                        )
+                        :args (
+                          (ExprReal 1.5 '1.5')
+                          (ExprApp
+                            :func (ExprId 'real')
+                            :args (
+                              (ExprReal 1.5 '1.5')
+                              (ExprInt 2 '2')
+                            )
+                          )
+                          (ExprInt 2 '2')
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (TypeBinding
+      :name 'Shade'
+      :type_val (TypeFun
+        :params (
+          (TypeFormal
+            :name 'X'
+            :bound (KindType)
+          )
+        )
+        :body (TypeVariant
+          :fields (
+            (VariantFieldSig
+              :tag 'dark'
+              :type_sig (TypePath ('X'))
+            )
+            (VariantFieldSig
+              :tag 'light'
+              :type_sig (TypePath ('Int'))
+            )
+          )
+        )
+      )
+      :is_def True
+    )
+    (LetValueBinding
+      :name 'zero'
+      :value (ExprApp
+        :func (ExprId 'real')
+        :args (
+          (ExprReal 0.0 '0.0')
+          (ExprInt 2 '2')
+        )
+      )
+    )
+    (LetValueBinding
+      :name 'negZero'
+      :value (ExprInfix
+        :left (ExprId 'zero')
+        :op '**'
+        :right (ExprApp
+          :func (ExprId 'real')
+          :args (
+            (ExprReal -1.0 '~1.0')
+            (ExprInt 2 '2')
+          )
+        )
+      )
+    )
+    (LetValueBinding
+      :name 'v1'
+      :value (ExprVariant
+        :tag 'dark'
+        :variant_type (TypeApp
+          :constructor (TypePath ('Shade'))
+          :arguments (
+            (TypePath ('Real'))
+          )
+        )
+        :payload (ExprId 'zero')
+      )
+      :type_annot (TypeApp
+        :constructor (TypePath ('Shade'))
+        :arguments (
+          (TypePath ('Real'))
+        )
+      )
+    )
+    (LetValueBinding
+      :name 'v2'
+      :value (ExprVariant
+        :tag 'dark'
+        :variant_type (TypeApp
+          :constructor (TypePath ('Shade'))
+          :arguments (
+            (TypePath ('Real'))
+          )
+        )
+        :payload (ExprId 'negZero')
+      )
+      :type_annot (TypeApp
+        :constructor (TypePath ('Shade'))
+        :arguments (
+          (TypePath ('Real'))
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'say')
+        :args (
+          (ExprInfix
+            :left (ExprString '4 ' '"4 "')
+            :op '<>'
+            :right (ExprInfix
+              :left (ExprApp
+                :func (ExprId 'b')
+                :args (
+                  (ExprApp
+                    :func (ExprId 'plain')
+                    :args (
+                      (ExprId 'zero')
+                      (ExprId 'negZero')
+                      (ExprInt 2 '2')
+                    )
+                  )
+                )
+              )
+              :op '<>'
+              :right (ExprInfix
+                :left (ExprApp
+                  :func (ExprId 'b')
+                  :args (
+                    (ExprApp
+                      :func (ExprApp
+                        :func (ExprId 'same')
+                        :args (
+                          (TypeArgument
+                            :type_val (TypePath ('Id'))
+                          )
+                          (TypeArgument
+                            :type_val (TypePath ('Real'))
+                          )
+                        )
+                      )
+                      :args (
+                        (ExprId 'zero')
+                        (ExprId 'negZero')
+                        (ExprInt 2 '2')
+                      )
+                    )
+                  )
+                )
+                :op '<>'
+                :right (ExprInfix
+                  :left (ExprApp
+                    :func (ExprId 'b')
+                    :args (
+                      (ExprInfix
+                        :left (ExprId 'zero')
+                        :op 'is'
+                        :right (ExprId 'negZero')
+                      )
+                    )
+                  )
+                  :op '<>'
+                  :right (ExprInfix
+                    :left (ExprString ' ' '" "')
+                    :op '<>'
+                    :right (ExprInfix
+                      :left (ExprApp
+                        :func (ExprId 'b')
+                        :args (
+                          (ExprApp
+                            :func (ExprId 'plain')
+                            :args (
+                              (ExprId 'v1')
+                              (ExprId 'v2')
+                              (ExprInt 2 '2')
+                            )
+                          )
+                        )
+                      )
+                      :op '<>'
+                      :right (ExprInfix
+                        :left (ExprApp
+                          :func (ExprId 'b')
+                          :args (
+                            (ExprApp
+                              :func (ExprApp
+                                :func (ExprId 'same')
+                                :args (
+                                  (TypeArgument
+                                    :type_val (TypePath ('Shade'))
+                                  )
+                                  (TypeArgument
+                                    :type_val (TypePath ('Real'))
+                                  )
+                                )
+                              )
+                              :args (
+                                (ExprId 'v1')
+                                (ExprId 'v2')
+                                (ExprInt 2 '2')
+                              )
+                            )
+                          )
+                        )
+                        :op '<>'
+                        :right (ExprApp
+                          :func (ExprId 'b')
+                          :args (
+                            (ExprInfix
+                              :left (ExprId 'v1')
+                              :op 'is'
+                              :right (ExprId 'v2')
+                            )
+                          )
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (TypeBinding
+      :name 'Box'
+      :type_val (TypeFun
+        :params (
+          (TypeFormal
+            :name 'X'
+            :bound (KindType)
+          )
+        )
+        :body (TypeTuple
+          :fields (
+            (FieldSig
+              :name 'item'
+              :type_sig (TypePath ('X'))
+              :mode VALUE
+            )
+          )
+        )
+      )
+      :is_def True
+    )
+    (TypeBinding
+      :name 'Any'
+      :type_val (TypeAuto
+        :type_param 'T'
+        :kind_bound (KindType)
+        :signature (
+          (FieldSig
+            :name 'value'
+            :type_sig (TypePath ('T'))
+            :mode VALUE
+          )
+        )
+      )
+      :is_def True
+    )
+    (LetValueBinding
+      :name 'wrap'
+      :value (ExprFun
+        :body (ExprFun
+          :params (
+            (FormalParam
+              :name 'x'
+              :type_annot (TypeApp
+                :constructor (TypePath ('F'))
+                :arguments (
+                  (TypePath ('A'))
+                )
+              )
+              :mode VALUE
+            )
+            (FormalParam
+              :name 'n'
+              :type_annot (TypePath ('Int'))
+              :mode VALUE
+            )
+          )
+          :return_type (TypePath ('Any'))
+          :body (ExprIf
+            :cond (ExprInfix
+              :left (ExprId 'n')
+              :op '>'
+              :right (ExprInt 0 '0')
+            )
+            :then_branch (ExprApp
+              :func (ExprApp
+                :func (ExprId 'wrap')
+                :args (
+                  (TypeArgument
+                    :type_val (TypePath ('F'))
+                  )
+                  (TypeArgument
+                    :type_val (TypePath ('A'))
+                  )
+                )
+              )
+              :args (
+                (ExprId 'x')
+                (ExprInfix
+                  :left (ExprId 'n')
+                  :op '-'
+                  :right (ExprInt 1 '1')
+                )
+              )
+            )
+            :else_branch (ExprAuto
+              :witness_type (TypeApp
+                :constructor (TypePath ('F'))
+                :arguments (
+                  (TypePath ('A'))
+                )
+              )
+              :payload (ExprTuple
+                :fields (
+                  (TupleBinding
+                    :name 'value'
+                    :value (ExprId 'x')
+                  )
+                )
+              )
+            )
+          )
+        )
+        :type_params (
+          (TypeFormal
+            :name 'F'
+            :bound (KindAll
+              :param_name 'A'
+              :param_kind (KindType)
+              :body_kind (KindType)
+            )
+          )
+          (TypeFormal
+            :name 'A'
+            :bound (KindType)
+          )
+        )
+      )
+      :type_annot (TypeAll
+        :quantifiers (
+          (Quantifier
+            :name 'F'
+            :bound (KindAll
+              :param_name 'A'
+              :param_kind (KindType)
+              :body_kind (KindType)
+            )
+            :mode VALUE
+            :is_type True
+          )
+          (Quantifier
+            :name 'A'
+            :bound (KindType)
+            :mode VALUE
+            :is_type True
+          )
+        )
+        :result_type (TypeAll
+          :quantifiers (
+            (Quantifier
+              :name 'x'
+              :bound (KindPower
+                :bound (TypeApp
+                  :constructor (TypePath ('F'))
+                  :arguments (
+                    (TypePath ('A'))
+                  )
+                )
+              )
+              :mode VALUE
+            )
+            (Quantifier
+              :name 'n'
+              :bound (KindPower
+                :bound (TypePath ('Int'))
+              )
+              :mode VALUE
+            )
+          )
+          :result_type (TypePath ('Any'))
+        )
+      )
+      :is_rec True
+    )
+    (LetValueBinding
+      :name 'wrapPlain'
+      :value (ExprFun
+        :body (ExprFun
+          :params (
+            (FormalParam
+              :name 'x'
+              :type_annot (TypePath ('T'))
+              :mode VALUE
+            )
+            (FormalParam
+              :name 'n'
+              :type_annot (TypePath ('Int'))
+              :mode VALUE
+            )
+          )
+          :return_type (TypePath ('Any'))
+          :body (ExprIf
+            :cond (ExprInfix
+              :left (ExprId 'n')
+              :op '>'
+              :right (ExprInt 0 '0')
+            )
+            :then_branch (ExprApp
+              :func (ExprId 'wrapPlain')
+              :args (
+                (ExprId 'x')
+                (ExprInfix
+                  :left (ExprId 'n')
+                  :op '-'
+                  :right (ExprInt 1 '1')
+                )
+              )
+            )
+            :else_branch (ExprAuto
+              :witness_type (TypePath ('T'))
+              :payload (ExprTuple
+                :fields (
+                  (TupleBinding
+                    :name 'value'
+                    :value (ExprId 'x')
+                  )
+                )
+              )
+            )
+          )
+        )
+        :type_params (
+          (TypeFormal
+            :name 'T'
+            :bound (KindType)
+          )
+        )
+      )
+      :type_annot (TypeAll
+        :quantifiers (
+          (Quantifier
+            :name 'T'
+            :bound (KindType)
+            :mode VALUE
+            :is_type True
+          )
+        )
+        :result_type (TypeAll
+          :quantifiers (
+            (Quantifier
+              :name 'x'
+              :bound (KindPower
+                :bound (TypePath ('T'))
+              )
+              :mode VALUE
+            )
+            (Quantifier
+              :name 'n'
+              :bound (KindPower
+                :bound (TypePath ('Int'))
+              )
+              :mode VALUE
+            )
+          )
+          :result_type (TypePath ('Any'))
+        )
+      )
+      :is_rec True
+    )
+    (LetValueBinding
+      :name 'kind'
+      :value (ExprInspect
+        :target (ExprId 'a')
+        :branches (
+          (InspectBranch
+            :match_type (TypePath ('Real'))
+            :binders (
+              ('x' None)
+            )
+            :body (ExprInfix
+              :left (ExprString 'real ' '"real "')
+              :op '<>'
+              :right (ExprApp
+                :func (ExprSelect
+                  :target (ExprId 'conv')
+                  :field 'real'
+                )
+                :args (
+                  (ExprSelect
+                    :target (ExprId 'x')
+                    :field 'value'
+                  )
+                )
+              )
+            )
+          )
+          (InspectBranch
+            :match_type (TypePath ('Int'))
+            :binders (
+              ('x' None)
+            )
+            :body (ExprInfix
+              :left (ExprString 'int ' '"int "')
+              :op '<>'
+              :right (ExprApp
+                :func (ExprSelect
+                  :target (ExprId 'conv')
+                  :field 'int'
+                )
+                :args (
+                  (ExprSelect
+                    :target (ExprId 'x')
+                    :field 'value'
+                  )
+                )
+              )
+            )
+          )
+          (InspectBranch
+            :match_type (TypeApp
+              :constructor (TypePath ('Box'))
+              :arguments (
+                (TypePath ('Int'))
+              )
+            )
+            :binders (
+              ('x' None)
+            )
+            :body (ExprInfix
+              :left (ExprString 'box ' '"box "')
+              :op '<>'
+              :right (ExprApp
+                :func (ExprSelect
+                  :target (ExprId 'conv')
+                  :field 'int'
+                )
+                :args (
+                  (ExprSelect
+                    :target (ExprSelect
+                      :target (ExprId 'x')
+                      :field 'value'
+                    )
+                    :field 'item'
+                  )
+                )
+              )
+            )
+          )
+        )
+        :else_branch (ExprString 'other' '"other"')
+      )
+      :params (
+        (FormalParam
+          :name 'a'
+          :type_annot (TypePath ('Any'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('String'))
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'say')
+        :args (
+          (ExprInfix
+            :left (ExprString '5 ' '"5 "')
+            :op '<>'
+            :right (ExprInfix
+              :left (ExprApp
+                :func (ExprId 'kind')
+                :args (
+                  (ExprApp
+                    :func (ExprId 'wrapPlain')
+                    :args (
+                      (ExprReal 1.5 '1.5')
+                      (ExprInt 2 '2')
+                    )
+                  )
+                )
+              )
+              :op '<>'
+              :right (ExprInfix
+                :left (ExprString '; ' '"; "')
+                :op '<>'
+                :right (ExprInfix
+                  :left (ExprApp
+                    :func (ExprId 'kind')
+                    :args (
+                      (ExprApp
+                        :func (ExprApp
+                          :func (ExprId 'wrap')
+                          :args (
+                            (TypeArgument
+                              :type_val (TypePath ('Id'))
+                            )
+                            (TypeArgument
+                              :type_val (TypePath ('Real'))
+                            )
+                          )
+                        )
+                        :args (
+                          (ExprReal 1.5 '1.5')
+                          (ExprInt 2 '2')
+                        )
+                      )
+                    )
+                  )
+                  :op '<>'
+                  :right (ExprInfix
+                    :left (ExprString '; ' '"; "')
+                    :op '<>'
+                    :right (ExprInfix
+                      :left (ExprApp
+                        :func (ExprId 'kind')
+                        :args (
+                          (ExprApp
+                            :func (ExprApp
+                              :func (ExprId 'wrap')
+                              :args (
+                                (TypeArgument
+                                  :type_val (TypePath ('Id'))
+                                )
+                                (TypeArgument
+                                  :type_val (TypePath ('Int'))
+                                )
+                              )
+                            )
+                            :args (
+                              (ExprInt 7 '7')
+                              (ExprInt 2 '2')
+                            )
+                          )
+                        )
+                      )
+                      :op '<>'
+                      :right (ExprInfix
+                        :left (ExprString '; ' '"; "')
+                        :op '<>'
+                        :right (ExprInfix
+                          :left (ExprApp
+                            :func (ExprId 'kind')
+                            :args (
+                              (ExprApp
+                                :func (ExprApp
+                                  :func (ExprId 'wrap')
+                                  :args (
+                                    (TypeArgument
+                                      :type_val (TypePath ('Box'))
+                                    )
+                                    (TypeArgument
+                                      :type_val (TypePath ('Int'))
+                                    )
+                                  )
+                                )
+                                :args (
+                                  (ExprTuple
+                                    :fields (
+                                      (TupleBinding
+                                        :name 'item'
+                                        :value (ExprInt 3 '3')
+                                      )
+                                    )
+                                  )
+                                  (ExprInt 2 '2')
+                                )
+                              )
+                            )
+                          )
+                          :op '<>'
+                          :right (ExprInfix
+                            :left (ExprString '; ' '"; "')
+                            :op '<>'
+                            :right (ExprApp
+                              :func (ExprId 'kind')
+                              :args (
+                                (ExprApp
+                                  :func (ExprId 'wrapPlain')
+                                  :args (
+                                    (ExprTuple
+                                      :fields (
+                                        (TupleBinding
+                                          :name 'item'
+                                          :value (ExprInt 3 '3')
+                                        )
+                                      )
+                                    )
+                                    (ExprInt 2 '2')
+                                  )
+                                )
+                              )
+                            )
+                          )
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+)

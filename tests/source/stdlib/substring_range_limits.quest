@@ -1,0 +1,56 @@
+(* The library's range checks at their limits. Each primitive taking a start
+ * and a length refuses a start of 2^63 - 1, where start + length would
+ * overflow; reader.getSubString refuses a string literal, which is read-only,
+ * as string.setChar and string.setSub do; and arrayOp.new refuses a length
+ * whose size in bytes would wrap. *)
+import
+    arrayOp : ArrayOp
+    conv : Conv
+    reader : Reader
+    string : StringOp
+    writer : Writer
+
+    files = os/files : os/Files
+
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let big = 9223372036854775807
+let buf = string.new(6 'x')
+
+let refused(name: String f: All() Ok): Ok =
+    say(name <> " "
+        <> try
+            begin
+                f()
+                "accepted"
+            end
+        when string.error then "string.error"
+        when writer.error then "writer.error"
+        when reader.error then "reader.error"
+        when arrayOp.error then "arrayOp.error"
+        end)
+
+refused("getSub" fun(): Ok begin string.getSub("abcdef" big 1) ok end)
+refused("setSub at the target" fun(): Ok string.setSub(buf big "abcdef" 0 1))
+refused("setSub at the source" fun(): Ok string.setSub(buf 0 "abcdef" big 1))
+refused("catSub" fun(): Ok begin string.catSub("abcdef" big 1 "x" 0 1) ok end)
+refused("equalSub" fun(): Ok begin string.equalSub("abcdef" big 1 "abcdef" 0 1) ok end)
+refused("precedesSub" fun(): Ok begin string.precedesSub("abcdef" big 1 "abcdef" 0 1) ok end)
+refused("putSubString" fun(): Ok writer.putSubString(writer.output "abcdef" big 1))
+
+let scratch = files.makeTempFile("substring-range-limits" ".txt")
+let w = writer.file(scratch)
+writer.putString(w "XYZ")
+writer.close(w)
+let lit(): String = "hello"
+let r = reader.file(scratch)
+refused("getSubString at a large start" fun(): Ok reader.getSubString(r buf big 1))
+refused("getSubString into a literal" fun(): Ok reader.getSubString(r lit() 0 3))
+say(lit())
+reader.getSubString(r buf 0 3)
+say(buf)
+reader.close(r)
+files.remove(scratch)
+
+refused("arrayOp.new of 2^61" fun(): Ok begin arrayOp.new(:Int 2305843009213693952 0) ok end)
+refused("arrayOp.new of 2^61 - 1" fun(): Ok begin arrayOp.new(:Int 2305843009213693951 0) ok end)
+refused("arrayOp.new of 2^62" fun(): Ok begin arrayOp.new(:Int 4611686018427387904 0) ok end)

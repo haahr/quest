@@ -1,0 +1,15 @@
+(* A module declared again at the REPL is a new module, whose abstract types
+ * are not the old one's: a value made at the first box.T keeps that type, and
+ * is not taken for the second box.T, neither by a call of the second module's
+ * function nor by inspect *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+interface Box export T::TYPE make(n: Int): T show(t: T): String end
+module box : Box import conv : Conv export Let T = Int let make(n: Int): T = n let show(t: T): String = conv.int(t) end
+let held = box.make(41)
+say(box.show(held))
+Def Boxed = Auto A::TYPE with v: A end
+let packed: Boxed = auto :box.T with held end
+module box : Box import conv : Conv export Let T = String let make(n: Int): T = conv.int(n) <> "?" let show(t: T): String = t <> "!" end
+say(box.show(box.make(5)))
+say(box.show(held))
+say(inspect packed when box.T with p then box.show(p.v) else "another type" end)

@@ -174,6 +174,7 @@ UNIT_CHECKS = (
     ("self-hosted/line_tables", ROOT_DIR / "tests" / "self-hosted" / "line_tables.py", ()),
     ("self-hosted/fingerprints", ROOT_DIR / "tests" / "self-hosted" / "fingerprints.py", ()),
     ("self-hosted/encoder", ROOT_DIR / "tests" / "self-hosted" / "encoder.py", ()),
+    ("self-hosted/encoder_limits", ROOT_DIR / "tests" / "self-hosted" / "encoder_limits.py", ()),
     ("self-hosted/jit_hosts", ROOT_DIR / "tests" / "self-hosted" / "jit_hosts.py", ()),
     ("self-hosted/kernel_protocol", ROOT_DIR / "tests" / "self-hosted" / "kernel_protocol.py", ()),
     ("self-hosted/jupyter_kernel", ROOT_DIR / "tests" / "self-hosted" / "jupyter_kernel.py", ()),

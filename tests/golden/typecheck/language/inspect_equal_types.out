@@ -1,0 +1,276 @@
+(TypedProgram
+  :phrases (
+    (TypedLetValue 'say' :type Fun(s: String): Ok
+      :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+            :target (TypedVar 'writer' :type Module 'writer'))
+          :args (
+            (TypedSelect 'output' :type writer.T
+              :target (TypedVar 'writer' :type Module 'writer'))
+            (TypedInfix '<>' :type String
+              :left (TypedVar 's' :type String)
+              :right (TypedString '\n' :type String))
+          ))))
+    (TypedLetType 'Any' :kind TYPE)
+    (TypedLetType 'L' :kind TYPE)
+    (TypedLetType 'M' :kind TYPE)
+    (TypedLetType 'Pair' :kind ALL(A :: TYPE) ALL(B :: TYPE) TYPE)
+    (TypedLetType 'Curried' :kind TYPE)
+    (TypedLetType 'Uncurried' :kind TYPE)
+    (TypedLetType 'Renamed' :kind TYPE)
+    (TypedLetValue 'first' :type All(A :: TYPE B :: TYPE) Fun(x: A y: B): A
+      :value (TypedFun :params (('x' : A) ('y' : B)) :type All(A :: TYPE B :: TYPE) Fun(x: A y: B): A
+        :body (TypedVar 'x' :type A)))
+    (TypedLetValue 'match' :rec :type Fun(a: Any n: Int): String
+      :value (TypedFun :params (('a' : Any) ('n' : Int)) :type Fun(a: Any n: Int): String
+        :body (TypedIf :type String
+          :cond (TypedInfix '>' :type Bool
+            :left (TypedVar 'n' :type Int)
+            :right (TypedInt 0 :type Int))
+          :then (TypedApp :type String
+            :func (TypedVar 'match' :type Fun(a: Any n: Int): String)
+            :args (
+              (TypedVar 'a' :type Any)
+              (TypedInfix '-' :type Int
+                :left (TypedVar 'n' :type Int)
+                :right (TypedInt 1 :type Int))
+            ))
+          :else (TypedInspect :type String
+            :target (TypedVar 'a' :type Any)
+            :branches (
+              (TypedInspectBranch match=Uncurried
+                :body (TypedInfix '<>' :type String
+                  :left (TypedString 'uncurried ' :type String)
+                  :right (TypedApp :type String
+                    :func (TypedSelect 'int' :type Fun(n: Int): String
+                      :target (TypedVar 'conv' :type Module 'conv'))
+                    :args (
+                      (TypedApp :type Int
+                        :func (TypedTypeApp [Int String] :type Fun(x: Int y: String): Int
+                          :func (TypedSelect 'value' :type Uncurried
+                            :target (TypedVar 'x' :type Tuple value: Uncurried end)))
+                        :args (
+                          (TypedInt 1 :type Int)
+                          (TypedString 's' :type String)
+                        ))
+                    ))))
+              (TypedInspectBranch match=M
+                :body (TypedInfix '<>' :type String
+                  :left (TypedString 'list ' :type String)
+                  :right (TypedApp :type String
+                    :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                      :target (TypedVar 'conv' :type Module 'conv'))
+                    :args (
+                      (TypedVariantCheck 'nil' :type Bool
+                        :target (TypedSelect 'value' :type M
+                          :target (TypedVar 'x' :type Tuple value: M end)))
+                    ))))
+              (TypedInspectBranch match=Record b: Int a: Real end
+                :body (TypedInfix '<>' :type String
+                  :left (TypedString 'record ' :type String)
+                  :right (TypedApp :type String
+                    :func (TypedSelect 'int' :type Fun(n: Int): String
+                      :target (TypedVar 'conv' :type Module 'conv'))
+                    :args (
+                      (TypedSelect 'b' :type Int
+                        :target (TypedSelect 'value' :type Record b: Int a: Real end
+                          :target (TypedVar 'x' :type Tuple value: Record b: Int a: Real end end)))
+                    ))))
+              (TypedInspectBranch match=Variant q: Int p: Real end
+                :body (TypedInfix '<>' :type String
+                  :left (TypedString 'variant ' :type String)
+                  :right (TypedApp :type String
+                    :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                      :target (TypedVar 'conv' :type Module 'conv'))
+                    :args (
+                      (TypedVariantCheck 'p' :type Bool
+                        :target (TypedSelect 'value' :type Variant q: Int p: Real end
+                          :target (TypedVar 'x' :type Tuple value: Variant q: Int p: Real end end)))
+                    ))))
+              (TypedInspectBranch match=Tuple a: Int b: Tuple a: Bool b: Char end end
+                :body (TypedInfix '<>' :type String
+                  :left (TypedString 'pair ' :type String)
+                  :right (TypedApp :type String
+                    :func (TypedSelect 'int' :type Fun(n: Int): String
+                      :target (TypedVar 'conv' :type Module 'conv'))
+                    :args (
+                      (TypedSelect 'a' :type Int
+                        :target (TypedSelect 'value' :type Tuple a: Int b: Tuple a: Bool b: Char end end
+                          :target (TypedVar 'x' :type Tuple value: Tuple a: Int b: Tuple a: Bool b: Char end end end)))
+                    ))))
+              (TypedInspectBranch match=Fun(n: Int): Fun(m: Int): Int
+                :body (TypedInfix '<>' :type String
+                  :left (TypedString 'arrows ' :type String)
+                  :right (TypedApp :type String
+                    :func (TypedSelect 'int' :type Fun(n: Int): String
+                      :target (TypedVar 'conv' :type Module 'conv'))
+                    :args (
+                      (TypedApp :type Int
+                        :func (TypedApp :type Fun(m: Int): Int
+                          :func (TypedSelect 'value' :type Fun(n: Int): Fun(m: Int): Int
+                            :target (TypedVar 'x' :type Tuple value: Fun(n: Int): Fun(m: Int): Int end))
+                          :args (
+                            (TypedInt 1 :type Int)
+                          ))
+                        :args (
+                          (TypedInt 2 :type Int)
+                        ))
+                    ))))
+            )
+            :else (TypedString 'other' :type String)))))
+    (TypedLetValue 'curried' :type Curried
+      :value (TypedVar 'first' :type All(A :: TYPE B :: TYPE) Fun(x: A y: B): A))
+    (TypedLetValue 'renamed' :type Renamed
+      :value (TypedVar 'first' :type All(A :: TYPE B :: TYPE) Fun(x: A y: B): A))
+    (TypedLetValue 'nil' :type L
+      :value (TypedOption 'nil' :type L))
+    (TypedLetValue 'arrows' :type Fun(a: Int): Fun(b: Int): Int
+      :value (TypedFun :params (('a' : Int)) :type Fun(a: Int): Fun(b: Int): Int
+        :body (TypedFun :params (('b' : Int)) :type Fun(b: Int): Int
+          :body (TypedInfix '+' :type Int
+            :left (TypedVar 'a' :type Int)
+            :right (TypedVar 'b' :type Int)))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedApp :type String
+              :func (TypedVar 'match' :type Fun(a: Any n: Int): String)
+              :args (
+                (TypedAuto :Curried :type Any
+                  :payload (TypedTuple :type Tuple value: Curried end
+                    :elements (
+                      (TypedVar 'curried' :type Curried)
+                    )))
+                (TypedInt 2 :type Int)
+              ))
+            :right (TypedInfix '<>' :type String
+              :left (TypedString '; ' :type String)
+              :right (TypedInfix '<>' :type String
+                :left (TypedApp :type String
+                  :func (TypedVar 'match' :type Fun(a: Any n: Int): String)
+                  :args (
+                    (TypedAuto :Renamed :type Any
+                      :payload (TypedTuple :type Tuple value: Renamed end
+                        :elements (
+                          (TypedVar 'renamed' :type Renamed)
+                        )))
+                    (TypedInt 2 :type Int)
+                  ))
+                :right (TypedInfix '<>' :type String
+                  :left (TypedString '; ' :type String)
+                  :right (TypedApp :type String
+                    :func (TypedVar 'match' :type Fun(a: Any n: Int): String)
+                    :args (
+                      (TypedAuto :Uncurried :type Any
+                        :payload (TypedTuple :type Tuple value: Uncurried end
+                          :elements (
+                            (TypedVar 'first' :type All(A :: TYPE B :: TYPE) Fun(x: A y: B): A)
+                          )))
+                      (TypedInt 2 :type Int)
+                    ))))))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedApp :type String
+              :func (TypedVar 'match' :type Fun(a: Any n: Int): String)
+              :args (
+                (TypedAuto :L :type Any
+                  :payload (TypedTuple :type Tuple value: L end
+                    :elements (
+                      (TypedVar 'nil' :type L)
+                    )))
+                (TypedInt 2 :type Int)
+              ))
+            :right (TypedInfix '<>' :type String
+              :left (TypedString '; ' :type String)
+              :right (TypedInfix '<>' :type String
+                :left (TypedApp :type String
+                  :func (TypedVar 'match' :type Fun(a: Any n: Int): String)
+                  :args (
+                    (TypedAuto :Record a: Real b: Int end :type Any
+                      :payload (TypedTuple :type Tuple value: Record a: Real b: Int end end
+                        :elements (
+                          (TypedRecord :type Record a: Real b: Int end
+                            :fields (
+                              (TypedRecordField 'a'
+                                :value (TypedReal 1.5 :type Real))
+                              (TypedRecordField 'b'
+                                :value (TypedInt 7 :type Int))
+                            ))
+                        )))
+                    (TypedInt 2 :type Int)
+                  ))
+                :right (TypedInfix '<>' :type String
+                  :left (TypedString '; ' :type String)
+                  :right (TypedApp :type String
+                    :func (TypedVar 'match' :type Fun(a: Any n: Int): String)
+                    :args (
+                      (TypedAuto :Variant p: Real q: Int end :type Any
+                        :payload (TypedTuple :type Tuple value: Variant p: Real q: Int end end
+                          :elements (
+                            (TypedVariant 'p' :type Variant p: Real q: Int end
+                              :payload (TypedReal 2.5 :type Real))
+                          )))
+                      (TypedInt 2 :type Int)
+                    ))))))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedApp :type String
+              :func (TypedVar 'match' :type Fun(a: Any n: Int): String)
+              :args (
+                (TypedAuto :Pair(Int Pair(Bool Char)) :type Any
+                  :payload (TypedTuple :type Tuple value: Pair(Int Pair(Bool Char)) end
+                    :elements (
+                      (TypedTuple :type Tuple a: Int b: Pair(Bool Char) end
+                        :elements (
+                          (TypedInt 3 :type Int)
+                          (TypedTuple :type Tuple a: Bool b: Char end
+                            :elements (
+                              (TypedBool true)
+                              (TypedChar 'c' :type Char)
+                            ))
+                        ))
+                    )))
+                (TypedInt 2 :type Int)
+              ))
+            :right (TypedInfix '<>' :type String
+              :left (TypedString '; ' :type String)
+              :right (TypedInfix '<>' :type String
+                :left (TypedApp :type String
+                  :func (TypedVar 'match' :type Fun(a: Any n: Int): String)
+                  :args (
+                    (TypedAuto :Fun(a: Int): Fun(b: Int): Int :type Any
+                      :payload (TypedTuple :type Tuple value: Fun(a: Int): Fun(b: Int): Int end
+                        :elements (
+                          (TypedVar 'arrows' :type Fun(a: Int): Fun(b: Int): Int)
+                        )))
+                    (TypedInt 2 :type Int)
+                  ))
+                :right (TypedInfix '<>' :type String
+                  :left (TypedString '; ' :type String)
+                  :right (TypedApp :type String
+                    :func (TypedVar 'match' :type Fun(a: Any n: Int): String)
+                    :args (
+                      (TypedAuto :Pair(Int Int) :type Any
+                        :payload (TypedTuple :type Tuple value: Pair(Int Int) end
+                          :elements (
+                            (TypedTuple :type Tuple a: Int b: Int end
+                              :elements (
+                                (TypedInt 1 :type Int)
+                                (TypedInt 2 :type Int)
+                              ))
+                          )))
+                      (TypedInt 2 :type Int)
+                    ))))))
+        )))
+  ))

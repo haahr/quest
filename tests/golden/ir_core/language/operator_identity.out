@@ -1,0 +1,273 @@
+import writer = "writer" : Writer
+import conv = "conv" : Conv
+main {
+  funs {
+    fun say(s: String): Ok {
+      let %1: writer.T = member writer.output @4:43
+      let %2: String = prim <>(s, "\n") @4:57
+      let %3: Ok = call writer.putString(%1, %2) @4:26
+      return %3
+    }
+  }
+  funs {
+    fun b(x: Bool): String {
+      join k1(r: String) {
+        return r
+      } in {
+        if x { @5:26
+          jump k1("T") @5:26
+        } else {
+          jump k1("F") @5:26
+        }
+      }
+    }
+  }
+  funs rec {
+    fun same [F::ALL(A :: TYPE) TYPE A::TYPE](p: F(A), q: F(A), n: Int): Bool {
+      join k2(r.1: Bool) {
+        return r.1
+      } in {
+        let %4: Bool = prim >(n, 0) @12:8
+        if %4 { @12:5
+          let %5: Int = prim -(n, 1) @12:35
+          let %6: Bool = call same [F A](p, q, %5) @12:19
+          jump k2(%6) @12:5
+        } else {
+          let %7: Bool = prim is(p, q) @12:47
+          jump k2(%7) @12:5
+        }
+      }
+    }
+  }
+  funs rec {
+    fun plain [T::TYPE](p.1: T, q.1: T, n.1: Int): Bool {
+      join k3(r.2: Bool) {
+        return r.2
+      } in {
+        let %8: Bool = prim >(n.1, 0) @13:53
+        if %8 { @13:50
+          let %9: Int = prim -(n.1, 1) @13:74
+          let %10: Bool = call plain [T](p.1, q.1, %9) @13:64
+          jump k3(%10) @13:50
+        } else {
+          let %11: Bool = prim is(p.1, q.1) @13:86
+          jump k3(%11) @13:50
+        }
+      }
+    }
+  }
+  funs rec {
+    fun real(x.1: Real, n.2: Int): Real {
+      join k4(r.3: Real) {
+        return r.3
+      } in {
+        let %12: Bool = prim >(n.2, 0) @14:41
+        if %12 { @14:38
+          let %13: Int = prim -(n.2, 1) @14:59
+          let %14: Real = call real(x.1, %13) @14:52
+          jump k4(%14) @14:38
+        } else {
+          jump k4(x.1) @14:38
+        }
+      }
+    }
+  }
+  funs rec {
+    fun int(x.2: Int, n.3: Int): Int {
+      join k5(r.4: Int) {
+        return r.4
+      } in {
+        let %15: Bool = prim >(n.3, 0) @15:38
+        if %15 { @15:35
+          let %16: Int = prim -(n.3, 1) @15:55
+          let %17: Int = call int(x.2, %16) @15:49
+          jump k5(%17) @15:35
+        } else {
+          jump k5(x.2) @15:35
+        }
+      }
+    }
+  }
+  let text: String = "one" @16:12
+  let %18: Real = call real(1.5, 2) @17:35
+  let %19: Bool = call same [Id Real](1.5, %18, 2) @17:15
+  let %20: String = call b(%19) @17:13
+  let %21: Real = call real(2.5, 2) @17:76
+  let %22: Bool = call same [Id Real](1.5, %21, 2) @17:56
+  let %23: String = call b(%22) @17:54
+  let %24: Real = call real(1.5, 2) @18:20
+  let %25: Bool = call plain [Real](1.5, %24, 2) @18:10
+  let %26: String = call b(%25) @18:8
+  let %27: Real = call real(0.5, 2) @19:38
+  let %28: Bool = call same [Const(Real) Int](0.5, %27, 2) @19:10
+  let %29: String = call b(%28) @19:8
+  let %30: String = prim <>(%26, %29) @18:8
+  let %31: String = prim <>(%23, %30) @17:54
+  let %32: String = prim <>(%20, %31) @17:13
+  let %33: String = prim <>("1 ", %32) @17:5
+  do call say(%33) @17:1
+  let %34: Int = call int(1000000007, 2) @20:41
+  let %35: Bool = call same [Id Int](1000000007, %34, 2) @20:15
+  let %36: String = call b(%35) @20:13
+  let %37: Int = call int(2, 2) @20:85
+  let %38: Bool = call same [Id Int](1, %37, 2) @20:68
+  let %39: String = call b(%38) @20:66
+  let %40: Bool = call same [Id Bool](true, true, 2) @21:10
+  let %41: String = call b(%40) @21:8
+  let %42: Bool = call same [Id Char]('q', 'q', 2) @21:45
+  let %43: String = call b(%42) @21:43
+  let %44: Bool = call same [Id Char]('q', 'r', 2) @21:78
+  let %45: String = call b(%44) @21:76
+  let %46: Bool = call same [Id String](text, text, 2) @22:10
+  let %47: String = call b(%46) @22:8
+  let %48: Bool = call same [Id Ok](ok, ok, 2) @22:47
+  let %49: String = call b(%48) @22:45
+  let %50: String = prim <>(%47, %49) @22:8
+  let %51: String = prim <>(%45, %50) @21:76
+  let %52: String = prim <>(%43, %51) @21:43
+  let %53: String = prim <>(%41, %52) @21:8
+  let %54: String = prim <>(%39, %53) @20:66
+  let %55: String = prim <>(%36, %54) @20:13
+  let %56: String = prim <>("2 ", %55) @20:5
+  do call say(%56) @20:1
+  let %57: Color(Int) = option(green) @23:33
+  let %58: Color(Int) = option(green) @23:64
+  let %59: Bool = call same [Color Int](%57, %58, 2) @23:15
+  let %60: String = call b(%59) @23:13
+  let %61: Color(Int) = option(green) @24:28
+  let %62: Color(Int) = option(blue) @24:59
+  let %63: Bool = call same [Color Int](%61, %62, 2) @24:10
+  let %64: String = call b(%63) @24:8
+  let %65: Opt(Real) = option(none) @25:27
+  let %66: Opt(Real) = option(none) @25:56
+  let %67: Bool = call same [Opt Real](%65, %66, 2) @25:10
+  let %68: String = call b(%67) @25:8
+  let %69: Real = call real(1.5, 2) @26:35
+  let %70: Bool = call same [Compose Real](1.5, %69, 2) @26:10
+  let %71: String = call b(%70) @26:8
+  let %72: String = prim <>(%68, %71) @25:8
+  let %73: String = prim <>(%64, %72) @24:8
+  let %74: String = prim <>(%60, %73) @23:13
+  let %75: String = prim <>("3 ", %74) @23:5
+  do call say(%75) @23:1
+  let zero: Real = call real(0.0, 2) @30:12
+  let %76: Real = call real(-1.0, 2) @31:23
+  let negZero: Real = prim **(zero, %76) @31:15
+  let v1: Shade(Real) = variant(dark, zero) @32:23
+  let v2: Shade(Real) = variant(dark, negZero) @33:23
+  let %77: Bool = call plain [Real](zero, negZero, 2) @34:15
+  let %78: String = call b(%77) @34:13
+  let %79: Bool = call same [Id Real](zero, negZero, 2) @34:43
+  let %80: String = call b(%79) @34:41
+  let %81: Bool = prim is(zero, negZero) @34:81
+  let %82: String = call b(%81) @34:79
+  let %83: Bool = call plain [Variant dark: Real light: Int end](v1, v2, 2) @35:10
+  let %84: String = call b(%83) @35:8
+  let %85: Bool = call same [Shade Real](v1, v2, 2) @35:31
+  let %86: String = call b(%85) @35:29
+  let %87: Bool = prim is(v1, v2) @35:65
+  let %88: String = call b(%87) @35:63
+  let %89: String = prim <>(%86, %88) @35:29
+  let %90: String = prim <>(%84, %89) @35:8
+  let %91: String = prim <>(" ", %90) @34:101
+  let %92: String = prim <>(%82, %91) @34:79
+  let %93: String = prim <>(%80, %92) @34:41
+  let %94: String = prim <>(%78, %93) @34:13
+  let %95: String = prim <>("4 ", %94) @34:5
+  do call say(%95) @34:1
+  funs rec {
+    fun wrap [F::ALL(A :: TYPE) TYPE A::TYPE](x.3: F(A), n.4: Int): Any {
+      join k6(r.5: Any) {
+        return r.5
+      } in {
+        let %96: Bool = prim >(n.4, 0) @40:8
+        if %96 { @40:5
+          let %97: Int = prim -(n.4, 1) @40:33
+          let %98: Any = call wrap [F A](x.3, %97) @40:19
+          jump k6(%98) @40:5
+        } else {
+          let value: F(A) = x.3 @40:73
+          let %99: Tuple value: F(A) end = tuple(value) @40:56
+          let %100: Any = auto[F(A)](%99) @40:45
+          jump k6(%100) @40:5
+        }
+      }
+    }
+  }
+  funs rec {
+    fun wrapPlain [T::TYPE](x.4: T, n.5: Int): Any {
+      join k7(r.6: Any) {
+        return r.6
+      } in {
+        let %101: Bool = prim >(n.5, 0) @41:51
+        if %101 { @41:48
+          let %102: Int = prim -(n.5, 1) @41:74
+          let %103: Any = call wrapPlain [T](x.4, %102) @41:62
+          jump k7(%103) @41:48
+        } else {
+          let value.1: T = x.4 @41:111
+          let %104: Tuple value: T end = tuple(value.1) @41:94
+          let %105: Any = auto[T](%104) @41:86
+          jump k7(%105) @41:48
+        }
+      }
+    }
+  }
+  funs {
+    fun kind(a: Any): String {
+      join k8(r.7: String) {
+        return r.7
+      } in {
+        inspect a { @43:5
+          case Real (x.5: Tuple value: Real end): {
+            let %106: Real = tuple_field(x.5, 0) @44:52
+            let %107: String = call conv.real(%106) @44:42
+            let %108: String = prim <>("real ", %107) @44:31
+            jump k8(%108) @43:5
+          }
+          case Int (x.6: Tuple value: Int end): {
+            let %109: Int = tuple_field(x.6, 0) @45:49
+            let %110: String = call conv.int(%109) @45:40
+            let %111: String = prim <>("int ", %110) @45:30
+            jump k8(%111) @43:5
+          }
+          case Box(Int) (x.7: Tuple value: Box(Int) end): {
+            let %112: Box(Int) = tuple_field(x.7, 0) @46:54
+            let %113: Int = tuple_field(%112, 0) @46:54
+            let %114: String = call conv.int(%113) @46:45
+            let %115: String = prim <>("box ", %114) @46:35
+            jump k8(%115) @43:5
+          }
+          else: {
+            jump k8("other") @43:5
+          }
+        }
+      }
+    }
+  }
+  let %116: Any = call wrapPlain [Real](1.5, 2) @49:18
+  let %117: String = call kind(%116) @49:13
+  let %118: Any = call wrap [Id Real](1.5, 2) @49:52
+  let %119: String = call kind(%118) @49:47
+  let %120: Any = call wrap [Id Int](7, 2) @49:92
+  let %121: String = call kind(%120) @49:87
+  let item: Int = 3 @50:46
+  let %122: Tuple item: Int end = tuple(item) @50:29
+  let %123: Any = call wrap [Box Int](%122, 2) @50:13
+  let %124: String = call kind(%123) @50:8
+  let item.1: Int = 3 @50:99
+  let %125: Tuple item: Int end = tuple(item.1) @50:82
+  let %126: Any = call wrapPlain [Tuple item: Int end](%125, 2) @50:72
+  let %127: String = call kind(%126) @50:67
+  let %128: String = prim <>("; ", %127) @50:59
+  let %129: String = prim <>(%124, %128) @50:8
+  let %130: String = prim <>("; ", %129) @49:116
+  let %131: String = prim <>(%121, %130) @49:87
+  let %132: String = prim <>("; ", %131) @49:79
+  let %133: String = prim <>(%119, %132) @49:47
+  let %134: String = prim <>("; ", %133) @49:39
+  let %135: String = prim <>(%117, %134) @49:13
+  let %136: String = prim <>("5 ", %135) @49:5
+  do call say(%136) @49:1
+}
+

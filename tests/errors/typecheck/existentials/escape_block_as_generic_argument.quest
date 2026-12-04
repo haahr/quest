@@ -1,0 +1,7 @@
+(* A block given as the argument of a call whose type argument is inferred may
+ * not have a type rooted at its own variable: the metavariable would be
+ * solved to it, and the call's result would have it *)
+Def Collection = Tuple C::TYPE single: All(x: Int) C end
+let asInts: Collection = tuple Let C = Int let single(x: Int): Int = x end
+let id(T::TYPE)(v: T): T = v
+let g() = id(begin let k = asInts k.single(77) end) (* ERROR: Abstract type 'k\.C' cannot escape its scope in type *)

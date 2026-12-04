@@ -1,0 +1,568 @@
+import writer = "writer" : Writer
+import conv = "conv" : Conv
+import real = "real" : RealOp
+import string = "string" : StringOp
+main {
+  funs {
+    fun say(s: String): Ok {
+      let %1: writer.T = member writer.output @4:43
+      let %2: String = prim <>(s, "\n") @4:57
+      let %3: Ok = call writer.putString(%1, %2) @4:26
+      return %3
+    }
+  }
+  let boom: Exception(Int) = exception boom: Int @5:28
+  funs rec {
+    fun set(var c: Int, v: Int, n: Int): Ok {
+      let %4: Bool = prim >(n, 0) @7:48
+      if %4 { @7:45
+        let %5: Var(Int) = addr c @7:63
+        let %6: Int = prim -(n, 1) @7:68
+        do call set(%5, v, %6) @7:59
+      } else {
+        c := v @7:80
+      }
+      return ok
+    }
+  }
+  funs rec {
+    fun get(var c.1: Int, n.1: Int): Int {
+      join k1(r: Int) {
+        return r
+      } in {
+        let %7: Bool = prim >(n.1, 0) @8:42
+        if %7 { @8:39
+          let %8: Var(Int) = addr c.1 @8:57
+          let %9: Int = prim -(n.1, 1) @8:60
+          let %10: Int = call get(%8, %9) @8:53
+          jump k1(%10) @8:39
+        } else {
+          let %11: Int = c.1 @8:72
+          jump k1(%11) @8:39
+        }
+      }
+    }
+  }
+  funs rec {
+    fun swap(var a: Int, var b: Int, n.2: Int): Ok {
+      let %12: Bool = prim >(n.2, 0) @10:8
+      if %12 { @10:5
+        let %13: Var(Int) = addr a @10:24
+        let %14: Var(Int) = addr b @10:27
+        let %15: Int = prim -(n.2, 1) @10:30
+        do call swap(%13, %14, %15) @10:19
+      } else {
+        let t: Int = a @10:56
+        let %16: Int = b @10:63
+        a := %16 @10:58
+        b := t @10:65
+      }
+      return ok
+    }
+  }
+  funs rec {
+    fun thrower(n.3: Int): Int {
+      join k2(r.1: Int) {
+        return r.1
+      } in {
+        let %17: Bool = prim is(n.3, 3) @11:35
+        if %17 { @11:32
+          raise boom with n.3 : "Int" @11:47
+        } else {
+          join k3(r.2: Int) {
+            jump k2(r.2) @11:32
+          } in {
+            let %18: Bool = prim >(n.3, 100) @11:75
+            if %18 { @11:75
+              let %19: Int = prim -(n.3, 1) @11:96
+              let %20: Int = call thrower(%19) @11:88
+              jump k3(%20) @11:75
+            } else {
+              jump k3(n.3) @11:75
+            }
+          }
+        }
+      }
+    }
+  }
+  var g: Int = 1 @14:1
+  let %21: Var(Int) = addr g @15:5
+  do call set(%21, 5, 2) @15:1
+  let %22: Int = g @16:22
+  let %23: String = call conv.int(%22) @16:13
+  let %24: String = prim <>("1 ", %23) @16:5
+  do call say(%24) @16:1
+  var seen: Int = 0 @17:1
+  var i: Int = 1 @18:1
+  let %25: Bool = prim <=(i, 3) @18:1
+  if %25 { @18:1
+    loop L1 {
+      let i.1: Int = i @18:1
+      let %26: Var(Int) = addr g @19:9
+      let %27: Int = prim *(i.1, 10) @19:12
+      do call set(%26, %27, 2) @19:5
+      let %28: Int = seen @20:14
+      let %29: Int = prim *(%28, 100) @20:14
+      let %30: Int = g @20:28
+      let %31: Int = prim +(%29, %30) @20:14
+      seen := %31 @20:5
+      let %32: Bool = prim is(i, 3) @18:1
+      if %32 { @18:1
+        break L1 @18:1
+      }
+      let %33: Int = prim +(i, 1) @18:1
+      i := %33 @18:1
+    }
+  }
+  let %34: Int = seen @22:22
+  let %35: String = call conv.int(%34) @22:13
+  let %36: String = prim <>("1 ", %35) @22:5
+  do call say(%36) @22:1
+  var p: Int = 1 @25:1
+  var q: Int = 2 @26:1
+  var trail: Int = 0 @27:1
+  var i.2: Int = 1 @28:1
+  let %37: Bool = prim <=(i.2, 3) @28:1
+  if %37 { @28:1
+    loop L2 {
+      let i.3: Int = i.2 @28:1
+      let %38: Var(Int) = addr p @29:10
+      let %39: Var(Int) = addr q @29:13
+      do call swap(%38, %39, 2) @29:5
+      let %40: Int = trail @30:15
+      let %41: Int = prim *(%40, 100) @30:15
+      let %42: Int = p @30:31
+      let %43: Int = prim *(%42, 10) @30:31
+      let %44: Int = q @30:41
+      let %45: Int = prim +(%43, %44) @30:31
+      let %46: Int = prim +(%41, %45) @30:15
+      trail := %46 @30:5
+      let %47: Bool = prim is(i.2, 3) @28:1
+      if %47 { @28:1
+        break L2 @28:1
+      }
+      let %48: Int = prim +(i.2, 1) @28:1
+      i.2 := %48 @28:1
+    }
+  }
+  let %49: Int = trail @32:22
+  let %50: String = call conv.int(%49) @32:13
+  let %51: String = prim <>("2 ", %50) @32:5
+  do call say(%51) @32:1
+  let %52: Var(Int) = addr p @35:6
+  let %53: Var(Int) = addr p @35:9
+  do call swap(%52, %53, 2) @35:1
+  let %54: Int = p @36:22
+  let %55: String = call conv.int(%54) @36:13
+  let %56: Var(Int) = addr p @36:48
+  let %57: Int = call get(%56, 2) @36:44
+  let %58: String = call conv.int(%57) @36:35
+  let %59: String = prim <>(" ", %58) @36:28
+  let %60: String = prim <>(%55, %59) @36:13
+  let %61: String = prim <>("3 ", %60) @36:5
+  do call say(%61) @36:1
+  var left: Int = 3 @39:1
+  var turns: Int = 0 @40:1
+  funs rec {
+    fun step(var c.2: Int, n.4: Int): Bool {
+      join k4(r.3: Bool) {
+        return r.3
+      } in {
+        let %62: Bool = prim >(n.4, 0) @41:44
+        if %62 { @41:41
+          let %63: Var(Int) = addr c.2 @41:60
+          let %64: Int = prim -(n.4, 1) @41:63
+          let %65: Bool = call step(%63, %64) @41:55
+          jump k4(%65) @41:41
+        } else {
+          let %66: Int = c.2 @41:86
+          let %67: Int = prim -(%66, 1) @41:86
+          c.2 := %67 @41:81
+          let %68: Int = c.2 @41:92
+          let %69: Bool = prim >=(%68, 0) @41:92
+          jump k4(%69) @41:41
+        }
+      }
+    }
+  }
+  loop L3 {
+    let %70: Var(Int) = addr left @42:12
+    let %71: Bool = call step(%70, 2) @42:7
+    if %71 { @42:1
+      let %72: Int = turns @42:33
+      let %73: Int = left @42:45
+      let %74: Int = prim +(1, %73) @42:41
+      let %75: Int = prim +(%72, %74) @42:33
+      turns := %75 @42:24
+    } else {
+      break L3 @42:1
+    }
+  }
+  let %76: Int = turns @43:22
+  let %77: String = call conv.int(%76) @43:13
+  let %78: Int = left @43:48
+  let %79: String = call conv.int(%78) @43:39
+  let %80: String = prim <>(" ", %79) @43:32
+  let %81: String = prim <>(%77, %80) @43:13
+  let %82: String = prim <>("4 ", %81) @43:5
+  do call say(%82) @43:1
+  var total: Int = 0 @46:1
+  var caught: Int = 0 @47:1
+  var i.4: Int = 0 @48:1
+  let %83: Bool = prim <=(i.4, 5) @48:1
+  if %83 { @48:1
+    loop L4 {
+      let i.5: Int = i.4 @48:1
+      try catching (boom) {
+        let %84: Int = total @51:22
+        let %85: Int = prim +(%84, 10) @51:22
+        total := %85 @51:13
+        let %86: Int = total @52:22
+        let %87: Int = call thrower(i.5) @52:30
+        let %88: Int = prim +(%86, %87) @52:22
+        total := %88 @52:13
+      } handle (e: Exception) {
+        let %89: Bool = prim is(e, boom) @49:5
+        if %89 { @49:5
+          let x: Int = exception_payload(e) @49:5
+          let %90: Int = caught @54:37
+          let %91: Int = total @54:46
+          let %92: Int = prim +(%90, %91) @54:37
+          caught := %92 @54:27
+        } else {
+          reraise e @49:5
+        }
+      }
+      let %93: Bool = prim is(i.4, 5) @48:1
+      if %93 { @48:1
+        break L4 @48:1
+      }
+      let %94: Int = prim +(i.4, 1) @48:1
+      i.4 := %94 @48:1
+    }
+  }
+  let %95: Int = total @57:22
+  let %96: String = call conv.int(%95) @57:13
+  let %97: Int = caught @57:48
+  let %98: String = call conv.int(%97) @57:39
+  let %99: String = prim <>(" ", %98) @57:32
+  let %100: String = prim <>(%96, %99) @57:13
+  let %101: String = prim <>("5 ", %100) @57:5
+  do call say(%101) @57:1
+  funs rec {
+    fun replace(var a.1: Array(Int), b.1: Array(Int), n.5: Int): Ok {
+      let %102: Bool = prim >(n.5, 0) @60:66
+      if %102 { @60:63
+        let %103: Var(Array(Int)) = addr a.1 @60:85
+        let %104: Int = prim -(n.5, 1) @60:90
+        do call replace(%103, b.1, %104) @60:77
+      } else {
+        a.1 := b.1 @60:102
+      }
+      return ok
+    }
+  }
+  let %105: Array(Int) = array(1, 2, 3, 4, 5, 6) @61:15
+  var arr: Array(Int) = %105 @61:1
+  var acc: Int = 0 @62:1
+  var k: Int = 0 @63:1
+  loop L5 {
+    let %106: Int = k @64:7
+    let %107: Array(Int) = arr @64:18
+    let %108: Int = prim extent(%107) @64:11
+    let %109: Bool = prim <(%106, %108) @64:7
+    if %109 { @64:1
+      let %110: Int = acc @65:12
+      let %111: Array(Int) = arr @65:18
+      let %112: Int = k @65:22
+      let %113: Int = index(%111, %112) @65:18
+      let %114: Int = prim +(%110, %113) @65:12
+      acc := %114 @65:5
+      let %115: Int = k @66:8
+      let %116: Bool = prim is(%115, 1) @66:8
+      if %116 { @66:5
+        let %117: Var(Array(Int)) = addr arr @66:28
+        let %118: Array(Int) = array(10, 20, 30) @66:33
+        do call replace(%117, %118, 2) @66:20
+      }
+      let %119: Int = k @67:10
+      let %120: Int = prim +(%119, 1) @67:10
+      k := %120 @67:5
+    } else {
+      break L5 @64:1
+    }
+  }
+  let %121: Int = acc @69:22
+  let %122: String = call conv.int(%121) @69:13
+  let %123: Array(Int) = arr @69:53
+  let %124: Int = prim extent(%123) @69:46
+  let %125: String = call conv.int(%124) @69:37
+  let %126: String = prim <>(" ", %125) @69:30
+  let %127: String = prim <>(%122, %126) @69:13
+  let %128: String = prim <>("6 ", %127) @69:5
+  do call say(%128) @69:1
+  funs rec {
+    fun setReal(var r.4: Real, v.1: Real, n.6: Int): Ok {
+      let %129: Bool = prim >(n.6, 0) @72:54
+      if %129 { @72:51
+        let %130: Var(Real) = addr r.4 @72:73
+        let %131: Int = prim -(n.6, 1) @72:78
+        do call setReal(%130, v.1, %131) @72:65
+      } else {
+        r.4 := v.1 @72:90
+      }
+      return ok
+    }
+  }
+  funs rec {
+    fun flip(var b.2: Bool, n.7: Int): Ok {
+      let %132: Bool = prim >(n.7, 0) @73:43
+      if %132 { @73:40
+        let %133: Var(Bool) = addr b.2 @73:59
+        let %134: Int = prim -(n.7, 1) @73:62
+        do call flip(%133, %134) @73:54
+      } else {
+        let %135: Bool = b.2 @73:83
+        let %136: Bool = prim not(%135) @73:79
+        b.2 := %136 @73:74
+      }
+      return ok
+    }
+  }
+  var gr: Real = 0.5 @74:1
+  var gb: Bool = false @75:1
+  var mix: String = "" @76:1
+  var i.6: Int = 1 @77:1
+  let %137: Bool = prim <=(i.6, 3) @77:1
+  if %137 { @77:1
+    loop L6 {
+      let i.7: Int = i.6 @77:1
+      let %138: Var(Real) = addr gr @78:13
+      let %139: Real = call real.int(i.7) @78:17
+      let %140: Real = gr @78:32
+      let %141: Real = prim ++(%139, %140) @78:17
+      do call setReal(%138, %141, 2) @78:5
+      let %142: Var(Bool) = addr gb @79:10
+      do call flip(%142, 2) @79:5
+      let %143: String = mix @80:12
+      let %144: Real = gr @80:29
+      let %145: String = call conv.real(%144) @80:19
+      let %146: Bool = gb @80:46
+      let %147: String = call conv.bool(%146) @80:36
+      let %148: String = prim <>(%147, " ") @80:36
+      let %149: String = prim <>(%145, %148) @80:19
+      let %150: String = prim <>(%143, %149) @80:12
+      mix := %150 @80:5
+      let %151: Bool = prim is(i.6, 3) @77:1
+      if %151 { @77:1
+        break L6 @77:1
+      }
+      let %152: Int = prim +(i.6, 1) @77:1
+      i.6 := %152 @77:1
+    }
+  }
+  let %153: String = mix @82:13
+  let %154: String = prim <>("7 ", %153) @82:5
+  do call say(%154) @82:1
+  let n.8: Int = 0 @85:34
+  let c1: Cell = tuple(n.8) @85:16
+  let c2: Cell = c1 @86:10
+  var both: Int = 0 @87:1
+  var i.8: Int = 1 @88:1
+  let %155: Bool = prim <=(i.8, 4) @88:1
+  if %155 { @88:1
+    loop L7 {
+      let i.9: Int = i.8 @88:1
+      let %156: Int = tuple_field(c1, 0) @89:13
+      let %157: Int = prim +(%156, 1) @89:13
+      store c1.#0 := %157 @89:5
+      let %158: Int = both @90:14
+      let %159: Int = prim *(%158, 10) @90:14
+      let %160: Int = tuple_field(c2, 0) @90:27
+      let %161: Int = prim +(%159, %160) @90:14
+      both := %161 @90:5
+      let %162: Int = tuple_field(c2, 0) @91:13
+      let %163: Int = prim +(%162, 1) @91:13
+      store c2.#0 := %163 @91:5
+      let %164: Bool = prim is(i.8, 4) @88:1
+      if %164 { @88:1
+        break L7 @88:1
+      }
+      let %165: Int = prim +(i.8, 1) @88:1
+      i.8 := %165 @88:1
+    }
+  }
+  let %166: Int = both @93:22
+  let %167: String = call conv.int(%166) @93:13
+  let %168: Int = tuple_field(c1, 0) @93:47
+  let %169: String = call conv.int(%168) @93:38
+  let %170: String = prim <>(" ", %169) @93:31
+  let %171: String = prim <>(%167, %170) @93:13
+  let %172: String = prim <>("8 ", %171) @93:5
+  do call say(%172) @93:1
+  var h: Int = 0 @96:1
+  var readings: Int = 0 @97:1
+  var i.10: Int = 1 @98:1
+  let %173: Bool = prim <=(i.10, 3) @98:1
+  if %173 { @98:1
+    loop L8 {
+      let i.11: Int = i.10 @98:1
+      let %174: Int = h @99:10
+      let %175: Int = prim +(%174, 1) @99:10
+      h := %175 @99:5
+      let %176: Int = readings @100:18
+      let %177: Int = prim *(%176, 10) @100:18
+      let %178: Var(Int) = addr h @100:39
+      let %179: Int = call get(%178, 2) @100:35
+      let %180: Int = prim +(%177, %179) @100:18
+      readings := %180 @100:5
+      let %181: Var(Int) = addr h @101:9
+      let %182: Int = h @101:12
+      let %183: Int = prim *(%182, 2) @101:12
+      do call set(%181, %183, 2) @101:5
+      let %184: Bool = prim is(i.10, 3) @98:1
+      if %184 { @98:1
+        break L8 @98:1
+      }
+      let %185: Int = prim +(i.10, 1) @98:1
+      i.10 := %185 @98:1
+    }
+  }
+  let %186: Int = readings @103:22
+  let %187: String = call conv.int(%186) @103:13
+  let %188: Int = h @103:51
+  let %189: String = call conv.int(%188) @103:42
+  let %190: String = prim <>(" ", %189) @103:35
+  let %191: String = prim <>(%187, %190) @103:13
+  let %192: String = prim <>("9 ", %191) @103:5
+  do call say(%192) @103:1
+  var outer: Int = 0 @106:1
+  var hits: Int = 0 @107:1
+  var i.12: Int = 1 @108:1
+  let %193: Bool = prim <=(i.12, 3) @108:1
+  if %193 { @108:1
+    loop L9 {
+      let i.13: Int = i.12 @108:1
+      var j: Int = 1 @109:5
+      let %194: Bool = prim <=(j, 2) @109:5
+      if %194 { @109:5
+        loop L10 {
+          let j.1: Int = j @109:5
+          let %195: Var(Int) = addr outer @109:29
+          let %196: Int = outer @109:36
+          let %197: Int = prim +(%196, j.1) @109:36
+          do call set(%195, %197, 2) @109:25
+          let %198: Bool = prim is(j, 2) @109:5
+          if %198 { @109:5
+            break L10 @109:5
+          }
+          let %199: Int = prim +(j, 1) @109:5
+          j := %199 @109:5
+        }
+      }
+      let %200: Int = hits @110:14
+      let %201: Int = prim *(%200, 100) @110:14
+      let %202: Int = outer @110:28
+      let %203: Int = prim +(%201, %202) @110:14
+      hits := %203 @110:5
+      let %204: Bool = prim is(i.12, 3) @108:1
+      if %204 { @108:1
+        break L9 @108:1
+      }
+      let %205: Int = prim +(i.12, 1) @108:1
+      i.12 := %205 @108:1
+    }
+  }
+  let %206: Int = hits @112:23
+  let %207: String = call conv.int(%206) @112:14
+  let %208: String = prim <>("10 ", %207) @112:5
+  do call say(%208) @112:1
+  funs rec {
+    fun append(var s.1: String, t.1: String, n.9: Int): Ok {
+      let %209: Bool = prim >(n.9, 0) @115:57
+      if %209 { @115:54
+        let %210: Var(String) = addr s.1 @115:75
+        let %211: Int = prim -(n.9, 1) @115:80
+        do call append(%210, t.1, %211) @115:68
+      } else {
+        let %212: String = s.1 @115:97
+        let %213: String = prim <>(%212, t.1) @115:97
+        s.1 := %213 @115:92
+      }
+      return ok
+    }
+  }
+  var text: String = "" @116:1
+  var lengths: Int = 0 @117:1
+  var i.14: Int = 1 @118:1
+  let %214: Bool = prim <=(i.14, 3) @118:1
+  if %214 { @118:1
+    loop L11 {
+      let i.15: Int = i.14 @118:1
+      let %215: Var(String) = addr text @119:12
+      do call append(%215, "ab", 2) @119:5
+      let %216: Int = lengths @120:17
+      let %217: Int = prim *(%216, 10) @120:17
+      let %218: String = text @120:47
+      let %219: Int = call string.length(%218) @120:33
+      let %220: Int = prim +(%217, %219) @120:17
+      lengths := %220 @120:5
+      let %221: Bool = prim is(i.14, 3) @118:1
+      if %221 { @118:1
+        break L11 @118:1
+      }
+      let %222: Int = prim +(i.14, 1) @118:1
+      i.14 := %222 @118:1
+    }
+  }
+  let %223: Int = lengths @122:23
+  let %224: String = call conv.int(%223) @122:14
+  let %225: String = text @122:42
+  let %226: String = prim <>(" ", %225) @122:35
+  let %227: String = prim <>(%224, %226) @122:14
+  let %228: String = prim <>("11 ", %227) @122:5
+  do call say(%228) @122:1
+  funs rec {
+    fun bump(var c.3: Int, n.10: Int): Ok {
+      let %229: Bool = prim >(n.10, 0) @126:42
+      if %229 { @126:39
+        let %230: Int = c.3 @126:64
+        let %231: Int = prim +(%230, 1) @126:64
+        c.3 := %231 @126:59
+        let %232: Var(Int) = addr c.3 @126:75
+        let %233: Int = prim -(n.10, 1) @126:78
+        do call bump(%232, %233) @126:70
+      }
+      return ok
+    }
+  }
+  let fs: Array(Fun(var c: Int n: Int): Ok) = array(bump) @127:10
+  var count: Int = 0 @128:1
+  var counts: Int = 0 @129:1
+  var i.16: Int = 1 @130:1
+  let %234: Bool = prim <=(i.16, 3) @130:1
+  if %234 { @130:1
+    loop L12 {
+      let i.17: Int = i.16 @130:1
+      let %235: Fun(var c: Int n: Int): Ok = index(fs, 0) @131:5
+      let %236: Var(Int) = addr count @131:11
+      do call %235(%236, i.17) @131:5
+      let %237: Int = counts @132:16
+      let %238: Int = prim *(%237, 100) @132:16
+      let %239: Int = count @132:32
+      let %240: Int = prim +(%238, %239) @132:16
+      counts := %240 @132:5
+      let %241: Bool = prim is(i.16, 3) @130:1
+      if %241 { @130:1
+        break L12 @130:1
+      }
+      let %242: Int = prim +(i.16, 1) @130:1
+      i.16 := %242 @130:1
+    }
+  }
+  let %243: Int = counts @134:23
+  let %244: String = call conv.int(%243) @134:14
+  let %245: String = prim <>("12 ", %244) @134:5
+  do call say(%245) @134:1
+}
+

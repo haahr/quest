@@ -155,6 +155,37 @@ doesn't).
 
 ## 2. Bugs
 
+### 2.7. The REPL's module declared again takes over its abstract type (type-system soundness)
+
+**Severity: medium.** The package half of this section was fixed in
+`bdb5f98c`: a package bound again at the REPL shadows the first, and
+`tests/repl/redefined_package.quest` holds every mode to it. A module
+declared again is not fixed, in either compiler:
+
+```
+>> interface Box export T::TYPE make(n: Int): T show(t: T): String end
+>> module box : Box import conv : Conv export Let T = Int ... end
+>> let held = box.make(41)
+>> module box : Box import conv : Conv export Let T = String ...
+       let show(t: T): String = t <> "!" end
+>> say(box.show(held))
+```
+
+`held` keeps the type `box.T`, which now names the second module's type,
+and the call is accepted. Interpreted, both REPLs stop with `Operator '<>'
+requires String operands, got Int and String`; the JIT's REPL prints nothing
+more. An auto value made at the first `box.T` and inspected `when box.T`
+after the redefinition matches as well, since the runtime compares abstract
+types by their names (`runtime/quest_types.c`, the opaque case of
+`quest_subtype_in`). `tests/differential/redefined_module.quest`, listed in
+its `known.txt`.
+
+**Fix.** A design question: a module declared again is a new module, whose
+abstract types are not the old one's, and the bindings whose types name the
+old ones either keep them, under a name that can no longer be written, or
+go, as the bindings of a failed input do. Its transcript joins `tests/repl`
+once decided.
+
 ### 2.21. Differences that may be intended
 
 - **Recursion depth (implementation limitation).** The interpreter raises
@@ -179,8 +210,9 @@ doesn't).
   arguments. So a `run_ir_*` phase tests the IR of the program's unit only,
   whatever modules it imports.
 - **An operator written where a type of values is wanted** is accepted in a
-  parameter's annotation (`x: List`, `x: Array(List)`, `x: Pair(Int)`) and a
-  `let`'s (`Array(Pair(Int))`). `typechecker/elaboratetypes` checks a tuple
+  parameter's annotation (`x: List`, `x: Array(List)`, `x: Pair(Int)`), a
+  `let`'s (`Array(Pair(Int))`), and an `exception` expression's payload
+  (`exception e: List end`). `typechecker/elaboratetypes` checks a tuple
   signature's fields and `Exception`'s argument to have kind TYPE, and
   nothing else it elaborates; a `Def` is checked as a whole by its
   declaration, which reports the error at line 1, column 1. No value has
@@ -232,25 +264,70 @@ and decided (user, 2026-12-02):
   so a document nested deep enough ends with `runtime.stackOverflow`, which
   a program can catch, and not `dynamic.error`.
 
+### 2.26. Four entries of the runtime's effects table are wrong
+
+**Severity: low.** A wrong entry in the effects table is wrong code in value
+numbering, cells and constants, and was checked by nothing.
+`tests/python/test_runtime_effects.py` now calls each function of the table
+whose entry denies a write, a raise or an allocation, with arguments at its
+edges, and compares what the function could reach before and after; what it
+cannot see is a call with other arguments, and an entry that allows more
+than the function does, which costs only optimizations. Four functions do
+what their entries deny. The test lists them in
+`KNOWN`, with what each does, and fails when one is fixed, so that its line
+goes too:
+
+- **`quest_array_new`** is `memoryNone`, raises false, and raises
+  `arrayOp.error` for a count whose size would wrap (2^61 and more, since
+  `f51c9c6b`). Compiled code's `quest_check_array_count_at` refuses only a
+  negative count, so a program can reach it.
+- **`quest_register_abstract_type`** is allocates false, and stores a name
+  not registered before with `quest_alloc`.
+- **`quest_register_record_dict`** is allocates false, and grows its map of
+  offset tables with `quest_alloc_sized` when it fills.
+- **`quest_builtins_init`** is allocates false, and makes a string for each
+  of the program's arguments and their array (`quest_system_init`).
+
+The last three matter to `ssa/barriers`, which leaves out the barrier of a
+store into an object allocated since the last call that may collect, and
+takes a call to collect only if its entry allocates. Each is called as a
+unit or the program starts, before any such store, which is why nothing has
+gone wrong.
+
+**Fix.** The four entries.
+
 ## 3. Fragile code
 
 Right today, by a condition somewhere else that nothing checks. The items in
 `codegen/`, `ssa/` and `ir/` were done in `c3546f01`, checked or said where
-they are relied on, but for four left here: `ssa/runtimeFunctions`'s
-effects and `ssa/barriers`'s values of type `val`, which want a design for
-what would check them; `codegen/c/printer`'s calls, which want every
-operation that emits C to say whether it calls; and `ssa/build/unit`'s
-initialized flag, now said where it is set, where whether the JIT's REPL
-can catch an initializer's exception and go on is still to be checked. Of
+they are relied on, but for four left here: `ssa/barriers`'s values of type
+`val`, which want a design for what would check them; `codegen/c/printer`'s
+calls, which want every operation that emits C to say whether it calls;
+`ssa/build/unit`'s initialized flag, now said where it is set, where
+whether the JIT's REPL can catch an initializer's exception and go on is
+still to be checked; and the arm64 encoder's fields that it does not
+refuse, which its test of limits found. `ssa/runtimeFunctions`' effects,
+which were the fourth, are checked by a test now, and the entries it found
+wrong are §2.26. Of
 the rest, those in `types/`, `repr/` and the runtime were done in
 `c57459a0`, but for four: the cycles serialization and printing don't cut,
 which want a change to the dynamic format; the runtime's handles, which
 want a design for finalization; and `wasm/codegen`'s `f.after` and the
 collector's array layouts, which want a design for what would check them.
 
-- **`ssa/runtimeFunctions`.** A wrong entry in the effects table is wrong
-  code in value numbering, cells and constants. The prototypes are checked
-  against `quest_runtime.h`; the effects are checked by nothing.
+- **`codegen/arm64/encode`, fields it does not refuse.** Since `c3546f01`
+  the encoder refuses a distance or an immediate out of range, and
+  `tests/self-hosted/encoder_limits.py` holds every word it writes in range
+  to clang's, at each form's limits. One step past them, 42 forms are
+  encoded rather than refused, each listed in the test's `UNCHECKED`: a
+  `movz` or `movk` immediate or shift out of range, which spills into the
+  next field; an `add`'s shift other than 0 or 12, taken for 0; a logical
+  immediate of 0 or all ones, which `bitmask` gives a reserved encoding;
+  `ccmp`'s `nzcv` over 15; a register index's shift other than 0 or the
+  width's log, taken for the log; `brk`'s immediate; and `tbz`'s bit over
+  63. Instruction selection makes none of them, which is all that keeps
+  them out of code. (The printer writes a negative `movz` immediate as
+  `#~1`, with `conv.int` rather than `asm.decimal`.)
 - **`codegen/c/printer`, `emit` and `callsFunction`.** Whether a line of C
   may collect, and so whether objects being initialized need a barrier
   before it, is decided by scanning the line's text for an identifier
@@ -675,48 +752,49 @@ enough that this review could check the code against them.
 
 ## 8. Tests to add
 
-- **§2.1's table** as a run test, in a function and at top level: each row
-  is a line of output that every mode must print as the interpreter does.
-- **§2.3:** tests/source/modules/exported_vars.quest with a `var` of
-  function type and a polymorphic one, each called before and after an
-  assignment, from top level and from a function.
-- **§2.4:** its program as a run test; it fails in the interpreters today,
-  and passes compiled.
-- **§2.5:** its two lines as error tests.
-- **§2.17 and §2.18:** each section's program as a run test.
-- **§2.16 regression:** §2.16's program, with a record, a variant and a tuple
-  bound beside the option.
-- **Top-level code and module initialization.** The benchmarks and the
-  compiler's own build run inside functions, so the loop passes see little
-  of the code that runs at top level, where a `var` is a global. §2.2 lived
-  there. A group of tests whose loops, tries and calls are at top level and
-  in a module's initializers would cover it.
-- **The differential harness is built** (`tools/differential`,
-  docs/testing.md §2.11), with this review's fifty-two programs and a list
-  of the twenty-three that disagree today, each with its section here. Every
-  bug of §2 that a program can show has one. What remains is to run it:
-  it is not among `tools/check`'s suites, and could be once the list is
-  short. §2.1 was found this way within minutes of being suspected, and no
-  golden could have shown it: every compiled mode agreed with every
-  other. §2.4 is the other side of that: there the compilers were right
-  and the interpreters wrong, which is why the harness takes no mode as
-  the reference.
-- **§2.10, §2.11, §2.19:** `operator_identity`, `emptyParameterSignature` and
-  `ok_locations` in `tests/differential`; each also wants a run test once
-  fixed.
-- **§2.22 and §2.23:** a library test of each primitive at a start of
-  2^63 - 1; `reader.getSubString` into a literal; `arrayOp.new` at 2^61.
-- **§2.8:** an error test for each of the four, beside the escape tests
-  there are; **§2.9:** `inspect_equal_types` as a run test.
-- **§2.6:** an error test for each construct, once each is refused;
-  `duplicate_names` goes then, since nothing of it will compile.
-- **§2.7:** REPL transcripts beside `tests/repl`'s redefinition tests,
-  with `redefined_package`'s lines and the module's.
-- **The error suite has no kinds.** The phrases §1's probes refused
-  are in no test. The twenty-three of kinds and operators would be the
-  first error tests of their sort.
-- **The runtime functions' effects** (§3): a test that runs each function
-  under a harness that detects a write or a raise the table denies.
-- **The encoder's immediates:** each instruction form at its limits
-  against the assembler's bytes. The encoder refuses an immediate out of
-  range since `c3546f01`; this would check the bytes it writes in range.
+The tests this section listed were written in one change, and every mode
+passes them:
+
+- **Run tests** of §2.1's table, in a function and at top level
+  (`language/operand_order`); exported function `var`s, a polymorphic one
+  too, called before and after an assignment, from top level and from a
+  function (`modules/exported_vars`); and the programs of §2.4, §2.9,
+  §2.10, §2.11, §2.16 (with a record, a variant and a tuple beside the
+  option), §2.17, §2.18 and §2.19 (`language/closure_shadowing`,
+  `inspect_equal_types`, `operator_identity`, `generic_adapter_conversion`,
+  `tag_collision`, `ok_locations`; `modules/emptysig_import`,
+  `oview_import`, `genadapt_import`).
+- **Top-level code and module initialization:** `language/toplevel_globals`
+  and `modules/initglob_import`, whose loops, tries and calls are at top
+  level and in a module's initializers.
+- **A library test of the range limits** of §2.22 and §2.23
+  (`stdlib/substring_range_limits`).
+- **Error tests:** `recursive_values/` (§2.5), `duplicate_names/` for each
+  construct of §2.6 (and `tests/differential/duplicate_names.quest` gone),
+  four escapes in `existentials/` beside those there were (§2.8), and
+  `kinds/`, twenty-two phrases of kinds and operators that the error suite
+  had none of. Five of those are reported at line 1, column 1 (§2.21).
+- **A REPL transcript** of a package bound again
+  (`tests/repl/redefined_package`).
+- **The runtime functions' effects** (`tests/python/test_runtime_effects.py`,
+  §2.26) and **the encoder's immediates** at their limits against clang's
+  bytes (`tests/self-hosted/encoder_limits.py`, §3).
+
+Writing them found the bootstrap behind the self-hosted compiler in two
+places, now fixed in it too: §2.17's adapters, and the address of a
+top-level `Ok` var in its C backend (§2.19). It also found §2.7's module
+half open, and the effects and encoder findings above.
+
+Left to do:
+
+- **§2.7's module transcript,** in `tests/repl` once its fix is decided;
+  until then it is `tests/differential/redefined_module.quest`.
+- **The differential harness** (`tools/differential`, docs/testing.md
+  §2.11) is not among `tools/check`'s suites. Its list of programs that
+  disagree is down to seven, each with its reason, and six of those are
+  differences that may be intended (§2.21) or error recovery that reports
+  more errors in some modes than others; it could be a suite now. §2.1 was
+  found this way within minutes of being suspected, and no golden could
+  have shown it: every compiled mode agreed with every other. §2.4 is the
+  other side of that: there the compilers were right and the interpreters
+  wrong, which is why the harness takes no mode as the reference.

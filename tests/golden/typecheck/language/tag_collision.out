@@ -1,0 +1,159 @@
+(TypedProgram
+  :phrases (
+    (TypedLetValue 'say' :type Fun(s: String): Ok
+      :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+            :target (TypedVar 'writer' :type Module 'writer'))
+          :args (
+            (TypedSelect 'output' :type writer.T
+              :target (TypedVar 'writer' :type Module 'writer'))
+            (TypedInfix '<>' :type String
+              :left (TypedVar 's' :type String)
+              :right (TypedString '\n' :type String))
+          ))))
+    (TypedLetType 'L1' :kind TYPE)
+    (TypedLetType 'L2' :kind TYPE)
+    (TypedLetType 'P' :kind TYPE)
+    (TypedLetType 'Q' :kind TYPE)
+    (TypedLetValue 'mkP' :rec :type Fun(k: Int): P
+      :value (TypedFun :params (('k' : Int)) :type Fun(k: Int): P
+        :body (TypedIf :type P
+          :cond (TypedInfix '>' :type Bool
+            :left (TypedVar 'k' :type Int)
+            :right (TypedInt 0 :type Int))
+          :then (TypedApp :type P
+            :func (TypedVar 'mkP' :type Fun(k: Int): P)
+            :args (
+              (TypedInfix '-' :type Int
+                :left (TypedVar 'k' :type Int)
+                :right (TypedInt 1 :type Int))
+            ))
+          :else (TypedTuple :type Tuple l: L1 n: Int end
+            :elements (
+              (TypedOption 'B' :type L1)
+              (TypedInt 42 :type Int)
+            )))))
+    (TypedLetValue 'mkQ' :rec :type Fun(k: Int): Q
+      :value (TypedFun :params (('k' : Int)) :type Fun(k: Int): Q
+        :body (TypedIf :type Q
+          :cond (TypedInfix '>' :type Bool
+            :left (TypedVar 'k' :type Int)
+            :right (TypedInt 0 :type Int))
+          :then (TypedApp :type Q
+            :func (TypedVar 'mkQ' :type Fun(k: Int): Q)
+            :args (
+              (TypedInfix '-' :type Int
+                :left (TypedVar 'k' :type Int)
+                :right (TypedInt 1 :type Int))
+            ))
+          :else (TypedTuple :type Tuple l: L2 end
+            :elements (
+              (TypedOption 'Int' :type L2)
+            )))))
+    (TypedLetValue 'showQ' :type Fun(q: Q): String
+      :value (TypedFun :params (('q' : Q)) :type Fun(q: Q): String
+        :body (TypedCase :type String
+          :target (TypedSelect 'l' :type L2
+            :target (TypedVar 'q' :type Q))
+          :branches (
+            (TypedCaseBranch tags=(A)
+              :body (TypedString 'A' :type String))
+            (TypedCaseBranch tags=(B)
+              :body (TypedString 'B' :type String))
+            (TypedCaseBranch tags=(Int)
+              :body (TypedString 'Int' :type String))
+          ))))
+    (TypedLetValue 'ps' :type Array(P)
+      :value (TypedArrayRep :type Array(P)
+        :count (TypedInt 3 :type Int)
+        :init (TypedApp :type P
+          :func (TypedVar 'mkP' :type Fun(k: Int): P)
+          :args (
+            (TypedInt 2 :type Int)
+          ))))
+    (TypedLetValue 'qs' :type Array(Q)
+      :value (TypedArrayRep :type Array(Q)
+        :count (TypedInt 3 :type Int)
+        :init (TypedApp :type Q
+          :func (TypedVar 'mkQ' :type Fun(k: Int): Q)
+          :args (
+            (TypedInt 2 :type Int)
+          ))))
+    (TypedLetValue 'total' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedExprStmt
+      :expr (TypedFor 'i' :upto
+        :start (TypedInt 1 :type Int)
+        :stop (TypedInt 20000 :type Int)
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedLetValue 'p' :type P
+              :value (TypedApp :type P
+                :func (TypedVar 'mkP' :type Fun(k: Int): P)
+                :args (
+                  (TypedInt 1 :type Int)
+                )))
+            (TypedLetValue 'q' :type Q
+              :value (TypedApp :type Q
+                :func (TypedVar 'mkQ' :type Fun(k: Int): Q)
+                :args (
+                  (TypedInt 1 :type Int)
+                )))
+            (TypedExprStmt
+              :expr (TypedIndexAssign
+                :target (TypedVar 'ps' :type Array(P))
+                :index (TypedInfix '%' :type Int
+                  :left (TypedVar 'i' :type Int)
+                  :right (TypedInt 3 :type Int))
+                :value (TypedVar 'p' :type P)))
+            (TypedExprStmt
+              :expr (TypedIndexAssign
+                :target (TypedVar 'qs' :type Array(Q))
+                :index (TypedInfix '%' :type Int
+                  :left (TypedVar 'i' :type Int)
+                  :right (TypedInt 3 :type Int))
+                :value (TypedVar 'q' :type Q)))
+          )
+          :result (TypedAssign
+            :target (TypedVar 'total' :type Var(Int))
+            :value (TypedInfix '+' :type Int
+              :left (TypedDerefCell :type Int
+                :target (TypedVar 'total' :type Var(Int)))
+              :right (TypedSelect 'n' :type Int
+                :target (TypedVar 'p' :type P)))))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedApp :type String
+              :func (TypedSelect 'int' :type Fun(n: Int): String
+                :target (TypedVar 'conv' :type Module 'conv'))
+              :args (
+                (TypedDerefCell :type Int
+                  :target (TypedVar 'total' :type Var(Int)))
+              ))
+            :right (TypedInfix '<>' :type String
+              :left (TypedString ' ' :type String)
+              :right (TypedInfix '<>' :type String
+                :left (TypedApp :type String
+                  :func (TypedSelect 'int' :type Fun(n: Int): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedSelect 'n' :type Int
+                      :target (TypedIndex :type P
+                        :target (TypedVar 'ps' :type Array(P))
+                        :index (TypedInt 0 :type Int)))
+                  ))
+                :right (TypedInfix '<>' :type String
+                  :left (TypedString ' ' :type String)
+                  :right (TypedApp :type String
+                    :func (TypedVar 'showQ' :type Fun(q: Q): String)
+                    :args (
+                      (TypedIndex :type Q
+                        :target (TypedVar 'qs' :type Array(Q))
+                        :index (TypedInt 1 :type Int))
+                    ))))))
+        )))
+  ))

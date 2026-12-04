@@ -1,0 +1,108 @@
+import writer = "writer" : Writer
+import conv = "conv" : Conv
+main {
+  funs {
+    fun say(s: String): Ok {
+      let %1: writer.T = member writer.output @4:43
+      let %2: String = prim <>(s, "\n") @4:57
+      let %3: Ok = call writer.putString(%1, %2) @4:26
+      return %3
+    }
+  }
+  funs rec {
+    fun call [T::TYPE](h: Fun(r: Record a: T b: Int c: Int end): Int, v: T, n: Int): Int {
+      join k1(r: Int) {
+        return r
+      } in {
+        let %4: Bool = prim >(n, 0) @6:8
+        if %4 { @6:5
+          let %5: Int = prim -(n, 1) @6:28
+          let %6: Int = call call [T](h, v, %5) @6:19
+          jump k1(%6) @6:5
+        } else {
+          let %7: Record a: T b: Int c: Int end = record(a = v, b = 20, c = 300) @6:42
+          let %8: Int = call h(%7) @6:40
+          jump k1(%8) @6:5
+        }
+      }
+    }
+  }
+  funs {
+    fun f [T::TYPE](g: Fun(r: Record a: T b: Int end): Int, v.1: T): Int {
+      let h.1: Fun(r: Record a: T b: Int c: Int end): Int = g @9:60
+      let %9: Int = call call [T](h.1, v.1, 2) @10:9
+      return %9
+    }
+  }
+  funs rec {
+    fun getB [T::TYPE](r.1: Record a: T b: Int end): Int {
+      let %10: Int = record_field(r.1, b) @12:57
+      return %10
+    }
+  }
+  funs {
+    fun m [T::TYPE](v.2: T): Int {
+      funs {
+        fun f.1(r.2: Record a: T b: Int end): Int {
+          let %11: Int = record_field(r.2, b) @13:67
+          let %12: Int = prim +(%11, 1) @13:67
+          return %12
+        }
+      }
+      let %13: Int = call f [T](f.1, v.2) @13:29
+      return %13
+    }
+  }
+  let %14: Int = call m [Real](1.5) @14:14
+  let %15: String = call conv.int(%14) @14:5
+  let %16: Int = call m [String]("s") @14:41
+  let %17: String = call conv.int(%16) @14:32
+  let %18: Fun(r: Record a: Bool b: Int end): Int = type_app getB [Bool] @14:70
+  let %19: Int = call f [Bool](%18, true) @14:68
+  let %20: String = call conv.int(%19) @14:59
+  let %21: String = prim <>(" ", %20) @14:52
+  let %22: String = prim <>(%17, %21) @14:32
+  let %23: String = prim <>(" ", %22) @14:25
+  let %24: String = prim <>(%15, %23) @14:5
+  do call say(%24) @14:1
+  funs rec {
+    fun callR [T::TYPE](h.2: Fun(v: T): Record a: T end, v.3: T, n.1: Int): T {
+      join k2(r.3: T) {
+        return r.3
+      } in {
+        let %25: Bool = prim >(n.1, 0) @17:74
+        if %25 { @17:71
+          let %26: Int = prim -(n.1, 1) @17:95
+          let %27: T = call callR [T](h.2, v.3, %26) @17:85
+          jump k2(%27) @17:71
+        } else {
+          let %28: Record a: T end = call h.2(v.3) @17:107
+          let %29: T = record_field(%28, a) @17:107
+          jump k2(%29) @17:71
+        }
+      }
+    }
+  }
+  funs {
+    fun fr [T::TYPE](g.1: Fun(v: T): Record a: T b: Int end, v.4: T): T {
+      let h.3: Fun(v: T): Record a: T end = g.1 @20:44
+      let %30: T = call callR [T](h.3, v.4, 2) @21:9
+      return %30
+    }
+  }
+  funs {
+    fun mk [T::TYPE](v.5: T): Record a: T b: Int end {
+      let %31: Record a: T b: Int end = record(a = v.5, b = 2) @23:49
+      return %31
+    }
+  }
+  let %32: Fun(v: Real): Record a: Real b: Int end = type_app mk [Real] @24:18
+  let %33: Real = call fr [Real](%32, 2.5) @24:15
+  let %34: String = call conv.real(%33) @24:5
+  let %35: Fun(v: String): Record a: String b: Int end = type_app mk [String] @24:47
+  let %36: String = call fr [String](%35, "str") @24:44
+  let %37: String = prim <>(" ", %36) @24:37
+  let %38: String = prim <>(%34, %37) @24:5
+  do call say(%38) @24:1
+}
+

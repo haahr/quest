@@ -237,7 +237,12 @@ change with an exported type and with a manifest type an interface imports. `sel
 (`tests/self-hosted/encoder.py`) compiles the run goldens' programs with `--backend arm64` and
 `QUEST_CHECK_ENCODING=1`, which appends the encoder's code and data to each unit's assembly as comments
 ([jit.md](jit.md) §3.5): `clang -c` assembles each unit, and the encoder's words, function offsets, data, frame
-table ([arm64.md](arm64.md) §3.13), and relocations must be the object's, relocated fields apart. `self-hosted/jit_hosts` (`tests/self-hosted/jit_hosts.py`)
+table ([arm64.md](arm64.md) §3.13), and relocations must be the object's, relocated fields apart.
+`self-hosted/encoder_limits` (`tests/self-hosted/encoder_limits.py`) checks the immediates real programs do not reach:
+`tests/self-hosted/encoder_limits.quest` encodes each instruction form with an immediate, shift, bit number, offset, or
+distance at the limits of its range and one step past each, `clang -c` assembles the printer's text of those within,
+and the words must be the object's, while those past must raise `unencodable` (but for the fields the encoder does
+not check yet, listed in the script). `self-hosted/jit_hosts` (`tests/self-hosted/jit_hosts.py`)
 checks the JIT's imports ([jit.md](jit.md) §3.3, §3.4): with a copy of `lib/` as `QUEST_HOME`, an import is refused
 when the copy changes the module's interface and not otherwise; inputs importing the user's own modules, one
 importing another, show what the interpreter shows;

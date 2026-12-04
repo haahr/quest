@@ -1,0 +1,110 @@
+import writer = "writer" : Writer
+import conv = "conv" : Conv
+main {
+  funs {
+    fun say(s: String): Ok {
+      let %1: writer.T = member writer.output @4:43
+      let %2: String = prim <>(s, "\n") @4:57
+      let %3: Ok = call writer.putString(%1, %2) @4:26
+      return %3
+    }
+  }
+  funs rec {
+    fun mkP(k: Int): P {
+      join k1(r: P) {
+        return r
+      } in {
+        let %4: Bool = prim >(k, 0) @9:29
+        if %4 { @9:26
+          let %5: Int = prim -(k, 1) @9:44
+          let %6: P = call mkP(%5) @9:40
+          jump k1(%6) @9:26
+        } else {
+          let l: L1 = option(B) @9:70
+          let n: Int = 42 @9:97
+          let %7: Tuple l: L1 n: Int end = tuple(l, n) @9:56
+          jump k1(%7) @9:26
+        }
+      }
+    }
+  }
+  funs rec {
+    fun mkQ(k.1: Int): Q {
+      join k2(r.1: Q) {
+        return r.1
+      } in {
+        let %8: Bool = prim >(k.1, 0) @10:29
+        if %8 { @10:26
+          let %9: Int = prim -(k.1, 1) @10:44
+          let %10: Q = call mkQ(%9) @10:40
+          jump k2(%10) @10:26
+        } else {
+          let l.1: L2 = option(Int) @10:70
+          let %11: Tuple l: L2 end = tuple(l.1) @10:56
+          jump k2(%11) @10:26
+        }
+      }
+    }
+  }
+  funs {
+    fun showQ(q: Q): String {
+      join k3(r.2: String) {
+        return r.2
+      } in {
+        let %12: L2 = tuple_field(q, 0) @11:32
+        switch tag(%12) { @11:27
+          case A: {
+            jump k3("A") @11:27
+          }
+          case B: {
+            jump k3("B") @11:27
+          }
+          case Int: {
+            jump k3("Int") @11:27
+          }
+        }
+      }
+    }
+  }
+  let %13: P = call mkP(2) @12:21
+  let ps: Array(P) = array_rep(3, %13) @12:10
+  let %14: Q = call mkQ(2) @13:21
+  let qs: Array(Q) = array_rep(3, %14) @13:10
+  var total: Int = 0 @14:1
+  var i: Int = 1 @15:1
+  let %15: Bool = prim <=(i, 20000) @15:1
+  if %15 { @15:1
+    loop L1 {
+      let i.1: Int = i @15:1
+      let p: P = call mkP(1) @16:13
+      let q.1: Q = call mkQ(1) @17:13
+      let %16: Int = prim %(i.1, 3) @18:8
+      store ps[%16] := p @18:5
+      let %17: Int = prim %(i.1, 3) @19:8
+      store qs[%17] := q.1 @19:5
+      let %18: Int = total @20:14
+      let %19: Int = tuple_field(p, 1) @20:22
+      let %20: Int = prim +(%18, %19) @20:14
+      total := %20 @20:5
+      let %21: Bool = prim is(i, 20000) @15:1
+      if %21 { @15:1
+        break L1 @15:1
+      }
+      let %22: Int = prim +(i, 1) @15:1
+      i := %22 @15:1
+    }
+  }
+  let %23: Int = total @22:14
+  let %24: String = call conv.int(%23) @22:5
+  let %25: P = index(ps, 0) @22:40
+  let %26: Int = tuple_field(%25, 1) @22:40
+  let %27: String = call conv.int(%26) @22:31
+  let %28: Q = index(qs, 1) @22:65
+  let %29: String = call showQ(%28) @22:59
+  let %30: String = prim <>(" ", %29) @22:52
+  let %31: String = prim <>(%27, %30) @22:31
+  let %32: String = prim <>(" ", %31) @22:24
+  let %33: String = prim <>(%24, %32) @22:5
+  do call say(%33) @22:1
+}
+

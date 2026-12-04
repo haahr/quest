@@ -1,0 +1,43 @@
+import genadapt = "genadapt" : Genadapt
+import writer = "writer" : Writer
+import conv = "conv" : Conv
+main {
+  funs {
+    fun say(s: String): Ok {
+      let %1: writer.T = member writer.output @4:43
+      let %2: String = prim <>(s, "\n") @4:57
+      let %3: Ok = call writer.putString(%1, %2) @4:26
+      return %3
+    }
+  }
+  funs rec {
+    fun getB [T::TYPE](r: Record a: T b: Int end): Int {
+      let %4: Int = record_field(r, b) @5:57
+      return %4
+    }
+  }
+  funs {
+    fun mk [T::TYPE](v: T): Record a: T b: Int end {
+      let %5: Record a: T b: Int end = record(a = v, b = 2) @6:49
+      return %5
+    }
+  }
+  let %6: Fun(r: Record a: Bool b: Int end): Int = type_app getB [Bool] @7:25
+  let %7: Int = call genadapt.f [Bool](%6, true) @7:14
+  let %8: String = call conv.int(%7) @7:5
+  let %9: Fun(r: Record a: Real b: Int end): Int = type_app getB [Real] @7:74
+  let %10: Int = call genadapt.f [Real](%9, 1.5) @7:63
+  let %11: String = call conv.int(%10) @7:54
+  let %12: String = prim <>(" ", %11) @7:47
+  let %13: String = prim <>(%8, %12) @7:5
+  do call say(%13) @7:1
+  let %14: Fun(v: Real): Record a: Real b: Int end = type_app mk [Real] @8:27
+  let %15: Real = call genadapt.fr [Real](%14, 2.5) @8:15
+  let %16: String = call conv.real(%15) @8:5
+  let %17: Fun(v: String): Record a: String b: Int end = type_app mk [String] @8:65
+  let %18: String = call genadapt.fr [String](%17, "str") @8:53
+  let %19: String = prim <>(" ", %18) @8:46
+  let %20: String = prim <>(%16, %19) @8:5
+  do call say(%20) @8:1
+}
+

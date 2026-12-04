@@ -1,0 +1,284 @@
+(TypedProgram
+  :phrases (
+    (TypedLetValue 'say' :type Fun(s: String): Ok
+      :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+            :target (TypedVar 'writer' :type Module 'writer'))
+          :args (
+            (TypedSelect 'output' :type writer.T
+              :target (TypedVar 'writer' :type Module 'writer'))
+            (TypedInfix '<>' :type String
+              :left (TypedVar 's' :type String)
+              :right (TypedString '\n' :type String))
+          ))))
+    (TypedLetValue 'set' :rec :type Fun(var p: Ok n: Int): Ok
+      :value (TypedFun :params (('p' : Ok) ('n' : Int)) :type Fun(var p: Ok n: Int): Ok
+        :body (TypedIf :type Ok
+          :cond (TypedInfix '>' :type Bool
+            :left (TypedVar 'n' :type Int)
+            :right (TypedInt 0 :type Int))
+          :then (TypedApp :type Ok
+            :func (TypedVar 'set' :type Fun(var p: Ok n: Int): Ok)
+            :args (
+              (TypedVar 'p' :type Var(Ok))
+              (TypedInfix '-' :type Int
+                :left (TypedVar 'n' :type Int)
+                :right (TypedInt 1 :type Int))
+            ))
+          :else (TypedAssign
+            :target (TypedVar 'p' :type Var(Ok))
+            :value (TypedOk)))))
+    (TypedLetValue 'give' :rec :type Fun(out p: Ok n: Int): Ok
+      :value (TypedFun :params (('p' : Ok) ('n' : Int)) :type Fun(out p: Ok n: Int): Ok
+        :body (TypedIf :type Ok
+          :cond (TypedInfix '>' :type Bool
+            :left (TypedVar 'n' :type Int)
+            :right (TypedInt 0 :type Int))
+          :then (TypedApp :type Ok
+            :func (TypedVar 'give' :type Fun(out p: Ok n: Int): Ok)
+            :args (
+              (TypedVar 'p' :type Var(Ok))
+              (TypedInfix '-' :type Int
+                :left (TypedVar 'n' :type Int)
+                :right (TypedInt 1 :type Int))
+            ))
+          :else (TypedAssign
+            :target (TypedVar 'p' :type Var(Ok))
+            :value (TypedOk)))))
+    (TypedLetValue 'swap' :rec :type All(T :: TYPE) Fun(var p: T var q: T n: Int): Ok
+      :value (TypedFun :params (('p' : T) ('q' : T) ('n' : Int)) :type All(T :: TYPE) Fun(var p: T var q: T n: Int): Ok
+        :body (TypedIf :type Ok
+          :cond (TypedInfix '>' :type Bool
+            :left (TypedVar 'n' :type Int)
+            :right (TypedInt 0 :type Int))
+          :then (TypedApp :type Ok
+            :func (TypedTypeApp [T] :type Fun(var p: T var q: T n: Int): Ok
+              :func (TypedVar 'swap' :type All(T :: TYPE) Fun(var p: T var q: T n: Int): Ok))
+            :args (
+              (TypedVar 'p' :type Var(T))
+              (TypedVar 'q' :type Var(T))
+              (TypedInfix '-' :type Int
+                :left (TypedVar 'n' :type Int)
+                :right (TypedInt 1 :type Int))
+            ))
+          :else (TypedBlock :type Ok
+            :bindings (
+              (TypedLetValue 'held' :type T
+                :value (TypedDerefCell :type T
+                  :target (TypedVar 'p' :type Var(T))))
+              (TypedExprStmt
+                :expr (TypedAssign
+                  :target (TypedVar 'p' :type Var(T))
+                  :value (TypedDerefCell :type T
+                    :target (TypedVar 'q' :type Var(T)))))
+            )
+            :result (TypedAssign
+              :target (TypedVar 'q' :type Var(T))
+              :value (TypedVar 'held' :type T))))))
+    (TypedLetValue 'f' :type Fun(): String
+      :value (TypedFun :params () :type Fun(): String
+        :body (TypedBlock :type String
+          :bindings (
+            (TypedLetValue 'a' :type Ok
+              :value (TypedOk))
+            (TypedLetValue 'b' :type Ok
+              :value (TypedOk))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedVar 'set' :type Fun(var p: Ok n: Int): Ok)
+                :args (
+                  (TypedVar 'a' :type Var(Ok))
+                  (TypedInt 2 :type Int)
+                )))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedVar 'give' :type Fun(out p: Ok n: Int): Ok)
+                :args (
+                  (TypedVar 'b' :type Var(Ok))
+                  (TypedInt 2 :type Int)
+                )))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedTypeApp [Ok] :type Fun(var p: Ok var q: Ok n: Int): Ok
+                  :func (TypedVar 'swap' :type All(T :: TYPE) Fun(var p: T var q: T n: Int): Ok))
+                :args (
+                  (TypedVar 'a' :type Var(Ok))
+                  (TypedVar 'b' :type Var(Ok))
+                  (TypedInt 2 :type Int)
+                )))
+            (TypedLetValue 'xs' :type Array(Ok)
+              :value (TypedArray :type Array(Ok)
+                :elements (
+                  (TypedOk)
+                  (TypedOk)
+                )))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedVar 'set' :type Fun(var p: Ok n: Int): Ok)
+                :args (
+                  (TypedIndexRef [] (ref) :type Var(Ok)
+                    :target (TypedVar 'xs' :type Array(Ok))
+                    :index (TypedInt 1 :type Int))
+                  (TypedInt 2 :type Int)
+                )))
+            (TypedLetValue 't' :type Tuple var v: Ok end
+              :value (TypedTuple :type Tuple var v: Ok end
+                :elements (
+                  (TypedOk)
+                )))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedVar 'give' :type Fun(out p: Ok n: Int): Ok)
+                :args (
+                  (TypedTupleSelectRef .v (ref) :type Var(Ok)
+                    :target (TypedVar 't' :type Tuple var v: Ok end))
+                  (TypedInt 2 :type Int)
+                )))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedTypeApp [Ok] :type Fun(var p: Ok var q: Ok n: Int): Ok
+                  :func (TypedVar 'swap' :type All(T :: TYPE) Fun(var p: T var q: T n: Int): Ok))
+                :args (
+                  (TypedIndexRef [] (ref) :type Var(Ok)
+                    :target (TypedVar 'xs' :type Array(Ok))
+                    :index (TypedInt 0 :type Int))
+                  (TypedTupleSelectRef .v (ref) :type Var(Ok)
+                    :target (TypedVar 't' :type Tuple var v: Ok end))
+                  (TypedInt 2 :type Int)
+                )))
+          )
+          :result (TypedInfix '<>' :type String
+            :left (TypedApp :type String
+              :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                :target (TypedVar 'conv' :type Module 'conv'))
+              :args (
+                (TypedInfix 'is' :type Bool
+                  :left (TypedDerefCell :type Ok
+                    :target (TypedVar 'a' :type Var(Ok)))
+                  :right (TypedDerefCell :type Ok
+                    :target (TypedVar 'b' :type Var(Ok))))
+              ))
+            :right (TypedInfix '<>' :type String
+              :left (TypedString ' ' :type String)
+              :right (TypedInfix '<>' :type String
+                :left (TypedApp :type String
+                  :func (TypedSelect 'int' :type Fun(n: Int): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedApp :type Int
+                      :func (TypedTypeApp [Ok] :type Fun(a: Array(Ok)): Int
+                        :func (TypedVar 'extent' :type All(A :: TYPE) Fun(a: Array(A)): Int))
+                      :args (
+                        (TypedVar 'xs' :type Array(Ok))
+                      ))
+                  ))
+                :right (TypedInfix '<>' :type String
+                  :left (TypedString ' ' :type String)
+                  :right (TypedApp :type String
+                    :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                      :target (TypedVar 'conv' :type Module 'conv'))
+                    :args (
+                      (TypedInfix 'is' :type Bool
+                        :left (TypedSelect 'v' :type Ok
+                          :target (TypedVar 't' :type Tuple var v: Ok end))
+                        :right (TypedIndex :type Ok
+                          :target (TypedVar 'xs' :type Array(Ok))
+                          :index (TypedInt 0 :type Int)))
+                    )))))))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedApp :type String
+            :func (TypedVar 'f' :type Fun(): String)
+            :args ())
+        )))
+    (TypedLetValue 'top' :type Ok
+      :value (TypedOk))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'set' :type Fun(var p: Ok n: Int): Ok)
+        :args (
+          (TypedVar 'top' :type Var(Ok))
+          (TypedInt 2 :type Int)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedTypeApp [Ok] :type Fun(var p: Ok var q: Ok n: Int): Ok
+          :func (TypedVar 'swap' :type All(T :: TYPE) Fun(var p: T var q: T n: Int): Ok))
+        :args (
+          (TypedVar 'top' :type Var(Ok))
+          (TypedVar 'top' :type Var(Ok))
+          (TypedInt 2 :type Int)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedApp :type String
+            :func (TypedSelect 'bool' :type Fun(b: Bool): String
+              :target (TypedVar 'conv' :type Module 'conv'))
+            :args (
+              (TypedInfix 'is' :type Bool
+                :left (TypedDerefCell :type Ok
+                  :target (TypedVar 'top' :type Var(Ok)))
+                :right (TypedOk))
+            ))
+        )))
+    (TypedLetValue 'id' :type All(T :: TYPE) Fun(x: T): T
+      :value (TypedFun :params (('x' : T)) :type All(T :: TYPE) Fun(x: T): T
+        :body (TypedVar 'x' :type T)))
+    (TypedLetValue 'okAfter' :rec :type Fun(n: Int): Ok
+      :value (TypedFun :params (('n' : Int)) :type Fun(n: Int): Ok
+        :body (TypedIf :type Ok
+          :cond (TypedInfix '>' :type Bool
+            :left (TypedVar 'n' :type Int)
+            :right (TypedInt 0 :type Int))
+          :then (TypedApp :type Ok
+            :func (TypedVar 'okAfter' :type Fun(n: Int): Ok)
+            :args (
+              (TypedInfix '-' :type Int
+                :left (TypedVar 'n' :type Int)
+                :right (TypedInt 1 :type Int))
+            ))
+          :else (TypedOk))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedApp :type String
+              :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                :target (TypedVar 'conv' :type Module 'conv'))
+              :args (
+                (TypedInfix 'is' :type Bool
+                  :left (TypedApp :type Ok
+                    :func (TypedTypeApp [Ok] :type Fun(x: Ok): Ok
+                      :func (TypedVar 'id' :type All(T :: TYPE) Fun(x: T): T))
+                    :args (
+                      (TypedOk)
+                    ))
+                  :right (TypedOk))
+              ))
+            :right (TypedInfix '<>' :type String
+              :left (TypedString ' ' :type String)
+              :right (TypedApp :type String
+                :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedInfix 'is' :type Bool
+                    :left (TypedApp :type Ok
+                      :func (TypedVar 'okAfter' :type Fun(n: Int): Ok)
+                      :args (
+                        (TypedInt 2 :type Int)
+                      ))
+                    :right (TypedApp :type Ok
+                      :func (TypedTypeApp [Ok] :type Fun(x: Ok): Ok
+                        :func (TypedVar 'id' :type All(T :: TYPE) Fun(x: T): T))
+                      :args (
+                        (TypedOk)
+                      )))
+                ))))
+        )))
+  ))

@@ -1,0 +1,156 @@
+import writer = "writer" : Writer
+import conv = "conv" : Conv
+main {
+  funs {
+    fun say(s: String): Ok {
+      let %1: writer.T = member writer.output @5:43
+      let %2: String = prim <>(s, "\n") @5:57
+      let %3: Ok = call writer.putString(%1, %2) @5:26
+      return %3
+    }
+  }
+  funs {
+    fun first [A::TYPE B::TYPE](x: A, y: B): A {
+      return x
+    }
+  }
+  funs rec {
+    fun match(a: Any, n: Int): String {
+      join k1(r: String) {
+        return r
+      } in {
+        let %4: Bool = prim >(n, 0) @15:8
+        if %4 { @15:5
+          let %5: Int = prim -(n, 1) @16:17
+          let %6: String = call match(a, %5) @16:9
+          jump k1(%6) @15:5
+        } else {
+          join k2(r.1: String) {
+            jump k1(r.1) @15:5
+          } in {
+            inspect a { @18:9
+              case Uncurried (x.1: Tuple value: Uncurried end): {
+                let %7: Uncurried = tuple_field(x.1, 0) @19:65
+                let %8: Int = call %7 [Int String](1, "s") @19:65
+                let %9: String = call conv.int(%8) @19:56
+                let %10: String = prim <>("uncurried ", %9) @19:40
+                jump k2(%10) @18:9
+              }
+              case M (x.2: Tuple value: M end): {
+                let %11: M = tuple_field(x.2, 0) @20:53
+                let %12: Bool = is_tag(%11, nil) @20:53
+                let %13: String = call conv.bool(%12) @20:43
+                let %14: String = prim <>("list ", %13) @20:32
+                jump k2(%14) @18:9
+              }
+              case Record b: Int a: Real end (x.3: Tuple value: Record b: Int a: Real end end): {
+                let %15: Record b: Int a: Real end = tuple_field(x.3, 0) @21:78
+                let %16: Int = record_field(%15, b) @21:78
+                let %17: String = call conv.int(%16) @21:69
+                let %18: String = prim <>("record ", %17) @21:56
+                jump k2(%18) @18:9
+              }
+              case Variant q: Int p: Real end (x.4: Tuple value: Variant q: Int p: Real end end): {
+                let %19: Variant q: Int p: Real end = tuple_field(x.4, 0) @22:81
+                let %20: Bool = is_tag(%19, p) @22:81
+                let %21: String = call conv.bool(%20) @22:71
+                let %22: String = prim <>("variant ", %21) @22:57
+                jump k2(%22) @18:9
+              }
+              case Tuple a: Int b: Tuple a: Bool b: Char end end (x.5: Tuple value: Tuple a: Int b: Tuple a: Bool b: Char end end end): {
+                let %23: Tuple a: Int b: Tuple a: Bool b: Char end end = tuple_field(x.5, 0) @23:96
+                let %24: Int = tuple_field(%23, 0) @23:96
+                let %25: String = call conv.int(%24) @23:87
+                let %26: String = prim <>("pair ", %25) @23:76
+                jump k2(%26) @18:9
+              }
+              case Fun(n: Int): Fun(m: Int): Int (x.6: Tuple value: Fun(n: Int): Fun(m: Int): Int end): {
+                let %27: Fun(n: Int): Fun(m: Int): Int = tuple_field(x.6, 0) @24:80
+                let %28: Fun(m: Int): Int = call %27(1) @24:80
+                let %29: Int = call %28(2) @24:80
+                let %30: String = call conv.int(%29) @24:71
+                let %31: String = prim <>("arrows ", %30) @24:58
+                jump k2(%31) @18:9
+              }
+              else: {
+                jump k2("other") @18:9
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  let curried: Curried = first @28:24
+  let renamed: Renamed = first @29:24
+  let nil: L = option(nil) @30:14
+  funs {
+    fun arrows(a.1: Int): Fun(b: Int): Int {
+      funs {
+        fun f(b: Int): Int {
+          let %32: Int = prim +(a.1, b) @31:89
+          return %32
+        }
+      }
+      return f
+    }
+  }
+  let value: Curried = curried @32:42
+  let %33: Tuple value: Curried end = tuple(value) @32:25
+  let %34: Any = auto[Curried](%33) @32:11
+  let %35: String = call match(%34, 2) @32:5
+  let value.1: Renamed = renamed @32:105
+  let %36: Tuple value: Renamed end = tuple(value.1) @32:88
+  let %37: Any = auto[Renamed](%36) @32:74
+  let %38: String = call match(%37, 2) @32:68
+  let value.2: All(A :: TYPE B :: TYPE) Fun(x: A y: B): A = first @34:47
+  let %39: Tuple value: Uncurried end = tuple(value.2) @34:30
+  let %40: Any = auto[Uncurried](%39) @34:14
+  let %41: String = call match(%40, 2) @34:8
+  let %42: String = prim <>("; ", %41) @33:8
+  let %43: String = prim <>(%38, %42) @32:68
+  let %44: String = prim <>("; ", %43) @32:60
+  let %45: String = prim <>(%35, %44) @32:5
+  do call say(%45) @32:1
+  let value.3: L = nil @35:36
+  let %46: Tuple value: L end = tuple(value.3) @35:19
+  let %47: Any = auto[L](%46) @35:11
+  let %48: String = call match(%47, 2) @35:5
+  let value.4: Record a: Real b: Int end = record(a = 1.5, b = 7) @36:63
+  let %49: Tuple value: Record a: Real b: Int end end = tuple(value.4) @36:46
+  let %50: Any = auto[Record a: Real b: Int end](%49) @36:14
+  let %51: String = call match(%50, 2) @36:8
+  let value.5: Variant p: Real q: Int end = variant(p, 2.5) @39:26
+  let %52: Tuple value: Variant p: Real q: Int end end = tuple(value.5) @39:9
+  let %53: Any = auto[Variant p: Real q: Int end](%52) @37:14
+  let %54: String = call match(%53, 2) @37:8
+  let %55: String = prim <>("; ", %54) @36:98
+  let %56: String = prim <>(%51, %55) @36:8
+  let %57: String = prim <>("; ", %56) @35:50
+  let %58: String = prim <>(%48, %57) @35:5
+  do call say(%58) @35:1
+  let a.2: Int = 3 @41:31
+  let a.3: Bool = true @41:55
+  let b.1: Char = 'c' @41:68
+  let b.2: Tuple a: Bool b: Char end = tuple(a.3, b.1) @41:41
+  let value.6: Tuple a: Int b: Pair(Bool Char) end = tuple(a.2, b.2) @41:17
+  let %59: Tuple value: Pair(Int Pair(Bool Char)) end = tuple(value.6) @40:43
+  let %60: Any = auto[Pair(Int Pair(Bool Char))](%59) @40:11
+  let %61: String = call match(%60, 2) @40:5
+  let value.7: Fun(a: Int): Fun(b: Int): Int = arrows @43:73
+  let %62: Tuple value: Fun(a: Int): Fun(b: Int): Int end = tuple(value.7) @43:56
+  let %63: Any = auto[Fun(a: Int): Fun(b: Int): Int](%62) @43:22
+  let %64: String = call match(%63, 2) @43:16
+  let a.4: Int = 1 @44:65
+  let b.3: Int = 2 @44:75
+  let value.8: Tuple a: Int b: Int end = tuple(a.4, b.3) @44:51
+  let %65: Tuple value: Pair(Int Int) end = tuple(value.8) @44:34
+  let %66: Any = auto[Pair(Int Int)](%65) @44:14
+  let %67: String = call match(%66, 2) @44:8
+  let %68: String = prim <>("; ", %67) @43:90
+  let %69: String = prim <>(%64, %68) @43:16
+  let %70: String = prim <>("; ", %69) @43:8
+  let %71: String = prim <>(%61, %70) @40:5
+  do call say(%71) @40:1
+}
+

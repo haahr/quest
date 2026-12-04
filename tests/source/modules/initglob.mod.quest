@@ -1,0 +1,38 @@
+module initglob : Initglob
+export
+    let rec bump(var c: Int n: Int): Ok = if n > 0 then begin c := c + 1 bump(@c n - 1) end end
+    let fs = array of bump end
+    let var count = 0
+    (* A loop that reads the module's var after each call through the array *)
+    let total: Int =
+        begin
+            let var t = 0
+            for i = 1 upto 3 do
+                fs[0](@count i)
+                t := t + count
+            end
+            t
+        end
+    let last: Int = count
+    (* A loop whose try raises from a call that has changed the var *)
+    let boom: Exception(Int) = exception boom: Int end
+    let rec bumpThenRaise(var c: Int n: Int): Ok = begin bump(@c 1) if n is 2 then raise boom with c end end end
+    let var raised = 0
+    let caught: Int =
+        begin
+            let var seen = 0
+            for i = 1 upto 3 do
+                try bumpThenRaise(@count i) when boom with v then raised := v end
+                seen := {seen * 100} + count
+            end
+            seen
+        end
+    (* A while loop whose condition is a call that changes the var *)
+    let rec down(var c: Int): Bool = begin c := c - 2 c > 0 end
+    let var turns = 0
+    let turned: Int =
+        begin
+            while down(@count) do turns := turns + 1 end
+            {turns * 100} + count
+        end
+end

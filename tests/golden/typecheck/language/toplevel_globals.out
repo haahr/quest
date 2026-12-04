@@ -1,0 +1,944 @@
+(TypedProgram
+  :phrases (
+    (TypedLetValue 'say' :type Fun(s: String): Ok
+      :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+            :target (TypedVar 'writer' :type Module 'writer'))
+          :args (
+            (TypedSelect 'output' :type writer.T
+              :target (TypedVar 'writer' :type Module 'writer'))
+            (TypedInfix '<>' :type String
+              :left (TypedVar 's' :type String)
+              :right (TypedString '\n' :type String))
+          ))))
+    (TypedLetValue 'boom' :type Exception(Int)
+      :value (TypedException 'boom' :type Exception(Int)))
+    (TypedLetType 'Cell' :kind TYPE)
+    (TypedLetValue 'set' :rec :type Fun(var c: Int v: Int n: Int): Ok
+      :value (TypedFun :params (('c' : Int) ('v' : Int) ('n' : Int)) :type Fun(var c: Int v: Int n: Int): Ok
+        :body (TypedIf :type Ok
+          :cond (TypedInfix '>' :type Bool
+            :left (TypedVar 'n' :type Int)
+            :right (TypedInt 0 :type Int))
+          :then (TypedApp :type Ok
+            :func (TypedVar 'set' :type Fun(var c: Int v: Int n: Int): Ok)
+            :args (
+              (TypedVar 'c' :type Var(Int))
+              (TypedVar 'v' :type Int)
+              (TypedInfix '-' :type Int
+                :left (TypedVar 'n' :type Int)
+                :right (TypedInt 1 :type Int))
+            ))
+          :else (TypedAssign
+            :target (TypedVar 'c' :type Var(Int))
+            :value (TypedVar 'v' :type Int)))))
+    (TypedLetValue 'get' :rec :type Fun(var c: Int n: Int): Int
+      :value (TypedFun :params (('c' : Int) ('n' : Int)) :type Fun(var c: Int n: Int): Int
+        :body (TypedIf :type Int
+          :cond (TypedInfix '>' :type Bool
+            :left (TypedVar 'n' :type Int)
+            :right (TypedInt 0 :type Int))
+          :then (TypedApp :type Int
+            :func (TypedVar 'get' :type Fun(var c: Int n: Int): Int)
+            :args (
+              (TypedVar 'c' :type Var(Int))
+              (TypedInfix '-' :type Int
+                :left (TypedVar 'n' :type Int)
+                :right (TypedInt 1 :type Int))
+            ))
+          :else (TypedDerefCell :type Int
+            :target (TypedVar 'c' :type Var(Int))))))
+    (TypedLetValue 'swap' :rec :type Fun(var a: Int var b: Int n: Int): Ok
+      :value (TypedFun :params (('a' : Int) ('b' : Int) ('n' : Int)) :type Fun(var a: Int var b: Int n: Int): Ok
+        :body (TypedIf :type Ok
+          :cond (TypedInfix '>' :type Bool
+            :left (TypedVar 'n' :type Int)
+            :right (TypedInt 0 :type Int))
+          :then (TypedApp :type Ok
+            :func (TypedVar 'swap' :type Fun(var a: Int var b: Int n: Int): Ok)
+            :args (
+              (TypedVar 'a' :type Var(Int))
+              (TypedVar 'b' :type Var(Int))
+              (TypedInfix '-' :type Int
+                :left (TypedVar 'n' :type Int)
+                :right (TypedInt 1 :type Int))
+            ))
+          :else (TypedBlock :type Ok
+            :bindings (
+              (TypedLetValue 't' :type Int
+                :value (TypedDerefCell :type Int
+                  :target (TypedVar 'a' :type Var(Int))))
+              (TypedExprStmt
+                :expr (TypedAssign
+                  :target (TypedVar 'a' :type Var(Int))
+                  :value (TypedDerefCell :type Int
+                    :target (TypedVar 'b' :type Var(Int)))))
+            )
+            :result (TypedAssign
+              :target (TypedVar 'b' :type Var(Int))
+              :value (TypedVar 't' :type Int))))))
+    (TypedLetValue 'thrower' :rec :type Fun(n: Int): Int
+      :value (TypedFun :params (('n' : Int)) :type Fun(n: Int): Int
+        :body (TypedIf :type Int
+          :cond (TypedInfix 'is' :type Bool
+            :left (TypedVar 'n' :type Int)
+            :right (TypedInt 3 :type Int))
+          :then (TypedRaise :type Int
+            :exc (TypedVar 'boom' :type Exception(Int))
+            :payload (TypedVar 'n' :type Int))
+          :else (TypedIf :type Int
+            :cond (TypedInfix '>' :type Bool
+              :left (TypedVar 'n' :type Int)
+              :right (TypedInt 100 :type Int))
+            :then (TypedApp :type Int
+              :func (TypedVar 'thrower' :type Fun(n: Int): Int)
+              :args (
+                (TypedInfix '-' :type Int
+                  :left (TypedVar 'n' :type Int)
+                  :right (TypedInt 1 :type Int))
+              ))
+            :else (TypedVar 'n' :type Int)))))
+    (TypedLetValue 'g' :type Int
+      :value (TypedInt 1 :type Int))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'set' :type Fun(var c: Int v: Int n: Int): Ok)
+        :args (
+          (TypedVar 'g' :type Var(Int))
+          (TypedInt 5 :type Int)
+          (TypedInt 2 :type Int)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '1 ' :type String)
+            :right (TypedApp :type String
+              :func (TypedSelect 'int' :type Fun(n: Int): String
+                :target (TypedVar 'conv' :type Module 'conv'))
+              :args (
+                (TypedDerefCell :type Int
+                  :target (TypedVar 'g' :type Var(Int)))
+              )))
+        )))
+    (TypedLetValue 'seen' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedExprStmt
+      :expr (TypedFor 'i' :upto
+        :start (TypedInt 1 :type Int)
+        :stop (TypedInt 3 :type Int)
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedVar 'set' :type Fun(var c: Int v: Int n: Int): Ok)
+                :args (
+                  (TypedVar 'g' :type Var(Int))
+                  (TypedInfix '*' :type Int
+                    :left (TypedVar 'i' :type Int)
+                    :right (TypedInt 10 :type Int))
+                  (TypedInt 2 :type Int)
+                )))
+          )
+          :result (TypedAssign
+            :target (TypedVar 'seen' :type Var(Int))
+            :value (TypedInfix '+' :type Int
+              :left (TypedInfix '*' :type Int
+                :left (TypedDerefCell :type Int
+                  :target (TypedVar 'seen' :type Var(Int)))
+                :right (TypedInt 100 :type Int))
+              :right (TypedDerefCell :type Int
+                :target (TypedVar 'g' :type Var(Int))))))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '1 ' :type String)
+            :right (TypedApp :type String
+              :func (TypedSelect 'int' :type Fun(n: Int): String
+                :target (TypedVar 'conv' :type Module 'conv'))
+              :args (
+                (TypedDerefCell :type Int
+                  :target (TypedVar 'seen' :type Var(Int)))
+              )))
+        )))
+    (TypedLetValue 'p' :type Int
+      :value (TypedInt 1 :type Int))
+    (TypedLetValue 'q' :type Int
+      :value (TypedInt 2 :type Int))
+    (TypedLetValue 'trail' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedExprStmt
+      :expr (TypedFor 'i' :upto
+        :start (TypedInt 1 :type Int)
+        :stop (TypedInt 3 :type Int)
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedVar 'swap' :type Fun(var a: Int var b: Int n: Int): Ok)
+                :args (
+                  (TypedVar 'p' :type Var(Int))
+                  (TypedVar 'q' :type Var(Int))
+                  (TypedInt 2 :type Int)
+                )))
+          )
+          :result (TypedAssign
+            :target (TypedVar 'trail' :type Var(Int))
+            :value (TypedInfix '+' :type Int
+              :left (TypedInfix '*' :type Int
+                :left (TypedDerefCell :type Int
+                  :target (TypedVar 'trail' :type Var(Int)))
+                :right (TypedInt 100 :type Int))
+              :right (TypedInfix '+' :type Int
+                :left (TypedInfix '*' :type Int
+                  :left (TypedDerefCell :type Int
+                    :target (TypedVar 'p' :type Var(Int)))
+                  :right (TypedInt 10 :type Int))
+                :right (TypedDerefCell :type Int
+                  :target (TypedVar 'q' :type Var(Int)))))))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '2 ' :type String)
+            :right (TypedApp :type String
+              :func (TypedSelect 'int' :type Fun(n: Int): String
+                :target (TypedVar 'conv' :type Module 'conv'))
+              :args (
+                (TypedDerefCell :type Int
+                  :target (TypedVar 'trail' :type Var(Int)))
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'swap' :type Fun(var a: Int var b: Int n: Int): Ok)
+        :args (
+          (TypedVar 'p' :type Var(Int))
+          (TypedVar 'p' :type Var(Int))
+          (TypedInt 2 :type Int)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '3 ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'int' :type Fun(n: Int): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedDerefCell :type Int
+                    :target (TypedVar 'p' :type Var(Int)))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedSelect 'int' :type Fun(n: Int): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedApp :type Int
+                      :func (TypedVar 'get' :type Fun(var c: Int n: Int): Int)
+                      :args (
+                        (TypedVar 'p' :type Var(Int))
+                        (TypedInt 2 :type Int)
+                      ))
+                  )))))
+        )))
+    (TypedLetValue 'left' :type Int
+      :value (TypedInt 3 :type Int))
+    (TypedLetValue 'turns' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedLetValue 'step' :rec :type Fun(var c: Int n: Int): Bool
+      :value (TypedFun :params (('c' : Int) ('n' : Int)) :type Fun(var c: Int n: Int): Bool
+        :body (TypedIf :type Bool
+          :cond (TypedInfix '>' :type Bool
+            :left (TypedVar 'n' :type Int)
+            :right (TypedInt 0 :type Int))
+          :then (TypedApp :type Bool
+            :func (TypedVar 'step' :type Fun(var c: Int n: Int): Bool)
+            :args (
+              (TypedVar 'c' :type Var(Int))
+              (TypedInfix '-' :type Int
+                :left (TypedVar 'n' :type Int)
+                :right (TypedInt 1 :type Int))
+            ))
+          :else (TypedBlock :type Bool
+            :bindings (
+              (TypedExprStmt
+                :expr (TypedAssign
+                  :target (TypedVar 'c' :type Var(Int))
+                  :value (TypedInfix '-' :type Int
+                    :left (TypedDerefCell :type Int
+                      :target (TypedVar 'c' :type Var(Int)))
+                    :right (TypedInt 1 :type Int))))
+            )
+            :result (TypedInfix '>=' :type Bool
+              :left (TypedDerefCell :type Int
+                :target (TypedVar 'c' :type Var(Int)))
+              :right (TypedInt 0 :type Int))))))
+    (TypedExprStmt
+      :expr (TypedWhile
+        :cond (TypedApp :type Bool
+          :func (TypedVar 'step' :type Fun(var c: Int n: Int): Bool)
+          :args (
+            (TypedVar 'left' :type Var(Int))
+            (TypedInt 2 :type Int)
+          ))
+        :body (TypedAssign
+          :target (TypedVar 'turns' :type Var(Int))
+          :value (TypedInfix '+' :type Int
+            :left (TypedDerefCell :type Int
+              :target (TypedVar 'turns' :type Var(Int)))
+            :right (TypedInfix '+' :type Int
+              :left (TypedInt 1 :type Int)
+              :right (TypedDerefCell :type Int
+                :target (TypedVar 'left' :type Var(Int))))))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '4 ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'int' :type Fun(n: Int): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedDerefCell :type Int
+                    :target (TypedVar 'turns' :type Var(Int)))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedSelect 'int' :type Fun(n: Int): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedDerefCell :type Int
+                      :target (TypedVar 'left' :type Var(Int)))
+                  )))))
+        )))
+    (TypedLetValue 'total' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedLetValue 'caught' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedExprStmt
+      :expr (TypedFor 'i' :upto
+        :start (TypedInt 0 :type Int)
+        :stop (TypedInt 5 :type Int)
+        :body (TypedTry :type Ok
+          :body (TypedBlock :type Ok
+            :bindings (
+              (TypedExprStmt
+                :expr (TypedAssign
+                  :target (TypedVar 'total' :type Var(Int))
+                  :value (TypedInfix '+' :type Int
+                    :left (TypedDerefCell :type Int
+                      :target (TypedVar 'total' :type Var(Int)))
+                    :right (TypedInt 10 :type Int))))
+            )
+            :result (TypedAssign
+              :target (TypedVar 'total' :type Var(Int))
+              :value (TypedInfix '+' :type Int
+                :left (TypedDerefCell :type Int
+                  :target (TypedVar 'total' :type Var(Int)))
+                :right (TypedApp :type Int
+                  :func (TypedVar 'thrower' :type Fun(n: Int): Int)
+                  :args (
+                    (TypedVar 'i' :type Int)
+                  )))))
+          :branches (
+            (TypedTryBranch
+              :exc_pattern (TypedVar 'boom' :type Exception(Int))
+              :body (TypedAssign
+                :target (TypedVar 'caught' :type Var(Int))
+                :value (TypedInfix '+' :type Int
+                  :left (TypedDerefCell :type Int
+                    :target (TypedVar 'caught' :type Var(Int)))
+                  :right (TypedDerefCell :type Int
+                    :target (TypedVar 'total' :type Var(Int))))))
+          ))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '5 ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'int' :type Fun(n: Int): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedDerefCell :type Int
+                    :target (TypedVar 'total' :type Var(Int)))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedSelect 'int' :type Fun(n: Int): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedDerefCell :type Int
+                      :target (TypedVar 'caught' :type Var(Int)))
+                  )))))
+        )))
+    (TypedLetValue 'replace' :rec :type Fun(var a: Array(Int) b: Array(Int) n: Int): Ok
+      :value (TypedFun :params (('a' : Array(Int)) ('b' : Array(Int)) ('n' : Int)) :type Fun(var a: Array(Int) b: Array(Int) n: Int): Ok
+        :body (TypedIf :type Ok
+          :cond (TypedInfix '>' :type Bool
+            :left (TypedVar 'n' :type Int)
+            :right (TypedInt 0 :type Int))
+          :then (TypedApp :type Ok
+            :func (TypedVar 'replace' :type Fun(var a: Array(Int) b: Array(Int) n: Int): Ok)
+            :args (
+              (TypedVar 'a' :type Var(Array(Int)))
+              (TypedVar 'b' :type Array(Int))
+              (TypedInfix '-' :type Int
+                :left (TypedVar 'n' :type Int)
+                :right (TypedInt 1 :type Int))
+            ))
+          :else (TypedAssign
+            :target (TypedVar 'a' :type Var(Array(Int)))
+            :value (TypedVar 'b' :type Array(Int))))))
+    (TypedLetValue 'arr' :type Array(Int)
+      :value (TypedArray :type Array(Int)
+        :elements (
+          (TypedInt 1 :type Int)
+          (TypedInt 2 :type Int)
+          (TypedInt 3 :type Int)
+          (TypedInt 4 :type Int)
+          (TypedInt 5 :type Int)
+          (TypedInt 6 :type Int)
+        )))
+    (TypedLetValue 'acc' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedLetValue 'k' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedExprStmt
+      :expr (TypedWhile
+        :cond (TypedInfix '<' :type Bool
+          :left (TypedDerefCell :type Int
+            :target (TypedVar 'k' :type Var(Int)))
+          :right (TypedApp :type Int
+            :func (TypedTypeApp [Int] :type Fun(a: Array(Int)): Int
+              :func (TypedVar 'extent' :type All(A :: TYPE) Fun(a: Array(A)): Int))
+            :args (
+              (TypedDerefCell :type Array(Int)
+                :target (TypedVar 'arr' :type Var(Array(Int))))
+            )))
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedExprStmt
+              :expr (TypedAssign
+                :target (TypedVar 'acc' :type Var(Int))
+                :value (TypedInfix '+' :type Int
+                  :left (TypedDerefCell :type Int
+                    :target (TypedVar 'acc' :type Var(Int)))
+                  :right (TypedIndex :type Int
+                    :target (TypedDerefCell :type Array(Int)
+                      :target (TypedVar 'arr' :type Var(Array(Int))))
+                    :index (TypedDerefCell :type Int
+                      :target (TypedVar 'k' :type Var(Int)))))))
+            (TypedExprStmt
+              :expr (TypedIf :type Ok
+                :cond (TypedInfix 'is' :type Bool
+                  :left (TypedDerefCell :type Int
+                    :target (TypedVar 'k' :type Var(Int)))
+                  :right (TypedInt 1 :type Int))
+                :then (TypedBlock :type Ok
+                  :bindings (
+                    (TypedExprStmt
+                      :expr (TypedApp :type Ok
+                        :func (TypedVar 'replace' :type Fun(var a: Array(Int) b: Array(Int) n: Int): Ok)
+                        :args (
+                          (TypedVar 'arr' :type Var(Array(Int)))
+                          (TypedArray :type Array(Int)
+                            :elements (
+                              (TypedInt 10 :type Int)
+                              (TypedInt 20 :type Int)
+                              (TypedInt 30 :type Int)
+                            ))
+                          (TypedInt 2 :type Int)
+                        )))
+                  )
+                  :result (TypedOk))
+                :else (TypedOk)))
+          )
+          :result (TypedAssign
+            :target (TypedVar 'k' :type Var(Int))
+            :value (TypedInfix '+' :type Int
+              :left (TypedDerefCell :type Int
+                :target (TypedVar 'k' :type Var(Int)))
+              :right (TypedInt 1 :type Int))))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '6 ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'int' :type Fun(n: Int): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedDerefCell :type Int
+                    :target (TypedVar 'acc' :type Var(Int)))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedSelect 'int' :type Fun(n: Int): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedApp :type Int
+                      :func (TypedTypeApp [Int] :type Fun(a: Array(Int)): Int
+                        :func (TypedVar 'extent' :type All(A :: TYPE) Fun(a: Array(A)): Int))
+                      :args (
+                        (TypedDerefCell :type Array(Int)
+                          :target (TypedVar 'arr' :type Var(Array(Int))))
+                      ))
+                  )))))
+        )))
+    (TypedLetValue 'setReal' :rec :type Fun(var r: Real v: Real n: Int): Ok
+      :value (TypedFun :params (('r' : Real) ('v' : Real) ('n' : Int)) :type Fun(var r: Real v: Real n: Int): Ok
+        :body (TypedIf :type Ok
+          :cond (TypedInfix '>' :type Bool
+            :left (TypedVar 'n' :type Int)
+            :right (TypedInt 0 :type Int))
+          :then (TypedApp :type Ok
+            :func (TypedVar 'setReal' :type Fun(var r: Real v: Real n: Int): Ok)
+            :args (
+              (TypedVar 'r' :type Var(Real))
+              (TypedVar 'v' :type Real)
+              (TypedInfix '-' :type Int
+                :left (TypedVar 'n' :type Int)
+                :right (TypedInt 1 :type Int))
+            ))
+          :else (TypedAssign
+            :target (TypedVar 'r' :type Var(Real))
+            :value (TypedVar 'v' :type Real)))))
+    (TypedLetValue 'flip' :rec :type Fun(var b: Bool n: Int): Ok
+      :value (TypedFun :params (('b' : Bool) ('n' : Int)) :type Fun(var b: Bool n: Int): Ok
+        :body (TypedIf :type Ok
+          :cond (TypedInfix '>' :type Bool
+            :left (TypedVar 'n' :type Int)
+            :right (TypedInt 0 :type Int))
+          :then (TypedApp :type Ok
+            :func (TypedVar 'flip' :type Fun(var b: Bool n: Int): Ok)
+            :args (
+              (TypedVar 'b' :type Var(Bool))
+              (TypedInfix '-' :type Int
+                :left (TypedVar 'n' :type Int)
+                :right (TypedInt 1 :type Int))
+            ))
+          :else (TypedAssign
+            :target (TypedVar 'b' :type Var(Bool))
+            :value (TypedApp :type Bool
+              :func (TypedVar 'not' :type Fun(b: Bool): Bool)
+              :args (
+                (TypedDerefCell :type Bool
+                  :target (TypedVar 'b' :type Var(Bool)))
+              ))))))
+    (TypedLetValue 'gr' :type Real
+      :value (TypedReal 0.5 :type Real))
+    (TypedLetValue 'gb' :type Bool
+      :value (TypedBool false))
+    (TypedLetValue 'mix' :type String
+      :value (TypedString '' :type String))
+    (TypedExprStmt
+      :expr (TypedFor 'i' :upto
+        :start (TypedInt 1 :type Int)
+        :stop (TypedInt 3 :type Int)
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedVar 'setReal' :type Fun(var r: Real v: Real n: Int): Ok)
+                :args (
+                  (TypedVar 'gr' :type Var(Real))
+                  (TypedInfix '++' :type Real
+                    :left (TypedApp :type Real
+                      :func (TypedSelect 'int' :type Fun(n: Int): Real
+                        :target (TypedVar 'real' :type Module 'real'))
+                      :args (
+                        (TypedVar 'i' :type Int)
+                      ))
+                    :right (TypedDerefCell :type Real
+                      :target (TypedVar 'gr' :type Var(Real))))
+                  (TypedInt 2 :type Int)
+                )))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedVar 'flip' :type Fun(var b: Bool n: Int): Ok)
+                :args (
+                  (TypedVar 'gb' :type Var(Bool))
+                  (TypedInt 2 :type Int)
+                )))
+          )
+          :result (TypedAssign
+            :target (TypedVar 'mix' :type Var(String))
+            :value (TypedInfix '<>' :type String
+              :left (TypedDerefCell :type String
+                :target (TypedVar 'mix' :type Var(String)))
+              :right (TypedInfix '<>' :type String
+                :left (TypedApp :type String
+                  :func (TypedSelect 'real' :type Fun(r: Real): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedDerefCell :type Real
+                      :target (TypedVar 'gr' :type Var(Real)))
+                  ))
+                :right (TypedInfix '<>' :type String
+                  :left (TypedApp :type String
+                    :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                      :target (TypedVar 'conv' :type Module 'conv'))
+                    :args (
+                      (TypedDerefCell :type Bool
+                        :target (TypedVar 'gb' :type Var(Bool)))
+                    ))
+                  :right (TypedString ' ' :type String))))))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '7 ' :type String)
+            :right (TypedDerefCell :type String
+              :target (TypedVar 'mix' :type Var(String))))
+        )))
+    (TypedLetValue 'c1' :type Cell
+      :value (TypedTuple :type Tuple var n: Int end
+        :elements (
+          (TypedInt 0 :type Int)
+        )))
+    (TypedLetValue 'c2' :type Cell
+      :value (TypedVar 'c1' :type Cell))
+    (TypedLetValue 'both' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedExprStmt
+      :expr (TypedFor 'i' :upto
+        :start (TypedInt 1 :type Int)
+        :stop (TypedInt 4 :type Int)
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedExprStmt
+              :expr (TypedAssign
+                :target (TypedSelect 'n' :type Int
+                  :target (TypedVar 'c1' :type Cell))
+                :value (TypedInfix '+' :type Int
+                  :left (TypedSelect 'n' :type Int
+                    :target (TypedVar 'c1' :type Cell))
+                  :right (TypedInt 1 :type Int))))
+            (TypedExprStmt
+              :expr (TypedAssign
+                :target (TypedVar 'both' :type Var(Int))
+                :value (TypedInfix '+' :type Int
+                  :left (TypedInfix '*' :type Int
+                    :left (TypedDerefCell :type Int
+                      :target (TypedVar 'both' :type Var(Int)))
+                    :right (TypedInt 10 :type Int))
+                  :right (TypedSelect 'n' :type Int
+                    :target (TypedVar 'c2' :type Cell)))))
+          )
+          :result (TypedAssign
+            :target (TypedSelect 'n' :type Int
+              :target (TypedVar 'c2' :type Cell))
+            :value (TypedInfix '+' :type Int
+              :left (TypedSelect 'n' :type Int
+                :target (TypedVar 'c2' :type Cell))
+              :right (TypedInt 1 :type Int))))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '8 ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'int' :type Fun(n: Int): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedDerefCell :type Int
+                    :target (TypedVar 'both' :type Var(Int)))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedSelect 'int' :type Fun(n: Int): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedSelect 'n' :type Int
+                      :target (TypedVar 'c1' :type Cell))
+                  )))))
+        )))
+    (TypedLetValue 'h' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedLetValue 'readings' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedExprStmt
+      :expr (TypedFor 'i' :upto
+        :start (TypedInt 1 :type Int)
+        :stop (TypedInt 3 :type Int)
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedExprStmt
+              :expr (TypedAssign
+                :target (TypedVar 'h' :type Var(Int))
+                :value (TypedInfix '+' :type Int
+                  :left (TypedDerefCell :type Int
+                    :target (TypedVar 'h' :type Var(Int)))
+                  :right (TypedInt 1 :type Int))))
+            (TypedExprStmt
+              :expr (TypedAssign
+                :target (TypedVar 'readings' :type Var(Int))
+                :value (TypedInfix '+' :type Int
+                  :left (TypedInfix '*' :type Int
+                    :left (TypedDerefCell :type Int
+                      :target (TypedVar 'readings' :type Var(Int)))
+                    :right (TypedInt 10 :type Int))
+                  :right (TypedApp :type Int
+                    :func (TypedVar 'get' :type Fun(var c: Int n: Int): Int)
+                    :args (
+                      (TypedVar 'h' :type Var(Int))
+                      (TypedInt 2 :type Int)
+                    )))))
+          )
+          :result (TypedApp :type Ok
+            :func (TypedVar 'set' :type Fun(var c: Int v: Int n: Int): Ok)
+            :args (
+              (TypedVar 'h' :type Var(Int))
+              (TypedInfix '*' :type Int
+                :left (TypedDerefCell :type Int
+                  :target (TypedVar 'h' :type Var(Int)))
+                :right (TypedInt 2 :type Int))
+              (TypedInt 2 :type Int)
+            )))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '9 ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'int' :type Fun(n: Int): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedDerefCell :type Int
+                    :target (TypedVar 'readings' :type Var(Int)))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedSelect 'int' :type Fun(n: Int): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedDerefCell :type Int
+                      :target (TypedVar 'h' :type Var(Int)))
+                  )))))
+        )))
+    (TypedLetValue 'outer' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedLetValue 'hits' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedExprStmt
+      :expr (TypedFor 'i' :upto
+        :start (TypedInt 1 :type Int)
+        :stop (TypedInt 3 :type Int)
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedExprStmt
+              :expr (TypedFor 'j' :upto
+                :start (TypedInt 1 :type Int)
+                :stop (TypedInt 2 :type Int)
+                :body (TypedApp :type Ok
+                  :func (TypedVar 'set' :type Fun(var c: Int v: Int n: Int): Ok)
+                  :args (
+                    (TypedVar 'outer' :type Var(Int))
+                    (TypedInfix '+' :type Int
+                      :left (TypedDerefCell :type Int
+                        :target (TypedVar 'outer' :type Var(Int)))
+                      :right (TypedVar 'j' :type Int))
+                    (TypedInt 2 :type Int)
+                  ))))
+          )
+          :result (TypedAssign
+            :target (TypedVar 'hits' :type Var(Int))
+            :value (TypedInfix '+' :type Int
+              :left (TypedInfix '*' :type Int
+                :left (TypedDerefCell :type Int
+                  :target (TypedVar 'hits' :type Var(Int)))
+                :right (TypedInt 100 :type Int))
+              :right (TypedDerefCell :type Int
+                :target (TypedVar 'outer' :type Var(Int))))))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '10 ' :type String)
+            :right (TypedApp :type String
+              :func (TypedSelect 'int' :type Fun(n: Int): String
+                :target (TypedVar 'conv' :type Module 'conv'))
+              :args (
+                (TypedDerefCell :type Int
+                  :target (TypedVar 'hits' :type Var(Int)))
+              )))
+        )))
+    (TypedLetValue 'append' :rec :type Fun(var s: String t: String n: Int): Ok
+      :value (TypedFun :params (('s' : String) ('t' : String) ('n' : Int)) :type Fun(var s: String t: String n: Int): Ok
+        :body (TypedIf :type Ok
+          :cond (TypedInfix '>' :type Bool
+            :left (TypedVar 'n' :type Int)
+            :right (TypedInt 0 :type Int))
+          :then (TypedApp :type Ok
+            :func (TypedVar 'append' :type Fun(var s: String t: String n: Int): Ok)
+            :args (
+              (TypedVar 's' :type Var(String))
+              (TypedVar 't' :type String)
+              (TypedInfix '-' :type Int
+                :left (TypedVar 'n' :type Int)
+                :right (TypedInt 1 :type Int))
+            ))
+          :else (TypedAssign
+            :target (TypedVar 's' :type Var(String))
+            :value (TypedInfix '<>' :type String
+              :left (TypedDerefCell :type String
+                :target (TypedVar 's' :type Var(String)))
+              :right (TypedVar 't' :type String))))))
+    (TypedLetValue 'text' :type String
+      :value (TypedString '' :type String))
+    (TypedLetValue 'lengths' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedExprStmt
+      :expr (TypedFor 'i' :upto
+        :start (TypedInt 1 :type Int)
+        :stop (TypedInt 3 :type Int)
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedVar 'append' :type Fun(var s: String t: String n: Int): Ok)
+                :args (
+                  (TypedVar 'text' :type Var(String))
+                  (TypedString 'ab' :type String)
+                  (TypedInt 2 :type Int)
+                )))
+          )
+          :result (TypedAssign
+            :target (TypedVar 'lengths' :type Var(Int))
+            :value (TypedInfix '+' :type Int
+              :left (TypedInfix '*' :type Int
+                :left (TypedDerefCell :type Int
+                  :target (TypedVar 'lengths' :type Var(Int)))
+                :right (TypedInt 10 :type Int))
+              :right (TypedApp :type Int
+                :func (TypedSelect 'length' :type Fun(string: String): Int
+                  :target (TypedVar 'string' :type Module 'string'))
+                :args (
+                  (TypedDerefCell :type String
+                    :target (TypedVar 'text' :type Var(String)))
+                )))))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '11 ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'int' :type Fun(n: Int): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+                :args (
+                  (TypedDerefCell :type Int
+                    :target (TypedVar 'lengths' :type Var(Int)))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' ' :type String)
+                :right (TypedDerefCell :type String
+                  :target (TypedVar 'text' :type Var(String))))))
+        )))
+    (TypedLetValue 'bump' :rec :type Fun(var c: Int n: Int): Ok
+      :value (TypedFun :params (('c' : Int) ('n' : Int)) :type Fun(var c: Int n: Int): Ok
+        :body (TypedIf :type Ok
+          :cond (TypedInfix '>' :type Bool
+            :left (TypedVar 'n' :type Int)
+            :right (TypedInt 0 :type Int))
+          :then (TypedBlock :type Ok
+            :bindings (
+              (TypedExprStmt
+                :expr (TypedBlock :type Ok
+                  :bindings (
+                    (TypedExprStmt
+                      :expr (TypedAssign
+                        :target (TypedVar 'c' :type Var(Int))
+                        :value (TypedInfix '+' :type Int
+                          :left (TypedDerefCell :type Int
+                            :target (TypedVar 'c' :type Var(Int)))
+                          :right (TypedInt 1 :type Int))))
+                  )
+                  :result (TypedApp :type Ok
+                    :func (TypedVar 'bump' :type Fun(var c: Int n: Int): Ok)
+                    :args (
+                      (TypedVar 'c' :type Var(Int))
+                      (TypedInfix '-' :type Int
+                        :left (TypedVar 'n' :type Int)
+                        :right (TypedInt 1 :type Int))
+                    ))))
+            )
+            :result (TypedOk))
+          :else (TypedOk))))
+    (TypedLetValue 'fs' :type Array(Fun(var c: Int n: Int): Ok)
+      :value (TypedArray :type Array(Fun(var c: Int n: Int): Ok)
+        :elements (
+          (TypedVar 'bump' :type Fun(var c: Int n: Int): Ok)
+        )))
+    (TypedLetValue 'count' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedLetValue 'counts' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedExprStmt
+      :expr (TypedFor 'i' :upto
+        :start (TypedInt 1 :type Int)
+        :stop (TypedInt 3 :type Int)
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedIndex :type Fun(var c: Int n: Int): Ok
+                  :target (TypedVar 'fs' :type Array(Fun(var c: Int n: Int): Ok))
+                  :index (TypedInt 0 :type Int))
+                :args (
+                  (TypedVar 'count' :type Var(Int))
+                  (TypedVar 'i' :type Int)
+                )))
+          )
+          :result (TypedAssign
+            :target (TypedVar 'counts' :type Var(Int))
+            :value (TypedInfix '+' :type Int
+              :left (TypedInfix '*' :type Int
+                :left (TypedDerefCell :type Int
+                  :target (TypedVar 'counts' :type Var(Int)))
+                :right (TypedInt 100 :type Int))
+              :right (TypedDerefCell :type Int
+                :target (TypedVar 'count' :type Var(Int))))))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'say' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '12 ' :type String)
+            :right (TypedApp :type String
+              :func (TypedSelect 'int' :type Fun(n: Int): String
+                :target (TypedVar 'conv' :type Module 'conv'))
+              :args (
+                (TypedDerefCell :type Int
+                  :target (TypedVar 'counts' :type Var(Int)))
+              )))
+        )))
+  ))

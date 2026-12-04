@@ -1,0 +1,82 @@
+(* Operands are evaluated left to right, and a mutable variable used as an
+ * operand is read when its turn comes, not when the operation runs: an
+ * operand to its right that assigns it, in a block or through a call given its
+ * address, changes nothing already read. Each line is one form, first inside a
+ * function, where the variables are locals, then at top level, where they are
+ * globals. *)
+import conv : Conv
+import writer : Writer
+
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let rec bump(var c: Int n: Int): Int = if n > 0 then bump(@c n - 1) else begin c := c + 100 c end end
+let rec pair(a: Int b: Int n: Int): Int = if n > 0 then pair(a b n - 1) else {a * 1000} + b end
+let plusOne(n: Int): Int = n + 1
+let plusThousand(n: Int): Int = n + 1000
+
+let inFunction(): Ok =
+    begin
+        (* An infix's left operand, then a block that assigns it: 11 *)
+        let var x = 1
+        say("infix " <> conv.int(x + begin x := 10 x end))
+        (* An argument, then one that assigns it through its address: 1101 *)
+        let var y = 1
+        say("call " <> conv.int(pair(y bump(@y 2) 2)))
+        (* An array's elements: 1 2 2 *)
+        let var z = 1
+        let a = array of z begin z := 2 z end z end
+        say("array " <> conv.int(a[0]) <> " " <> conv.int(a[1]) <> " " <> conv.int(a[2]))
+        (* A record's fields: 1 7 7 *)
+        let var m = 1
+        let r = record a = m b = begin m := 7 m end c = m end
+        say("record " <> conv.int(r.a) <> " " <> conv.int(r.b) <> " " <> conv.int(r.c))
+        (* A store's index, then a value that assigns the index variable: arr[0] *)
+        let var j = 0
+        let arr = array of 10 20 end
+        arr[j] := begin j := 1 99 end
+        say("index " <> conv.int(arr[0]) <> " " <> conv.int(arr[1]))
+        (* A store's tuple, then a value that assigns the variable holding it *)
+        let var t = tuple let var v = 0 end
+        let first = t
+        t.v := begin t := tuple let var v = 0 end 7 end
+        say("component " <> conv.int(first.v) <> " " <> conv.int(t.v))
+        (* A call of a var's function, then an argument that assigns the var *)
+        let var g = plusOne
+        say("callee " <> conv.int(g(begin g := plusThousand 5 end)))
+        (* A for loop's bound, which the body lowers below the counter: 5 passes *)
+        let var n = 5
+        let var passes = 0
+        for i = 1 upto n do
+            passes := passes + 1
+            n := 3
+        end
+        say("bound " <> conv.int(passes))
+    end
+inFunction()
+
+let var x = 1
+say("infix " <> conv.int(x + begin x := 10 x end))
+let var y = 1
+say("call " <> conv.int(pair(y bump(@y 2) 2)))
+let var z = 1
+let a = array of z begin z := 2 z end z end
+say("array " <> conv.int(a[0]) <> " " <> conv.int(a[1]) <> " " <> conv.int(a[2]))
+let var m = 1
+let r = record a = m b = begin m := 7 m end c = m end
+say("record " <> conv.int(r.a) <> " " <> conv.int(r.b) <> " " <> conv.int(r.c))
+let var j = 0
+let arr = array of 10 20 end
+arr[j] := begin j := 1 99 end
+say("index " <> conv.int(arr[0]) <> " " <> conv.int(arr[1]))
+let var t = tuple let var v = 0 end
+let first = t
+t.v := begin t := tuple let var v = 0 end 7 end
+say("component " <> conv.int(first.v) <> " " <> conv.int(t.v))
+let var g = plusOne
+say("callee " <> conv.int(g(begin g := plusThousand 5 end)))
+let var n = 5
+let var passes = 0
+for i = 1 upto n do
+    passes := passes + 1
+    n := 3
+end
+say("bound " <> conv.int(passes))

@@ -1,0 +1,350 @@
+(* Self-Hosted Quest Compiler: The arm64 Encoder's Immediates at Their Limits
+ *
+ * Encodes, with questlang/codegen/arm64/encode's word, every instruction form
+ * that takes an immediate (a constant, a shift, a bit number, an offset, or a
+ * distance to a label) at the limits of its range and a few values between,
+ * and one step past each limit. Real programs reach only the immediates the
+ * compiler happens to make, which is all tests/self-hosted/encoder.py sees;
+ * these are the rest. Each case is a line of five tab-separated fields:
+ *
+ *     in|past  LABEL  DISTANCE  WORD|unencodable: WHY  ASSEMBLY
+ *
+ * "in" cases must encode, and tests/self-hosted/encoder_limits.py assembles
+ * their printer's assembly with clang to compare the words; "past" cases must
+ * raise unencodable. A branch or adr names its label (or a bl its symbol),
+ * which the driver places DISTANCE bytes from the instruction; LABEL is "-"
+ * for an instruction with none. *)
+
+import
+    conv : Conv
+    words = word : Word
+    writer : Writer
+
+    collections/vector : collections/Vector
+    util/strutil : util/Strutil
+
+    questlang/codegen/arm64/encode : questlang/codegen/arm64/Encode
+    questlang/codegen/arm64/minst : questlang/codegen/arm64/Minst
+    questlang/codegen/arm64/printer : questlang/codegen/arm64/Printer
+    questlang/codegen/arm64/target : questlang/codegen/arm64/Target
+
+let put(s: String): Ok = writer.putString(writer.output s <> "\n")
+
+(* The bitwise complement of n, for constants that Quest's literals, which
+ * are signed decimal or hexadecimal below 2^63, write only awkwardly *)
+let complement(n: Int): Int = words.toInt(words.notBits(words.fromInt(n)))
+let minInt = ~9223372036854775807 - 1
+
+(* One case: i, with its label (or the function it calls) distance bytes away
+ * from it. The instruction is placed at the larger of 0 and -distance, so
+ * that the label's offset is never negative, which a call's local target
+ * must not be (encode.word takes a negative one for none). *)
+let check(within: Bool i: minst.Inst label: String distance: Int): Ok =
+    begin
+        let at = if distance < 0 then 0 - distance else 0 end
+        let relocs = vector.new(:encode.Reloc)
+        let labelOffset(l: String): Int = at + distance
+        let localFunction(symbol: String): Int = at + distance
+        let result =
+            try strutil.formatWord(words.fromInt(encode.word(i.op i.regs at labelOffset localFunction relocs)) 16)
+            when encode.unencodable with x then "unencodable: " <> x
+            end
+        (* One line, since none of these is a pseudo-instruction, which
+         * begins with the tab that separates it from the word *)
+        let lines = printer.lines(i.op i.regs printer.physical)
+        put({if within then "in" else "past" end} <> "\t" <> label <> "\t" <> conv.int(distance) <> "\t" <> result
+            <> lines[0])
+    end
+
+let within(i: minst.Inst): Ok = check(true i "-" 0)
+let past(i: minst.Inst): Ok = check(false i "-" 0)
+
+(* A branch or adr to a fresh label, distance bytes away; each label is
+ * defined once in the assembly, so each case has its own *)
+let serial = array of 0 end
+let branch(inRange: Bool make: All(label: String) minst.Inst distance: Int): Ok =
+    begin
+        serial[0] := serial[0] + 1
+        let l = "Ltarget" <> conv.int(serial[0])
+        check(inRange make(l) l distance)
+    end
+
+(* A direct call or tail call of a function distance bytes away, which the
+ * assembler resolves without a relocation as it does a self-call (named by
+ * its assembly symbol, with the underscore) *)
+let toSymbol(inRange: Bool make: All(symbol: String) minst.Inst distance: Int): Ok =
+    begin
+        serial[0] := serial[0] + 1
+        let s = "target" <> conv.int(serial[0])
+        check(inRange make(s) "_" <> s distance)
+    end
+
+let x0 = target.x(0)
+let x1 = target.x(1)
+let x2 = target.x(2)
+let x30 = target.x(30)
+let xzr = target.xzr
+let sp = target.sp
+let d0 = target.d(0)
+let d1 = target.d(1)
+let d31 = target.d(31)
+
+let conds = array of
+    minst.condEq minst.condNe minst.condLt minst.condGe minst.condGt minst.condLe minst.condLo minst.condHs
+    minst.condHi minst.condLs minst.condMi minst.condPl minst.condVs minst.condVc
+end
+
+(* mov of an immediate: movz of one halfword, movn of one complemented, or orr
+ * of a logical immediate, as the assembler chooses in that order *)
+let movs = array of
+    0 1 65535 65536 0xFFFF0000 0xFFFF00000000 0x7FFF000000000000 minInt ~281474976710656 ~1 ~65536 ~65537
+    9223372036854775807 complement(0x12340000) complement(0xFFFF00000000) 0x5555555555555555
+    complement(0x5555555555555555) 0x00000000FFFFFFFF 0x00FF00FF00FF00FF 0x0F0F0F0F0F0F0F0F 0x3333333333333333
+    0x7FFFFFFFFFFFFFFE minInt + 1 0x0001000100010001 complement(0x7FFFFFFF7FFFFFFF)
+end
+for k = 0 upto {extent movs - 1} do within(minst.movImm(x0 movs[k])) end
+within(minst.movImm(x30 0x5555555555555555))
+past(minst.movImm(x0 0x12345))
+past(minst.movImm(x0 0x1234567812345678))
+past(minst.movImm(x0 minInt + 0x10000))
+
+(* movz and movk: a halfword at each of the four shifts *)
+let halfwords = array of 0 1 0x8000 0xFFFF end
+for s = 0 upto 3 do
+    for k = 0 upto {extent halfwords - 1} do
+        within(minst.movz(x0 halfwords[k] 16 * s))
+        within(minst.movk(x30 halfwords[k] 16 * s))
+    end
+end
+past(minst.movz(x0 65536 0))
+past(minst.movz(x0 ~1 0))
+past(minst.movz(x0 1 64))
+past(minst.movz(x0 1 8))
+past(minst.movk(x0 65536 48))
+past(minst.movk(x0 1 64))
+
+(* add and sub: below 4096 as itself, and a multiple of 4096 shifted, given
+ * the shift or not; sp as either register *)
+let addSubs = array of 0 1 2048 4095 4096 8192 4095 * 4096 end
+for k = 0 upto {extent addSubs - 1} do
+    within(minst.addImm(x0 x1 addSubs[k] 0))
+    within(minst.subImm(x0 x1 addSubs[k]))
+end
+within(minst.addImm(sp sp 16 0))
+within(minst.addImm(x0 sp 4095 * 4096 0))
+within(minst.subImm(sp sp 4096))
+within(minst.subImm(sp x30 4095))
+within(minst.addImm(x0 x1 0 12))
+within(minst.addImm(x0 x1 1 12))
+within(minst.addImm(x0 x1 4095 12))
+within(minst.addImm(sp sp 4095 12))
+past(minst.addImm(x0 x1 4097 0))
+past(minst.addImm(x0 x1 4096 * 4096 0))
+past(minst.addImm(x0 x1 ~1 0))
+past(minst.addImm(x0 x1 4096 12))
+past(minst.addImm(x0 x1 ~1 12))
+past(minst.addImm(x0 x1 1 24))
+past(minst.addImm(x0 x1 1 1))
+past(minst.subImm(x0 x1 4097))
+past(minst.subImm(x0 x1 4096 * 4096))
+past(minst.subImm(x0 x1 {4095 * 4096} + 1))
+past(minst.subImm(x0 x1 ~1))
+
+(* Logical immediates: runs of ones in elements of each size, rotated *)
+let logicals = array of
+    0x5555555555555555 complement(0x5555555555555555) 0x1111111111111111 0x7777777777777777 0x0101010101010101
+    complement(0x7F7F7F7F7F7F7F7F) 0x7F7F7F7F7F7F7F7F 0x0001000100010001 complement(0x0001FFFF0001FFFF)
+    0x7FFFFFFF7FFFFFFF 0x0000000100000001 0x0000000000000001 0x7FFFFFFFFFFFFFFF minInt minInt + 1 ~2
+    0x00000000FFFFFFFF 0x0FFFFFFFFFFFFFF0 0x00FFFF0000FFFF00
+end
+let logicOps = array of minst.arithAnd minst.arithOrr minst.arithEor end
+for a = 0 upto 2 do
+    for k = 0 upto {extent logicals - 1} do within(minst.logicImm(logicOps[a] x0 x1 logicals[k])) end
+    past(minst.logicImm(logicOps[a] x0 x1 0))
+    past(minst.logicImm(logicOps[a] x0 x1 ~1))
+    past(minst.logicImm(logicOps[a] x0 x1 0x12345))
+end
+within(minst.logicImm(minst.arithAnd sp x30 ~16))
+past(minst.logicImm(minst.arithAdd x0 x1 0xFF))
+
+(* Shifts by an immediate, 0 to 63 *)
+let shiftOps = array of minst.arithLsl minst.arithLsr minst.arithAsr end
+let shifts = array of 0 1 31 32 62 63 end
+for a = 0 upto 2 do
+    for k = 0 upto {extent shifts - 1} do within(minst.shiftImm(shiftOps[a] x0 x1 shifts[k])) end
+    past(minst.shiftImm(shiftOps[a] x0 x1 64))
+    past(minst.shiftImm(shiftOps[a] x0 x1 ~1))
+end
+past(minst.shiftImm(minst.arithAdd x0 x1 1))
+
+(* cmp of an immediate, and cmn of its negation, as add and sub take them *)
+let compares = array of
+    0 1 4095 4096 8192 4095 * 4096 ~1 ~4095 ~4096 ~8192 0 - 4095 * 4096
+end
+for k = 0 upto {extent compares - 1} do within(minst.cmpImm(x0 compares[k])) end
+within(minst.cmpImm(sp 16))
+past(minst.cmpImm(x0 4097))
+past(minst.cmpImm(x0 ~4097))
+past(minst.cmpImm(x0 4096 * 4096))
+past(minst.cmpImm(x0 0 - 4096 * 4096))
+past(minst.cmpImm(x0 minInt))
+
+(* ccmp of a register or of a 5-bit immediate, with a 4-bit nzcv, under
+ * every condition *)
+for c = 0 upto {extent conds - 1} do
+    within(minst.ccmp(x0 x1 c % 16 conds[c]))
+    within(minst.ccmpImm(x0 c * 2 15 - c conds[c]))
+end
+within(minst.ccmp(x30 xzr 0 minst.condEq))
+within(minst.ccmp(x0 x1 15 minst.condNe))
+within(minst.ccmpImm(x0 0 0 minst.condLt))
+within(minst.ccmpImm(x30 31 15 minst.condGe))
+past(minst.ccmpImm(x0 32 0 minst.condEq))
+past(minst.ccmpImm(x0 ~1 0 minst.condEq))
+past(minst.ccmpImm(x0 0 16 minst.condEq))
+past(minst.ccmpImm(x0 0 ~1 minst.condEq))
+past(minst.ccmp(x0 x1 16 minst.condEq))
+past(minst.ccmp(x0 x1 ~1 minst.condEq))
+
+(* Loads and stores of each width, into x, w, d, and s registers: scaled
+ * offsets (multiples of the width, to 4095 of them), unscaled ones (-256 to
+ * 255), pre- and post-index ones (-256 to 255), the base alone, and an index
+ * register, shifted by 0 or by the log of the width *)
+let accesses(make: All(t: Int base: Int m: minst.Mode) minst.Inst
+        indexed: All(t: Int base: Int index: Int shift: Int) minst.Inst t: Int width: Int log: Int): Ok =
+    begin
+        let offsets = vector.new(:Int)
+        let scaled = array of 0 1 2 2048 4094 4095 end
+        for k = 0 upto {extent scaled - 1} do vector.append(offsets scaled[k] * width) end
+        let unscaled = array of ~256 ~255 ~1 255 end
+        for k = 0 upto {extent unscaled - 1} do vector.append(offsets unscaled[k]) end
+        if width > 1 then
+            vector.append(offsets 1)
+            vector.append(offsets width - 1)
+            vector.append(offsets 255 - width)
+        end
+        for k = 0 upto {vector.length(offsets) - 1} do within(make(t x1 minst.offset(vector.get(offsets k)))) end
+        within(make(t sp minst.offset(4095 * width)))
+        within(make(t x30 minst.offset(~256)))
+        past(make(t x1 minst.offset(~257)))
+        past(make(t x1 minst.offset(4096 * width)))
+        if width > 1 then past(make(t x1 minst.offset(257))) end
+        let indexes = array of ~256 ~1 0 1 255 end
+        for k = 0 upto {extent indexes - 1} do
+            within(make(t x1 minst.pre(indexes[k])))
+            within(make(t x1 minst.post(indexes[k])))
+        end
+        within(make(t sp minst.pre(~16)))
+        within(make(t sp minst.post(16)))
+        past(make(t x1 minst.pre(~257)))
+        past(make(t x1 minst.pre(256)))
+        past(make(t x1 minst.post(~257)))
+        past(make(t x1 minst.post(256)))
+        within(make(t x1 minst.modeBase))
+        within(make(t sp minst.modeBase))
+        within(indexed(t x1 x2 0))
+        within(indexed(t sp x30 0))
+        if log > 0 then within(indexed(t x1 x2 log)) end
+        past(indexed(t x1 x2 log + 1))
+        if log > 1 then past(indexed(t x1 x2 1)) end
+    end
+let loads(l: minst.Load t: Int width: Int log: Int): Ok =
+    accesses(fun(t: Int base: Int m: minst.Mode): minst.Inst minst.load(l t base m)
+            fun(t: Int base: Int index: Int shift: Int): minst.Inst minst.loadIndex(l t base index shift) t width log)
+let stores(s: minst.Store t: Int width: Int log: Int): Ok =
+    accesses(fun(t: Int base: Int m: minst.Mode): minst.Inst minst.store(s t base m)
+            fun(t: Int base: Int index: Int shift: Int): minst.Inst minst.storeIndex(s t base index shift) t width log)
+loads(minst.load64 x0 8 3)
+loads(minst.load64 d31 8 3)
+loads(minst.loadS32 x0 4 2)
+loads(minst.loadS8 x0 1 0)
+loads(minst.loadU8 x30 1 0)
+stores(minst.store64 x0 8 3)
+stores(minst.store64 d0 8 3)
+stores(minst.store64 xzr 8 3)
+stores(minst.store32 x0 4 2)
+stores(minst.store32 d1 4 2)
+stores(minst.store8 x0 1 0)
+
+(* ldp and stp of x and d registers: -512 to 504, in multiples of 8 *)
+let pairs(make: All(a: Int b: Int base: Int m: minst.Mode) minst.Inst a: Int b: Int): Ok =
+    begin
+        let offsets = array of ~512 ~504 ~8 0 8 256 496 504 end
+        for k = 0 upto {extent offsets - 1} do
+            within(make(a b x2 minst.offset(offsets[k])))
+            within(make(a b sp minst.pre(offsets[k])))
+            within(make(a b x2 minst.post(offsets[k])))
+        end
+        within(make(a b sp minst.modeBase))
+        let beyond = array of ~520 512 4 ~4 end
+        for k = 0 upto {extent beyond - 1} do
+            past(make(a b x2 minst.offset(beyond[k])))
+            past(make(a b x2 minst.pre(beyond[k])))
+            past(make(a b x2 minst.post(beyond[k])))
+        end
+    end
+let ldp = fun(a: Int b: Int base: Int m: minst.Mode): minst.Inst minst.ldp(a b base m)
+let stp = fun(a: Int b: Int base: Int m: minst.Mode): minst.Inst minst.stp(a b base m)
+pairs(ldp x0 x1)
+pairs(ldp x30 xzr)
+pairs(ldp d0 d31)
+pairs(stp x0 x1)
+pairs(stp xzr x30)
+pairs(stp d31 d1)
+
+(* brk's 16-bit immediate *)
+within(minst.brk(0))
+within(minst.brk(1))
+within(minst.brk(0xF000))
+within(minst.brk(65535))
+past(minst.brk(65536))
+past(minst.brk(~1))
+
+(* Branches to labels, by the bytes between: b reaches 2^25 instructions
+ * each way, cbz, cbnz, and b.cond 2^18, and tbz and tbnz 2^13; adr reaches
+ * 2^20 bytes, at any byte *)
+let reaching(make: All(label: String) minst.Inst bits: Int): Ok =
+    begin
+        let limit = 4 * words.toInt(words.shift(words.fromInt(1) bits - 1))
+        let distances = array of 0 - limit 4 - limit ~4 0 4 8 limit - 8 limit - 4 end
+        for k = 0 upto {extent distances - 1} do branch(true make distances[k]) end
+        branch(false make limit)
+        branch(false make ~4 - limit)
+    end
+reaching(fun(l: String): minst.Inst minst.b(l) 26)
+reaching(fun(l: String): minst.Inst minst.cbz(x0 l) 19)
+reaching(fun(l: String): minst.Inst minst.cbnz(x30 l) 19)
+reaching(fun(l: String): minst.Inst minst.bCond(minst.condHi l) 19)
+reaching(fun(l: String): minst.Inst minst.tbz(x0 5 l) 14)
+reaching(fun(l: String): minst.Inst minst.tbnz(x1 40 l) 14)
+for c = 0 upto {extent conds - 1} do
+    let cond = conds[c]
+    branch(true fun(l: String): minst.Inst minst.bCond(cond l) {4 * c} - 20)
+end
+
+(* tbz and tbnz test any of the 64 bits *)
+let bits = array of 0 1 31 32 33 62 63 end
+for k = 0 upto {extent bits - 1} do
+    let bit = bits[k]
+    branch(true fun(l: String): minst.Inst minst.tbz(x2 bit l) 8)
+    branch(true fun(l: String): minst.Inst minst.tbnz(x30 bit l) ~8)
+end
+branch(false fun(l: String): minst.Inst minst.tbz(x0 64 l) 8)
+branch(false fun(l: String): minst.Inst minst.tbz(x0 ~1 l) 8)
+branch(false fun(l: String): minst.Inst minst.tbnz(x0 64 l) 8)
+
+let adrs = array of ~1048576 ~1048575 ~4 ~3 ~1 0 1 2 3 4 1048572 1048574 1048575 end
+for k = 0 upto {extent adrs - 1} do branch(true fun(l: String): minst.Inst minst.adr(x0 l) adrs[k]) end
+branch(true fun(l: String): minst.Inst minst.adr(x30 l) 1000)
+branch(false fun(l: String): minst.Inst minst.adr(x0 l) 1048576)
+branch(false fun(l: String): minst.Inst minst.adr(x0 l) ~1048577)
+
+(* bl and b of a function the unit resolves itself, as far as b reaches *)
+let calls = array of ~134217728 ~4 0 4 134217724 end
+for k = 0 upto {extent calls - 1} do
+    toSymbol(true fun(s: String): minst.Inst minst.bl(s) calls[k])
+    toSymbol(true fun(s: String): minst.Inst minst.bSymbol(s) calls[k])
+end
+toSymbol(false fun(s: String): minst.Inst minst.bl(s) 134217728)
+toSymbol(false fun(s: String): minst.Inst minst.bl(s) ~134217732)
+toSymbol(false fun(s: String): minst.Inst minst.bSymbol(s) 134217728)

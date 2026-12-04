@@ -1,0 +1,179 @@
+import writer = "writer" : Writer
+import conv = "conv" : Conv
+main {
+  funs {
+    fun say(s: String): Ok {
+      let %1: writer.T = member writer.output @4:43
+      let %2: String = prim <>(s, "\n") @4:57
+      let %3: Ok = call writer.putString(%1, %2) @4:26
+      return %3
+    }
+  }
+  let x: Int = 1 @5:9
+  funs {
+    fun inBlock(): Int {
+      funs {
+        fun g(): Int {
+          return x
+        }
+      }
+      let x.1: Int = 2 @9:17
+      let %4: Int = call g() @10:9
+      let %5: Int = prim *(x.1, 10) @10:16
+      let %6: Int = prim +(%4, %5) @10:9
+      return %6
+    }
+  }
+  funs {
+    fun ofParam(y: Int): Int {
+      funs {
+        fun g.1(): Int {
+          return y
+        }
+      }
+      let y.1: Int = 50 @15:17
+      let %7: Int = call g.1() @16:9
+      let %8: Int = prim +(%7, y.1) @16:9
+      return %8
+    }
+  }
+  funs {
+    fun inTuple(): Int {
+      funs {
+        fun f(): Int {
+          return x
+        }
+      }
+      let x.2: Int = 7 @20:52
+      let t: Tuple f: Fun(): Int x: Int end = tuple(f, x.2) @20:17
+      let %9: Fun(): Int = tuple_field(t, 0) @21:9
+      let %10: Int = call %9() @21:9
+      let %11: Int = tuple_field(t, 1) @21:18
+      let %12: Int = prim *(%11, 10) @21:18
+      let %13: Int = prim +(%10, %12) @21:9
+      return %13
+    }
+  }
+  funs {
+    fun inLoop(): Int {
+      var total: Int = 0 @25:9
+      var i: Int = 1 @26:9
+      let %14: Bool = prim <=(i, 2) @26:9
+      if %14 { @26:9
+        loop L1 {
+          let i.1: Int = i @26:9
+          funs {
+            fun g.2(): Int {
+              return x
+            }
+          }
+          let x.3: Int = 100 @28:21
+          let %15: Int = total @29:22
+          let %16: Int = call g.2() @29:30
+          let %17: Int = prim +(%16, x.3) @29:30
+          let %18: Int = prim +(%15, %17) @29:22
+          total := %18 @29:13
+          let %19: Bool = prim is(i, 2) @26:9
+          if %19 { @26:9
+            break L1 @26:9
+          }
+          let %20: Int = prim +(i, 1) @26:9
+          i := %20 @26:9
+        }
+      }
+      let %21: Int = total @31:9
+      return %21
+    }
+  }
+  funs {
+    fun inCase(o: Option a with Tuple v: Int end end): Int {
+      join k1(r: Int) {
+        return r
+      } in {
+        switch tag(o) { @34:5
+          case a (b: Tuple v: Int end): {
+            funs {
+              fun g.3(): Int {
+                return x
+              }
+            }
+            let x.4: Int = tuple_field(b, 0) @34:57
+            let %22: Int = call g.3() @34:61
+            let %23: Int = prim +(%22, x.4) @34:61
+            jump k1(%23) @34:5
+          }
+        }
+      }
+    }
+  }
+  funs {
+    fun inTry(): Int {
+      join k2(r.1: Int) {
+        return r.1
+      } in {
+        try catching all {
+          funs {
+            fun g.4(): Int {
+              return x
+            }
+          }
+          let x.5: Int = 9 @35:50
+          let %24: Int = call g.4() @35:52
+          let %25: Int = prim +(%24, x.5) @35:52
+          jump k2(%25) @35:20
+        } handle (e: Exception) {
+          jump k2(0) @35:20
+        }
+      }
+    }
+  }
+  let %26: Int = call inBlock() @36:14
+  let %27: String = call conv.int(%26) @36:5
+  let %28: Int = call ofParam(3) @36:44
+  let %29: String = call conv.int(%28) @36:35
+  let %30: Int = call inTuple() @36:75
+  let %31: String = call conv.int(%30) @36:66
+  let %32: Int = call inLoop() @36:105
+  let %33: String = call conv.int(%32) @36:96
+  let v: Int = 4 @37:78
+  let %34: Tuple v: Int end = tuple(v) @37:24
+  let %35: Option a with Tuple v: Int end end = option(a, %34) @37:24
+  let %36: Int = call inCase(%35) @37:17
+  let %37: String = call conv.int(%36) @37:8
+  let %38: Int = call inTry() @37:105
+  let %39: String = call conv.int(%38) @37:96
+  let %40: String = prim <>(" ", %39) @37:89
+  let %41: String = prim <>(%37, %40) @37:8
+  let %42: String = prim <>(" ", %41) @36:118
+  let %43: String = prim <>(%33, %42) @36:96
+  let %44: String = prim <>(" ", %43) @36:89
+  let %45: String = prim <>(%31, %44) @36:66
+  let %46: String = prim <>(" ", %45) @36:59
+  let %47: String = prim <>(%29, %46) @36:35
+  let %48: String = prim <>(" ", %47) @36:28
+  let %49: String = prim <>(%27, %48) @36:5
+  do call say(%49) @36:1
+  var count: Int = 0 @38:1
+  funs {
+    fun viaVar(): Int {
+      let n: Int = 5 @41:35
+      let c: Tuple var n: Int end = tuple(n) @41:17
+      funs {
+        fun read(): Int {
+          let %50: Int = tuple_field(c, 0) @42:22
+          return %50
+        }
+      }
+      let n.1: Int = 6 @43:35
+      let c.1: Tuple var n: Int end = tuple(n.1) @43:17
+      let %51: Int = call read() @44:9
+      let %52: Int = tuple_field(c.1, 0) @44:18
+      let %53: Int = prim +(%51, %52) @44:9
+      return %53
+    }
+  }
+  let %54: Int = call viaVar() @46:14
+  let %55: String = call conv.int(%54) @46:5
+  do call say(%55) @46:1
+}
+

@@ -1,0 +1,134 @@
+(* Top-level code, where a var is a global: global vars set by calls given
+ * their addresses, in loops, in a while loop's condition, in tries and
+ * their handlers, in nested loops, and through an array of functions. *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let boom: Exception(Int) = exception boom: Int end
+Let Cell = Tuple var n: Int end
+let rec set(var c: Int v: Int n: Int): Ok = if n > 0 then set(@c v n - 1) else c := v end
+let rec get(var c: Int n: Int): Int = if n > 0 then get(@c n - 1) else c end
+let rec swap(var a: Int var b: Int n: Int): Ok =
+    if n > 0 then swap(@a @b n - 1) else begin let t = a a := b b := t end end
+let rec thrower(n: Int): Int = if n is 3 then raise boom with n end elsif n > 100 then thrower(n - 1) else n end
+
+(* 1: a global var read after a call that sets it, in a loop and out of one *)
+let var g = 1
+set(@g 5 2)
+say("1 " <> conv.int(g))
+let var seen = 0
+for i = 1 upto 3 do
+    set(@g i * 10 2)
+    seen := {seen * 100} + g
+end
+say("1 " <> conv.int(seen))
+
+(* 2: two global vars swapped in a loop *)
+let var p = 1
+let var q = 2
+let var trail = 0
+for i = 1 upto 3 do
+    swap(@p @q 2)
+    trail := {trail * 100} + {p * 10} + q
+end
+say("2 " <> conv.int(trail))
+
+(* 3: the same global passed twice *)
+swap(@p @p 2)
+say("3 " <> conv.int(p) <> " " <> conv.int(get(@p 2)))
+
+(* 4: a global var changed in a while loop's condition by a call *)
+let var left = 3
+let var turns = 0
+let rec step(var c: Int n: Int): Bool = if n > 0 then step(@c n - 1) else begin c := c - 1 c >= 0 end end
+while step(@left 2) do turns := turns + 1 + left end
+say("4 " <> conv.int(turns) <> " " <> conv.int(left))
+
+(* 5: a global var in a try in a loop, read in the handler and after *)
+let var total = 0
+let var caught = 0
+for i = 0 upto 5 do
+    try
+        begin
+            total := total + 10
+            total := total + thrower(i)
+        end
+    when boom with x then caught := caught + total
+    end
+end
+say("5 " <> conv.int(total) <> " " <> conv.int(caught))
+
+(* 6: a global array var replaced by a call, in a loop over its extent *)
+let rec replace(var a: Array(Int) b: Array(Int) n: Int): Ok = if n > 0 then replace(@a b n - 1) else a := b end
+let var arr = array of 1 2 3 4 5 6 end
+let var acc = 0
+let var k = 0
+while k < extent arr do
+    acc := acc + arr[k]
+    if k is 1 then replace(@arr array of 10 20 30 end 2) end
+    k := k + 1
+end
+say("6 " <> conv.int(acc) <> " " <> conv.int(extent arr))
+
+(* 7: a global Real and a global Bool by address *)
+let rec setReal(var r: Real v: Real n: Int): Ok = if n > 0 then setReal(@r v n - 1) else r := v end
+let rec flip(var b: Bool n: Int): Ok = if n > 0 then flip(@b n - 1) else b := not(b) end
+let var gr = 0.5
+let var gb = false
+let var mix = ""
+for i = 1 upto 3 do
+    setReal(@gr real.int(i) ++ gr 2)
+    flip(@gb 2)
+    mix := mix <> conv.real(gr) <> conv.bool(gb) <> " "
+end
+say("7 " <> mix)
+
+(* 8: a cell held in two globals *)
+let c1: Cell = tuple let var n = 0 end
+let c2 = c1
+let var both = 0
+for i = 1 upto 4 do
+    c1.n := c1.n + 1
+    both := {both * 10} + c2.n
+    c2.n := c2.n + 1
+end
+say("8 " <> conv.int(both) <> " " <> conv.int(c1.n))
+
+(* 9: a global var by address held across a loop that also assigns it *)
+let var h = 0
+let var readings = 0
+for i = 1 upto 3 do
+    h := h + 1
+    readings := {readings * 10} + get(@h 2)
+    set(@h h * 2 2)
+end
+say("9 " <> conv.int(readings) <> " " <> conv.int(h))
+
+(* 10: a nested loop, the inner one calling, the outer reading *)
+let var outer = 0
+let var hits = 0
+for i = 1 upto 3 do
+    for j = 1 upto 2 do set(@outer outer + j 2) end
+    hits := {hits * 100} + outer
+end
+say("10 " <> conv.int(hits))
+
+(* 11: a global string var appended to by a call *)
+let rec append(var s: String t: String n: Int): Ok = if n > 0 then append(@s t n - 1) else s := s <> t end
+let var text = ""
+let var lengths = 0
+for i = 1 upto 3 do
+    append(@text "ab" 2)
+    lengths := {lengths * 10} + string.length(text)
+end
+say("11 " <> conv.int(lengths) <> " " <> text)
+
+(* 12: a global var given by address to a function called through an array,
+ * in a loop that reads it after each call *)
+let rec bump(var c: Int n: Int): Ok = if n > 0 then begin c := c + 1 bump(@c n - 1) end end
+let fs = array of bump end
+let var count = 0
+let var counts = 0
+for i = 1 upto 3 do
+    fs[0](@count i)
+    counts := {counts * 100} + count
+end
+say("12 " <> conv.int(counts))

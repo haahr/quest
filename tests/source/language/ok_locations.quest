@@ -1,0 +1,36 @@
+(* Values and locations of type Ok, which has no words: is on two Ok
+ * values, a var passed by address, an out parameter, an array's element and
+ * a var component. *)
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let rec set(var p: Ok n: Int): Ok = if n > 0 then set(@p n - 1) else p := ok end
+let rec give(out p: Ok n: Int): Ok = if n > 0 then give(@p n - 1) else p := ok end
+let rec swap(T::TYPE)(var p: T var q: T n: Int): Ok =
+    if n > 0 then
+        swap(@p @q n - 1)
+    else
+        let held = p
+        p := q
+        q := held
+    end
+let f(): String =
+    begin
+        let var a = ok
+        let var b = ok
+        set(@a 2)
+        give(@b 2)
+        swap(@a @b 2)
+        let xs = array of ok ok end
+        set(@xs[1] 2)
+        let t = tuple let var v = ok end
+        give(@t.v 2)
+        swap(@xs[0] @t.v 2)
+        conv.bool(a is b) <> " " <> conv.int(extent xs) <> " " <> conv.bool(t.v is xs[0])
+    end
+say(f())
+let var top = ok
+set(@top 2)
+swap(@top @top 2)
+say(conv.bool(top is ok))
+let id(T::TYPE)(x: T): T = x
+let rec okAfter(n: Int): Ok = if n > 0 then okAfter(n - 1) else ok end
+say(conv.bool(id(ok) is ok) <> " " <> conv.bool(okAfter(2) is id(ok)))

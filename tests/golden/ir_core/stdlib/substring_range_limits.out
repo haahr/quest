@@ -1,0 +1,162 @@
+import arrayOp = "arrayOp" : ArrayOp
+import conv = "conv" : Conv
+import reader = "reader" : Reader
+import string = "string" : StringOp
+import writer = "writer" : Writer
+import files = "os/files" : os/Files
+main {
+  funs {
+    fun say(s: String): Ok {
+      let %1: writer.T = member writer.output @15:43
+      let %2: String = prim <>(s, "\n") @15:57
+      let %3: Ok = call writer.putString(%1, %2) @15:26
+      return %3
+    }
+  }
+  let big: Int = 9223372036854775807 @16:11
+  let buf: String = call string.new(6, 'x') @17:11
+  funs {
+    fun refused(name: String, f: Fun(): Ok): Ok {
+      join k1(r: String) {
+        let %4: String = prim <>(" ", r) @20:17
+        let %5: String = prim <>(name, %4) @20:9
+        let %6: Ok = call say(%5) @20:5
+        return %6
+      } in {
+        let %7: Exception = member string.error @26:14
+        let %8: Exception = member writer.error @27:14
+        let %9: Exception = member reader.error @28:14
+        let %10: Exception = member arrayOp.error @29:14
+        try catching (%7, %8, %9, %10) {
+          do call f() @23:17
+          jump k1("accepted") @21:12
+        } handle (e: Exception) {
+          let %11: Bool = prim is(e, %7) @21:12
+          if %11 { @21:12
+            jump k1("string.error") @21:12
+          } else {
+            let %12: Bool = prim is(e, %8) @21:12
+            if %12 { @21:12
+              jump k1("writer.error") @21:12
+            } else {
+              let %13: Bool = prim is(e, %9) @21:12
+              if %13 { @21:12
+                jump k1("reader.error") @21:12
+              } else {
+                let %14: Bool = prim is(e, %10) @21:12
+                if %14 { @21:12
+                  jump k1("arrayOp.error") @21:12
+                } else {
+                  reraise e @21:12
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  funs {
+    fun f.1(): Ok {
+      let %15: String = call string.getSub("abcdef", big, 1) @32:34
+      return ok
+    }
+  }
+  do call refused("getSub", f.1) @32:1
+  funs {
+    fun f.2(): Ok {
+      let %16: Ok = call string.setSub(buf, big, "abcdef", 0, 1) @33:42
+      return %16
+    }
+  }
+  do call refused("setSub at the target", f.2) @33:1
+  funs {
+    fun f.3(): Ok {
+      let %17: Ok = call string.setSub(buf, 0, "abcdef", big, 1) @34:42
+      return %17
+    }
+  }
+  do call refused("setSub at the source", f.3) @34:1
+  funs {
+    fun f.4(): Ok {
+      let %18: String = call string.catSub("abcdef", big, 1, "x", 0, 1) @35:34
+      return ok
+    }
+  }
+  do call refused("catSub", f.4) @35:1
+  funs {
+    fun f.5(): Ok {
+      let %19: Bool = call string.equalSub("abcdef", big, 1, "abcdef", 0, 1) @36:36
+      return ok
+    }
+  }
+  do call refused("equalSub", f.5) @36:1
+  funs {
+    fun f.6(): Ok {
+      let %20: Bool = call string.precedesSub("abcdef", big, 1, "abcdef", 0, 1) @37:39
+      return ok
+    }
+  }
+  do call refused("precedesSub", f.6) @37:1
+  funs {
+    fun f.7(): Ok {
+      let %21: writer.T = member writer.output @38:54
+      let %22: Ok = call writer.putSubString(%21, "abcdef", big, 1) @38:34
+      return %22
+    }
+  }
+  do call refused("putSubString", f.7) @38:1
+  let scratch: String = call files.makeTempFile("substring-range-limits", ".txt") @40:15
+  let w: writer.T = call writer.file(scratch) @41:9
+  do call writer.putString(w, "XYZ") @42:1
+  do call writer.close(w) @43:1
+  funs {
+    fun lit(): String {
+      return "hello"
+    }
+  }
+  let r.1: reader.T = call reader.file(scratch) @45:9
+  funs {
+    fun f.8(): Ok {
+      let %23: Ok = call reader.getSubString(r.1, buf, big, 1) @46:51
+      return %23
+    }
+  }
+  do call refused("getSubString at a large start", f.8) @46:1
+  funs {
+    fun f.9(): Ok {
+      let %24: String = call lit() @47:71
+      let %25: Ok = call reader.getSubString(r.1, %24, 0, 3) @47:49
+      return %25
+    }
+  }
+  do call refused("getSubString into a literal", f.9) @47:1
+  let %26: String = call lit() @48:5
+  do call say(%26) @48:1
+  do call reader.getSubString(r.1, buf, 0, 3) @49:1
+  do call say(buf) @50:1
+  do call reader.close(r.1) @51:1
+  do call files.remove(scratch) @52:1
+  funs {
+    fun f.10(): Ok {
+      let %27: Array(Int) = array_rep(2305843009213693952, 0) @54:47
+      return ok
+    }
+  }
+  do call refused("arrayOp.new of 2^61", f.10) @54:1
+  funs {
+    fun f.11(): Ok {
+      let %28: Array(Int) = array_rep(2305843009213693951, 0) @55:51
+      return ok
+    }
+  }
+  do call refused("arrayOp.new of 2^61 - 1", f.11) @55:1
+  funs {
+    fun f.12(): Ok {
+      let %29: Array(Int) = array_rep(4611686018427387904, 0) @56:47
+      return ok
+    }
+  }
+  do call refused("arrayOp.new of 2^62", f.12) @56:1
+}
+

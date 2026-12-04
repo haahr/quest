@@ -1,0 +1,131 @@
+import writer = "writer" : Writer
+import conv = "conv" : Conv
+main {
+  funs {
+    fun say(s: String): Ok {
+      let %1: writer.T = member writer.output @4:43
+      let %2: String = prim <>(s, "\n") @4:57
+      let %3: Ok = call writer.putString(%1, %2) @4:26
+      return %3
+    }
+  }
+  funs rec {
+    fun set(var p: Ok, n: Int): Ok {
+      let %4: Bool = prim >(n, 0) @5:40
+      if %4 { @5:37
+        let %5: Var(Ok) = addr p @5:55
+        let %6: Int = prim -(n, 1) @5:58
+        do call set(%5, %6) @5:51
+      } else {
+        p := ok @5:70
+      }
+      return ok
+    }
+  }
+  funs rec {
+    fun give(out p.1: Ok, n.1: Int): Ok {
+      let %7: Bool = prim >(n.1, 0) @6:41
+      if %7 { @6:38
+        let %8: Var(Ok) = addr p.1 @6:57
+        let %9: Int = prim -(n.1, 1) @6:60
+        do call give(%8, %9) @6:52
+      } else {
+        p.1 := ok @6:72
+      }
+      return ok
+    }
+  }
+  funs rec {
+    fun swap [T::TYPE](var p.2: T, var q: T, n.2: Int): Ok {
+      let %10: Bool = prim >(n.2, 0) @8:8
+      if %10 { @8:5
+        let %11: Var(T) = addr p.2 @9:14
+        let %12: Var(T) = addr q @9:17
+        let %13: Int = prim -(n.2, 1) @9:20
+        do call swap [T](%11, %12, %13) @9:9
+      } else {
+        let held: T = p.2 @11:20
+        let %14: T = q @12:14
+        p.2 := %14 @12:9
+        q := held @13:9
+      }
+      return ok
+    }
+  }
+  funs {
+    fun f(): String {
+      var a: Ok = ok @17:9
+      var b: Ok = ok @18:9
+      let %15: Var(Ok) = addr a @19:13
+      do call set(%15, 2) @19:9
+      let %16: Var(Ok) = addr b @20:14
+      do call give(%16, 2) @20:9
+      let %17: Var(Ok) = addr a @21:14
+      let %18: Var(Ok) = addr b @21:17
+      do call swap [Ok](%17, %18, 2) @21:9
+      let xs: Array(Ok) = array(ok, ok) @22:18
+      let %19: Var(Ok) = addr xs[1] @23:13
+      do call set(%19, 2) @23:9
+      let v: Ok = ok @24:35
+      let t: Tuple var v: Ok end = tuple(v) @24:17
+      let %20: Var(Ok) = addr t.#0 @25:14
+      do call give(%20, 2) @25:9
+      let %21: Var(Ok) = addr xs[0] @26:14
+      let %22: Var(Ok) = addr t.#0 @26:21
+      do call swap [Ok](%21, %22, 2) @26:9
+      let %23: Ok = a @27:19
+      let %24: Ok = b @27:24
+      let %25: Bool = prim is(%23, %24) @27:19
+      let %26: String = call conv.bool(%25) @27:9
+      let %27: Int = prim extent(xs) @27:46
+      let %28: String = call conv.int(%27) @27:37
+      let %29: Ok = tuple_field(t, 0) @27:77
+      let %30: Ok = index(xs, 0) @27:84
+      let %31: Bool = prim is(%29, %30) @27:77
+      let %32: String = call conv.bool(%31) @27:67
+      let %33: String = prim <>(" ", %32) @27:60
+      let %34: String = prim <>(%28, %33) @27:37
+      let %35: String = prim <>(" ", %34) @27:30
+      let %36: String = prim <>(%26, %35) @27:9
+      return %36
+    }
+  }
+  let %37: String = call f() @29:5
+  do call say(%37) @29:1
+  var top: Ok = ok @30:1
+  let %38: Var(Ok) = addr top @31:5
+  do call set(%38, 2) @31:1
+  let %39: Var(Ok) = addr top @32:6
+  let %40: Var(Ok) = addr top @32:11
+  do call swap [Ok](%39, %40, 2) @32:1
+  let %41: Ok = top @33:15
+  let %42: Bool = prim is(%41, ok) @33:15
+  let %43: String = call conv.bool(%42) @33:5
+  do call say(%43) @33:1
+  funs {
+    fun id [T::TYPE](x: T): T {
+      return x
+    }
+  }
+  funs rec {
+    fun okAfter(n.3: Int): Ok {
+      let %44: Bool = prim >(n.3, 0) @35:34
+      if %44 { @35:31
+        let %45: Int = prim -(n.3, 1) @35:53
+        do call okAfter(%45) @35:45
+      }
+      return ok
+    }
+  }
+  let %46: Ok = call id [Ok](ok) @36:15
+  let %47: Bool = prim is(%46, ok) @36:15
+  let %48: String = call conv.bool(%47) @36:5
+  let %49: Ok = call okAfter(2) @36:49
+  let %50: Ok = call id [Ok](ok) @36:63
+  let %51: Bool = prim is(%49, %50) @36:49
+  let %52: String = call conv.bool(%51) @36:39
+  let %53: String = prim <>(" ", %52) @36:32
+  let %54: String = prim <>(%48, %53) @36:5
+  do call say(%54) @36:1
+}
+
