@@ -2134,8 +2134,20 @@ export
      * /tmp, as natively), a relative one's from . The empty path names
      * nothing (fd ~1), as natively *)
     Def Resolved = Tuple fd: Int path: String end
+    (* Whether path has a NUL in it, which WASI refuses (EINVAL) and C would
+     * cut it short at: system.error, as natively (quest_unusable_cstring) *)
+    let unusable(path: String): Bool =
+        begin
+            let var found = false
+            for i = 0 upto stringOp.length(path) - 1 do
+                if stringOp.getChar(path i) is '\x00' then found := true end
+            end
+            found
+        end
     let resolve(path: String): Resolved =
-        if {stringOp.length(path) is 0} then
+        if unusable(path) then
+            raise system.error end
+        elsif {stringOp.length(path) is 0} then
             tuple let fd = ~1 let path = "" end
         else
             let full = absolute(path)
@@ -2346,7 +2358,7 @@ export
      * and stat a file, or to list and stat a directory; ~1 if it cannot be *)
     let open(path: String oflags: Int): Int =
         begin
-            let r = resolve(path)
+            let r = if unusable(path) then tuple let fd = ~1 let path = "" end else resolve(path) end
             if r.fd < 0 then
                 ~1
             else
@@ -2482,6 +2494,7 @@ export
     (* A symlink at path to target: target's text at pathAt, path's after it *)
     let filesSymlink(target: String path: String): Int =
         begin
+            if unusable(target) then systemError() end
             let r = resolve(path)
             if r.fd < 0 then
                 ~1
@@ -2662,7 +2675,7 @@ export
     let readerFile(name: String): Reader =
         begin
             let fd = open(name 0)
-            if {fd < 0} andif {fileType(name) isnot 3} then readerError() end
+            if {fd < 0} andif {unusable(name) orif {fileType(name) isnot 3}} then readerError() end
             tuple let fd = if fd < 0 then ~1 else fd end let var buffer = "" let var at = 0 let var closed = false end
         end
 

@@ -1,0 +1,693 @@
+(Program
+  :phrases (
+    (ImportPhrase
+      :items (
+        (ImportItem ('reader') 'Reader')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('system') 'System')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('writer') 'Writer')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('fileStats') 'FileStats' ('os/fileStats') 'os/FileStats')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('files') 'Files' ('os/files') 'os/Files')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('process') 'Process' ('os/process') 'os/Process')
+      )
+    )
+    (LetValueBinding
+      :name 'print'
+      :value (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'writer')
+          :field 'putString'
+        )
+        :args (
+          (ExprSelect
+            :target (ExprId 'writer')
+            :field 'output'
+          )
+          (ExprInfix
+            :left (ExprId 's')
+            :op '<>'
+            :right (ExprString '\n' '"\\n"')
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 's'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Ok'))
+    )
+    (LetValueBinding
+      :name 'probe'
+      :value (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'writer')
+          :field 'file'
+        )
+        :args (
+          (ExprString 'probe' '"probe"')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'writer')
+          :field 'close'
+        )
+        :args (
+          (ExprId 'probe')
+        )
+      )
+    )
+    (LetValueBinding
+      :name 'cut'
+      :value (ExprString 'probe\x00.txt' '"probe\\x00.txt"')
+    )
+    (LetValueBinding
+      :name 'systemError'
+      :value (ExprApp
+        :func (ExprId 'print')
+        :args (
+          (ExprInfix
+            :left (ExprId 'what')
+            :op '<>'
+            :right (ExprInfix
+              :left (ExprString ': ' '": "')
+              :op '<>'
+              :right (ExprTry
+                :body (ExprBlock
+                  :bindings (
+                    (ExprStmt
+                      :expr (ExprApp
+                        :func (ExprId 'f')
+                      )
+                    )
+                    (ExprStmt
+                      :expr (ExprString 'no error' '"no error"')
+                    )
+                  )
+                )
+                :branches (
+                  (TryBranch
+                    :exc_pattern (ExprSelect
+                      :target (ExprId 'system')
+                      :field 'error'
+                    )
+                    :body (ExprString 'system.error' '"system.error"')
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'what'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+        (FormalParam
+          :name 'f'
+          :type_annot (TypeAll
+            :result_type (TypePath ('Ok'))
+          )
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Ok'))
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'systemError')
+        :args (
+          (ExprString 'fileExists' '"fileExists"')
+          (ExprFun
+            :return_type (TypePath ('Ok'))
+            :body (ExprBlock
+              :bindings (
+                (ExprStmt
+                  :expr (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'system')
+                      :field 'fileExists'
+                    )
+                    :args (
+                      (ExprId 'cut')
+                    )
+                  )
+                )
+                (ExprStmt
+                  :expr (ExprOk)
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'systemError')
+        :args (
+          (ExprString 'isFile' '"isFile"')
+          (ExprFun
+            :return_type (TypePath ('Ok'))
+            :body (ExprBlock
+              :bindings (
+                (ExprStmt
+                  :expr (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'system')
+                      :field 'isFile'
+                    )
+                    :args (
+                      (ExprId 'cut')
+                    )
+                  )
+                )
+                (ExprStmt
+                  :expr (ExprOk)
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'systemError')
+        :args (
+          (ExprString 'isDirectory' '"isDirectory"')
+          (ExprFun
+            :return_type (TypePath ('Ok'))
+            :body (ExprBlock
+              :bindings (
+                (ExprStmt
+                  :expr (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'system')
+                      :field 'isDirectory'
+                    )
+                    :args (
+                      (ExprId 'cut')
+                    )
+                  )
+                )
+                (ExprStmt
+                  :expr (ExprOk)
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'systemError')
+        :args (
+          (ExprString 'makeDirectory' '"makeDirectory"')
+          (ExprFun
+            :return_type (TypePath ('Ok'))
+            :body (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'system')
+                :field 'makeDirectory'
+              )
+              :args (
+                (ExprId 'cut')
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'systemError')
+        :args (
+          (ExprString 'removeFile' '"removeFile"')
+          (ExprFun
+            :return_type (TypePath ('Ok'))
+            :body (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'system')
+                :field 'removeFile'
+              )
+              :args (
+                (ExprId 'cut')
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'systemError')
+        :args (
+          (ExprString 'removeDirectory' '"removeDirectory"')
+          (ExprFun
+            :return_type (TypePath ('Ok'))
+            :body (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'system')
+                :field 'removeDirectory'
+              )
+              :args (
+                (ExprId 'cut')
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'systemError')
+        :args (
+          (ExprString 'renameFile' '"renameFile"')
+          (ExprFun
+            :return_type (TypePath ('Ok'))
+            :body (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'system')
+                :field 'renameFile'
+              )
+              :args (
+                (ExprId 'cut')
+                (ExprString 'other' '"other"')
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'systemError')
+        :args (
+          (ExprString 'changeDirectory' '"changeDirectory"')
+          (ExprFun
+            :return_type (TypePath ('Ok'))
+            :body (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'system')
+                :field 'changeDirectory'
+              )
+              :args (
+                (ExprId 'cut')
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'systemError')
+        :args (
+          (ExprString 'listDirectory' '"listDirectory"')
+          (ExprFun
+            :return_type (TypePath ('Ok'))
+            :body (ExprBlock
+              :bindings (
+                (ExprStmt
+                  :expr (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'system')
+                      :field 'listDirectory'
+                    )
+                    :args (
+                      (ExprId 'cut')
+                    )
+                  )
+                )
+                (ExprStmt
+                  :expr (ExprOk)
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'systemError')
+        :args (
+          (ExprString 'run' '"run"')
+          (ExprFun
+            :return_type (TypePath ('Ok'))
+            :body (ExprBlock
+              :bindings (
+                (ExprStmt
+                  :expr (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'system')
+                      :field 'run'
+                    )
+                    :args (
+                      (ExprArray
+                        :elements (
+                          (ExprString 'echo' '"echo"')
+                          (ExprString 'a\x00b' '"a\\x00b"')
+                        )
+                      )
+                    )
+                  )
+                )
+                (ExprStmt
+                  :expr (ExprOk)
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'systemError')
+        :args (
+          (ExprString 'spawn' '"spawn"')
+          (ExprFun
+            :return_type (TypePath ('Ok'))
+            :body (ExprBlock
+              :bindings (
+                (ExprStmt
+                  :expr (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'process')
+                      :field 'spawn'
+                    )
+                    :args (
+                      (ExprArray
+                        :elements (
+                          (ExprString 'echo' '"echo"')
+                          (ExprString 'a\x00b' '"a\\x00b"')
+                        )
+                      )
+                    )
+                  )
+                )
+                (ExprStmt
+                  :expr (ExprOk)
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'systemError')
+        :args (
+          (ExprString 'spawnIn' '"spawnIn"')
+          (ExprFun
+            :return_type (TypePath ('Ok'))
+            :body (ExprBlock
+              :bindings (
+                (ExprStmt
+                  :expr (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'process')
+                      :field 'spawnIn'
+                    )
+                    :args (
+                      (ExprArray
+                        :elements (
+                          (ExprString 'echo' '"echo"')
+                        )
+                      )
+                      (ExprId 'cut')
+                    )
+                  )
+                )
+                (ExprStmt
+                  :expr (ExprOk)
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'systemError')
+        :args (
+          (ExprString 'files.remove' '"files.remove"')
+          (ExprFun
+            :return_type (TypePath ('Ok'))
+            :body (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'files')
+                :field 'remove'
+              )
+              :args (
+                (ExprId 'cut')
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'systemError')
+        :args (
+          (ExprString 'fileStats.stat' '"fileStats.stat"')
+          (ExprFun
+            :return_type (TypePath ('Ok'))
+            :body (ExprBlock
+              :bindings (
+                (ExprStmt
+                  :expr (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'fileStats')
+                      :field 'stat'
+                    )
+                    :args (
+                      (ExprId 'cut')
+                    )
+                  )
+                )
+                (ExprStmt
+                  :expr (ExprOk)
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'print')
+        :args (
+          (ExprInfix
+            :left (ExprString 'probe is still a file: ' '"probe is still a file: "')
+            :op '<>'
+            :right (ExprIf
+              :cond (ExprApp
+                :func (ExprSelect
+                  :target (ExprId 'system')
+                  :field 'isFile'
+                )
+                :args (
+                  (ExprString 'probe' '"probe"')
+                )
+              )
+              :then_branch (ExprString 'yes' '"yes"')
+              :else_branch (ExprString 'no' '"no"')
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'print')
+        :args (
+          (ExprInfix
+            :left (ExprString 'getEnv: "' '"getEnv: \\""')
+            :op '<>'
+            :right (ExprInfix
+              :left (ExprApp
+                :func (ExprSelect
+                  :target (ExprId 'system')
+                  :field 'getEnv'
+                )
+                :args (
+                  (ExprString 'HOME\x00' '"HOME\\x00"')
+                )
+              )
+              :op '<>'
+              :right (ExprString '"' '"\\""')
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'print')
+        :args (
+          (ExprInfix
+            :left (ExprString 'reader.file: ' '"reader.file: "')
+            :op '<>'
+            :right (ExprTry
+              :body (ExprBlock
+                :bindings (
+                  (ExprStmt
+                    :expr (ExprApp
+                      :func (ExprSelect
+                        :target (ExprId 'reader')
+                        :field 'file'
+                      )
+                      :args (
+                        (ExprId 'cut')
+                      )
+                    )
+                  )
+                  (ExprStmt
+                    :expr (ExprString 'no error' '"no error"')
+                  )
+                )
+              )
+              :branches (
+                (TryBranch
+                  :exc_pattern (ExprSelect
+                    :target (ExprId 'reader')
+                    :field 'error'
+                  )
+                  :body (ExprString 'reader.error' '"reader.error"')
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'print')
+        :args (
+          (ExprInfix
+            :left (ExprString 'writer.file: ' '"writer.file: "')
+            :op '<>'
+            :right (ExprTry
+              :body (ExprBlock
+                :bindings (
+                  (ExprStmt
+                    :expr (ExprApp
+                      :func (ExprSelect
+                        :target (ExprId 'writer')
+                        :field 'file'
+                      )
+                      :args (
+                        (ExprId 'cut')
+                      )
+                    )
+                  )
+                  (ExprStmt
+                    :expr (ExprString 'no error' '"no error"')
+                  )
+                )
+              )
+              :branches (
+                (TryBranch
+                  :exc_pattern (ExprSelect
+                    :target (ExprId 'writer')
+                    :field 'error'
+                  )
+                  :body (ExprString 'writer.error' '"writer.error"')
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (LetValueBinding
+      :name 'w'
+      :value (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'writer')
+          :field 'file'
+        )
+        :args (
+          (ExprString 'closed' '"closed"')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'writer')
+          :field 'putString'
+        )
+        :args (
+          (ExprId 'w')
+          (ExprString 'text' '"text"')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'writer')
+          :field 'close'
+        )
+        :args (
+          (ExprId 'w')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'writer')
+          :field 'close'
+        )
+        :args (
+          (ExprId 'w')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'print')
+        :args (
+          (ExprString 'closed twice' '"closed twice"')
+        )
+      )
+    )
+  )
+)

@@ -1,0 +1,431 @@
+(TypedProgram
+  :phrases (
+    (TypedImport
+      :items (
+        (TypedImportItem ('reader') : 'Reader')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('system') : 'System')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('writer') : 'Writer')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('fileStats') : 'FileStats')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('files') : 'Files')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('process') : 'Process')
+      ))
+    (TypedLetValue 'print' :type Fun(s: String): Ok
+      :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+            :target (TypedVar 'writer' :type Module 'writer'))
+          :args (
+            (TypedSelect 'output' :type writer.T
+              :target (TypedVar 'writer' :type Module 'writer'))
+            (TypedInfix '<>' :type String
+              :left (TypedVar 's' :type String)
+              :right (TypedString '\n' :type String))
+          ))))
+    (TypedLetValue 'probe' :type writer.T
+      :value (TypedApp :type writer.T
+        :func (TypedSelect 'file' :type Fun(name: String): writer.T
+          :target (TypedVar 'writer' :type Module 'writer'))
+        :args (
+          (TypedString 'probe' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedSelect 'close' :type Fun(writer: writer.T): Ok
+          :target (TypedVar 'writer' :type Module 'writer'))
+        :args (
+          (TypedVar 'probe' :type writer.T)
+        )))
+    (TypedLetValue 'cut' :type String
+      :value (TypedString 'probe\x00.txt' :type String))
+    (TypedLetValue 'systemError' :type Fun(what: String f: Fun(): Ok): Ok
+      :value (TypedFun :params (('what' : String) ('f' : Fun(): Ok)) :type Fun(what: String f: Fun(): Ok): Ok
+        :body (TypedApp :type Ok
+          :func (TypedVar 'print' :type Fun(s: String): Ok)
+          :args (
+            (TypedInfix '<>' :type String
+              :left (TypedVar 'what' :type String)
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ': ' :type String)
+                :right (TypedTry :type String
+                  :body (TypedBlock :type String
+                    :bindings (
+                      (TypedExprStmt
+                        :expr (TypedApp :type Ok
+                          :func (TypedVar 'f' :type Fun(): Ok)
+                          :args ()))
+                    )
+                    :result (TypedString 'no error' :type String))
+                  :branches (
+                    (TypedTryBranch
+                      :exc_pattern (TypedSelect 'error' :type Exception
+                        :target (TypedVar 'system' :type Module 'system'))
+                      :body (TypedString 'system.error' :type String))
+                  ))))
+          ))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'systemError' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'fileExists' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedBlock :type Ok
+              :bindings (
+                (TypedExprStmt
+                  :expr (TypedApp :type Bool
+                    :func (TypedSelect 'fileExists' :type Fun(path: String): Bool
+                      :target (TypedVar 'system' :type Module 'system'))
+                    :args (
+                      (TypedVar 'cut' :type String)
+                    )))
+              )
+              :result (TypedOk)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'systemError' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'isFile' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedBlock :type Ok
+              :bindings (
+                (TypedExprStmt
+                  :expr (TypedApp :type Bool
+                    :func (TypedSelect 'isFile' :type Fun(path: String): Bool
+                      :target (TypedVar 'system' :type Module 'system'))
+                    :args (
+                      (TypedVar 'cut' :type String)
+                    )))
+              )
+              :result (TypedOk)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'systemError' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'isDirectory' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedBlock :type Ok
+              :bindings (
+                (TypedExprStmt
+                  :expr (TypedApp :type Bool
+                    :func (TypedSelect 'isDirectory' :type Fun(path: String): Bool
+                      :target (TypedVar 'system' :type Module 'system'))
+                    :args (
+                      (TypedVar 'cut' :type String)
+                    )))
+              )
+              :result (TypedOk)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'systemError' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'makeDirectory' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedApp :type Ok
+              :func (TypedSelect 'makeDirectory' :type Fun(path: String): Ok
+                :target (TypedVar 'system' :type Module 'system'))
+              :args (
+                (TypedVar 'cut' :type String)
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'systemError' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'removeFile' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedApp :type Ok
+              :func (TypedSelect 'removeFile' :type Fun(path: String): Ok
+                :target (TypedVar 'system' :type Module 'system'))
+              :args (
+                (TypedVar 'cut' :type String)
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'systemError' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'removeDirectory' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedApp :type Ok
+              :func (TypedSelect 'removeDirectory' :type Fun(path: String): Ok
+                :target (TypedVar 'system' :type Module 'system'))
+              :args (
+                (TypedVar 'cut' :type String)
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'systemError' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'renameFile' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedApp :type Ok
+              :func (TypedSelect 'renameFile' :type Fun(oldPath: String newPath: String): Ok
+                :target (TypedVar 'system' :type Module 'system'))
+              :args (
+                (TypedVar 'cut' :type String)
+                (TypedString 'other' :type String)
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'systemError' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'changeDirectory' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedApp :type Ok
+              :func (TypedSelect 'changeDirectory' :type Fun(path: String): Ok
+                :target (TypedVar 'system' :type Module 'system'))
+              :args (
+                (TypedVar 'cut' :type String)
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'systemError' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'listDirectory' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedBlock :type Ok
+              :bindings (
+                (TypedExprStmt
+                  :expr (TypedApp :type Array(String)
+                    :func (TypedSelect 'listDirectory' :type Fun(path: String): Array(String)
+                      :target (TypedVar 'system' :type Module 'system'))
+                    :args (
+                      (TypedVar 'cut' :type String)
+                    )))
+              )
+              :result (TypedOk)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'systemError' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'run' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedBlock :type Ok
+              :bindings (
+                (TypedExprStmt
+                  :expr (TypedApp :type Tuple code: Int stdout: String stderr: String end
+                    :func (TypedSelect 'run' :type Fun(args: Array(String)): Tuple code: Int stdout: String stderr: String end
+                      :target (TypedVar 'system' :type Module 'system'))
+                    :args (
+                      (TypedArray :type Array(String)
+                        :elements (
+                          (TypedString 'echo' :type String)
+                          (TypedString 'a\x00b' :type String)
+                        ))
+                    )))
+              )
+              :result (TypedOk)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'systemError' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'spawn' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedBlock :type Ok
+              :bindings (
+                (TypedExprStmt
+                  :expr (TypedApp :type process.T
+                    :func (TypedSelect 'spawn' :type Fun(args: Array(String)): process.T
+                      :target (TypedVar 'process' :type Module 'process'))
+                    :args (
+                      (TypedArray :type Array(String)
+                        :elements (
+                          (TypedString 'echo' :type String)
+                          (TypedString 'a\x00b' :type String)
+                        ))
+                    )))
+              )
+              :result (TypedOk)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'systemError' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'spawnIn' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedBlock :type Ok
+              :bindings (
+                (TypedExprStmt
+                  :expr (TypedApp :type process.T
+                    :func (TypedSelect 'spawnIn' :type Fun(args: Array(String) dir: String): process.T
+                      :target (TypedVar 'process' :type Module 'process'))
+                    :args (
+                      (TypedArray :type Array(String)
+                        :elements (
+                          (TypedString 'echo' :type String)
+                        ))
+                      (TypedVar 'cut' :type String)
+                    )))
+              )
+              :result (TypedOk)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'systemError' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'files.remove' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedApp :type Ok
+              :func (TypedSelect 'remove' :type Fun(path: String): Ok
+                :target (TypedVar 'files' :type Module 'files'))
+              :args (
+                (TypedVar 'cut' :type String)
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'systemError' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'fileStats.stat' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedBlock :type Ok
+              :bindings (
+                (TypedExprStmt
+                  :expr (TypedApp :type T
+                    :func (TypedSelect 'stat' :type Fun(path: String): T
+                      :target (TypedVar 'fileStats' :type Module 'fileStats'))
+                    :args (
+                      (TypedVar 'cut' :type String)
+                    )))
+              )
+              :result (TypedOk)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'probe is still a file: ' :type String)
+            :right (TypedIf :type String
+              :cond (TypedApp :type Bool
+                :func (TypedSelect 'isFile' :type Fun(path: String): Bool
+                  :target (TypedVar 'system' :type Module 'system'))
+                :args (
+                  (TypedString 'probe' :type String)
+                ))
+              :then (TypedString 'yes' :type String)
+              :else (TypedString 'no' :type String)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'getEnv: "' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedSelect 'getEnv' :type Fun(name: String): String
+                  :target (TypedVar 'system' :type Module 'system'))
+                :args (
+                  (TypedString 'HOME\x00' :type String)
+                ))
+              :right (TypedString '"' :type String)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'reader.file: ' :type String)
+            :right (TypedTry :type String
+              :body (TypedBlock :type String
+                :bindings (
+                  (TypedExprStmt
+                    :expr (TypedApp :type reader.T
+                      :func (TypedSelect 'file' :type Fun(name: String): reader.T
+                        :target (TypedVar 'reader' :type Module 'reader'))
+                      :args (
+                        (TypedVar 'cut' :type String)
+                      )))
+                )
+                :result (TypedString 'no error' :type String))
+              :branches (
+                (TypedTryBranch
+                  :exc_pattern (TypedSelect 'error' :type Exception
+                    :target (TypedVar 'reader' :type Module 'reader'))
+                  :body (TypedString 'reader.error' :type String))
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'writer.file: ' :type String)
+            :right (TypedTry :type String
+              :body (TypedBlock :type String
+                :bindings (
+                  (TypedExprStmt
+                    :expr (TypedApp :type writer.T
+                      :func (TypedSelect 'file' :type Fun(name: String): writer.T
+                        :target (TypedVar 'writer' :type Module 'writer'))
+                      :args (
+                        (TypedVar 'cut' :type String)
+                      )))
+                )
+                :result (TypedString 'no error' :type String))
+              :branches (
+                (TypedTryBranch
+                  :exc_pattern (TypedSelect 'error' :type Exception
+                    :target (TypedVar 'writer' :type Module 'writer'))
+                  :body (TypedString 'writer.error' :type String))
+              )))
+        )))
+    (TypedLetValue 'w' :type writer.T
+      :value (TypedApp :type writer.T
+        :func (TypedSelect 'file' :type Fun(name: String): writer.T
+          :target (TypedVar 'writer' :type Module 'writer'))
+        :args (
+          (TypedString 'closed' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+          :target (TypedVar 'writer' :type Module 'writer'))
+        :args (
+          (TypedVar 'w' :type writer.T)
+          (TypedString 'text' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedSelect 'close' :type Fun(writer: writer.T): Ok
+          :target (TypedVar 'writer' :type Module 'writer'))
+        :args (
+          (TypedVar 'w' :type writer.T)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedSelect 'close' :type Fun(writer: writer.T): Ok
+          :target (TypedVar 'writer' :type Module 'writer'))
+        :args (
+          (TypedVar 'w' :type writer.T)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedString 'closed twice' :type String)
+        )))
+  ))
