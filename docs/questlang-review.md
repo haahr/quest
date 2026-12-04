@@ -3,11 +3,28 @@
 A list of future improvements, from two independent reviews of the self-hosted
 compiler (`questlang/`, 113,000 lines) and the library (`lib/`, 21,000 lines)
 at `0b3dd6f74`, combined into one report. What has been done since is said
-where it was listed. §1 says how the reviews were made and what they covered.
-§2 has the bugs found, §3 code that is right today but fragile, and §4
-optimizations that are missed. §5 to §8 are about how the code reads: repeated patterns and the
-abstractions that would replace them, what the code wants of the language, the
-largest functions and files, and the library. §9 lists tests to add.
+where it was listed, and a section left with nothing in it is gone: the
+missed optimizations, whose three were made in `fa4edb7b`. §1 says how the
+reviews were made and what they covered, §2 has the bugs found, and §3 code
+that is right today but fragile. §4 to §7 are about how the code reads:
+repeated patterns and what would replace them, what we would change in the
+language, the largest functions and files, and the library. §8 lists tests
+to add.
+
+**What a recommendation may change.** This implementation stays as true as
+it can to Quest as Cardelli described it (*Typeful Programming* and *The
+Quest Language and System*, in docs/TypefulProgramming.md and
+docs/TheQuestLanguageAndSystem.md), and changes it only where not changing
+it would be impractical, as docs/extensions.md records for each change made.
+That holds for the language and for the standard library those describe,
+the flat modules of `lib/*.quest` (`arrayOp`, `stringOp`, `intOp`, `list`,
+`conv`, `reader`, `writer`, ...). So where a recommendation here would change
+either, it says what does the same work without: a function in one of this
+project's own libraries (`lib/<category>/`, such as `util/maybe`,
+`util/iter` and `collections/vector`, which may change), a new module beside
+them, a convention in the compiler's code, or a tool. The language changes
+themselves are gathered in §5, as what we would change if the language were
+ours, not as a plan.
 
 ## 1. Method and coverage
 
@@ -34,7 +51,7 @@ wrong-code bug needs:
   (§2.22 to §2.24).
 - **Static sweeps across all 546 `.quest` files** for Quest-specific traps
   (right-associative operator precedence, infix `mod`, string identity `is`,
-  `minInt` negation) and idiom/complexity metrics (§5, §7).
+  `minInt` negation) and idiom/complexity metrics (§4, §6).
 - **Differential testing.** Fifty-two programs written to stress what the
   reading suggested was weak, now `tests/differential/`, each run by
   `tools/differential` (docs/testing.md §2.11) in twelve modes: both
@@ -81,7 +98,7 @@ wrong-code bug needs:
   but §2.5, the duplicates of §2.6, the four escapes of §2.8, and the
   annotations of §2.21; §2.7 and §2.14 are the other holes known.
   Four things it refused that a reader coming from such languages might
-  expect are in §6.1.
+  expect are in §5.1.
 
 | Area | Lines | How it was reviewed |
 |---|--:|---|
@@ -107,7 +124,7 @@ wrong-code bug needs:
 | compiled interfaces (`.qi`) against their sources | | differential tests |
 | `types/canonical` | | differential tests of equal types |
 | every backend's generated code | | differential tests |
-| all 546 `.quest` files (`questlang/` and `lib/`) | 134,300 | static sweeps & metrics (§2, §5, §7) |
+| all 546 `.quest` files (`questlang/` and `lib/`) | 134,300 | static sweeps & metrics (§2, §4, §6) |
 
 Still not read: `ssa`'s cfg, blockparams, statics and verifiers; `repr`
 staticdata, objectLayout, descriptors and digests; four fifths of
@@ -284,19 +301,12 @@ collector's array layouts, which want a design for what would check them.
   module marked initialized with a zeroed record. Initializers run from
   `main` before any handler exists, which is all that makes this safe.
 
-## 4. Missed optimizations
-
-The three found were made in `fa4edb7b`: the conditions pass walks the
-dominator tree, the arm64 peephole pairs two stores of one register
-(`stp xzr, xzr`), and `addConst` subtracts a negative multiple of 4,096
-with one shifted `sub`.
-
-## 5. Repeated patterns, and what would replace them
+## 4. Repeated patterns, and what would replace them
 
 Counted over both trees. Each is small where it stands; together they are
 most of what makes the code long.
 
-### 5.1. `maybe.isSome` then `maybe.unwrap` (2,309 and 2,396 uses)
+### 4.1. `maybe.isSome` then `maybe.unwrap` (2,309 and 2,396 uses)
 
 `maybe.T` is abstract in its interface, so no client can `case` on it. Every
 use tests and then unwraps, often several times in one expression:
@@ -310,14 +320,16 @@ and the value is named again each time. Three changes, in order of reach:
 
 - **Make `maybe.T` manifest** (`Def T = Fun(A::TYPE) Option none some with
   val: A end end`), so that `case m when some with x then ... when none ...`
-  works. The option's layout is unchanged.
+  works. The option's layout is unchanged, and `util/maybe` is this
+  project's, so this needs no change to the language.
 - **Add combinators** for what a `case` is heavy for: `maybe.map`,
   `maybe.bind`, `maybe.exists(m p)`, `maybe.each(m f)`, `maybe.orElse`. The
   line above becomes `maybe.exists(defs[v] fun(i) ssa.isOp(i ssa.opNull))`.
   The inliner already makes such calls free.
-- **A binding form in the language** would serve best (§6).
+- **A binding form in the language** would serve best, but it is a change
+  to the language (§5); the two above do the work without one.
 
-### 5.2. Loops that compute a flag or search
+### 4.2. Loops that compute a flag or search
 
 283 loops set a flag; 1,805 `for` loops run over an array's extent and 958
 over a vector's length.
@@ -334,17 +346,22 @@ It doesn't stop when it finds one, and it takes four lines to say `any`.
 `arrayOp` has only `new`, `size`, `get` and `set`, and arrays are what the
 compiler loops over most.
 
-- Add `arrayOp.any`, `all`, `find`, `findIndex`, `count`, `map`, `forEach`,
-  `fold`, and the same for `vector` where missing, and use them.
-- Or a `for x in xs do ... end` over anything with an iterator, compiled as
-  the index loop is.
+- A new module of functions over arrays, beside `util/iter` (`util/arrays`,
+  say): `any`, `all`, `find`, `findIndex`, `count`, `map`, `forEach` and
+  `fold` over an `Array(A)`, and the same for `vector` where missing, used
+  in place of the loops. `arrayOp` is Cardelli's, and keeps its four.
+- `iter.ofArray` already gives `util/iter`'s `any`, `all`, `find`, `count`
+  and `fold` over an array, at the cost of an iterator the inliner may not
+  remove; the module above would be the direct form.
+- A `for x in xs do ... end` over anything with an iterator would be a change
+  to the language (§5).
 
 For vectors this is done: `a0ff9d55` added `vector.any`, `all`, `find`,
 `findIndex` and `count`, and `f1891cae` uses them for 63 loops. The loops
 left transform the match, keep the last one, search part of a vector or from
 its end, need the index, or do other work as they go. Arrays are as above.
 
-### 5.3. Filtering a vector in place
+### 4.3. Filtering a vector in place
 
 50 uses of `vector.clear` and 22 of `let kept = vector.new`. Every pass that drops instructions builds `kept`, clears the block's
 vector, and appends `kept` back (valueNumbers twice, constants, escape,
@@ -357,26 +374,28 @@ replace instructions as they filter (escape, promote, scalars), number what
 they keep (cfg, promote's slots), need each index (constants, wasm), or set
 variables a closure can't capture (valueNumbers).
 
-### 5.4. Results that must be thrown away
+### 4.4. Results that must be thrown away
 
 61 uses of `let ignored =` and 53 of `begin hashMap.insert(...) ok end`.
 `hashMap.insert` and `hashSet.insert` return whether the key was new, and a
 statement must be `Ok`. Nine modules define their own `put` to get round it.
-A `hashMap.put` and `hashSet.add` returning `Ok` belong in the library; or
-the language could let a block discard a value.
+A `hashMap.put` and `hashSet.add` returning `Ok` belong in
+`collections/hashMap` and `hashSet`, which are this project's. Letting a block
+discard a value would be a change to the language, and isn't needed.
 
 Done: `a0ff9d55` added `hashMap.put`, `hashSet.add` and `vector.removeLast`,
 and `583af961` uses them for 111 inserts and 12 pops and deletes nine local
 wrappers. `bitset.insert`'s discards remain.
 
-### 5.5. Helpers defined again in each module
+### 4.5. Helpers defined again in each module
 
-- `let eq(a: String b: String): Bool = stringOp.equal(a b)` in 31 modules. A
-  string equality operator, or one `eq` in `common`, would do.
+- `let eq(a: String b: String): Bool = stringOp.equal(a b)` in 31 modules.
+  One `eq` in `questlang/common/strings`, imported where it is used, would
+  do; `stringOp` is Cardelli's, and gains no operator for it.
 - `alignUp` in three modules, `put` in nine, `copied` (an array's copy) in
   several.
 
-### 5.6. Sentinels where a `maybe` or an option would say more
+### 4.6. Sentinels where a `maybe` or an option would say more
 
 `~1` for "none" in arrays of ints throughout the passes and the selector
 (`indexOf`, `carryOf`, `slotAt`, `ptr`, `exact`), and two sentinels with two
@@ -386,7 +405,7 @@ arrays are plain ints for speed, which is a fair reason; named constants
 (`none`, `unaccessed`, `conflicting`) and one `isNone` would keep the speed
 and say what is meant.
 
-### 5.7. Parallel arrays for what is one record
+### 4.7. Parallel arrays for what is one record
 
 `escape.State` holds `allocValue`, `allocBytes`, `alive` and `reasons`,
 four arrays indexed alike; `scalars.State` has six such vectors for an
@@ -396,7 +415,7 @@ the thing and let a function take one.
 Done in `ef2f1227`: escape holds an `Array(Candidate)` and scalars a
 `vector.T(Origin)`.
 
-### 5.8. Text as a hash key
+### 4.8. Text as a hash key
 
 Value numbering's key for an instruction, the conditions pass's key for a
 comparison, bounds' `Form`, the constants pass's `siteKey`, and simplify's
@@ -406,7 +425,7 @@ makes two keys equal is spread through the code that builds them. A key
 type with its own `equal` and `hash`, or a pair-of-ints map in
 `common/maps`, would be faster and would put the rule in one place.
 
-### 5.9. A case listing every opcode to say `false` (22 places)
+### 4.9. A case listing every opcode to say `false` (22 places)
 
 `ssa/nodes` has `OpInfo` "so that the passes and the backends read rather
 than list opcodes". Several predicates aren't in it and list all fifty
@@ -421,14 +440,17 @@ Done in `7242a0eb`: `OpInfo` gains `reinterprets` and `addressFrom`, which
 hoisting, tailCalls and `bitOf` read, and the backend's own cases
 (`condition`, `fuses`, `conditional`, minst's `withLabel`) use `else`.
 
-### 5.10. A tuple copied to change one field
+### 4.10. A tuple copied to change one field
 
 `runtimeFunctions.fresh` and `registration` each rebuild a six-field tuple
 to set one field, and `ssa.copyInst` exists so that a field added to `Inst`
 is copied everywhere. A functional update (`t with fresh = true`) is what
-these want (§6).
+these want, and it would be a change to the language (§5). Without one, a
+function beside each such type that copies it with one field changed
+(`withFresh(t b)`), as `copyInst` does for `Inst`, keeps the listing of its
+fields in one place.
 
-### 5.11. State in module-level variables and the environment
+### 4.11. State in module-level variables and the environment
 
 - `selects.converted` is a module-level vector that `selectUnit` fills and
   `straightenUnit` reads later; `represent` has `planning`, `adapting` and
@@ -439,7 +461,7 @@ these want (§6).
   of settings, read once by the driver and passed down, would make both
   explicit and testable.
 
-### 5.12. Linear searches where a map is at hand
+### 4.12. Linear searches where a map is at hand
 
 `runtimeFunctions.callWrites`, `function` and cells' `calm` scan the table by
 name for each call instruction, beside `byName`, a map of the same table.
@@ -447,7 +469,7 @@ name for each call instruction, beside `byName`, a map of the same table.
 Done in `70a118ad`: `runtimeFunctions.lookup` reads `byName`, and these use
 it.
 
-### 5.13. Curried vs uncurried polymorphism and minor dead code
+### 4.13. Curried vs uncurried polymorphism and minor dead code
 
 - `lib/` uses 320 curried `All(A::TYPE) All(...)` signatures and 0 uncurried
   ones, while `questlang/` uses uncurried `All(A::TYPE x: ...)`. Inside `lib/`
@@ -458,7 +480,7 @@ it.
 - `types/subtyping.mod.quest` (`isNamed`, line 155) is dead code after
   `powerBoundOf` was extended to `typeApp`.
 
-### 5.14. From the third reading
+### 4.14. From the third reading
 
 - **`ir/lower` makes a module's record three times:** `addModuleRecord`,
   and the same loop written out in `lowerPhrases`; `lowerModuleFile` adds a
@@ -477,7 +499,8 @@ it.
   the constants.
 - **The writer's and reader's types are known by name** in `repr/layout`
   (`"Writer.T" "writer.T"`, three places) and `Word.T` in `repr/shapes`. An
-  external type declared in the library would carry its C type itself.
+  external type (docs/extensions.md) declared in their modules would carry
+  its C type itself; their interfaces, Cardelli's, would not change.
 - **`ir/describe` ends with 200 lines that collect the C backend's
   aggregate types** (`unitTypes`), in an order kept "matching the bootstrap
   compiler". It belongs with `codegen/c/declarations`.
@@ -489,39 +512,62 @@ it.
   none is forgotten, which is the good of it; a single description of each
   node's children would still replace four listings.
 
-## 6. What the code wants of the language
+## 5. Things that we would change in the language
 
-The patterns above come from a few things Quest lacks. Each is a language
-change, and so a larger decision than the library's.
+The patterns of §4 come from a few things Quest lacks. These are what we
+would change if the language were ours to change. It is Cardelli's, so none
+is planned: each says what does the same work in the language as it is, and
+that is what the code should use.
 
-- **Binding when testing.** `if let x = m then ...`, or a `case` on a
-  manifest `maybe.T`, removes §5.1 at the root.
-- **Functional update of a tuple or record:** `t with a = 1 end` (§5.10).
-- **Iteration over a collection:** `for x in xs` (§5.2).
+- **Binding when testing.** `if let x = m then ...` would remove §4.1 at the
+  root. Instead: make `maybe.T` manifest, so that a `case` binds its
+  payload (`case m when some with x then ...`), and give `util/maybe` the
+  combinators §4.1 lists. Neither changes the language.
+- **Functional update of a tuple or record:** `t with a = 1 end` (§4.10).
+  Instead: a function beside each type that copies it with one field
+  changed, as `ssa.copyInst` copies an `Inst`; where there are many, a tool
+  could write them from the type.
+- **Iteration over a collection:** `for x in xs` (§4.2). Instead: functions
+  that take the loop's body as a function, in a new module of functions over
+  arrays and in `vector` and `util/iter`; the inliner makes the calls and
+  the closures free where it matters.
 - **An early exit from a function.** Without one, a function that can finish
   early keeps a `let var early = maybe.none(...)` and tests it at the end
   (`typechecker/bindings.elaborateFun`), or nests each step inside the last
   one's `else`, which is where the deepest nesting in the tree comes from
-  (§7).
+  (§6). Instead: each step a function of its own that returns a `maybe.T`,
+  chained by `maybe.bind`, so that the function reads as its steps in order;
+  or, where it is rare, an exception of the function's own caught at its
+  end.
 - **A type for what doesn't return.** `diagnostics.fail(:Ok "...")` takes a
   type argument so that it can stand where any type is wanted, and the IR
   needs `sUnreachable` after it. A bottom type would make it
-  `diagnostics.fail("...")` anywhere.
-- **Named arguments, or flags as options.**
+  `diagnostics.fail("...")` anywhere. Instead: the type argument, which is
+  how Cardelli's polymorphism says "any type", and costs a few characters
+  at each call.
+- **Named arguments.**
   `symbols.newValueSymbol(binder binderT false false false c.functionDepth 0)`
-  can't be read without the definition.
+  can't be read without the definition. Instead: flags as options of their
+  own (`option immutable of Mutability end`), or the arguments as a tuple
+  whose components are named where it is made (`tuple let mutable = false
+  ... end`). Both are Quest as it is.
 - **Operator precedence.** Binary operators have none and group to the
   right: `x * 100 + y` is `x * (100 + y)`. The code is braced where it
   matters, but `sort`'s `low + {high - low} / 2` is right only because of the
   grouping, and three of this review's own tests were wrong the first time.
-  A warning for an unbraced mix of operators would cost nothing at run time.
+  Instead of a change to the grouping: a warning for an unbraced mix of
+  operators, from the compiler or `quest fmt`, which changes no program's
+  meaning and costs nothing at run time.
 - **Dispatch that keeps the case.** Many functions take a whole node, `case`
   on its form again, and end with `else checks.unexpected("a function" ...)`
   for the cases their caller already excluded (`elaborateFun`,
-  `checkPolymorphicFun`). If the dispatcher passed the case's payload (`x`,
-  of the case's type), those branches and their error paths would go.
+  `checkPolymorphicFun`). A `case` that narrowed the node's type in its arm
+  would let them take the node. Instead, with no change: each case's
+  payload a named type (`Def`), and the dispatcher passing the payload
+  (`x`), so those functions take only what their case holds, and the
+  branches and their error paths go.
 
-### 6.1. Four refusals in higher-order code
+### 5.1. Four refusals in higher-order code
 
 Met while writing §1's programs. None is a bug of the type checker: each
 is refused with a message that says why, each has a workaround, and each
@@ -551,9 +597,10 @@ specification states; the last two are ones it could say more about.
   the grammar has `Array(Type)` as a form of type and no name `Array` of
   kind `ALL(A::TYPE) TYPE`. One writes `Def Arr(X::TYPE) = Array(X)`
   first. Letting the bare word elaborate as that operator would be a
-  small extension, and the only one of the four worth considering.
+  small extension, and the only one of the four worth considering; it is a
+  change to the language, though, and the `Def` does the same without one.
 
-## 7. Size and shape
+## 6. Size and shape
 
 The longest definitions, in lines:
 
@@ -584,7 +631,7 @@ The longest definitions, in lines:
 - **Nesting.** Lines indented 40 columns or more: `typechecker/bindings`
   146, `types/subtyping` 85, `typechecker/aggregates` 73,
   `codegen/c/declarations` 66. In `bindings` it is the lack of an early exit
-  (§6): each check that passes opens another level.
+  (§5): each check that passes opens another level.
 - **Three consumers of the IR.** The C printer, the SSA builder and the
   WebAssembly backend each implement every IR operation. arm64.md §7 lists
   where the SSA takes each of the C printer's decisions; a like table for
@@ -596,7 +643,7 @@ The comments are a strength throughout: nearly every definition says what it
 is for and why, and the passes' interfaces state their conditions precisely
 enough that this review could check the code against them.
 
-## 8. The library
+## 7. The library
 
 - **`collections/hashMap`:** read whole; the probing, tombstones and rebuilds
   are right. A deleted entry's key and value stay in the dense arrays until
@@ -618,14 +665,15 @@ enough that this review could check the code against them.
 - **`int.abs` and `util/format`:** `lib/int.mod.quest` (line 12) and
   `lib/util/format.mod.quest` (line 300) compute `0 - x` without guarding
   `intOp.minInt`.
-- **`arrayOp`** needs the higher-order functions (§5.2).
-- **`util/maybe`** needs to be manifest and to have combinators (§5.1).
-- **Collections that return a flag** need forms that return `Ok` (§5.4).
+- **Functions over arrays** belong in a new module of this project's
+  (§4.2): `arrayOp` is Cardelli's, and stays as he gave it.
+- **`util/maybe`** needs to be manifest and to have combinators (§4.1).
+- **Collections that return a flag** need forms that return `Ok` (§4.4).
 - Not read: `realmath`, `bignum`, `json`, `regexp`, `realconv`, `strutil`,
   `format`, `text`, `datetime`, `btree`, `files`, and the rest. `btree`'s
   delete and `realconv`'s rounding are where a reading would start.
 
-## 9. Tests to add
+## 8. Tests to add
 
 - **§2.1's table** as a run test, in a function and at top level: each row
   is a line of output that every mode must print as the interpreter does.
