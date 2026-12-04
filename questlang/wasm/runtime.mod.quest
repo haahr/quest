@@ -220,15 +220,76 @@ export
      * triggering an engine trap (docs/wasm.md sections 2.10 and 10). *)
     let maxBytes = 1073741824
 
-    let runtimeModule(): model.Module =
+    (* The runtime types' indices in R (rt.group), and those of $string's
+     * fields, which every part of the runtime below uses *)
+    let tString = rt.index("string")
+    let tBytes = rt.index("bytes")
+    let tBoxInt = rt.index("boxInt")
+    let tException = rt.index("exception")
+    let tRaised = rt.index("raised")
+    let sLength = rt.field("string" "length")
+    let sBytes = rt.field("string" "bytes")
+    let sHash = rt.field("string" "hash")
+    let nullString = model.refNull(tString)
+    let nullBytes = model.refNull(tBytes)
+    (* Emits a check that local str is writable: string literals have
+     * bit 30 of their hash word set (by codegen's questLiteral) and
+     * raise string.error on mutation, matching quest_string_set_char *)
+    let readOnlyCheck(str: Int): Array(Inst) = array of
+        i1(ops.localGet str) i2(ops.structGet tString sHash) c32(1073741824) i(ops.i32And)
+        model.ifInst(empty "") i1(ops.call stringError) model.endInst
+    end
+    (* Appends a function type of params and results to m's types, as its
+     * own recursion group, giving its type index, which counts R's members
+     * before it. Type indices follow the order of these calls. *)
+    let funcType(m: model.Module params: Array(model.ValType) results: Array(model.ValType)): Int =
         begin
-            let m = model.newModule("quest.runtime")
-            vector.append(m.types rt.group)
-            let tString = rt.index("string")
-            let tBytes = rt.index("bytes")
-            let tBoxInt = rt.index("boxInt")
-            let tException = rt.index("exception")
-            let tRaised = rt.index("raised")
+            let n = vector.length(m.types)
+            let base = {extent rt.group} + {n - 1}
+            vector.append(m.types array of
+                tuple
+                    let name = ""
+                    let final = true
+                    let supers = array of :Int end
+                    let composite = option compFunc of model.Composite with
+                        let params = params
+                        let results = results
+                    end
+                end
+            end)
+            base
+        end
+    (* A new string of the runtime's text, as its own bytes *)
+    let pieceString(p: Piece): Array(Inst) =
+        array of
+            c32(0) c32(p.length) c32(p.offset) c32(p.length) i2(ops.arrayNewData tBytes 0)
+            i1(ops.structNew tString)
+        end
+    (* Appends a function to m's functions. Its index is fixed by the order
+     * of these calls, which the constants above (putString to show) name. *)
+    let add(m: model.Module name: String t: Int params: Array(String) locals: Array(model.Local)
+            body: Array(Inst)): Ok =
+        vector.append(m.functions tuple
+            let name = name
+            let type = t
+            let params = params
+            let locals = vector.fromArray(locals)
+            let body = vector.fromArray(body)
+        end)
+    (* The instructions of parts, in order, as one array *)
+    let cat(parts: Array(Array(Inst))): Array(Inst) =
+        begin
+            let all = vector.new(:Inst)
+            for k = 0 upto extent parts - 1 do
+                for j = 0 upto extent parts[k] - 1 do vector.append(all parts[k][j]) end
+            end
+            vector.toArray(all)
+        end
+
+    (* The built-in exceptions' globals, the first of m's globals, so that
+     * global k is builtinExceptions[k] (stringError's global 3) *)
+    let addExceptionGlobals(m: model.Module): Ok =
+        begin
             (* The built-in exceptions, their names written out, as constant
              * expressions allow *)
             for k = 0 upto extent builtinExceptions - 1 do
@@ -250,65 +311,20 @@ export
                     let init = vector.toArray(init)
                 end)
             end
-            let sLength = rt.field("string" "length")
-            let sBytes = rt.field("string" "bytes")
-            let sHash = rt.field("string" "hash")
-            (* Emits a check that local str is writable: string literals have
-             * bit 30 of their hash word set (by codegen's questLiteral) and
-             * raise string.error on mutation, matching quest_string_set_char *)
-            let readOnlyCheck(str: Int): Array(Inst) = array of
-                i1(ops.localGet str) i2(ops.structGet tString sHash) c32(1073741824) i(ops.i32And)
-                model.ifInst(empty "") i1(ops.call stringError) model.endInst
-            end
-            let nullString = model.refNull(tString)
-            let nullBytes = model.refNull(tBytes)
-            let funcType(params: Array(model.ValType) results: Array(model.ValType)): Int =
-                begin
-                    let n = vector.length(m.types)
-                    let base = {extent rt.group} + {n - 1}
-                    vector.append(m.types array of
-                        tuple
-                            let name = ""
-                            let final = true
-                            let supers = array of :Int end
-                            let composite = option compFunc of model.Composite with
-                                let params = params
-                                let results = results
-                            end
-                        end
-                    end)
-                    base
-                end
-            (* A new string of the runtime's text, as its own bytes *)
-            let pieceString(p: Piece): Array(Inst) =
-                array of
-                    c32(0) c32(p.length) c32(p.offset) c32(p.length) i2(ops.arrayNewData tBytes 0)
-                    i1(ops.structNew tString)
-                end
-            let add(name: String t: Int params: Array(String) locals: Array(model.Local) body: Array(Inst)): Ok =
-                vector.append(m.functions tuple
-                    let name = name
-                    let type = t
-                    let params = params
-                    let locals = vector.fromArray(locals)
-                    let body = vector.fromArray(body)
-                end)
-            let cat(parts: Array(Array(Inst))): Array(Inst) =
-                begin
-                    let all = vector.new(:Inst)
-                    for k = 0 upto extent parts - 1 do
-                        for j = 0 upto extent parts[k] - 1 do vector.append(all parts[k][j]) end
-                    end
-                    vector.toArray(all)
-                end
+        end
 
+    (* WASI's imports, fd_write and proc_exit first, then the memory, the
+     * exception tag, and the runtime's text; the imports' function
+     * indices are the first, as fdWrite and procExit say *)
+    let addImports(m: model.Module): Ok =
+        begin
             let wasi = "wasi_snapshot_preview1"
             vector.append(m.imports tuple
                 let moduleName = wasi
                 let field = "fd_write"
                 let name = "fdWrite"
                 let kind = option importFunc of model.ImportKind with
-                    let type = funcType(array of model.i32 model.i32 model.i32 model.i32 end array of model.i32 end)
+                    let type = funcType(m array of model.i32 model.i32 model.i32 model.i32 end array of model.i32 end)
                 end
             end)
             vector.append(m.imports tuple
@@ -316,7 +332,7 @@ export
                 let field = "proc_exit"
                 let name = "procExit"
                 let kind = option importFunc of model.ImportKind with
-                    let type = funcType(array of model.i32 end none)
+                    let type = funcType(m array of model.i32 end none)
                 end
             end)
             for k = 0 upto wasiCount - 1 do
@@ -330,17 +346,20 @@ export
                     let field = wasiFunctions[k][0]
                     let name = wasiFunctions[k][0]
                     let kind = option importFunc of model.ImportKind with
-                        let type = funcType(params array of model.i32 end)
+                        let type = funcType(m params array of model.i32 end)
                     end
                 end)
             end
             vector.append(m.memories tuple let name = "memory" let min = 1 let max = ~1 end)
             vector.append(m.tags
-                    tuple let name = "error" let type = funcType(array of model.eqref end none) end)
+                    tuple let name = "error" let type = funcType(m array of model.eqref end none) end)
             vector.append(m.data tuple let name = "text" let bytes = text let offset = ~1 end)
-            let typeOf = array of(extent exports 0)
-            for k = 0 upto extent exports - 1 do typeOf[k] := funcType(exports[k].params exports[k].results) end
+        end
 
+    (* The exported functions that write and convert: putString, putChar,
+     * concat, convInt, convBool, and convChar (typeOf[0] to [5]) *)
+    let addOutput(m: model.Module typeOf: Array(Int)): Ok =
+        begin
             (* Writes bytes staged at memory offset 16 using a WASI iovec
              * (pointer/length pair) at offset 0 and the bytes-written output
              * at offset 8. Because a single fd_write may write fewer bytes
@@ -369,7 +388,7 @@ export
                     model.endInst model.endInst
                 end
             end)
-            add("putString" typeOf[0] array of "w" "s" end
+            add(m "putString" typeOf[0] array of "w" "s" end
                     array of local("str" nullString) local("n" model.i32) local("bytes" nullBytes) local("i" model.i32)
                         local("err" model.i32)
                     end
@@ -391,12 +410,12 @@ export
                         write(array of i1(ops.localGet 0) castI31 i(ops.i31GetS) end 6)
                         array of i1(ops.localGet 6) i(ops.refI31) end
                     end))
-            add("putChar" typeOf[1] array of "w" "c" end array of local("err" model.i32) end cat(array of
+            add(m "putChar" typeOf[1] array of "w" "c" end array of local("err" model.i32) end cat(array of
                 array of c32(16) i1(ops.localGet 1) i1(ops.i32Store8 0) c32(4) c32(1) i1(ops.i32Store 0) end
                 write(array of i1(ops.localGet 0) castI31 i(ops.i31GetS) end 2)
                 array of i1(ops.localGet 2) i(ops.refI31) end
             end))
-            add("concat" typeOf[2] array of "a" "b" end
+            add(m "concat" typeOf[2] array of "a" "b" end
                     array of local("x" nullString) local("y" nullString) local("la" model.i32) local("lb" model.i32)
                         local("out" nullBytes)
                     end
@@ -423,23 +442,28 @@ export
                         i(ops.refAsNonNull)
                         i1(ops.structNew tString)
                     end)
-            add("convInt" typeOf[3] array of "n" end array of :model.Local end array of
+            add(m "convInt" typeOf[3] array of "n" end array of :model.Local end array of
                 i1(ops.localGet 0) c32(126) i1(ops.call digits)
             end)
-            add("convBool" typeOf[4] array of "b" end array of :model.Local end cat(array of
+            add(m "convBool" typeOf[4] array of "b" end array of :model.Local end cat(array of
                 array of i1(ops.localGet 0) model.ifInst(result(model.eqref) "") end
                 pieceString(trueText)
                 array of model.elseInst end
                 pieceString(falseText)
                 array of model.endInst end
             end))
-            add("convChar" typeOf[5] array of "c" end array of :model.Local end array of
+            add(m "convChar" typeOf[5] array of "c" end array of :model.Local end array of
                 c32(0) c32(1) i1(ops.localGet 0) c32(1) i1(ops.arrayNew tBytes) i1(ops.structNew tString)
             end)
+        end
+
+    (* raise and uncaught (typeOf[6] and [7]) *)
+    let addRaising(m: model.Module typeOf: Array(Int)): Ok =
+        begin
             (* Packages the exception, payload, and raise-site metadata into a
              * $raised struct and throws it on tag 0 (docs/wasm.md
              * section 2.9) *)
-            add("raise" typeOf[6] array of "exception" "payload" "site" "text" "kind" "desc" end
+            add(m "raise" typeOf[6] array of "exception" "payload" "site" "text" "kind" "desc" end
                     array of :model.Local end
                     array of
                         i1(ops.localGet 0) castTo(tException) i1(ops.localGet 1) i1(ops.localGet 2) i1(ops.localGet 3)
@@ -449,7 +473,7 @@ export
              * status 1, matching quest_reraise without stack frames (decision
              * 12): "Exception: NAME", optional payload and type, and raise
              * site *)
-            add("uncaught" typeOf[7] array of "state" "shown" end
+            add(m "uncaught" typeOf[7] array of "state" "shown" end
                     array of local("s" model.refNull(tRaised)) local("report" model.eqref) local("kind" model.i32) end
                     cat(array of
                         array of i1(ops.localGet 0) castTo(tRaised) i1(ops.localSet 2) end
@@ -502,11 +526,17 @@ export
                             c32(1) i1(ops.call procExit)
                         end
                     end))
-            add("decimal" typeOf[8] array of "n" end array of :model.Local end array of
+        end
+
+    (* decimal, hex, and escaped, then boxInt, unboxInt, and fatal
+     * (typeOf[8] to [13]), in the order of exports *)
+    let addFormatting(m: model.Module typeOf: Array(Int)): Ok =
+        begin
+            add(m "decimal" typeOf[8] array of "n" end array of :model.Local end array of
                 i1(ops.localGet 0) c32(45) i1(ops.call digits)
             end)
             (* w in hexadecimal, lower case, as printf's %llx *)
-            add("hex" typeOf[9] array of "w" end
+            add(m "hex" typeOf[9] array of "w" end
                     array of local("buf" nullBytes) local("p" model.i32) local("m" model.i64) local("out" nullBytes) end
                     array of
                         c32(16) i1(ops.arrayNewDefault tBytes) i1(ops.localSet 1)
@@ -551,7 +581,7 @@ export
                     i1(ops.br 0) model.endInst model.endInst
                 end
             end)
-            add("escaped" typeOf[10] array of "s" "quote" end
+            add(m "escaped" typeOf[10] array of "s" "quote" end
                     array of local("str" nullString) local("n" model.i32) local("bytes" nullBytes) local("i" model.i32)
                         local("length" model.i32) local("out" nullBytes) local("j" model.i32) local("c" model.i32)
                         local("e" model.i32)
@@ -608,7 +638,7 @@ export
              * an unallocated i31ref, and larger values allocate a $boxInt
              * struct. Comparing (n + 2^30) < 2^31 unsigned tests both bounds
              * in one check. *)
-            add("boxInt" typeOf[11] array of "n" end array of :model.Local end array of
+            add(m "boxInt" typeOf[11] array of "n" end array of :model.Local end array of
                 i1(ops.localGet 0) model.i64Const(0x40000000) i(ops.i64Add) model.i64Const(0x80000000) i(ops.i64LtU)
                 model.ifInst(result(model.eqref) "")
                 i1(ops.localGet 0) i(ops.i32WrapI64) i(ops.refI31)
@@ -616,7 +646,7 @@ export
                 i1(ops.localGet 0) i1(ops.structNew tBoxInt)
                 model.endInst
             end)
-            add("unboxInt" typeOf[12] array of "e" end array of :model.Local end array of
+            add(m "unboxInt" typeOf[12] array of "e" end array of :model.Local end array of
                 model.blockInst(result(model.refTo(false option heapI31 of model.HeapType end)) "small")
                 i1(ops.localGet 0)
                 option instBrOnCast of Inst with
@@ -635,7 +665,7 @@ export
              * saved in fatalReport and execution traps instead of exiting. An
              * empty report (used by system.exit) is never held and always
              * exits immediately. *)
-            add("fatal" typeOf[13] array of "report" "status" end array of :model.Local end array of
+            add(m "fatal" typeOf[13] array of "report" "status" end array of :model.Local end array of
                 i1(ops.globalGet heldGlobal) model.ifInst(empty "")
                 i1(ops.localGet 0) castTo(tString) i2(ops.structGet tString sLength) model.ifInst(empty "")
                 i1(ops.localGet 0) i1(ops.globalSet heldGlobal + 1) i(ops.unreachable)
@@ -644,6 +674,12 @@ export
                 c32(2) i(ops.refI31) i1(ops.localGet 0) i1(ops.call putString) i(ops.drop)
                 i1(ops.localGet 1) i1(ops.call procExit)
             end)
+        end
+
+    (* The string primitives, stringGetChar to stringEqual (typeOf[14] to
+     * [19]) *)
+    let addStrings(m: model.Module typeOf: Array(Int)): Ok =
+        begin
             (* String primitives matching the C runtime's quest_string
              * functions. Any out-of-bounds index or substring raises
              * string.error with no source site; unsigned comparison catches
@@ -653,14 +689,14 @@ export
                 i(ops.i64ExtendI32U) i1(ops.localGet index) i(ops.i64LeU)
                 model.ifInst(empty "") i1(ops.call stringError) model.endInst
             end
-            add("stringGetChar" typeOf[14] array of "s" "i" end array of local("str" nullString) end cat(array of
+            add(m "stringGetChar" typeOf[14] array of "s" "i" end array of local("str" nullString) end cat(array of
                 checkIndex(0 1 2)
                 array of
                     i1(ops.localGet 2) i2(ops.structGet tString sBytes) i1(ops.localGet 1) i(ops.i32WrapI64)
                     i1(ops.arrayGetU tBytes)
                 end
             end))
-            add("stringSetChar" typeOf[15] array of "s" "i" "c" end array of local("str" nullString) end cat(array of
+            add(m "stringSetChar" typeOf[15] array of "s" "i" "c" end array of local("str" nullString) end cat(array of
                 checkIndex(0 1 3)
                 readOnlyCheck(3)
                 array of
@@ -669,7 +705,7 @@ export
                     c32(0) i(ops.refI31)
                 end
             end))
-            add("stringNew" typeOf[16] array of "n" "c" end array of :model.Local end array of
+            add(m "stringNew" typeOf[16] array of "n" "c" end array of :model.Local end array of
                 i1(ops.localGet 0) model.i64Const(0) i(ops.i64LtS)
                 model.ifInst(empty "") i1(ops.call stringError) model.endInst
                 i1(ops.localGet 0) model.i64Const(maxBytes) i(ops.i64GtS)
@@ -685,7 +721,7 @@ export
                 i1(ops.localGet size) i1(ops.localGet len) i1(ops.localGet start) i(ops.i64Sub) i(ops.i64GtU)
                 i(ops.i32Or)
             end
-            add("stringGetSub" typeOf[17] array of "s" "start" "size" end
+            add(m "stringGetSub" typeOf[17] array of "s" "start" "size" end
                     array of local("str" nullString) local("len" model.i64) local("out" nullBytes) end cat(array of
                         array of
                             i1(ops.localGet 0) castTo(tString) i1(ops.localTee 3) i2(ops.structGet tString sLength)
@@ -702,7 +738,7 @@ export
                             i1(ops.structNew tString)
                         end
                     end))
-            add("stringSetSub" typeOf[18] array of "dest" "destStart" "source" "sourceStart" "size" end
+            add(m "stringSetSub" typeOf[18] array of "dest" "destStart" "source" "sourceStart" "size" end
                     array of local("d" nullString)
                         local("s" nullString)
                         local("dlen" model.i64)
@@ -729,7 +765,7 @@ export
                             c32(0) i(ops.refI31)
                         end
                     end))
-            add("stringEqual" typeOf[19] array of "a" "b" end
+            add(m "stringEqual" typeOf[19] array of "a" "b" end
                     array of local("x" nullString) local("y" nullString) local("n" model.i32) local("i" model.i32) end
                     array of
                         i1(ops.localGet 0) castTo(tString) i1(ops.localTee 2) i2(ops.structGet tString sLength)
@@ -749,8 +785,14 @@ export
                         model.endInst model.endInst
                         c32(1)
                     end)
+        end
+
+    (* exceptionOf, payloadOf, and raisedText, then holdFatal and
+     * fatalReport (typeOf[20] to [24]) *)
+    let addExceptionAccess(m: model.Module typeOf: Array(Int)): Ok =
+        begin
             (* The exception a handler's state holds, or the exception itself *)
-            add("exceptionOf" typeOf[20] array of "x" end array of :model.Local end array of
+            add(m "exceptionOf" typeOf[20] array of "x" end array of :model.Local end array of
                 model.blockInst(result(model.eqref) "other")
                 i1(ops.localGet 0)
                 option instBrOnCast of Inst with
@@ -767,10 +809,10 @@ export
                 i2(ops.structGet tRaised 0) i(ops.returnOp)
                 model.endInst
             end)
-            add("payloadOf" typeOf[21] array of "state" end array of :model.Local end array of
+            add(m "payloadOf" typeOf[21] array of "state" end array of :model.Local end array of
                 i1(ops.localGet 0) castTo(tRaised) i2(ops.structGet tRaised 1)
             end)
-            add("raisedText" typeOf[22] array of "state" "shown" end
+            add(m "raisedText" typeOf[22] array of "state" "shown" end
                     array of local("s" model.refNull(tRaised)) local("report" model.eqref) local("kind" model.i32) end
                     cat(array of
                         array of
@@ -798,16 +840,21 @@ export
                             i1(ops.localGet 3)
                         end
                     end))
-            add("holdFatal" typeOf[23] array of "held" end array of :model.Local end array of
+            add(m "holdFatal" typeOf[23] array of "held" end array of :model.Local end array of
                 i1(ops.localGet 0) i1(ops.globalSet heldGlobal)
                 i1(ops.localGet 0) model.ifInst(empty "")
                 option instRefNull of Inst with let heap = option heapNone of model.HeapType end end
                 i1(ops.globalSet heldGlobal + 1)
                 model.endInst
             end)
-            add("fatalReport" typeOf[24] array of :String end array of :model.Local end array of
+            add(m "fatalReport" typeOf[24] array of :String end array of :model.Local end array of
                 i1(ops.globalGet heldGlobal + 1)
             end)
+        end
+
+    (* concatN (typeOf[25]), its body built by a loop over its parts *)
+    let addConcatN(m: model.Module typeOf: Array(Int)): Ok =
+        begin
             (* The total of the present parts' lengths, then each copied *)
             let present(k: Int): Array(Inst) =
                 array of i1(ops.localGet k) i(ops.refIsNull) i(ops.i32Eqz) model.ifInst(empty "") end
@@ -842,30 +889,36 @@ export
                 c32(0) i1(ops.localGet 7) i(ops.i32WrapI64) i1(ops.localGet 9) i(ops.refAsNonNull)
                 i1(ops.structNew tString)
             end)
-            add("concatN" typeOf[25] array of "p0" "p1" "p2" "p3" "p4" "p5" "p6" end
+            add(m "concatN" typeOf[25] array of "p0" "p1" "p2" "p3" "p4" "p5" "p6" end
                     array of local("total" model.i64) local("at" model.i32) local("out" nullBytes)
                         local("part" nullString)
                     end
                     vector.toArray(partsIn))
+        end
+
+    (* The linear-memory helpers, memLoad8 to stringToMem: the last nine
+     * of fixedExports *)
+    let addMemory(m: model.Module typeOf: Array(Int)): Ok =
+        begin
             (* Memory's helpers: an address is an i64, wrapped *)
             let k0 = extent fixedExports - 9
             let addr = array of i1(ops.localGet 0) i(ops.i32WrapI64) end
-            add("memLoad8" typeOf[k0] array of "a" end array of :model.Local end
+            add(m "memLoad8" typeOf[k0] array of "a" end array of :model.Local end
                     cat(array of addr array of i1(ops.i32Load8U 0) i(ops.i64ExtendI32U) end end))
-            add("memStore8" typeOf[k0 + 1] array of "a" "v" end array of :model.Local end
+            add(m "memStore8" typeOf[k0 + 1] array of "a" "v" end array of :model.Local end
                     cat(array of addr array of i1(ops.localGet 1) i(ops.i32WrapI64) i1(ops.i32Store8 0) end end))
-            add("memLoad32" typeOf[k0 + 2] array of "a" end array of :model.Local end
+            add(m "memLoad32" typeOf[k0 + 2] array of "a" end array of :model.Local end
                     cat(array of addr array of i1(ops.i32Load 0) i(ops.i64ExtendI32U) end end))
-            add("memStore32" typeOf[k0 + 3] array of "a" "v" end array of :model.Local end
+            add(m "memStore32" typeOf[k0 + 3] array of "a" "v" end array of :model.Local end
                     cat(array of addr array of i1(ops.localGet 1) i(ops.i32WrapI64) i1(ops.i32Store 0) end end))
-            add("memLoad64" typeOf[k0 + 4] array of "a" end array of :model.Local end
+            add(m "memLoad64" typeOf[k0 + 4] array of "a" end array of :model.Local end
                     cat(array of addr array of i1(ops.i64Load 0) end end))
-            add("memStore64" typeOf[k0 + 5] array of "a" "v" end array of :model.Local end
+            add(m "memStore64" typeOf[k0 + 5] array of "a" "v" end array of :model.Local end
                     cat(array of addr array of i1(ops.localGet 1) i1(ops.i64Store 0) end end))
-            add("memEnsure" typeOf[k0 + 6] array of "a" end array of :model.Local end
+            add(m "memEnsure" typeOf[k0 + 6] array of "a" end array of :model.Local end
                     cat(array of addr array of i1(ops.call ensure) end end))
             (* n bytes at a, as a new string *)
-            add("memToString" typeOf[k0 + 7] array of "a" "n" end
+            add(m "memToString" typeOf[k0 + 7] array of "a" "n" end
                     array of local("bytes" nullBytes) local("i" model.i32) end array of
                         i1(ops.localGet 1) i(ops.i32WrapI64) i1(ops.arrayNewDefault tBytes) i1(ops.localSet 2)
                         c32(0) i1(ops.localSet 3)
@@ -881,7 +934,7 @@ export
                         i1(ops.structNew tString)
                     end)
             (* s's bytes at a *)
-            add("stringToMem" typeOf[k0 + 8] array of "s" "a" end
+            add(m "stringToMem" typeOf[k0 + 8] array of "s" "a" end
                     array of local("bytes" nullBytes) local("n" model.i32) local("i" model.i32) end array of
                         i1(ops.localGet 0) castTo(tString) i2(ops.structGet tString sLength) i1(ops.localSet 3)
                         i1(ops.localGet 0) castTo(tString) i2(ops.structGet tString sBytes) i1(ops.localSet 2)
@@ -895,6 +948,11 @@ export
                         i1(ops.br 0)
                         model.endInst model.endInst
                     end)
+        end
+
+    (* The exported wrappers of WASI's imports, after fixedExports' *)
+    let addWasi(m: model.Module typeOf: Array(Int)): Ok =
+        begin
             (* WASI's functions, their i64s wrapped and their errno extended *)
             for k = 0 upto wasiCount - 1 do
                 let ps = wasiFunctions[k][1]
@@ -907,23 +965,35 @@ export
                 end
                 vector.append(body i1(ops.call 2 + k))
                 vector.append(body i(ops.i64ExtendI32U))
-                add(wasiFunctions[k][0] typeOf[{extent fixedExports} + k] names array of :model.Local end
+                add(m wasiFunctions[k][0] typeOf[{extent fixedExports} + k] names array of :model.Local end
                         vector.toArray(body))
             end
-            (* The functions only the runtime calls, after those it exports *)
+        end
+
+    (* The functions only the runtime calls, ensure to stringError, each
+     * with its own type, made here in this order *)
+    let addHelpers(m: model.Module): Ok =
+        begin
             (* Grows the memory to hold need bytes *)
-            add("ensure" funcType(array of model.i32 end none) array of "need" end array of :model.Local end array of
-                i1(ops.memorySize 0) c32(16) i(ops.i32Shl) i1(ops.localGet 0) i(ops.i32LtU)
-                model.ifInst(empty "")
-                i1(ops.localGet 0) i1(ops.memorySize 0) c32(16) i(ops.i32Shl) i(ops.i32Sub) c32(65535) i(ops.i32Add)
-                c32(16) i(ops.i32ShrU) i1(ops.memoryGrow 0) i(ops.drop)
-                model.endInst
-            end)
+            add(m "ensure" funcType(m array of model.i32 end none)
+                    array of "need" end array of :model.Local end array of
+                        i1(ops.memorySize 0) c32(16) i(ops.i32Shl) i1(ops.localGet 0) i(ops.i32LtU)
+                        model.ifInst(empty "")
+                        i1(ops.localGet 0)
+                        i1(ops.memorySize 0)
+                        c32(16)
+                        i(ops.i32Shl)
+                        i(ops.i32Sub)
+                        c32(65535)
+                        i(ops.i32Add)
+                        c32(16) i(ops.i32ShrU) i1(ops.memoryGrow 0) i(ops.drop)
+                        model.endInst
+                    end)
             (* Formats n in decimal, prefixing sign when negative ('~' for
              * conv.int, '-' for echo). Dividing (0 - n) unsigned handles the
              * minimum 64-bit Int whose negation overflows to itself; 20 bytes
              * suffice for 19 digits plus the sign. *)
-            add("digits" funcType(array of model.i64 model.i32 end array of model.eqref end) array of "n" "sign" end
+            add(m "digits" funcType(m array of model.i64 model.i32 end array of model.eqref end) array of "n" "sign" end
                     array of local("buf" nullBytes) local("p" model.i32) local("m" model.i64) local("out" nullBytes) end
                     array of
                         c32(20) i1(ops.arrayNewDefault tBytes) i1(ops.localSet 2)
@@ -953,7 +1023,9 @@ export
                     end)
             (* What follows a backslash in c's escape, inside quotes quote
              * (quest_escape_char), or 0 if c is not escaped so *)
-            add("escapeChar" funcType(array of model.i32 model.i32 end array of model.i32 end) array of "c" "quote" end
+            add(m "escapeChar" funcType(m array of model.i32 model.i32 end array of model.i32 end) array of "c"
+                "quote"
+            end
                     array of :model.Local end array of
                         i1(ops.localGet 0)
                         c32(10)
@@ -983,7 +1055,7 @@ export
                         i1(ops.localGet 1) model.elseInst c32(0) model.endInst
                         model.endInst model.endInst model.endInst model.endInst
                     end)
-            add("hexDigit" funcType(array of model.i32 end array of model.i32 end) array of "d" end
+            add(m "hexDigit" funcType(m array of model.i32 end array of model.i32 end) array of "d" end
                     array of :model.Local end
                     array of
                         i1(ops.localGet 0) c32(10) i(ops.i32LtU) model.ifInst(result(model.i32) "")
@@ -991,20 +1063,20 @@ export
                         model.endInst
                     end)
             (* Stores c at j in out, giving j + 1 *)
-            add("putByte" funcType(array of nullBytes model.i32 model.i32 end array of model.i32 end)
+            add(m "putByte" funcType(m array of nullBytes model.i32 model.i32 end array of model.i32 end)
                     array of "out" "j" "c" end array of :model.Local end array of
                         i1(ops.localGet 0) i1(ops.localGet 1) i1(ops.localGet 2) i1(ops.arraySet tBytes)
                         i1(ops.localGet 1) c32(1) i(ops.i32Add)
                     end)
             (* Reports out-of-memory (status 70, matching the native collector)
              * when a string allocation exceeds maxBytes *)
-            add("stringMemory" funcType(none none) array of :String end array of :model.Local end cat(array of
+            add(m "stringMemory" funcType(m none none) array of :String end array of :model.Local end cat(array of
                 pieceString(stringMemoryText)
                 array of c32(70) i1(ops.call fatal) i(ops.unreachable) end
             end))
             (* Raises string.error (global 3, builtinExceptions[3]) with no
              * payload and no site *)
-            add("stringError" funcType(none none) array of :String end array of :model.Local end cat(array of
+            add(m "stringError" funcType(m none none) array of :String end array of :model.Local end cat(array of
                 array of i1(ops.globalGet 3) c32(0) i(ops.refI31) end
                 pieceString(emptyText) pieceString(emptyText)
                 array of
@@ -1013,6 +1085,11 @@ export
                     i1(ops.call raiseIt)
                 end
             end))
+        end
+
+    (* show, the last function, with its own type *)
+    let addShow(m: model.Module): Ok =
+        begin
             (* Formats an exception payload as echo does (matching
              * quest_put_value), dispatched by kind: 1 Int, 2 Bool, 3 Char,
              * 4 String, 5 Ok, 6 Word, 7 function, 8 abstract value, and <val>
@@ -1021,7 +1098,7 @@ export
              * this function only when that formatted string is absent. *)
             let kindIs(k: Int): Array(Inst) = array of i1(ops.localGet 1) c32(k) i(ops.i32Eq) end
             let eqrefResult = result(model.eqref)
-            add("show" funcType(array of model.eqref model.i32 end array of model.eqref end)
+            add(m "show" funcType(m array of model.eqref model.i32 end array of model.eqref end)
                     array of "payload" "kind" end
                     array of :model.Local end cat(array of
                         kindIs(1)
@@ -1073,7 +1150,12 @@ export
                             model.endInst model.endInst
                         end
                     end))
+        end
 
+    (* The exports (memory, noClosure, the exceptions, the tag, and the
+     * functions), and the globals after the exceptions' *)
+    let addExportsAndGlobals(m: model.Module): Ok =
+        begin
             vector.append(m.exports
                     tuple let field = "memory" let kind = option exportMemory of model.ExportKind end let index = 0 end)
             (* A closure that captures nothing, for a host that calls a unit's
@@ -1121,6 +1203,30 @@ export
                     let index = {2 + wasiCount} + k
                 end)
             end
+        end
+
+    let runtimeModule(): model.Module =
+        begin
+            let m = model.newModule("quest.runtime")
+            vector.append(m.types rt.group)
+            (* Each part in turn: the order of these calls numbers the
+             * types, functions, and globals that the constants above name *)
+            addExceptionGlobals(m)
+            addImports(m)
+            (* The exported functions' types, in the order of exports *)
+            let typeOf = array of(extent exports 0)
+            for k = 0 upto extent exports - 1 do typeOf[k] := funcType(m exports[k].params exports[k].results) end
+            addOutput(m typeOf)
+            addRaising(m typeOf)
+            addFormatting(m typeOf)
+            addStrings(m typeOf)
+            addExceptionAccess(m typeOf)
+            addConcatN(m typeOf)
+            addMemory(m typeOf)
+            addWasi(m typeOf)
+            addHelpers(m)
+            addShow(m)
+            addExportsAndGlobals(m)
             m
         end
 end
