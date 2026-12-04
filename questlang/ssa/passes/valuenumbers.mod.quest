@@ -39,27 +39,24 @@ export
      * moving above that test (speculable) *)
     let removable(i: ssa.Inst): Bool = numbered(i) orif ssa.isOp(i ssa.opLoad) orif ssa.isOp(i ssa.opCopy)
 
-    let numberFunction(f: Function p: ssa.Policy): Ok =
+    (* The value v stands for: the end of v's chain in repl, where repl[v] is
+     * what v is replaced by and a value that stays is its own replacement *)
+    let findIn(repl: Array(Int) v: Int): Int =
+        begin
+            let var r = v
+            while repl[r] isnot r do r := repl[r] end
+            r
+        end
+
+    (* Collapses f's trivial block parameters (ones every jump binds to the
+     * same value or to the parameter itself), to a fixed point, by pointing
+     * each one's entry in repl at that value; which values it collapsed, for
+     * blockParams.dropParams to remove once their uses are rewritten *)
+    let collapseParams(f: Function repl: Array(Int)): Array(Bool) =
         begin
             let n = vector.length(f.types)
             let nBlocks = vector.length(f.blocks)
-            let g = cfg.graph(f)
-            (* What each value is replaced by, a chain ending at a value that
-             * stays *)
-            let repl = array of(n 0)
-            for v = 0 upto {n - 1} do repl[v] := v end
-            let find(v: Int): Int =
-                begin
-                    let var r = v
-                    while repl[r] isnot r do r := repl[r] end
-                    r
-                end
-            let defs = ssa.definitions(f)
-            let constantOf(v: Int): maybe.T(Int) = ssa.constantOf(defs v)
-
-            (* Collect incoming jumps to each block and collapse trivial block
-             * parameters (ones every jump binds to the same value or to the
-             * parameter itself) to a fixed point *)
+            (* The jumps into each block *)
             let incoming = array of(nBlocks vector.new(:ssa.Target))
             for b = 0 upto {nBlocks - 1} do incoming[b] := vector.new() end
             for b = 0 upto {nBlocks - 1} do
@@ -79,7 +76,7 @@ export
                             let var same = ~1
                             let var trivial = true
                             for k = 0 upto {vector.length(jumps) - 1} do
-                                let a = find(vector.get(jumps k).args[j])
+                                let a = findIn(repl vector.get(jumps k).args[j])
                                 if a isnot p then
                                     if same < 0 then same := a elsif a isnot same then trivial := false end
                                 end
@@ -93,84 +90,133 @@ export
                     end
                 end
             end
+            dropped
+        end
 
-            (* An address as a base, an index (or ~1), and a constant offset,
-             * through pointer additions *)
-            let address(v: Int offset: Int): Address =
-                begin
-                    let var base = find(v)
-                    let var index = ~1
-                    let var off = offset
-                    let var more = true
-                    while more do
-                        more := false
-                        let def = defs[base]
-                        if maybe.isSome(def) andif ssa.isOp(maybe.unwrap(def) ssa.opPtrAdd) then
-                            let d = maybe.unwrap(def)
-                            let c = constantOf(find(d.args[1]))
-                            if maybe.isSome(c) then
-                                off := off + maybe.unwrap(c)
-                                base := find(d.args[0])
-                                more := true
-                            elsif index < 0 then
-                                index := find(d.args[1])
-                                base := find(d.args[0])
-                                more := true
-                            end
-                        end
-                    end
-                    tuple let base = conv.int(base) <> " " <> conv.int(index) let offset = off end
-                end
-            let addressKey(v: Int offset: Int): String =
-                begin
-                    let a = address(v offset)
-                    a.base <> " " <> conv.int(a.offset)
-                end
-            (* An ordinary load's key, in the memory generation it reads, which
-             * a store of the same address and type makes too *)
-            let loadKey(width: Int signed: Bool t: String address: Int offset: Int memory: Int): String =
-                "load" <> conv.int(width) <> if signed then "s " else " " end <> t <> " " <> addressKey(address offset)
-                    <> " in " <> conv.int(memory)
-            let key(i: ssa.Inst b: Int memory: Int): String =
-                begin
-                    let t = ssa.typeName(ssa.typeOf(f i.results[0]))
-                    if ssa.isOp(i ssa.opLoad) andif i.invariant then
-                        "invariant load" <> conv.int(i.width) <> if i.signed then "s " else " " end <> t <> " "
-                            <> addressKey(i.args[0] i.imm)
-                    elsif ssa.isOp(i ssa.opLoad) then
-                        loadKey(i.width i.signed t i.args[0] i.imm memory)
-                    else
-                        (* Format each operand by its value number — or by its
-                         * constant value, since constants are only numbered
-                         * within a block — and sort commutative operands *)
-                        let args = array of(extent i.args "")
-                        for a = 0 upto {extent i.args - 1} do
-                            let v = find(i.args[a])
-                            let c = constantOf(v)
-                            args[a] := if maybe.isSome(c) then "#" <> conv.int(maybe.unwrap(c))
-                                else conv.int(v) end
-                        end
-                        if ssa.info(i.op).commutative andif {extent args is 2}
-                                andif stringOp.precedes(args[1] args[0]) then
-                            let first = args[0]
-                            args[0] := args[1]
-                            args[1] := first
-                        end
-                        ssa.opcodeName(i.op) <> " " <> t <> " " <> conv.int(i.imm) <> " " <> i.symbol
-                            <> if extent args > 0 then " " <> strutil.joinArray(" " args) else "" end
-                            <> if p.rematerializable(i.op) then " @" <> conv.int(b) else "" end
+    (* What an instruction's key is made from: the function, the policy (whose
+     * rematerializable says which instructions are numbered only within their
+     * block), the replacements so far (for findIn), and each value's defining
+     * instruction (for constants and pointer additions) *)
+    Let Keys = Tuple f: Function p: ssa.Policy repl: Array(Int) defs: Array(maybe.T(ssa.Inst)) end
+
+    (* The address v plus offset as a base, an index (or ~1), and a constant
+     * offset, through pointer additions *)
+    let address(k: Keys v: Int offset: Int): Address =
+        begin
+            let var base = findIn(k.repl v)
+            let var index = ~1
+            let var off = offset
+            let var more = true
+            while more do
+                more := false
+                let def = k.defs[base]
+                if maybe.isSome(def) andif ssa.isOp(maybe.unwrap(def) ssa.opPtrAdd) then
+                    let d = maybe.unwrap(def)
+                    let c = ssa.constantOf(k.defs findIn(k.repl d.args[1]))
+                    if maybe.isSome(c) then
+                        off := off + maybe.unwrap(c)
+                        base := findIn(k.repl d.args[0])
+                        more := true
+                    elsif index < 0 then
+                        index := findIn(k.repl d.args[1])
+                        base := findIn(k.repl d.args[0])
+                        more := true
                     end
                 end
+            end
+            tuple let base = conv.int(base) <> " " <> conv.int(index) let offset = off end
+        end
 
-            (* Walk the dominator tree in preorder. A table entry is valid
-             * only while its defining block dominates the current block;
-             * entries from already-finished subtrees are overwritten on
-             * collision. Memory state is tracked by a generation counter that
-             * increments on any store or writing call; a block inherits the
-             * generation its predecessors all end in, when they have all been
-             * walked, unless it is a try handler (since the try body may have
-             * written memory before raising), and otherwise starts a fresh
-             * generation. *)
+    (* The address v plus offset, as the text of a key *)
+    let addressKey(k: Keys v: Int offset: Int): String =
+        begin
+            let a = address(k v offset)
+            a.base <> " " <> conv.int(a.offset)
+        end
+
+    (* An ordinary load's key, in the memory generation it reads, which a store
+     * of the same address and type makes too *)
+    let loadKey(k: Keys width: Int signed: Bool t: String address: Int offset: Int memory: Int): String =
+        "load" <> conv.int(width) <> if signed then "s " else " " end <> t <> " " <> addressKey(k address offset)
+            <> " in " <> conv.int(memory)
+
+    (* The key of the numbered instruction i in block b, where memory is the
+     * generation of memory an ordinary load reads: instructions with equal
+     * keys have equal results *)
+    let key(k: Keys i: ssa.Inst b: Int memory: Int): String =
+        begin
+            let t = ssa.typeName(ssa.typeOf(k.f i.results[0]))
+            if ssa.isOp(i ssa.opLoad) andif i.invariant then
+                "invariant load" <> conv.int(i.width) <> if i.signed then "s " else " " end <> t <> " "
+                    <> addressKey(k i.args[0] i.imm)
+            elsif ssa.isOp(i ssa.opLoad) then
+                loadKey(k i.width i.signed t i.args[0] i.imm memory)
+            else
+                (* Format each operand by its value number — or by its
+                 * constant value, since constants are only numbered within a
+                 * block — and sort commutative operands *)
+                let args = array of(extent i.args "")
+                for a = 0 upto {extent i.args - 1} do
+                    let v = findIn(k.repl i.args[a])
+                    let c = ssa.constantOf(k.defs v)
+                    args[a] := if maybe.isSome(c) then "#" <> conv.int(maybe.unwrap(c)) else conv.int(v) end
+                end
+                if ssa.info(i.op).commutative andif {extent args is 2} andif stringOp.precedes(args[1] args[0]) then
+                    let first = args[0]
+                    args[0] := args[1]
+                    args[1] := first
+                end
+                ssa.opcodeName(i.op) <> " " <> t <> " " <> conv.int(i.imm) <> " " <> i.symbol
+                    <> if extent args > 0 then " " <> strutil.joinArray(" " args) else "" end
+                    <> if k.p.rematerializable(i.op) then " @" <> conv.int(b) else "" end
+            end
+        end
+
+    (* Which of f's blocks are try handlers, which start a fresh memory
+     * generation since the try body may have written memory before raising *)
+    let tryHandlers(f: Function): Array(Bool) =
+        begin
+            let nBlocks = vector.length(f.blocks)
+            let handler = array of(nBlocks false)
+            for b = 0 upto {nBlocks - 1} do
+                case ssa.block(f b).term when termTry with x then handler[x.handler] := true else ok end
+            end
+            handler
+        end
+
+    (* The keys of the 8-byte word addresses blk loads. A word load whose
+     * neighboring word (+/- 8 bytes) is also loaded in its block is kept even
+     * if a dominating block has an equal load, so arm64 can fuse the pair into
+     * an ldp instruction (codegen/arm64/peephole's pairs). Replacing one half
+     * of a pair breaks ldp formation (which slowed psdes-random's loop from
+     * 1.39x to 1.90x of C's time). *)
+    let wordsLoaded(k: Keys blk: ssa.Block): maps.StringSet =
+        begin
+            let words = maps.newStringSet()
+            for j = 0 upto {vector.length(blk.insts) - 1} do
+                let i = vector.get(blk.insts j)
+                if ssa.isOp(i ssa.opLoad) andif {i.width is 8} then hashSet.add(words addressKey(k i.args[0] i.imm)) end
+            end
+            words
+        end
+
+    (* Numbers the values of k.f along g's dominator tree: each redundant
+     * instruction's result gets its replacement in k.repl, as does each copy's,
+     * and the instruction is removed from its block.
+     *
+     * Walk the dominator tree in preorder. A table entry is valid only while
+     * its defining block dominates the current block; entries from
+     * already-finished subtrees are overwritten on collision. Memory state is
+     * tracked by a generation counter that increments on any store or writing
+     * call; a block inherits the generation its predecessors all end in, when
+     * they have all been walked, unless it is a try handler (since the try body
+     * may have written memory before raising), and otherwise starts a fresh
+     * generation. *)
+    let numberBlocks(k: Keys g: cfg.Graph): Ok =
+        begin
+            let f = k.f
+            let repl = k.repl
+            let nBlocks = vector.length(f.blocks)
             let table = maps.newStringMap(:Int)
             let madeIn = maps.newStringMap(:Int)
             let enter(text: String v: Int b: Int): Ok =
@@ -178,10 +224,7 @@ export
                     hashMap.put(table text v)
                     let alsoIgnored = hashMap.insert(madeIn text b)
                 end
-            let handler = array of(nBlocks false)
-            for b = 0 upto {nBlocks - 1} do
-                case ssa.block(f b).term when termTry with x then handler[x.handler] := true else ok end
-            end
+            let handler = tryHandlers(f)
             let memoryAtEnd = array of(nBlocks 0)
             let walked = array of(nBlocks false)
             let var generations = 0
@@ -191,23 +234,10 @@ export
                 let b = vector.pop(stack)
                 let blk = ssa.block(f b)
                 let kept = vector.new(:ssa.Inst)
-                (* Record the 8-byte word addresses loaded in this block. A
-                 * word load whose neighboring word (+/- 8 bytes) is also
-                 * loaded here is kept even if a dominating block has an equal
-                 * load, so arm64 can fuse the pair into an ldp instruction
-                 * (codegen/arm64/peephole's pairs). Replacing one half of a
-                 * pair breaks ldp formation (which slowed psdes-random's loop
-                 * from 1.39x to 1.90x of C's time). *)
-                let words = maps.newStringSet()
-                for k = 0 upto {vector.length(blk.insts) - 1} do
-                    let i = vector.get(blk.insts k)
-                    if ssa.isOp(i ssa.opLoad) andif {i.width is 8} then
-                        hashSet.add(words addressKey(i.args[0] i.imm))
-                    end
-                end
+                let words = wordsLoaded(k blk)
                 let paired(i: ssa.Inst): Bool =
                     if ssa.isOp(i ssa.opLoad) andif {i.width is 8} then
-                        let a = address(i.args[0] i.imm)
+                        let a = address(k i.args[0] i.imm)
                         hashSet.contains(words a.base <> " " <> conv.int(a.offset + 8))
                             orif hashSet.contains(words a.base <> " " <> conv.int(a.offset - 8))
                     else
@@ -220,8 +250,8 @@ export
                  * walked (a loop's back edge) starts a fresh one. *)
                 let preds = g.preds[b]
                 let var shared = {extent preds > 0} andif not(handler[b])
-                for k = 0 upto {extent preds - 1} do
-                    if not(walked[preds[k]]) orif {memoryAtEnd[preds[k]] isnot memoryAtEnd[preds[0]]} then
+                for j = 0 upto {extent preds - 1} do
+                    if not(walked[preds[j]]) orif {memoryAtEnd[preds[j]] isnot memoryAtEnd[preds[0]]} then
                         shared := false
                     end
                 end
@@ -231,15 +261,14 @@ export
                     generations := generations + 1
                     memory := generations
                 end
-                for k = 0 upto {vector.length(blk.insts) - 1} do
-                    let i = vector.get(blk.insts k)
-                    if ssa.isOp(i ssa.opCopy) then repl[i.results[0]] := find(i.args[0])
+                for j = 0 upto {vector.length(blk.insts) - 1} do
+                    let i = vector.get(blk.insts j)
+                    if ssa.isOp(i ssa.opCopy) then repl[i.results[0]] := findIn(repl i.args[0])
                     elsif numbered(i) andif {extent i.results is 1} then
-                        let text = key(i b memory)
+                        let text = key(k i b memory)
                         let found = hashMap.get(table text)
                         let at = maybe.unwrapOr(hashMap.get(madeIn text) ~1)
-                        if maybe.isSome(found) andif cfg.dominates(g at b)
-                                andif {{at is b} orif not(paired(i))} then
+                        if maybe.isSome(found) andif cfg.dominates(g at b) andif {{at is b} orif not(paired(i))} then
                             repl[i.results[0]] := maybe.unwrap(found)
                         else
                             enter(text i.results[0] b)
@@ -252,8 +281,8 @@ export
                         (* What a whole word's store stores is what a load of
                          * it reads, until memory is written again *)
                         if i.width is 8 then
-                            let v = find(i.args[1])
-                            enter(loadKey(8 false ssa.typeName(ssa.typeOf(f v)) i.args[0] i.imm memory) v b)
+                            let v = findIn(repl i.args[1])
+                            enter(loadKey(k 8 false ssa.typeName(ssa.typeOf(f v)) i.args[0] i.imm memory) v b)
                         end
                     elsif ssa.isCall(i) then
                         vector.append(kept i)
@@ -267,22 +296,21 @@ export
                 memoryAtEnd[b] := memory
                 walked[b] := true
                 vector.clear(blk.insts)
-                for k = 0 upto {vector.length(kept) - 1} do
-                    vector.append(blk.insts vector.get(kept k))
+                for j = 0 upto {vector.length(kept) - 1} do
+                    vector.append(blk.insts vector.get(kept j))
                 end
                 let children = g.children[b]
                 for c = 0 upto {extent children - 1} do
                     vector.append(stack children[{extent children - 1} - c])
                 end
             end
-            ssa.replaceUses(f find)
+        end
 
-            (* Remove collapsed block parameters and their incoming jump
-             * arguments *)
-            let ignoredParams = blockParams.dropParams(f fun(p: Int): Bool dropped[p])
-
-            (* Remove dead removable instructions (those with no remaining
-             * uses) to a fixed point *)
+    (* Removes f's removable instructions that have no uses, to a fixed point,
+     * since removing one can leave the definitions of its arguments unused *)
+    let removeDead(f: Function): Ok =
+        begin
+            let nBlocks = vector.length(f.blocks)
             let uses = ssa.useCounts(f)
             let unused(i: ssa.Inst): Bool =
                 begin
@@ -290,7 +318,7 @@ export
                     for r = 0 upto {extent i.results - 1} do if uses[i.results[r]] > 0 then none := false end end
                     none
                 end
-            changed := true
+            let var changed = true
             while changed do
                 changed := false
                 for b = 0 upto {nBlocks - 1} do
@@ -312,6 +340,24 @@ export
                     end
                 end
             end
+        end
+
+    let numberFunction(f: Function p: ssa.Policy): Ok =
+        begin
+            let n = vector.length(f.types)
+            let g = cfg.graph(f)
+            (* What each value is replaced by, a chain ending at a value that
+             * stays *)
+            let repl = array of(n 0)
+            for v = 0 upto {n - 1} do repl[v] := v end
+            let defs = ssa.definitions(f)
+            let dropped = collapseParams(f repl)
+            numberBlocks(tuple let f = f let p = p let repl = repl let defs = defs end g)
+            ssa.replaceUses(f fun(v: Int): Int findIn(repl v))
+            (* Remove collapsed block parameters and their incoming jump
+             * arguments *)
+            let ignoredParams = blockParams.dropParams(f fun(p: Int): Bool dropped[p])
+            removeDead(f)
         end
 
     let numberAgain(f: Function p: ssa.Policy): Ok =
