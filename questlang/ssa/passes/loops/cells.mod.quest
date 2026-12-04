@@ -27,15 +27,12 @@ export
         if ssa.isOp(i ssa.opCallIndirect) then
             false
         else
-            let var known = false
-            for k = 0 upto {extent runtimeFunctions.functions - 1} do
-                let r = runtimeFunctions.functions[k]
-                if stringOp.equal(r.name i.symbol) then
-                    known := case r.effects.memory when memoryWrites then false else true end
-                        andif not(r.effects.raises) andif not(r.effects.noReturn)
-                end
+            let found = runtimeFunctions.lookup(i.symbol)
+            maybe.isSome(found) andif begin
+                let r = maybe.unwrap(found)
+                case r.effects.memory when memoryWrites then false else true end andif not(r.effects.raises)
+                    andif not(r.effects.noReturn)
             end
-            known
         end
 
     (* A module cell's word: the global symbol holding the cell's address, the

@@ -208,35 +208,32 @@ export
                 array of "const void *" "const QViewMap *" "size_t" end effects(memoryReads false false false))
     end
 
-    let function(name: String): Function =
-        begin
-            let var found = maybe.none(:Function)
-            for i = 0 upto {extent functions - 1} do
-                if stringOp.equal(functions[i].name name) then found := maybe.some(functions[i]) end
-            end
-            if maybe.isNone(found) then raise verify.verifyError with "internal: no runtime function " <> name end end
-            maybe.unwrap(found)
-        end
-
     (* The table's functions, by name *)
     let byName: maps.StringMap(Function) =
         begin
             let m = maps.newStringMap(:Function)
-            for i = 0 upto {extent functions - 1} do
-                begin let ignored = hashMap.insert(m functions[i].name functions[i]) end
-            end
+            for i = 0 upto {extent functions - 1} do begin hashMap.insert(m functions[i].name functions[i]) ok end end
             m
+        end
+
+    let lookup(symbol: String): maybe.T(Function) = hashMap.get(byName symbol)
+
+    let function(name: String): Function =
+        begin
+            let found = lookup(name)
+            if maybe.isNone(found) then raise verify.verifyError with "internal: no runtime function " <> name end end
+            maybe.unwrap(found)
         end
 
     let returnsFresh(symbol: String): Bool =
         begin
-            let found = hashMap.get(byName symbol)
+            let found = lookup(symbol)
             maybe.isSome(found) andif maybe.unwrap(found).fresh
         end
 
     let registers(symbol: String): Bool =
         begin
-            let found = hashMap.get(byName symbol)
+            let found = lookup(symbol)
             maybe.isSome(found) andif maybe.unwrap(found).registration
         end
 
@@ -244,13 +241,8 @@ export
         if ssa.isOp(i ssa.opCallIndirect) then
             true
         else
-            let var writes = true
-            for k = 0 upto {extent functions - 1} do
-                if stringOp.equal(functions[k].name i.symbol) then
-                    writes := case functions[k].effects.memory when memoryWrites then true else false end
-                end
-            end
-            writes
+            let found = lookup(i.symbol)
+            maybe.isNone(found) orif case maybe.unwrap(found).effects.memory when memoryWrites then true else false end
         end
 
     let isPure(f: Function): Bool =
