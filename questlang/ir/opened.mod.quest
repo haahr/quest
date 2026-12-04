@@ -194,7 +194,7 @@ export
     let usedIds(f: nodes.Function): maps.IntSet =
         begin
             let ids = maps.newIntSet()
-            let note = fun(v: nodes.Variable): Ok begin hashSet.insert(ids v.id) ok end
+            let note = fun(v: nodes.Variable): Ok hashSet.add(ids v.id)
             let all = walk.walkStatements(f.body true)
             for i = 0 upto {vector.length(all) - 1} do
                 let s = vector.get(all i)
@@ -234,7 +234,7 @@ export
             let exportedAs = maps.newIntMap(:String)
             for k = 0 upto {vector.length(exports.names) - 1} do
                 let name = vector.get(exports.names k)
-                begin hashMap.insert(exportedAs hashMap.find(exports.vars name).id name) ok end
+                hashMap.put(exportedAs hashMap.find(exports.vars name).id name)
             end
             (* The variables the copy binds (kept), and those it does not,
              * which a function using them cannot be copied for (lost) *)
@@ -260,16 +260,16 @@ export
                             hashSet.insert(kept x.v.id)
                             vector.append(lets st)
                         else
-                            begin hashSet.insert(lost x.v.id) ok end
+                            hashSet.add(lost x.v.id)
                         end
-                    when sVarDecl with x then begin hashSet.insert(lost x.v.id) ok end
+                    when sVarDecl with x then hashSet.add(lost x.v.id)
                     when sFuns then vector.append(groups st)
                     (* What the initializer does is the compiled module's to
                      * do, once, and what it binds (a recursive value's
                      * variables, say) the copy does not *)
                     else
                         let binders = walk.statementBinders(st)
-                        for j = 0 upto {extent binders - 1} do begin hashSet.insert(lost binders[j].id) ok end end
+                        for j = 0 upto {extent binders - 1} do hashSet.add(lost binders[j].id) end
                 end
             end
             (* A group is copied unless one of its functions uses a variable
@@ -306,7 +306,7 @@ export
                             if large then
                                 vector.set(live k false)
                                 for j = 0 upto {extent x.functions - 1} do
-                                    begin hashSet.insert(lost x.functions[j].v.id) ok end
+                                    hashSet.add(lost x.functions[j].v.id)
                                 end
                             end
                         else ok
@@ -332,7 +332,7 @@ export
                             case vector.get(groups k)
                                 when sFuns with x then
                                     for j = 0 upto {extent x.functions - 1} do
-                                        begin hashSet.insert(lost x.functions[j].v.id) ok end
+                                        hashSet.add(lost x.functions[j].v.id)
                                     end
                                 else ok
                             end
@@ -348,7 +348,7 @@ export
                     case st
                         when sFuns with x then
                             for j = 0 upto {extent x.functions - 1} do
-                                begin hashSet.insert(kept x.functions[j].v.id) ok end
+                                hashSet.add(kept x.functions[j].v.id)
                             end
                         else ok
                     end
@@ -449,12 +449,12 @@ export
                     let st = vector.get(init.statements j)
                     if not(prune) then vector.append(roots st) else case st
                         when sLet with x then
-                            if simplify.pure(x.value) then begin hashMap.insert(binding x.v.id st) ok end
+                            if simplify.pure(x.value) then hashMap.put(binding x.v.id st)
                             else vector.append(roots st)
                             end
                         when sFuns with x then
                             for i = 0 upto {extent x.functions - 1} do
-                                begin hashMap.insert(binding x.functions[i].v.id st) ok end
+                                hashMap.put(binding x.functions[i].v.id st)
                             end
                         else vector.append(roots st)
                     end end
@@ -607,14 +607,14 @@ export
                     let i =
                         if maybe.isNone(held) then
                             let i = withRecordType(e i0)
-                            begin hashMap.insert(importByKey k i) ok end
+                            hashMap.put(importByKey k i)
                             vector.append(imports i)
                             i
                         elsif maybe.isNone(maybe.unwrap(held).recordType) andif maybe.isSome(i0.recordType) then
                             (* One import of a module stands for all, the one with
                              * its interface's record type if any has it *)
                             let h = maybe.unwrap(held)
-                            begin hashMap.insert(importByKey k i0) ok end
+                            hashMap.put(importByKey k i0)
                             for n = 0 upto {vector.length(imports) - 1} do
                                 if vector.get(imports n) is h then vector.set(imports n i0) end
                             end

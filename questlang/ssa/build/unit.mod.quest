@@ -188,7 +188,7 @@ export
                 let t = vector.get(data.offsetTables i)
                 let table = staticdata.describeOffsetTable(u.naming t.view t.layout)
                 if not(hashSet.contains(seen table.symbol)) then
-                    vals.mark(seen table.symbol)
+                    hashSet.add(seen table.symbol)
                     (* Each field's byte offset, followed by a null stored_types
                      * pointer slot *)
                     let ws = array of({extent table.offsets + 1} wordOf(0))
@@ -200,7 +200,7 @@ export
                 let t = vector.get(data.tagMaps i)
                 let map = staticdata.describeTagMap(t.target t.source)
                 if not(hashSet.contains(seen map.symbol)) then
-                    vals.mark(seen map.symbol)
+                    hashSet.add(seen map.symbol)
                     let ws = array of({if extent map.entries > 0 then extent map.entries else 1 end} wordOf(0))
                     for j = 0 upto {extent map.entries - 1} do ws[j] := wordOf(map.entries[j]) end
                     addData(u ssa.words(map.symbol false false ws))
@@ -274,7 +274,7 @@ export
                     let dict = staticdata.describeOffsetTable(u.naming table.view table.layout).symbol
                     if maybe.isSome(table.registered)
                             andif not(hashSet.contains(registered dict)) then
-                        vals.mark(registered dict)
+                        hashSet.add(registered dict)
                         let r = maybe.unwrap(table.registered)
                         vals.callVoid(fn "quest_register_record_dict"
                                 array of descriptors.formAddress(fn descriptors.staticFormOf(u r.view))
@@ -316,12 +316,12 @@ export
             let first = hashMap.entryIter(walk.closuresByFunction(unit))
             while iter.more(first) do
                 let e = iter.next(first)
-                vals.put(u.closuresOf e.key e.value)
+                hashMap.put(u.closuresOf e.key e.value)
             end
             let entries = hashMap.entryIter(walk.knownClosures(unit))
             while iter.more(entries) do
                 let e = iter.next(entries)
-                vals.put(u.closureVars e.key e.value)
+                hashMap.put(u.closureVars e.key e.value)
             end
         end
 

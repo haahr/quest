@@ -40,7 +40,6 @@ export
      * ====================================================================== *)
 
     let newTable(): Table = hashmap.new(stringOp.equal hash.string)
-    let add(m: Table s: String k: K): Ok = begin hashmap.insert(m s k) ok end
     let lookup(m: Table s: String): maybe.T(K) = hashmap.get(m s)
 
     let isSymbolicChar(c: Char): Bool = strutil.contains("!#$%&*+-/:<=>?@\\^_`|~" stringOp.new(1 c))
@@ -51,7 +50,9 @@ export
             let m = newTable()
             for i = 0 upto {extent tokens.kindTable - 1} do
                 let row = tokens.kindTable[i]
-                if maybe.isSome(row.spelling) andif test(row) then add(m maybe.unwrap(row.spelling) row.kind) end
+                if maybe.isSome(row.spelling) andif test(row) then
+                    hashmap.put(m maybe.unwrap(row.spelling) row.kind)
+                end
             end
             m
         end

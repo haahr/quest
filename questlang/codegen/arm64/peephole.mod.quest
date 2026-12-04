@@ -15,7 +15,6 @@ import
     questlang/common/maps : questlang/common/Maps
 export
     Let Code = vector.T(minst.Inst)
-    let put(K::TYPE V::TYPE m: hashMap.T(K V) k: K v: V): Ok = begin hashMap.insert(m k v) ok end
 
     (* Maximum branch reach in instructions, leaving a safety margin: 1 MB
      * for cbz, cbnz, and b.cond, and 32 KB for tbz and tbnz *)
@@ -70,7 +69,7 @@ export
                 for k = 0 upto {vector.length(current) - 1} do
                     let i = vector.get(current k)
                     case i.op
-                        when opLabel with x then put(at x.label n)
+                        when opLabel with x then hashMap.put(at x.label n)
                         else n := n + printer.count(i.op)
                     end
                 end
@@ -208,7 +207,7 @@ export
             let labelAt = maps.newStringMap(:Int)
             for k = 0 upto {n - 1} do
                 case vector.get(code k).op
-                    when opLabel with x then put(labelAt x.label k)
+                    when opLabel with x then hashMap.put(labelAt x.label k)
                     else ok
                 end
             end

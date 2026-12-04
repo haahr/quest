@@ -110,7 +110,7 @@ export
     let childFrame(parent: Frame): Frame = newFrame(maybe.some(parent) newTypes())
     let topOf(f: Frame): Frame = maybe.unwrapOr(f.top f)
 
-    let setValue(f: Frame v: Variable value: Value): Ok = begin hashMap.insert(f.values v.id maybe.some(value)) ok end
+    let setValue(f: Frame v: Variable value: Value): Ok = hashMap.put(f.values v.id maybe.some(value))
 
     (* The slot of a variable, outward from f *)
     let rec slot(f: Frame v: Variable): maybe.T(Value) =
@@ -564,7 +564,7 @@ export
     and activate(it: Interpreter c: IrClosure args: Array(Value)): Value =
         begin
             let types = newTypes()
-            hashMap.forEach(c.typeBindings fun(k: Int t: Type): Ok begin hashMap.insert(types k t) ok end)
+            hashMap.forEach(c.typeBindings fun(k: Int t: Type): Ok hashMap.put(types k t))
             let f = newFrame(maybe.some(c.frame) types)
             let fn = c.function
             for i = 0 upto {extent fn.params - 1} do if i < extent args then setValue(f fn.params[i].v args[i]) end end

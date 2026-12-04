@@ -165,13 +165,13 @@ export
     let fieldSet(r: RecordValue name: String v: Value): Ok =
         case hashMap.find(r.fields name)
             when vRef with cell then assign(cell.r v)
-            else begin hashMap.insert(r.fields name v) ok end
+            else hashMap.put(r.fields name v)
         end
 
     let bindTypeArguments(bound: maps.IntMap(tm.Type) params: Array(Int) args: Array(tm.Type)): maps.IntMap(tm.Type) =
         begin
             let bindings = maps.newIntMap(:tm.Type)
-            hashMap.forEach(bound fun(k: Int t: tm.Type): Ok begin hashMap.insert(bindings k t) ok end)
+            hashMap.forEach(bound fun(k: Int t: tm.Type): Ok hashMap.put(bindings k t))
             let var next = 0
             for i = 0 upto {extent params - 1} do
                 if not(hashMap.contains(bound params[i])) andif {next < extent args} then

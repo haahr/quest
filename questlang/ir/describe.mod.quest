@@ -170,7 +170,7 @@ export
 
     (* Counts one more (by 1) or one fewer (by ~1) of v's uses in uses *)
     let use(uses: maps.IntMap(Int) v: Variable by: Int): Ok =
-        begin hashMap.insert(uses v.id maybe.unwrapOr(hashMap.get(uses v.id) 0) + by) ok end
+        hashMap.put(uses v.id maybe.unwrapOr(hashMap.get(uses v.id) 0) + by)
     let descStatic(d: nodes.StaticDescriptor): Descriptor = option descStatic of Descriptor with let d = d end
 
     Let Rec Capture = Tuple
@@ -408,9 +408,9 @@ export
             let savedUnavailable = d.unavailable
             let savedCapture = d.capture
             let unavailable = maps.newIntMap(:Bool)
-            hashMap.forEach(d.unavailable fun(k: Int b: Bool): Ok begin hashMap.insert(unavailable k b) ok end)
+            hashMap.forEach(d.unavailable fun(k: Int b: Bool): Ok hashMap.put(unavailable k b))
             if not(canCapture) then
-                hashMap.forEach(d.scope fun(k: Int v: Variable): Ok begin hashMap.insert(unavailable k true) ok end)
+                hashMap.forEach(d.scope fun(k: Int v: Variable): Ok hashMap.put(unavailable k true))
             end
             let scope = newScope()
             let tps = maps.newIntMap(:nodes.TypeParam)
@@ -763,7 +763,7 @@ export
                         end
                     let saved = d.scope
                     let scope = newScope()
-                    hashMap.forEach(saved fun(k: Int v: Variable): Ok begin hashMap.insert(scope k v) ok end)
+                    hashMap.forEach(saved fun(k: Int v: Variable): Ok hashMap.put(scope k v))
                     hashMap.insert(scope symbol witness.v)
                     d.scope := scope
                     let n =
@@ -818,7 +818,7 @@ export
                 when sLet with x then operation(d x.value maybe.some(x.v))
                 when sDo with x then operation(d x.value maybe.none())
                 when sInspect with x then describeInspect(d x)
-                when sTry with x then begin hashSet.insert(d.handlerVars x.exc.id) ok end
+                when sTry with x then hashSet.add(d.handlerVars x.exc.id)
                 when sStoreField with x then x.viewMap := viewMap(d x.base)
                 when sStoreComponent with x then x.viewMap := viewMap(d x.base)
                 when sSwitch with x then x.viewMap := viewMap(d x.value)
@@ -987,7 +987,7 @@ export
     (* A node seen for the first time: its id noted *)
     let first(c: Collector id: Int): Bool =
         if hashSet.contains(c.seenNodes id) then false
-        else begin hashSet.insert(c.seenNodes id) true end
+        else begin hashSet.add(c.seenNodes id) true end
         end
 
     let rec kindTypes(c: Collector k: model.Kind): Ok =

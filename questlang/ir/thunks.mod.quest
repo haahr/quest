@@ -775,7 +775,7 @@ export
     let rec planOwnDescriptors(descs: Array(Descriptor) a: Adapted own: maps.IntSet): Bool =
         begin
             for i = 0 upto {extent a.thunkParams - 1} do
-                begin hashSet.insert(own a.thunkParams[i].v.id) ok end
+                hashSet.add(own a.thunkParams[i].v.id)
             end
             let var ok1 = true
             for i = 0 upto {extent descs - 1} do if not(ownDescriptor(descs[i] own)) then ok1 := false end end
@@ -819,7 +819,7 @@ export
                         end
                         plan(t maybe.some(x.plan))
                         vector.append(t.pending tuple let after = v.v.id let stmt = nodes.letStmt(g converted) end)
-                        begin hashMap.insert(t.globalConversions key g) ok end
+                        hashMap.put(t.globalConversions key g)
                         maybe.some(g)
                     end
                 else
@@ -841,8 +841,8 @@ export
                 if maybe.isSome(lambda) then
                     let c = maybe.unwrap(lambda)
                     let g = lambdaAdapter(t x.plan adaptedOf(t x.plan) c)
-                    case x.value when atomVar with v then begin hashSet.insert(t.dropped v.v.id) ok end else ok end
-                    let ignored = hashSet.insert(t.droppedFunctions c.code.id)
+                    case x.value when atomVar with v then hashSet.add(t.dropped v.v.id) else ok end
+                    hashSet.add(t.droppedFunctions c.code.id)
                     maybe.some(closureOp(g c.captures array of :Type end array of :Descriptor end))
                 elsif {case x.plan.kind when planAdapt then true else false end}
                         andif {extent x.plan.capturedParams > 0} then
@@ -942,7 +942,7 @@ export
                         case x.value
                             when opMakeClosure with c then
                                 if {extent c.captures > 0} andif not(x.v.isMutable) then
-                                    begin hashMap.insert(t.closures x.v.id c) ok end
+                                    hashMap.put(t.closures x.v.id c)
                                 end
                             else ok
                         end
@@ -1007,16 +1007,13 @@ export
                     case st
                         when sLet with x then
                             if hashSet.contains(globals x.v.id) then
-                                begin hashMap.insert(t.topLets x.v.id tuple let body = b let atStart = false end) ok end
+                                hashMap.put(t.topLets x.v.id tuple let body = b let atStart = false end)
                             end
                         when sJoin with x then
                             for j = 0 upto {extent x.params - 1} do
                                 if hashSet.contains(globals x.params[j].id) then
-                                    begin
-                                        hashMap.insert(t.topLets x.params[j].id
-                                                tuple let body = x.continuation let atStart = true end)
-                                        ok
-                                    end
+                                    hashMap.put(t.topLets x.params[j].id
+                                            tuple let body = x.continuation let atStart = true end)
                                 end
                             end
                         else ok
@@ -1047,7 +1044,7 @@ export
                         when sLet with x then
                             case x.value
                                 when opMakeClosure with c then
-                                    begin hashMap.insert(t.madeInto c.code.id countOf(t.madeInto c.code.id) + 1) ok end
+                                    hashMap.put(t.madeInto c.code.id countOf(t.madeInto c.code.id) + 1)
                                 else ok
                             end
                         else ok

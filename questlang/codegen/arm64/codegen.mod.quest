@@ -33,7 +33,6 @@ export
 
     let unsupported: Exception(String) = exception unsupported: String end
     let eq(a: String b: String): Bool = stringOp.equal(a b)
-    let put(K::TYPE V::TYPE m: hashMap.T(K V) k: K v: V): Ok = begin hashMap.insert(m k v) ok end
     let contains(xs: Array(Int) x: Int): Bool =
         begin
             let var found = false
@@ -1005,10 +1004,10 @@ export
         begin
             let defined = maps.newStringMap(:Bool)
             for k = 0 upto {vector.length(u.data) - 1} do
-                put(defined vector.get(u.data k).symbol false)
+                hashMap.put(defined vector.get(u.data k).symbol false)
             end
             let n = vector.length(u.functions)
-            for k = 0 upto {n - 1} do put(defined vector.get(u.functions k).symbol true) end
+            for k = 0 upto {n - 1} do hashMap.put(defined vector.get(u.functions k).symbol true) end
             let extends(i: ssa.Inst): Bool =
                 {extent ssa.narrowOf(i.signature.results) is 0} orif {ssa.isOp(i ssa.opCall)
                     andif maybe.isSome(hashMap.get(defined i.symbol))
@@ -1023,7 +1022,7 @@ export
                             case ssa.block(f b).term
                                 when termTailCall with x then
                                     if not(extends(x.call)) then
-                                        put(defined f.symbol false)
+                                        hashMap.put(defined f.symbol false)
                                         changed := true
                                     end
                                 when termNone, termJump, termBranch, termSwitch, termReturn, termTry,

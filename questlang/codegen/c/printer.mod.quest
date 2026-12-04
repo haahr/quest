@@ -68,14 +68,6 @@ export
         else
             s
         end
-    (* Adds or replaces a map's entry *)
-    let put(K::TYPE V::TYPE m: hashMap.T(K V) key: K value: V): Ok =
-        begin
-            hashMap.insert(m key value)
-            ok
-        end
-    (* Adds x to a set *)
-    let mark(A::TYPE s: hashSet.T(A) x: A): Ok = begin hashSet.insert(s x) ok end
     let shapeOf(t: Type): Shape = shapes.shape(t)
     let isOk(t: Type): Bool = shapes.kindIs(shapeOf(t) shapes.shapeOk)
     (* Whether a value of type t contains a word that may be a heap pointer,
@@ -255,8 +247,8 @@ export
                 n := n + 1
                 name := base <> "_" <> cInt(n)
             end
-            put(p.nameCounts base n)
-            mark(p.usedNames name)
+            hashMap.put(p.nameCounts base n)
+            hashSet.add(p.usedNames name)
             name
         end
 
@@ -266,12 +258,12 @@ export
                     andif {model.same(v.type nodes.descriptorType) orif model.same(v.type nodes.viewMapType)} then
                 (* A descriptor variable (a function's descriptor parameter), or
                  * a view map *)
-                put(p.names v.id freshName(p v.hint))
+                hashMap.put(p.names v.id freshName(p v.hint))
             end
             if not(hashMap.contains(p.names v.id)) then
                 let base = symbols.mangleIdent(if stringOp.length(v.hint) > 0 then v.hint else "t" end)
                 let prefix = if hashSet.contains(p.globals v.id) then "g_" else "l_" end
-                put(p.names v.id freshName(p prefix <> removePrefix(base "qv_")))
+                hashMap.put(p.names v.id freshName(p prefix <> removePrefix(base "qv_")))
             end
             hashMap.find(p.names v.id)
         end
@@ -282,7 +274,7 @@ export
         begin
             if not(hashMap.contains(p.codeNames f.id)) then
                 let base = symbols.mangleIdent(if stringOp.length(f.v.hint) > 0 then f.v.hint else "fun" end)
-                put(p.codeNames f.id freshName(p "qf_" <> removePrefix(base "qv_")))
+                hashMap.put(p.codeNames f.id freshName(p "qf_" <> removePrefix(base "qv_")))
             end
             hashMap.find(p.codeNames f.id)
         end
@@ -606,7 +598,7 @@ export
         begin
             if not(hashMap.contains(p.stringObjects s)) then
                 let name = "qsl_" <> conv.int(hashMap.size(p.stringObjects) + 1)
-                put(p.stringObjects s name)
+                hashMap.put(p.stringObjects s name)
                 vector.append(p.stringDecls "static Q_UNUSED const QStaticString " <> name
                     <> " = { Q_STATIC_STRING_HEADER, { " <> lit(stringOp.length(s)) <> ", (char *)" <> syntax.cString(s)
                     <> " } };")
@@ -1021,7 +1013,7 @@ export
                         if not(hashMap.contains(p.tupleCasts key)) then
                             add(p.tupleCastKeys key)
                         end
-                        put(p.tupleCasts key
+                        hashMap.put(p.tupleCasts key
                                 tuple let target = targetS.structure let source = sourceS.structure end)
                     end
                     "((" <> cType(plan.target) <> ")" <> c <> ")"
@@ -1251,7 +1243,7 @@ export
                 for j = 0 upto {extent us - 1} do
                     case us[j]
                         when atomVar with v then
-                            put(uses v.v.id maybe.unwrapOr(hashMap.get(uses v.v.id) 0) + 1)
+                            hashMap.put(uses v.v.id maybe.unwrapOr(hashMap.get(uses v.v.id) 0) + 1)
                         else ok
                     end
                 end
@@ -1306,7 +1298,7 @@ export
                                             andif not(hashSet.contains(p.globals x.v.id))
                                             andif not(hashSet.contains(p.fs.volatile x.v.id))
                                             andif {maybe.unwrapOr(hashMap.get(uses x.v.id) 0) is 1} then
-                                        put(found x.v.id st)
+                                        hashMap.put(found x.v.id st)
                                     end
                                 else ok
                             end
@@ -1442,7 +1434,7 @@ export
         begin
             if not(hashMap.contains(p.optionTables struct)) then
                 let name = "qc_" <> struct
-                put(p.optionTables struct name)
+                hashMap.put(p.optionTables struct name)
                 let entries = vector.new(:String)
                 for i = 0 upto {count - 1} do vector.append(entries "{ .tag = " <> lit(i) <> " }") end
                 vector.append(p.optionTableDecls "static Q_UNUSED const " <> struct <> " " <> name <> "["
@@ -2367,7 +2359,7 @@ export
         case s
             when sLet with x then
                 case x.value when opMakeClosure with c then
-                    put(p.closures x.v.id c) else ok
+                    hashMap.put(p.closures x.v.id c) else ok
                 end
                 if isOk(x.v.type) andif callsOkCode(p x.value) then
                     callOk(p operation(p x.value maybe.some(x.v)))
@@ -2440,11 +2432,11 @@ export
             when sInspect with x then inspectAuto(p x)
             when sLetRec with x then
                 let vars = maps.newIntSet()
-                for i = 0 upto {extent x.vars - 1} do mark(vars x.vars[i].id) end
+                for i = 0 upto {extent x.vars - 1} do hashSet.add(vars x.vars[i].id) end
                 let d = tuple let vars = vars let captures = vector.new(:DeferredCapture) end
                 vector.append(p.deferred d)
                 body(p x.body)
-                let ignored = vector.pop(p.deferred)
+                vector.removeLast(p.deferred)
                 for i = 0 upto {vector.length(d.captures) - 1} do
                     let c = vector.get(d.captures i)
                     (* The environment was made before the body ran *)
@@ -2460,7 +2452,7 @@ export
                 end
                 emit(p "}")
             when sLoop with x then
-                put(p.fs.labelDepth x.label vector.length(p.fs.handlers))
+                hashMap.put(p.fs.labelDepth x.label vector.length(p.fs.handlers))
                 emit(p "for (;;) {")
                 block(p x.body)
                 if hashSet.contains(p.fs.usedLabels x.label <> "_continue") then
@@ -2474,14 +2466,14 @@ export
             when sJoin with x then
                 (* Labels are unique within a function (a clone keeps its
                  * original's) *)
-                put(p.fs.joinParams x.label x.params)
-                put(p.fs.labelDepth x.label vector.length(p.fs.handlers))
+                hashMap.put(p.fs.joinParams x.label x.params)
+                hashMap.put(p.fs.labelDepth x.label vector.length(p.fs.handlers))
                 emit(p "{")
                 block(p x.body)
                 emit(p "}")
                 let finish = x.label <> "_end"
                 if not(nodes.terminated(x.body)) then
-                    mark(p.fs.usedLabels finish)
+                    hashSet.add(p.fs.usedLabels finish)
                     emit(p "goto " <> finish <> ";")
                 end
                 emit(p x.label <> ":;")
@@ -2549,7 +2541,7 @@ export
     and jumpOut(p: P label: String which: String): Ok =
         begin
             leaveTo(p hashMap.find(p.fs.labelDepth label))
-            mark(p.fs.usedLabels label <> "_" <> which)
+            hashSet.add(p.fs.usedLabels label <> "_" <> which)
             emit(p "goto " <> label <> "_" <> which <> ";")
         end
 
@@ -2724,7 +2716,7 @@ export
             if maybe.isSome(x.witness) then
                 (* The value's type component, the descriptor variable the arms'
                  * descriptors use *)
-                put(p.names maybe.unwrap(x.witness).v.id tgt <> "->type_desc")
+                hashMap.put(p.names maybe.unwrap(x.witness).v.id tgt <> "->type_desc")
             end
             let stored = temp(p storedStruct <> " *")
             emit(p stored <> " = (" <> storedStruct <> " *)" <> tgt <> "->payload.p;")
@@ -2800,7 +2792,7 @@ export
             let statements = walk.walkStatements(b false)
             for i = 0 upto {vector.length(statements) - 1} do
                 let s = vector.get(statements i)
-                case s when sTry with x then mark(p.handlerVars x.exc.id) else ok end
+                case s when sTry with x then hashSet.add(p.handlerVars x.exc.id) else ok end
                 let binders = walk.statementBinders(s)
                 for j = 0 upto {extent binders - 1} do
                     let v = binders[j]
@@ -2808,7 +2800,7 @@ export
                      * let in it that computes its value *)
                     if not(hashSet.contains(seen v.id)) andif not(hashSet.contains(exclude v.id))
                             andif {not(isOk(v.type)) orif v.isMutable} then
-                        mark(seen v.id)
+                        hashSet.add(seen v.id)
                         let c = varCType(p v)
                         let typed = if hashSet.contains(p.fs.volatile v.id) then c <> " volatile" else c end
                         vector.append(decls tuple let cType = typed let name = name(p v) end)
@@ -2847,7 +2839,7 @@ export
             let found = maps.newIntSet()
             let through = fun(a: nodes.Atom): Ok
                 case a
-                    when atomVar with v then mark(found v.v.id)
+                    when atomVar with v then hashSet.add(found v.v.id)
                     else ok
                 end
             let statements = walk.walkStatements(b false)
@@ -2858,14 +2850,14 @@ export
             for i = 0 upto {vector.length(statements) - 1} do
                 case vector.get(statements i)
                     when sLet with x then
-                        case x.value when opAddrVar with y then if tries then mark(found y.v.id) end else ok end
+                        case x.value when opAddrVar with y then if tries then hashSet.add(found y.v.id) end else ok end
                     when sDo with x then
-                        case x.value when opAddrVar with y then if tries then mark(found y.v.id) end else ok end
+                        case x.value when opAddrVar with y then if tries then hashSet.add(found y.v.id) end else ok end
                     when sTry with x then
                         let inner = walk.walkStatements(x.body false)
                         for j = 0 upto {vector.length(inner) - 1} do
                             case vector.get(inner j)
-                                when sAssign with y then mark(found y.v.id)
+                                when sAssign with y then hashSet.add(found y.v.id)
                                 when sStoreField with y then through(y.base)
                                 when sStoreComponent with y then through(y.base)
                                 when sStoreElement with y then through(y.base)
@@ -3028,7 +3020,7 @@ export
                     <> descriptor(p m.bound) <> ");")
             end
             let exclude = maps.newIntSet()
-            for i = 0 upto {extent f.params - 1} do mark(exclude f.params[i].v.id) end
+            for i = 0 upto {extent f.params - 1} do hashSet.add(exclude f.params[i].v.id) end
             let decls = declareLocals(p f.body exclude)
             p.lines := vector.new()
             p.indent := 1
@@ -3112,7 +3104,7 @@ export
                 let t = vector.get(data.offsetTables i)
                 let key = staticdata.recordStructName(t.view ctx) <> "\n" <> staticdata.recordStructName(t.layout ctx)
                 if not(hashMap.contains(tables key)) then add(tableKeys key) end
-                put(tables key tuple let target = t.view let source = t.layout end)
+                hashMap.put(tables key tuple let target = t.view let source = t.layout end)
             end
             let mapKeys = vector.new(:String)
             let maps = maps.newStringMap(:declarations.Pair)
@@ -3120,7 +3112,7 @@ export
                 let t = vector.get(data.tagMaps i)
                 let key = layout.typeTag(t.target) <> "\n" <> layout.typeTag(t.source)
                 if not(hashMap.contains(maps key)) then add(mapKeys key) end
-                put(maps key tuple let target = t.target let source = t.source end)
+                hashMap.put(maps key tuple let target = t.target let source = t.source end)
             end
             let valuesOf(keys: vector.T(String) m: maps.StringMap(declarations.Pair)): vector.T(declarations.Pair) =
                 begin
@@ -3163,7 +3155,7 @@ export
             for i = 0 upto {extent p.unit.imports - 1} do
                 let imp = p.unit.imports[i]
                 if not(hashSet.contains(seen imp.canonicalPath)) then
-                    mark(seen imp.canonicalPath)
+                    hashSet.add(seen imp.canonicalPath)
                     vector.append(imports imp)
                 end
             end
@@ -3207,7 +3199,7 @@ export
                         let v = binders[j]
                         if hashSet.contains(p.globals v.id) andif not(hashSet.contains(seen v.id))
                                 andif not(isOk(v.type)) then
-                            mark(seen v.id)
+                            hashSet.add(seen v.id)
                             let words =
                                 if hashSet.contains(p.handlerVars v.id) then
                                     cInt(maybe.unwrap(runtimeLayout.struct("QExceptionState")).bytes / 8)
@@ -3435,7 +3427,7 @@ export
             let entries = hashMap.entryIter(known)
             while iter.more(entries) do
                 let e = iter.next(entries)
-                put(p.closures e.key e.value)
+                hashMap.put(p.closures e.key e.value)
             end
 
             let functions = vector.new(:String)
@@ -3550,7 +3542,7 @@ export
                 let dictName = staticdata.offsetDictInstanceName(p.ctx table.view table.layout)
                 if maybe.isSome(table.registered)
                         andif not(hashSet.contains(registered dictName)) then
-                    mark(registered dictName)
+                    hashSet.add(registered dictName)
                     let r = maybe.unwrap(table.registered)
                     let viewD = staticDescriptorOf(p r.view)
                     let layoutD = staticDescriptorOf(p r.layout)

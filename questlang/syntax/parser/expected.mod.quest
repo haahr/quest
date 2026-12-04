@@ -80,7 +80,6 @@ export
     Let Set = maps.StringSet
 
     let newSet(): Set = maps.newStringSet()
-    let add(s: Set name: String): Ok = begin hashSet.insert(s name) ok end
     let has(s: Set name: String): Bool = hashSet.contains(s name)
 
     let sorted(s: Set): vector.T(String) =
@@ -95,7 +94,7 @@ export
     let phrases(names: Array(String)): vector.T(String) =
         begin
             let toks = newSet()
-            for i = 0 upto {extent names - 1} do if isTokenName(names[i]) then add(toks names[i]) end end
+            for i = 0 upto {extent names - 1} do if isTokenName(names[i]) then hashSet.add(toks names[i]) end end
             let words = newSet()
             let covered = newSet()
             for g = 0 upto {extent groups - 1} do
@@ -103,8 +102,8 @@ export
                 let var all = true
                 for i = 0 upto {extent members - 1} do if not(has(toks members[i])) then all := false end end
                 if all then
-                    add(words groups[g].words)
-                    for i = 0 upto {extent members - 1} do add(covered members[i]) end
+                    hashSet.add(words groups[g].words)
+                    for i = 0 upto {extent members - 1} do hashSet.add(covered members[i]) end
                 end
             end
             let quotes = newSet()
@@ -118,13 +117,14 @@ export
                     let spelling =
                         if maybe.isSome(kind) then tokens.spelling(maybe.unwrap(kind)) else maybe.none(:String) end
                     if {open >= 0} andif strutil.endsWith(name "')") then
-                        add(quotes quoted(stringOp.getSub(name {open + 2} {stringOp.length(name) - {open + 4}})))
+                        hashSet.add(quotes
+                                quoted(stringOp.getSub(name {open + 2} {stringOp.length(name) - {open + 4}})))
                     elsif maybe.isSome(w) then
-                        add(words maybe.unwrap(w))
+                        hashSet.add(words maybe.unwrap(w))
                     elsif maybe.isSome(spelling) then
-                        add(quotes quoted(maybe.unwrap(spelling)))
+                        hashSet.add(quotes quoted(maybe.unwrap(spelling)))
                     else
-                        add(words name)
+                        hashSet.add(words name)
                     end
                 end
             end

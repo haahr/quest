@@ -834,7 +834,7 @@ export
             end
             let note = fun(v: nodes.Variable c: nodes.OpMakeClosure): Bool
                 if hashMap.contains(known v.id) then false
-                else begin hashMap.insert(known v.id c) true end
+                else begin hashMap.put(known v.id c) true end
                 end
             let var changed = true
             while changed do
@@ -930,17 +930,14 @@ export
                 for j = 0 upto {extent used - 1} do
                     case used[j]
                         when atomVar with x then
-                            begin
-                                hashMap.insert(uses x.v.id 1 + maybe.unwrapOr(hashMap.get(uses x.v.id) 0))
-                                ok
-                            end
+                            hashMap.put(uses x.v.id 1 + maybe.unwrapOr(hashMap.get(uses x.v.id) 0))
                         when atomConst then ok
                     end
                 end
                 case st
                     when sLetRec with x then
                         for j = 0 upto {extent x.vars - 1} do
-                            begin hashSet.insert(pinned x.vars[j].id) ok end
+                            hashSet.add(pinned x.vars[j].id)
                         end
                     else ok
                 end
@@ -951,7 +948,7 @@ export
         begin
             hashMap.clear(uses)
             hashSet.clear(pinned)
-            let pin(id: Int): Ok = begin hashSet.insert(pinned id) ok end
+            let pin(id: Int): Ok = hashSet.add(pinned id)
             let pinMembers(m: nodes.Members): Ok =
                 for i = 0 upto {vector.length(m.names) - 1} do
                     let v = nodes.member(m vector.get(m.names i))

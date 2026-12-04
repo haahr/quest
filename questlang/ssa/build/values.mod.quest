@@ -32,8 +32,6 @@ export
 
     let eq(a: String b: String): Bool = stringOp.equal(a b)
     let fail(A::TYPE what: String): A = raise unsupported with what end
-    let put(K::TYPE V::TYPE m: hashMap.T(K V) k: K v: V): Ok = begin hashMap.insert(m k v) ok end
-    let mark(A::TYPE s: hashSet.T(A) x: A): Ok = begin hashSet.insert(s x) ok end
 
     let tInt = ssa.typeInt
     let tPtr = ssa.typePtr
@@ -150,7 +148,7 @@ export
                 n := n + 1
                 name := base <> "_" <> conv.int(n)
             end
-            mark(u.usedNames name)
+            hashSet.add(u.usedNames name)
             name
         end
 
@@ -165,7 +163,7 @@ export
                     else
                         base
                     end
-                put(u.codeNames f.id freshName(u "qf_" <> bare))
+                hashMap.put(u.codeNames f.id freshName(u "qf_" <> bare))
             end
             hashMap.find(u.codeNames f.id)
         end
@@ -184,7 +182,7 @@ export
                         base
                     end
                 let symbol = freshName(u "g_" <> bare)
-                put(u.globalSymbols v.id symbol)
+                hashMap.put(u.globalSymbols v.id symbol)
                 let ps = parts.varParts(v)
                 let n = extent ps
                 vector.append(u.built.data tuple
@@ -208,7 +206,7 @@ export
             if not(hashMap.contains(u.strings s)) then
                 u.stringCount := u.stringCount + 1
                 let symbol = "qs_" <> conv.int(u.stringCount)
-                put(u.strings s symbol)
+                hashMap.put(u.strings s symbol)
                 vector.append(u.built.data tuple
                     let symbol = symbol
                     let exported = false
@@ -230,7 +228,7 @@ export
             if not(hashMap.contains(u.stringObjects s)) then
                 let bytes = stringSymbol(u s)
                 let symbol = "qso_" <> stringOp.getSub(bytes 3 {stringOp.length(bytes) - 3})
-                put(u.stringObjects s symbol)
+                hashMap.put(u.stringObjects s symbol)
                 let header = option wordSymbol of ssa.Word with
                     let symbol = "quest_layout_string"
                     let addend = word.toInt(word.shift(word.fromInt(1) runtimeLayout.constant("Q_HEADER_READONLY_BIT")))
@@ -248,7 +246,7 @@ export
         begin
             if not(hashMap.contains(u.optionTables key)) then
                 let symbol = freshName(u "qc_" <> key)
-                put(u.optionTables key symbol)
+                hashMap.put(u.optionTables key symbol)
                 let words = array of(count option wordInt of ssa.Word with let n = 0 end)
                 for i = 0 upto {count - 1} do words[i] := option wordInt of ssa.Word with let n = i end end
                 vector.append(u.built.data ssa.words(symbol false false words))
@@ -513,7 +511,7 @@ export
             maybe.none()
         end
 
-    let bind(fn: Fn v: Variable b: Binding): Ok = put(fn.bindings v.id b)
+    let bind(fn: Fn v: Variable b: Binding): Ok = hashMap.put(fn.bindings v.id b)
     let bindToValues(fn: Fn v: Variable vs: Array(Int)): Ok =
         bind(fn v option bindValues of Binding with let values = vs end)
     let bindToPointer(fn: Fn v: Variable address: Int): Ok =

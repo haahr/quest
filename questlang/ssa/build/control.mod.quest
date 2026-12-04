@@ -644,10 +644,10 @@ export
      * where a break goes *)
     and loopStatement(fn: vals.Fn x: ir.StmtLoop): Ok =
         begin
-            vals.put(fn.labelDepth x.label vector.length(fn.handlers))
+            hashMap.put(fn.labelDepth x.label vector.length(fn.handlers))
             let head = newBlock(fn)
             let after = newBlock(fn)
-            vals.put(fn.loops x.label tuple let head = head let after = after end)
+            hashMap.put(fn.loops x.label tuple let head = head let after = after end)
             vals.jump(fn head vals.noValues)
             fn.cur := head
             body(fn x.body)
@@ -676,9 +676,9 @@ export
                 for j = 0 upto {extent ps - 1} do vs[j] := ssa.addParam(fn.f k ps[j].type) end
                 received[i] := vs
             end
-            vals.put(fn.joins x.label k)
-            vals.put(fn.joinParts x.label counts)
-            vals.put(fn.labelDepth x.label vector.length(fn.handlers))
+            hashMap.put(fn.joins x.label k)
+            hashMap.put(fn.joinParts x.label counts)
+            hashMap.put(fn.labelDepth x.label vector.length(fn.handlers))
             let after = newBlock(fn)
             body(fn x.body)
             if not(vals.terminated(fn)) then vals.jump(fn after vals.noValues) end
@@ -697,11 +697,11 @@ export
     and letRec(fn: vals.Fn x: ir.StmtLetRec): Ok =
         begin
             let vars = maps.newIntSet()
-            for i = 0 upto {extent x.vars - 1} do vals.mark(vars x.vars[i].id) end
+            for i = 0 upto {extent x.vars - 1} do hashSet.add(vars x.vars[i].id) end
             let d = tuple let vars = vars let captures = vector.new(:vals.DeferredCapture) end
             vector.append(fn.deferred d)
             body(fn x.body)
-            let ignored = vector.pop(fn.deferred)
+            vector.removeLast(fn.deferred)
             for i = 0 upto {vector.length(d.captures) - 1} do
                 let c = vector.get(d.captures i)
                 let vs = vals.atom(fn c.a)
