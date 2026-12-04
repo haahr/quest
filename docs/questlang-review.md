@@ -260,7 +260,8 @@ can catch an initializer's exception and go on is still to be checked.
   needs two descriptors of one type, as two units make, nested 65 deep.
   `quest_subtype_in`'s trail grows instead.
 - **`runtime/quest_views.c`, `quest_variant_adapt`.** A case the supertype
-  lacks is given tag 0, as `fieldIndex` gives field 0.
+  lacks is given tag 0, as `fieldIndex` gave field 0 to a field it did not
+  find (an internal error since `c3546f01`).
 - **The runtime's trails and a raise.** `quest_reraise` releases every hold
   on collections, and nothing else: the subtyping and equivalence trails'
   lengths are thread-local state it leaves. Nothing raises while one is in
@@ -670,5 +671,6 @@ enough that this review could check the code against them.
   first error tests of their sort.
 - **The runtime functions' effects** (§3): a test that runs each function
   under a harness that detects a write or a raise the table denies.
-- **The encoder's immediates** (§3): each instruction form at its limits
-  against the assembler's bytes.
+- **The encoder's immediates:** each instruction form at its limits
+  against the assembler's bytes. The encoder refuses an immediate out of
+  range since `c3546f01`; this would check the bytes it writes in range.
