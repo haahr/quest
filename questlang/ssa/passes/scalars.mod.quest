@@ -30,31 +30,34 @@ export
      * a block parameter or are loaded from the same word of a group belong to
      * one union-find group, whose objects are replaced by their words
      * together. *)
+    (* An origin: the value it makes, whether it is static data, its size in
+     * words, the static words from its address on, and for an allocation,
+     * the value each word is stored by the stores that initialize it (~1 for
+     * none), and the index in its block of the last of them (its own index if
+     * none); its parent in the origins' groups (a union-find forest), and
+     * whether it is left alone, and why *)
+    Let Origin = Tuple
+        value: Int
+        datum: Bool
+        words: Int
+        data: Array(ssa.Word)
+        stores: Array(Int)
+        var lastStore: Int
+        var parent: Int
+        var dead: Bool
+        var reason: String
+    end
+
     Let State = Tuple
         f: Function
         d: proxyFold.Defs
-        (* Each origin: the value it makes, whether it is static data, its
-         * size in words, the static words from its address on, and for an
-         * allocation, the value each word is stored by the stores that
-         * initialize it (~1 for none), and the index in its block of the last
-         * of them (its own index if none) *)
-        originValue: vector.T(Int)
-        originDatum: vector.T(Bool)
-        originWords: vector.T(Int)
-        originData: vector.T(Array(ssa.Word))
-        stores: vector.T(Array(Int))
-        lastStore: vector.T(Int)
+        origins: vector.T(Origin)
         (* The origin each value makes (~1 for none), and the allocation a
          * value points into directly, derived from its value by constant
          * offsets (~1 for none), at what offset *)
         originOf: Array(Int)
         exact: Array(Int)
         exactOff: Array(Int)
-        (* The origins' groups (a union-find forest), and whether each origin
-         * is left alone, and why *)
-        var parent: Array(Int)
-        var dead: Array(Bool)
-        var reasons: Array(String)
         (* The origin each value points into (~1 for none), and its offset *)
         ptr: Array(Int)
         off: Array(Int)
@@ -62,12 +65,14 @@ export
         reach: Array(Bool)
     end
 
+    let origin(s: State a: Int): Origin = vector.get(s.origins a)
+
     let defOf(s: State v: Int): ssa.Inst = proxyFold.defOf(s.d v)
     let definedBy(s: State v: Int op: ssa.Opcode): Bool = proxyFold.definedBy(s.d v op)
 
     let rec find(s: State a: Int): Int =
-        if s.parent[a] is a then a
-        else begin let r = find(s s.parent[a]) s.parent[a] := r r end
+        if origin(s a).parent is a then a
+        else begin let r = find(s origin(s a).parent) origin(s a).parent := r r end
         end
 
     let union(s: State a: Int b: Int): Bool =
@@ -76,23 +81,23 @@ export
             let y = find(s b)
             if x is y then false
             else begin
-                if x < y then s.parent[y] := x else s.parent[x] := y end
+                if x < y then origin(s y).parent := x else origin(s x).parent := y end
                 true
             end
             end
         end
 
     let kill(s: State a: Int reason: String): Ok =
-        if not(s.dead[a]) then begin s.dead[a] := true s.reasons[a] := reason end end
+        if not(origin(s a).dead) then begin origin(s a).dead := true origin(s a).reason := reason end end
 
     (* Kills every origin of a's group *)
     let killGroup(s: State a: Int reason: String): Ok =
         begin
             let g = find(s a)
-            for o = 0 upto {extent s.parent - 1} do if find(s o) is g then kill(s o reason) end end
+            for o = 0 upto {vector.length(s.origins) - 1} do if find(s o) is g then kill(s o reason) end end
         end
 
-    let live(s: State v: Int): Bool = {v >= 0} andif {s.ptr[v] >= 0} andif not(s.dead[s.ptr[v]])
+    let live(s: State v: Int): Bool = {v >= 0} andif {s.ptr[v] >= 0} andif not(origin(s s.ptr[v]).dead)
 
     (* Reports whether v tests a group pointer for being a runtime proxy
      * (QProxy); such tests fold to false because no origin is a proxy *)
@@ -124,13 +129,19 @@ export
 
     let addOrigin(s: State v: Int datum: Bool words: Int data: Array(ssa.Word)): Ok =
         begin
-            s.originOf[v] := vector.length(s.originValue)
-            vector.append(s.originValue v)
-            vector.append(s.originDatum datum)
-            vector.append(s.originWords words)
-            vector.append(s.originData data)
-            vector.append(s.stores array of(words ~1))
-            vector.append(s.lastStore s.d.defIndex[v])
+            let a = vector.length(s.origins)
+            s.originOf[v] := a
+            vector.append(s.origins tuple
+                let value = v
+                let datum = datum
+                let words = words
+                let data = data
+                let stores = array of(words ~1)
+                let var lastStore = s.d.defIndex[v]
+                let var parent = a
+                let var dead = false
+                let var reason = ""
+            end)
         end
 
     (* The words of a static datum from byte addend on *)
@@ -150,18 +161,10 @@ export
             let s = tuple
                 let f = f
                 let d = proxyFold.definitions(f)
-                let originValue = vector.new(:Int)
-                let originDatum = vector.new(:Bool)
-                let originWords = vector.new(:Int)
-                let originData = vector.new(:Array(ssa.Word))
-                let stores = vector.new(:Array(Int))
-                let lastStore = vector.new(:Int)
+                let origins = vector.new(:Origin)
                 let originOf = array of(nValues ~1)
                 let exact = array of(nValues ~1)
                 let exactOff = array of(nValues 0)
-                let var parent = array of(0 0)
-                let var dead = array of(0 false)
-                let var reasons = array of(0 "")
                 let ptr = array of(nValues ~1)
                 let off = array of(nValues 0)
                 let reach = array of(nBlocks true)
@@ -203,15 +206,11 @@ export
                     end
                 end
             end
-            let n = vector.length(s.originValue)
-            s.parent := array of(n 0)
-            for a = 0 upto {n - 1} do s.parent[a] := a end
-            s.dead := array of(n false)
-            s.reasons := array of(n "")
+            let n = vector.length(s.origins)
             (* The pointers derived from each allocation's value directly *)
             let var changed = true
             for a = 0 upto {n - 1} do
-                if not(vector.get(s.originDatum a)) then s.exact[vector.get(s.originValue a)] := a end
+                if not(origin(s a).datum) then s.exact[origin(s a).value] := a end
             end
             while changed do
                 changed := false
@@ -244,14 +243,14 @@ export
                     let i = vector.get(blk.insts k)
                     if {ssa.isOp(i ssa.opStore) orif ssa.isOp(i ssa.opLoad)} andif {s.exact[i.args[0]] >= 0} then
                         let a = s.exact[i.args[0]]
-                        let v = vector.get(s.originValue a)
+                        let v = origin(s a).value
                         let w = proxyFold.wordOf(s.exactOff[i.args[0]] i.imm i.width)
-                        let ws = vector.get(s.stores a)
+                        let ws = origin(s a).stores
                         if {w < 0} orif {w >= extent ws} then kill(s a "accessed other than by whole words")
                         elsif ssa.isOp(i ssa.opStore) then
                             if s.d.defBlock[v] isnot b then kill(s a "stored to after it is made")
                             elsif ws[w] >= 0 then kill(s a "a word stored twice")
-                            else begin ws[w] := i.args[1] vector.set(s.lastStore a k) end
+                            else begin ws[w] := i.args[1] origin(s a).lastStore := k end
                             end
                         end
                     end
@@ -263,7 +262,7 @@ export
                     let i = vector.get(blk.insts k)
                     if ssa.isOp(i ssa.opLoad) andif {s.exact[i.args[0]] >= 0} then
                         let a = s.exact[i.args[0]]
-                        if {s.d.defBlock[vector.get(s.originValue a)] is b} andif {k < vector.get(s.lastStore a)} then
+                        if {s.d.defBlock[origin(s a).value] is b} andif {k < origin(s a).lastStore} then
                             kill(s a "read before it is initialized")
                         end
                     end
@@ -272,14 +271,14 @@ export
             (* An object's values are known at its last initializing store, so
              * an allocation it holds must be initialized before it *)
             for a = 0 upto {n - 1} do
-                let ws = vector.get(s.stores a)
+                let ws = origin(s a).stores
                 for w = 0 upto {extent ws - 1} do
                     let v = ws[w]
                     if {v >= 0} andif {s.exact[v] >= 0} then
                         let h = s.exact[v]
-                        let here = s.d.defBlock[vector.get(s.originValue a)]
-                        if {s.d.defBlock[vector.get(s.originValue h)] is here}
-                                andif {vector.get(s.lastStore h) > vector.get(s.lastStore a)} then
+                        let here = s.d.defBlock[origin(s a).value]
+                        if {s.d.defBlock[origin(s h).value] is here}
+                                andif {origin(s h).lastStore > origin(s a).lastStore} then
                             kill(s a "initialized before an object it holds")
                         end
                     end
@@ -312,12 +311,12 @@ export
         begin
             let f = s.f
             let nBlocks = vector.length(f.blocks)
-            let n = extent s.parent
+            let n = vector.length(s.origins)
             for v = 0 upto {extent s.ptr - 1} do s.ptr[v] := ~1 end
-            for a = 0 upto {n - 1} do s.parent[a] := a end
+            for a = 0 upto {n - 1} do origin(s a).parent := a end
             for a = 0 upto {n - 1} do
-                if not(s.dead[a]) then
-                    begin s.ptr[vector.get(s.originValue a)] := a s.off[vector.get(s.originValue a)] := 0 end
+                if not(origin(s a).dead) then
+                    begin s.ptr[origin(s a).value] := a s.off[origin(s a).value] := 0 end
                 end
             end
             let var changed = true
@@ -391,9 +390,9 @@ export
                                 if w >= 0 then
                                     let g = find(s s.ptr[p])
                                     for a = 0 upto {n - 1} do
-                                        if not(s.dead[a]) andif {find(s a) is g} andif not(vector.get(s.originDatum a))
-                                                andif {w < vector.get(s.originWords a)} then
-                                            let v = vector.get(s.stores a)[w]
+                                        if not(origin(s a).dead) andif {find(s a) is g} andif not(origin(s a).datum)
+                                                andif {w < origin(s a).words} then
+                                            let v = origin(s a).stores[w]
                                             if live(s v) then
                                                 if setPointer(s i.results[0] s.ptr[v] s.off[v]) then changed := true end
                                             end
@@ -453,9 +452,9 @@ export
                                     let e = s.exact[v]
                                     let w = proxyFold.wordOf(s.exactOff[v] i.imm i.width)
                                     let initializes = {e >= 0} andif {w >= 0}
-                                        andif {w < extent vector.get(:Array(Int) s.stores e)}
-                                        andif {vector.get(s.stores e)[w] is i.args[1]}
-                                        andif {s.d.defBlock[vector.get(s.originValue e)] is b}
+                                        andif {w < extent origin(s e).stores}
+                                        andif {origin(s e).stores[w] is i.args[1]}
+                                        andif {s.d.defBlock[origin(s e).value] is b}
                                     if not(initializes) then killGroup(s a "stored to") end
                                 elsif ssa.isOp(i ssa.opStore) andif {j is 1} then
                                     (* Into another of the groups' objects, as
@@ -470,7 +469,8 @@ export
                                      * is another constant's, which needs
                                      * the address if it is left *)
                                     let o = s.originOf[i.results[0]]
-                                    if {o >= 0} andif s.dead[o] then killGroup(s a "makes a constant left as it is")
+                                    if {o >= 0} andif origin(s o).dead then
+                                        killGroup(s a "makes a constant left as it is")
                                     end
                                 elsif ssa.isOp(i ssa.opPtrToInt) then
                                     if not(onlyProxyTests(i.results[0])) then
@@ -560,13 +560,13 @@ export
     let layouts(s: State): maps.IntMap(Layout) =
         begin
             let f = s.f
-            let n = extent s.parent
+            let n = vector.length(s.origins)
             let size = maps.newIntMap(:Int)
             let grow(g: Int words: Int): Ok =
                 if words > maybe.unwrapOr(hashMap.get(size g) 0) then hashMap.insert(size g words) end
             for a = 0 upto {n - 1} do
-                if not(s.dead[a]) then
-                    grow(find(s a) if vector.get(s.originDatum a) then 0 else vector.get(s.originWords a) end)
+                if not(origin(s a).dead) then
+                    grow(find(s a) if origin(s a).datum then 0 else origin(s a).words end)
                 end
             end
             let nBlocks = vector.length(f.blocks)
@@ -585,7 +585,7 @@ export
             let result = maps.newIntMap(:Layout)
             for a = 0 upto {n - 1} do
                 let g = find(s a)
-                if not(s.dead[a]) andif not(hashMap.contains(result g)) then
+                if not(origin(s a).dead) andif not(hashMap.contains(result g)) then
                     hashMap.insert(result g newLayout(maybe.unwrapOr(hashMap.get(size g) 0)))
                 end
             end
@@ -594,10 +594,10 @@ export
                 else note(l w wordScalar ssa.typeCode(ssa.typeOf(f v)) ~1 0)
                 end
             for a = 0 upto {n - 1} do
-                if not(s.dead[a]) then
+                if not(origin(s a).dead) then
                     let l = hashMap.find(result find(s a))
-                    if vector.get(s.originDatum a) then
-                        let ws = vector.get(s.originData a)
+                    if origin(s a).datum then
+                        let ws = origin(s a).data
                         for w = 0 upto {extent l.kind - 1} do
                             if w < extent ws then
                                 case ws[w]
@@ -607,7 +607,7 @@ export
                             end
                         end
                     else
-                        let ws = vector.get(s.stores a)
+                        let ws = origin(s a).stores
                         for w = 0 upto {extent ws - 1} do if ws[w] >= 0 then valueNote(l w ws[w]) end end
                     end
                 end
@@ -654,12 +654,12 @@ export
     let solve(u: ssa.Unit f: Function): State =
         begin
             let s = newState(u f)
-            let n = extent s.parent
+            let n = vector.length(s.origins)
             let nBlocks = vector.length(f.blocks)
             let countDead(): Int =
                 begin
                     let var c = 0
-                    for a = 0 upto {n - 1} do if s.dead[a] then c := c + 1 end end
+                    for a = 0 upto {n - 1} do if origin(s a).dead then c := c + 1 end end
                     c
                 end
             let var before = ~1
@@ -671,7 +671,7 @@ export
                     let ls = layouts(s)
                     for a = 0 upto {n - 1} do
                         let g = find(s a)
-                        if not(s.dead[a]) then
+                        if not(origin(s a).dead) then
                             let l = hashMap.find(ls g)
                             if not(l.valid) then kill(s a "its objects' words differ")
                             elsif leafCount(ls g maps.newIntSet()) < 0 then
@@ -687,14 +687,14 @@ export
     let analyze(u: ssa.Unit f: Function): Array(Verdict) =
         begin
             let s = solve(u f)
-            let n = extent s.parent
+            let n = vector.length(s.origins)
             let verdicts = array of(n tuple let value = 0 let constant = false let left = false let reason = "" end)
             for a = 0 upto {n - 1} do
                 verdicts[a] := tuple
-                    let value = vector.get(s.originValue a)
-                    let constant = vector.get(s.originDatum a)
-                    let left = s.dead[a]
-                    let reason = s.reasons[a]
+                    let value = origin(s a).value
+                    let constant = origin(s a).datum
+                    let left = origin(s a).dead
+                    let reason = origin(s a).reason
                 end
             end
             verdicts
@@ -745,9 +745,9 @@ export
              * would keep the pointer's objects whole *)
             let ignored = blockParams.dropDeadParams(f)
             let s = solve(u f)
-            let n = extent s.parent
+            let n = vector.length(s.origins)
             let var replaced = 0
-            for a = 0 upto {n - 1} do if not(s.dead[a]) then replaced := replaced + 1 end end
+            for a = 0 upto {n - 1} do if not(origin(s a).dead) then replaced := replaced + 1 end end
             if replaced > 0 then
                 let ls = layouts(s)
                 let nValues = extent s.ptr
@@ -797,7 +797,7 @@ export
                  * values and zeros, a constant's words *)
                 let made = fun(o: Int insts: vector.T(ssa.Inst) loc: ssa.Loc): Ok
                     begin
-                        let v = vector.get(s.originValue o)
+                        let v = origin(s o).value
                         let g = find(s o)
                         let l = hashMap.find(ls g)
                         let result = vector.new(:Int)
@@ -809,9 +809,9 @@ export
                                     vector.append(result proxyFold.zeroOf(f insts vector.get(types k) loc))
                                 end
                             end
-                        let datum = vector.get(s.originDatum o)
-                        let ws = vector.get(s.originData o)
-                        let stored = vector.get(s.stores o)
+                        let datum = origin(s o).datum
+                        let ws = origin(s o).data
+                        let stored = origin(s o).stores
                         for w = 0 upto {extent l.kind - 1} do
                             if l.kind[w] is wordScalar then
                                 let t = ssa.typeOfCode(l.code[w])
@@ -852,7 +852,7 @@ export
                 (* The base of a pointer derived from v: an allocation's own
                  * value, for a pointer into it, even before its last store
                  * makes its values (made sets base then); else v's base *)
-                let baseOf(v: Int): Int = if s.exact[v] >= 0 then vector.get(s.originValue s.exact[v]) else base[v] end
+                let baseOf(v: Int): Int = if s.exact[v] >= 0 then origin(s s.exact[v]).value else base[v] end
                 (* Walks blocks in reverse postorder so each pointer's scalar
                  * values are recorded before any dominated block uses them;
                  * block parameters were recorded above to handle loop back
@@ -866,16 +866,16 @@ export
                         for k = 0 upto {vector.length(blk.insts) - 1} do
                             let i = vector.get(blk.insts k)
                             let result = if extent i.results > 0 then i.results[0] else ~1 end
-                            let origin = if result >= 0 then s.originOf[result] else ~1 end
-                            if {origin >= 0} andif not(s.dead[origin]) then
+                            let o = if result >= 0 then s.originOf[result] else ~1 end
+                            if {o >= 0} andif not(origin(s o).dead) then
                                 (* An allocation's values are its stores',
                                  * known after the last of them *)
-                                if vector.get(s.originDatum origin) orif {vector.get(s.lastStore origin) is k} then
-                                    made(origin kept i.loc)
+                                if origin(s o).datum orif {origin(s o).lastStore is k} then
+                                    made(o kept i.loc)
                                 end
                             elsif ssa.isOp(i ssa.opStore) andif isPointer(i.args[0]) then
                                 let a = s.exact[i.args[0]]
-                                if vector.get(s.lastStore a) is k then made(a kept i.loc) end
+                                if origin(s a).lastStore is k then made(a kept i.loc) end
                             elsif ssa.isOp(i ssa.opPtrAdd) andif isPointer(i.args[0])
                                     andif {s.originOf[result] < 0} then
                                 base[result] := baseOf(i.args[0])
