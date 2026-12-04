@@ -13,6 +13,12 @@
 
 #include "quest_runtime_internal.h"
 
+/* The stream the printers write to: stdout, or while an echo is captured or an
+ * exception written, the stream that takes it (quest_print_stream). C does not
+ * promise that stdout can be assigned, so it is not. */
+static FILE *quest_print_stream = NULL;
+#define quest_out (quest_print_stream != NULL ? quest_print_stream : stdout)
+
 /* Reads back the decimal d1.d2d3...dn * 10^x. */
 static double quest_decimal_value(const char *digits, int nd, int x) {
     char buf[48];
@@ -90,8 +96,8 @@ void quest_format_real(double r, char *out, size_t n) {
 static void quest_put_real(double r) {
     char buf[48];
     quest_format_real(r, buf, sizeof(buf));
-    if (signbit(r)) putchar('-');
-    fputs(buf, stdout);
+    if (signbit(r)) putc('-', quest_out);
+    fputs(buf, quest_out);
 }
 
 /* A character of a char or string literal, escaped as the interpreter writes
@@ -112,13 +118,13 @@ static int quest_escape_char(unsigned char c, char quote, char out[5]) {
 /* Writes a character of a char or string literal, escaped */
 static void quest_put_escaped_char(unsigned char c, char quote) {
     char out[5];
-    fwrite(out, 1, (size_t)quest_escape_char(c, quote, out), stdout);
+    fwrite(out, 1, (size_t)quest_escape_char(c, quote, out), quest_out);
 }
 
 /* The REPL's results, captured while the JIT runs an input (docs/jit.md
  * section 3.8): the echo printers below write to the capture's stream, made
- * stdout while they write, rather than to stdout, so the program's own output
- * is not captured */
+ * quest_print_stream while they write, rather than to stdout, so the
+ * program's own output is not captured */
 static FILE  *quest_echo_stream = NULL;
 static char  *quest_echo_buffer = NULL;
 static size_t quest_echo_length = 0;
@@ -143,18 +149,18 @@ QString *quest_echo_captured(void) {
     return s;
 }
 
-/* An echo printer's body runs with stdout the capture's stream, if any */
+/* An echo printer's body writes to the capture's stream, if any */
 #define Q_ECHO_BEGIN                                       \
-    FILE *q_echo_saved = stdout;                           \
-    if (quest_echo_stream != NULL) stdout = quest_echo_stream
-#define Q_ECHO_END stdout = q_echo_saved
+    FILE *q_echo_saved = quest_print_stream;               \
+    if (quest_echo_stream != NULL) quest_print_stream = quest_echo_stream
+#define Q_ECHO_END quest_print_stream = q_echo_saved
 
 /* Writes text and a newline: what echo shows of a phrase without a value (a
  * declaration of a type, say) */
 void quest_echo_text(const char *text) {
     Q_ECHO_BEGIN;
-    fputs(text, stdout);
-    putchar('\n');
+    fputs(text, quest_out);
+    putc('\n', quest_out);
     Q_ECHO_END;
 }
 
@@ -165,35 +171,35 @@ void quest_echo_text(const char *text) {
  * (compiled code writes values of other types with quest_print_typed). */
 void quest_print_value(const char *prefix, QVal val, const char *kind, const char *suffix) {
     Q_ECHO_BEGIN;
-    fputs(prefix, stdout);
+    fputs(prefix, quest_out);
     if (strcmp(kind, "Int") == 0) {
-        printf("%lld", (long long)val.i);
+        fprintf(quest_out, "%lld", (long long)val.i);
     } else if (strcmp(kind, "Real") == 0) {
         quest_put_real(val.r);
     } else if (strcmp(kind, "Bool") == 0) {
-        fputs(val.i ? "true" : "false", stdout);
+        fputs(val.i ? "true" : "false", quest_out);
     } else if (strcmp(kind, "Char") == 0) {
-        putchar('\'');
+        putc('\'', quest_out);
         quest_put_escaped_char((unsigned char)val.i, '\'');
-        putchar('\'');
+        putc('\'', quest_out);
     } else if (strcmp(kind, "String") == 0) {
         const QString *s = (const QString *)val.p;
-        putchar('"');
+        putc('"', quest_out);
         for (int64_t i = 0; s != NULL && i < s->length; ++i) quest_put_escaped_char((unsigned char)s->data[i], '"');
-        putchar('"');
+        putc('"', quest_out);
     } else if (strcmp(kind, "Ok") == 0) {
-        fputs("ok", stdout);
+        fputs("ok", quest_out);
     } else if (strcmp(kind, "Word") == 0 || strcmp(kind, "Word.T") == 0 || strcmp(kind, "word.T") == 0) {
-        printf("16#%llx#", (unsigned long long)val.u);
+        fprintf(quest_out, "16#%llx#", (unsigned long long)val.u);
     } else if (strcmp(kind, "fun") == 0) {
-        fputs("<fun>", stdout);
+        fputs("<fun>", quest_out);
     } else if (strcmp(kind, "hidden") == 0) {
-        fputs("<hidden>", stdout);
+        fputs("<hidden>", quest_out);
     } else {
-        fputs("<val>", stdout);
+        fputs("<val>", quest_out);
     }
-    fputs(suffix, stdout);
-    putchar('\n');
+    fputs(suffix, quest_out);
+    putc('\n', quest_out);
     Q_ECHO_END;
 }
 
@@ -202,17 +208,24 @@ void quest_print_value(const char *prefix, QVal val, const char *kind, const cha
 void quest_print_val(QVal val, const char *type_name) {
     if (type_name == NULL || strcmp(type_name, "Ok") == 0) return;
     bool is_word = strcmp(type_name, "Word") == 0 || strcmp(type_name, "word.T") == 0;
-    char suffix[256];
-    snprintf(suffix, sizeof suffix, " : %s", is_word ? "Word.T" : type_name);
+    const char *shown = is_word ? "Word.T" : type_name;
+    size_t n = strlen(shown) + 4;
+    char *suffix = (char *)malloc(n);
+    if (suffix == NULL) {
+        fprintf(stderr, "quest: out of memory printing a value\n");
+        abort();
+    }
+    snprintf(suffix, n, " : %s", shown);
     quest_print_value("", val, type_name, suffix);
+    free(suffix);
 }
 
 
 /* Writes a string literal, escaped as the interpreter does */
 static void quest_put_string(const QString *s) {
-    putchar('"');
+    putc('"', quest_out);
     for (int64_t i = 0; s != NULL && i < s->length; ++i) quest_put_escaped_char((unsigned char)s->data[i], '"');
-    putchar('"');
+    putc('"', quest_out);
 }
 
 /* The tuples, records, and arrays being written, so that a cyclic value is cut
@@ -227,13 +240,13 @@ static int quest_print_depth = 0;
 static bool quest_print_enter(const void *p, const char *opening) {
     for (int i = 0; p != NULL && i < quest_print_depth && i < Q_PRINT_NESTING_MAX; ++i) {
         if (quest_print_nesting[i] == p) {
-            printf("%s ... end", opening);
+            fprintf(quest_out, "%s ... end", opening);
             return false;
         }
     }
     if (quest_print_depth < Q_PRINT_NESTING_MAX) quest_print_nesting[quest_print_depth] = p;
     ++quest_print_depth;
-    fputs(opening, stdout);
+    fputs(opening, quest_out);
     return true;
 }
 
@@ -262,12 +275,12 @@ static void quest_put_elements(const void *v, const QTypeDescriptor *t, const QT
     size_t c = 0;
     for (size_t i = 0; i <= meta->element_count; ++i) {
         for (; c < meta->component_count && meta->components[c].position <= i; ++c) {
-            printf(" %s", meta->components[c].text);
+            fprintf(quest_out, " %s", meta->components[c].text);
         }
         if (i == meta->element_count) break;
         const QTupleElementDescriptor *e = &meta->elements[i];
-        putchar(' ');
-        if (e->name != NULL && e->name[0] != '\0') printf("%s=", e->name);
+        putc(' ', quest_out);
+        if (e->name != NULL && e->name[0] != '\0') fprintf(quest_out, "%s=", e->name);
         QVal ev = opt_t != NULL ? quest_option_element(v, opt_t, i) : quest_tuple_element(v, t, i);
         quest_put_value(ev, e->type, witness);
     }
@@ -278,7 +291,7 @@ static void quest_put_tuple(const void *v, const QTypeDescriptor *t, const QType
                             const QWitnesses *witness) {
     if (!quest_print_enter(quest_unproxy(v), "tuple")) return;
     quest_put_elements(v, t, opt_t, witness);
-    fputs(" end", stdout);
+    fputs(" end", quest_out);
     quest_print_leave();
 }
 
@@ -289,32 +302,32 @@ static void quest_put_tuple(const void *v, const QTypeDescriptor *t, const QType
  * it is inside, as the interpreters have them in hand. */
 static void quest_put_value(QVal v, const QTypeDescriptor *t, const QWitnesses *witness) {
     if (t == NULL) {
-        fputs("<val>", stdout);
+        fputs("<val>", quest_out);
         return;
     }
     switch (t->kind) {
         case QTYPE_KIND_INT:
-            printf("%lld", (long long)v.i);
+            fprintf(quest_out, "%lld", (long long)v.i);
             return;
         case QTYPE_KIND_REAL:
             quest_put_real(v.r);
             return;
         case QTYPE_KIND_BOOL:
-            fputs(v.i ? "true" : "false", stdout);
+            fputs(v.i ? "true" : "false", quest_out);
             return;
         case QTYPE_KIND_CHAR:
-            putchar('\'');
+            putc('\'', quest_out);
             quest_put_escaped_char((unsigned char)v.i, '\'');
-            putchar('\'');
+            putc('\'', quest_out);
             return;
         case QTYPE_KIND_STRING:
             quest_put_string((const QString *)v.p);
             return;
         case QTYPE_KIND_OK:
-            fputs("ok", stdout);
+            fputs("ok", quest_out);
             return;
         case QTYPE_KIND_FUN:
-            fputs("<fun>", stdout);
+            fputs("<fun>", quest_out);
             return;
         case QTYPE_KIND_TUPLE:
             quest_put_tuple(v.p, t, NULL, witness);
@@ -323,16 +336,16 @@ static void quest_put_value(QVal v, const QTypeDescriptor *t, const QWitnesses *
             const QRecordVal *rec = (const QRecordVal *)v.p;
             const QRecordTypeDescriptor *meta = (const QRecordTypeDescriptor *)t->extra;
             if (rec == NULL || meta == NULL || meta->field_count == 0) {
-                fputs("record end", stdout);
+                fputs("record end", quest_out);
                 return;
             }
             if (!quest_print_enter(rec->val, "record")) return;
             /* The fields are sorted by name, as the interpreter writes them */
             for (size_t i = 0; i < meta->field_count; ++i) {
-                printf(" %s=", meta->fields[i].name);
+                fprintf(quest_out, " %s=", meta->fields[i].name);
                 quest_put_value(quest_record_field_value(*rec, t, i), meta->fields[i].type, witness);
             }
-            fputs(" end", stdout);
+            fputs(" end", quest_out);
             quest_print_leave();
             return;
         }
@@ -341,7 +354,7 @@ static void quest_put_value(QVal v, const QTypeDescriptor *t, const QWitnesses *
             const QVariantTypeDescriptor *meta = (const QVariantTypeDescriptor *)t->extra;
             const char *opening = t->kind == QTYPE_KIND_VARIANT ? "variant" : "option";
             if (v.p == NULL || meta == NULL) {
-                fputs("<val>", stdout);
+                fputs("<val>", quest_out);
                 return;
             }
             /* A variant is a QVariantVal; an option points to its tag followed
@@ -349,14 +362,14 @@ static void quest_put_value(QVal v, const QTypeDescriptor *t, const QWitnesses *
              * may be a proxy (quest_option_tag, quest_option_element) */
             int64_t tag = t->kind == QTYPE_KIND_VARIANT ? ((const QVariantVal *)v.p)->tag : quest_option_tag(v.p);
             if (tag < 0 || (size_t)tag >= meta->case_count) {
-                fputs("<val>", stdout);
+                fputs("<val>", quest_out);
                 return;
             }
             const QVariantCaseDescriptor *c = &meta->cases[tag];
-            printf("%s %s", opening, c->name);
+            fprintf(quest_out, "%s %s", opening, c->name);
             const QTypeDescriptor *payload_type = c->payload_type;
             if (payload_type != NULL && payload_type->kind != QTYPE_KIND_OK) {
-                fputs(" with ", stdout);
+                fputs(" with ", quest_out);
                 if (t->kind == QTYPE_KIND_VARIANT) {
                     quest_put_value(((const QVariantVal *)v.p)->payload, payload_type, witness);
                 } else {
@@ -367,23 +380,23 @@ static void quest_put_value(QVal v, const QTypeDescriptor *t, const QWitnesses *
                     }
                 }
             }
-            fputs(" end", stdout);
+            fputs(" end", quest_out);
             return;
         }
         case QTYPE_KIND_ARRAY: {
             const QTypeDescriptor *elem = ((const QArrayTypeDescriptor *)t->extra)->element_type;
             if (v.p == NULL) {
-                fputs("array of end", stdout);
+                fputs("array of end", quest_out);
                 return;
             }
             if (!quest_print_enter(v.p, "array of")) return;
             /* Each element is its QVal form (records and variants boxed) */
             int64_t length = ((const QArray *)v.p)->length;
             for (int64_t i = 0; i < length; ++i) {
-                putchar(' ');
+                putc(' ', quest_out);
                 quest_put_value(((const QArray *)v.p)->data[i], elem, witness);
             }
-            fputs(" end", stdout);
+            fputs(" end", quest_out);
             quest_print_leave();
             return;
         }
@@ -391,24 +404,24 @@ static void quest_put_value(QVal v, const QTypeDescriptor *t, const QWitnesses *
             const QAuto *a = (const QAuto *)v.p;
             const QAutoTypeDescriptor *meta = (const QAutoTypeDescriptor *)t->extra;
             if (a == NULL || meta == NULL) {
-                fputs("<val>", stdout);
+                fputs("<val>", quest_out);
                 return;
             }
-            printf("auto :%s with", a->type_desc != NULL ? a->type_desc->name : "?");
+            fprintf(quest_out, "auto :%s with", a->type_desc != NULL ? a->type_desc->name : "?");
             const QWitnesses own = { a->type_desc, witness };
             const char *payload = (const char *)a->payload.p;
             for (size_t i = 0; payload != NULL && i < meta->component_count; ++i) {
                 const QAutoComponentDescriptor *c = &meta->components[i];
                 QVal cv = quest_slot_read(payload + c->offset);
-                printf(" %s=", c->name);
+                fprintf(quest_out, " %s=", c->name);
                 quest_put_value(cv, c->type, &own);
             }
-            fputs(" end", stdout);
+            fputs(" end", quest_out);
             return;
         }
         case QTYPE_KIND_EXCEPTION: {
             const QException *exc = (const QException *)v.p;
-            printf("exception %s", exc != NULL && exc->name != NULL ? exc->name : "?");
+            fprintf(quest_out, "exception %s", exc != NULL && exc->name != NULL ? exc->name : "?");
             return;
         }
         case QTYPE_KIND_BOUND_VAR:
@@ -425,7 +438,7 @@ static void quest_put_value(QVal v, const QTypeDescriptor *t, const QWitnesses *
             if (w != NULL && w->type != NULL) {
                 quest_put_value(v, w->type, NULL);
             } else {
-                fputs("<hidden>", stdout);
+                fputs("<hidden>", quest_out);
             }
             return;
         }
@@ -438,40 +451,40 @@ static void quest_put_value(QVal v, const QTypeDescriptor *t, const QWitnesses *
         case QTYPE_KIND_OPERATOR:
         case QTYPE_KIND_APP:
             /* Only in descriptor templates or operator positions, which no value has */
-            fputs("<hidden>", stdout);
+            fputs("<hidden>", quest_out);
             return;
         case QTYPE_KIND_OPAQUE:
             /* Word.T is a library type with literals of its own; any other
              * abstract type's values are hidden */
             if (t->name != NULL && (strcmp(t->name, "Word.T") == 0 || strcmp(t->name, "word.T") == 0)) {
-                printf("16#%llx#", (unsigned long long)v.u);
+                fprintf(quest_out, "16#%llx#", (unsigned long long)v.u);
             } else {
-                fputs("<hidden>", stdout);
+                fputs("<hidden>", quest_out);
             }
             return;
     }
-    fputs("<val>", stdout);
+    fputs("<val>", quest_out);
 }
 
 void quest_write_exception(FILE *out, const QExceptionState *state) {
     fputs((state->exc != NULL && state->exc->name != NULL) ? state->exc->name : "<unknown>", out);
     if (state->payload_type == NULL || state->payload_text == NULL) return;
     fputs(" with ", out);
-    /* quest_put_value writes to stdout */
+    /* What the program wrote first comes first */
     fflush(stdout);
-    FILE *saved = stdout;
-    stdout = out;
+    FILE *saved = quest_print_stream;
+    quest_print_stream = out;
     quest_put_value(state->payload, state->payload_type, NULL);
-    stdout = saved;
+    quest_print_stream = saved;
     fprintf(out, ":%s", state->payload_text);
 }
 
 void quest_print_typed(const char *prefix, QVal val, const QTypeDescriptor *type, const char *suffix) {
     Q_ECHO_BEGIN;
-    fputs(prefix, stdout);
+    fputs(prefix, quest_out);
     quest_put_value(val, type, NULL);
-    fputs(suffix, stdout);
-    putchar('\n');
+    fputs(suffix, quest_out);
+    putc('\n', quest_out);
     Q_ECHO_END;
 }
 

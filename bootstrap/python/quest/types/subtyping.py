@@ -108,7 +108,10 @@ from quest.types.symbols import allocate_symbol_id, meaning_generation
 #   True.
 # - False results are always cached, even when decided mid-proof: extra
 #   coinductive assumptions can only make more goals provable, so a goal that
-#   fails with them also fails without them.
+#   fails with them also fails without them. Not so a proof that ran short of
+#   fuel (a comparison of quantifiers that could not pay for itself): a goal it
+#   failed deep inside one proof may hold when asked alone, with fuel to spare,
+#   so such a proof caches no false result.
 # - Conditional True results of a proof that returns False are discarded.
 #
 # Symbol meanings only become more defined (a definition may arrive once, later
@@ -158,15 +161,12 @@ def _subtype_cache_store(sub: QType, sup: QType, env: Optional[Any], result: boo
 def _commit_proof(trail: SubtypeTrail, result: bool, env: Optional[Any]) -> None:
     """Enters a finished top-level proof's results in the cache (see the comment
     above)."""
-    if result:
-        for sub, sup, r in trail.results:
+    for sub, sup, r in trail.results:
+        if r and result or not r and not trail.starved:
             _subtype_cache_store(sub, sup, env, r)
+    if result:
         for sub, sup in trail.assumed_pairs():
             _subtype_cache_store(sub, sup, env, True)
-    else:
-        for sub, sup, r in trail.results:
-            if not r:
-                _subtype_cache_store(sub, sup, env, False)
 
 
 _EMPTY_FORBID: frozenset[int] = frozenset()
@@ -205,7 +205,7 @@ class SubtypeTrail:
     match an assumption it was not part of.
     """
 
-    __slots__ = ("_assumed", "_keep_alive", "results")
+    __slots__ = ("_assumed", "_keep_alive", "results", "starved")
 
     def __init__(self) -> None:
         self._assumed: set[tuple[Any, Any]] = set()
@@ -213,6 +213,8 @@ class SubtypeTrail:
         # (sub, sup, result) for every metavariable-free pair decided during the
         # proof
         self.results: list[tuple[QType, QType, bool]] = []
+        # Whether a goal failed for want of fuel (see _commit_proof)
+        self.starved = False
 
     @staticmethod
     def key(t: QType) -> tuple[Any, ...]:
@@ -235,6 +237,12 @@ class SubtypeTrail:
         return pair in self._assumed
 
     def assume(self, pair: tuple[Any, Any], sub: QType, sup: QType) -> None:
+        """Enters sub <: sup for the rest of the proof. A pair whose own goal
+        fails is never retracted, and later goals meeting it count it proved.
+        That is sound only because a failed goal fails the whole proof: the
+        prover tries no second way after one fails, and a failed proof's trail
+        is dropped with its true results (_commit_proof). A rule that tried one
+        way and then another would have to undo what the first assumed."""
         self._assumed.add(pair)
         self._keep_alive.append(sub)
         self._keep_alive.append(sup)
@@ -618,6 +626,7 @@ def _prove_subtype_step(
             # quantification is undecidable) runs out after a few levels, well
             # within Python's stack, and fails as not a subtype
             if fuel <= _QUANTIFIER_FUEL:
+                trail.starved = True
                 return False
             fuel -= _QUANTIFIER_FUEL
             sub_subst: dict[int, QType] = {}

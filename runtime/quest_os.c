@@ -88,7 +88,7 @@ void quest_system_exit(int64_t code) {
 }
 
 QString *quest_system_getenv(const QString *var) {
-    if (var == NULL || var->data == NULL) return quest_string_new("", 0);
+    if (quest_unusable_cstring(var)) return quest_string_new("", 0);
     const char *val = getenv(var->data);
     if (val == NULL) {
         return quest_string_new("", 0);
@@ -98,11 +98,13 @@ QString *quest_system_getenv(const QString *var) {
 
 bool quest_system_file_exists(const QString *path) {
     if (path == NULL || path->data == NULL) return false;
+    if (quest_unusable_cstring(path)) quest_raise_system_error();
     return access(path->data, F_OK) == 0;
 }
 
 bool quest_system_is_file(const QString *path) {
     if (path == NULL || path->data == NULL) return false;
+    if (quest_unusable_cstring(path)) quest_raise_system_error();
     struct stat st;
     if (stat(path->data, &st) != 0) return false;
     return S_ISREG(st.st_mode);
@@ -110,6 +112,7 @@ bool quest_system_is_file(const QString *path) {
 
 bool quest_system_is_directory(const QString *path) {
     if (path == NULL || path->data == NULL) return false;
+    if (quest_unusable_cstring(path)) quest_raise_system_error();
     struct stat st;
     if (stat(path->data, &st) != 0) return false;
     return S_ISDIR(st.st_mode);
@@ -136,7 +139,7 @@ static int quest_mkdir_recursive(char *path) {
 }
 
 void quest_system_make_directory(const QString *path) {
-    if (path == NULL || path->data == NULL || path->length == 0) {
+    if (quest_unusable_cstring(path) || path->length == 0) {
         quest_raise_system_error();
     }
     char *buf = (char *)malloc((size_t)path->length + 1);
@@ -152,7 +155,7 @@ void quest_system_make_directory(const QString *path) {
 }
 
 void quest_system_remove_file(const QString *path) {
-    if (path == NULL || path->data == NULL) {
+    if (quest_unusable_cstring(path)) {
         quest_raise_system_error();
     }
     if (unlink(path->data) != 0) {
@@ -161,7 +164,7 @@ void quest_system_remove_file(const QString *path) {
 }
 
 void quest_system_remove_directory(const QString *path) {
-    if (path == NULL || path->data == NULL) {
+    if (quest_unusable_cstring(path)) {
         quest_raise_system_error();
     }
     if (rmdir(path->data) != 0) {
@@ -170,8 +173,7 @@ void quest_system_remove_directory(const QString *path) {
 }
 
 void quest_system_rename_file(const QString *old_path, const QString *new_path) {
-    if (old_path == NULL || old_path->data == NULL ||
-        new_path == NULL || new_path->data == NULL) {
+    if (quest_unusable_cstring(old_path) || quest_unusable_cstring(new_path)) {
         quest_raise_system_error();
     }
     if (rename(old_path->data, new_path->data) != 0) {
@@ -188,7 +190,7 @@ QString *quest_system_current_directory(void) {
 }
 
 void quest_system_change_directory(const QString *path) {
-    if (path == NULL || path->data == NULL) {
+    if (quest_unusable_cstring(path)) {
         quest_raise_system_error();
     }
     if (chdir(path->data) != 0) {
@@ -255,7 +257,7 @@ static QArray *quest_list_names(const char *path) {
 }
 
 QArray *quest_system_list_directory(const QString *path) {
-    if (path == NULL || path->data == NULL) {
+    if (quest_unusable_cstring(path)) {
         quest_raise_system_error();
     }
     QArray *names = quest_list_names(path->data);
@@ -290,7 +292,7 @@ static QInt quest_files_code(int err) {
 static QInt quest_files_status(int result) { return result == 0 ? 0 : quest_files_code(errno); }
 
 static const char *quest_files_path(const QString *path) {
-    if (path == NULL || path->data == NULL) quest_raise_system_error();
+    if (quest_unusable_cstring(path)) quest_raise_system_error();
     return path->data;
 }
 
@@ -426,7 +428,7 @@ void *quest_system_run(const QArray *args) {
     if (argv == NULL) quest_raise_system_error();
     for (size_t i = 0; i < argc; i++) {
         const QString *arg = (const QString *)args->data[i].p;
-        if (arg == NULL || arg->data == NULL) {
+        if (quest_unusable_cstring(arg)) {
             free(argv);
             quest_raise_system_error();
         }
@@ -520,7 +522,7 @@ QInt quest_time_local_offset(QInt seconds) {
 
 /* os/fileStats (see quest_runtime.h) */
 void *quest_filestats_stat(const QString *path, bool follow) {
-    if (path == NULL || path->data == NULL) quest_raise_system_error();
+    if (quest_unusable_cstring(path)) quest_raise_system_error();
     struct stat st;
     QVal *result = (QVal *)quest_alloc(9 * sizeof(QVal), &quest_layout_file_stats);
     if ((follow ? stat(path->data, &st) : lstat(path->data, &st)) != 0) {
@@ -593,13 +595,13 @@ static void quest_process_reaped(QProcess *p, int status) {
 
 static QProcess *quest_process_spawn_with(const QArray *args, const QString *dir) {
     if (args == NULL || args->length == 0) quest_raise_system_error();
-    if (dir != NULL && dir->data == NULL) quest_raise_system_error();
+    if (dir != NULL && quest_unusable_cstring(dir)) quest_raise_system_error();
     size_t argc = (size_t)args->length;
     char **argv = (char **)malloc((argc + 1) * sizeof(char *));
     if (argv == NULL) quest_raise_system_error();
     for (size_t i = 0; i < argc; i++) {
         const QString *arg = (const QString *)args->data[i].p;
-        if (arg == NULL || arg->data == NULL) {
+        if (quest_unusable_cstring(arg)) {
             free(argv);
             quest_raise_system_error();
         }

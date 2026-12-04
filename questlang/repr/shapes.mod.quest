@@ -10,6 +10,7 @@ import
     util/maybe : util/Maybe
     util/sort : util/Sort
 
+    questlang/common/diagnostics : questlang/common/Diagnostics
     questlang/common/maps : questlang/common/Maps
     namedUtil = questlang/common/named : questlang/common/Named
     questlang/common/strings : questlang/common/Strings
@@ -297,12 +298,20 @@ export
     (* Replace transparent abstract types in t0 with their representations
      * until none remain. Each round expands one layer, since one module's
      * representation may refer to another module's abstract type (for
-     * example, a set implemented with a map). Expansion stops after 8 rounds
-     * so a self-referential representation cannot loop forever; any abstract
-     * types remaining keep opaque shapes. *)
+     * example, a set implemented with a map). Every representation must be
+     * registered before the first transparent shape is made: asked, and
+     * repr/layout's caches by shape, keep what was made under the
+     * registrations then, which one registered later would make wrong, so
+     * that is an internal error. Expansion stops after 8 rounds so a
+     * self-referential representation cannot loop forever; any abstract types
+     * remaining keep opaque shapes. *)
     let transparent(t0: Type): Type =
         begin
             if representations.count isnot abstractTypes.representationCount() then
+                if hashMap.size(asked) > 0 then
+                    diagnostics.internal(:Ok "an abstract type's representation was registered after the first "
+                        <> "transparent shape was made" 0)
+                end
                 representations.subst := abstractTypes.representations()
                 representations.count := abstractTypes.representationCount()
             end

@@ -59,4 +59,18 @@ bool quest_unlinked_abstract_agrees(const QTypeDescriptor *d);
 void quest_views_roots(QRootVisitor add);
 void quest_os_roots(QRootVisitor add);
 
+/* Whether s cannot be given to C as a path or an argument: missing, or with a
+ * NUL in it, where C would cut it short. The functions that take one raise the
+ * error they raise for any other they cannot use. */
+static inline bool quest_unusable_cstring(const QString *s) {
+    return s == NULL || s->data == NULL || (s->length > 0 && memchr(s->data, 0, (size_t)s->length) != NULL);
+}
+
+/* Empty the trails of the comparisons in progress (quest_is_subtype's, and
+ * layout equivalence's), which a raise abandons as it releases holds on
+ * collections (quest_reraise): a comparison it left would otherwise leave its
+ * pairs assumed for every later one */
+void quest_types_abandon(void);
+void quest_views_abandon(void);
+
 #endif

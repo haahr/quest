@@ -19,7 +19,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 
-#include "quest_runtime.h"
+#include "quest_runtime_internal.h"
 #include <errno.h>
 #include <signal.h>
 #include <unistd.h>
@@ -266,7 +266,7 @@ void quest_readline_add_history(const QString *line) {
 }
 
 void quest_readline_read_history(const QString *path) {
-    if (path == NULL) {
+    if (quest_unusable_cstring(path)) {
         quest_raise(&quest_exc_readline_error, Q_OK_VAL);
     }
     FILE *f = fopen(path->data, "rb");
@@ -298,7 +298,7 @@ void quest_readline_read_history(const QString *path) {
 }
 
 void quest_readline_write_history(const QString *path, int64_t max_lines) {
-    if (path == NULL || max_lines < 0) {
+    if (quest_unusable_cstring(path) || max_lines < 0) {
         quest_raise(&quest_exc_readline_error, Q_OK_VAL);
     }
     FILE *f = fopen(path->data, "wb");

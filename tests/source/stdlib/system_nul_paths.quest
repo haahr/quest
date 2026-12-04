@@ -1,0 +1,50 @@
+(* A path or an argument with a NUL in it raises the error its function raises
+ * for one it cannot use, where C would have cut it short at the NUL and used
+ * what came before (questlang-review.md section 3, the runtime's handles). A
+ * variable's name with a NUL names no variable. *)
+
+import reader : Reader
+import system : System
+import writer : Writer
+
+import fileStats = os/fileStats : os/FileStats
+import files = os/files : os/Files
+import process = os/process : os/Process
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+
+(* The test runs in a fresh, empty directory of its own (docs/testing.md
+ * section 2.2): "probe" is a file, so a path cut at the NUL names it *)
+let probe = writer.file("probe")
+writer.close(probe)
+let cut = "probe\x00.txt"
+
+let systemError(what: String f: All() Ok): Ok =
+    print(what <> ": " <> try f() "no error" when system.error then "system.error" end)
+
+systemError("fileExists" fun(): Ok begin system.fileExists(cut) ok end)
+systemError("isFile" fun(): Ok begin system.isFile(cut) ok end)
+systemError("isDirectory" fun(): Ok begin system.isDirectory(cut) ok end)
+systemError("makeDirectory" fun(): Ok system.makeDirectory(cut))
+systemError("removeFile" fun(): Ok system.removeFile(cut))
+systemError("removeDirectory" fun(): Ok system.removeDirectory(cut))
+systemError("renameFile" fun(): Ok system.renameFile(cut "other"))
+systemError("changeDirectory" fun(): Ok system.changeDirectory(cut))
+systemError("listDirectory" fun(): Ok begin system.listDirectory(cut) ok end)
+systemError("run" fun(): Ok begin system.run(array of "echo" "a\x00b" end) ok end)
+systemError("spawn" fun(): Ok begin process.spawn(array of "echo" "a\x00b" end) ok end)
+systemError("spawnIn" fun(): Ok begin process.spawnIn(array of "echo" end cut) ok end)
+systemError("files.remove" fun(): Ok files.remove(cut))
+systemError("fileStats.stat" fun(): Ok begin fileStats.stat(cut) ok end)
+print("probe is still a file: " <> if system.isFile("probe") then "yes" else "no" end)
+print("getEnv: \"" <> system.getEnv("HOME\x00") <> "\"")
+
+print("reader.file: " <> try reader.file(cut) "no error" when reader.error then "reader.error" end)
+print("writer.file: " <> try writer.file(cut) "no error" when writer.error then "writer.error" end)
+
+(* Closing a writer twice does nothing *)
+let w = writer.file("closed")
+writer.putString(w "text")
+writer.close(w)
+writer.close(w)
+print("closed twice")

@@ -109,13 +109,17 @@ def qchecked(error_exc: Optional[QExceptionVal], *expected_types: type) -> Calla
         return wrapper
     return decorator
 
-def _os_path(s: QString) -> bytes:
-    """The bytes of a string, which the OS takes as C passes them."""
+def _os_path(s: QString, exc: Any = None) -> bytes:
+    """The bytes of a string, which the OS takes as C passes them. One with a
+    NUL in it, where C would cut it short, raises exc (system.error by
+    default), as runtime/quest_os.c's quest_unusable_cstring does."""
+    if "\0" in s.value:
+        raise QuestException(SYSTEM_ERROR_EXC if exc is None else exc)
     return s.value.encode(BYTE_ENCODING)
 
 def _writer_file(name_val: QString) -> QWriter:
     try:
-        f = open(_os_path(name_val), "w", encoding=BYTE_ENCODING, newline="")
+        f = open(_os_path(name_val, WRITER_ERROR_EXC), "w", encoding=BYTE_ENCODING, newline="")
         return QWriter(stream=f, is_file=True, file_name=name_val.value)
     except OSError:
         raise QuestException(WRITER_ERROR_EXC)
@@ -161,19 +165,21 @@ def _writer_flush(w: QWriter) -> QOk:
 
 def _writer_close(w: QWriter) -> QOk:
     if not w.is_closed:
+        # Closed whatever the result, as quest_writer_close does
         try:
             if w.is_file:
                 w.stream.close()
             else:
                 w.stream.flush()
-            w.is_closed = True
         except OSError:
             raise QuestException(WRITER_ERROR_EXC)
+        finally:
+            w.is_closed = True
     return OK_VALUE
 
 def _reader_file(name_val: QString) -> QReader:
     # A directory opens, as C's fopen does, with nothing to read
-    if os.path.isdir(_os_path(name_val)):
+    if os.path.isdir(_os_path(name_val, READER_ERROR_EXC)):
         return QReader(stream=io.StringIO(""), is_file=True, file_name=name_val.value)
     try:
         f = open(_os_path(name_val), "r", encoding=BYTE_ENCODING, newline="")
@@ -559,6 +565,9 @@ def _system_exit(code: QInt) -> QOk:
     sys.exit(code.value)
 
 def _system_getenv(name_val: QString) -> QString:
+    # No variable's name has a NUL in it
+    if "\0" in name_val.value:
+        return QString("")
     return QString(os.environb.get(_os_path(name_val), b"").decode(BYTE_ENCODING))
 
 def _system_file_exists(path_val: QString) -> QBool:
@@ -1085,7 +1094,7 @@ def _readline_add_history(line: QString) -> QOk:
 
 def _readline_read_history(path: QString) -> QOk:
     try:
-        with open(_os_path(path), "rb") as f:
+        with open(_os_path(path, READLINE_ERROR_EXC), "rb") as f:
             data = f.read().decode(BYTE_ENCODING)
     except FileNotFoundError:
         return OK_VALUE
@@ -1104,7 +1113,7 @@ def _readline_write_history(path: QString, max_lines: QInt) -> QOk:
         raise QuestException(READLINE_ERROR_EXC)
     lines = _readline_history[max(0, len(_readline_history) - max_lines.value):]
     try:
-        with open(_os_path(path), "wb") as f:
+        with open(_os_path(path, READLINE_ERROR_EXC), "wb") as f:
             f.write("".join(line + "\n" for line in lines).encode(BYTE_ENCODING))
     except OSError:
         raise QuestException(READLINE_ERROR_EXC)

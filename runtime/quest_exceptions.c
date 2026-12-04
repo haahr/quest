@@ -436,7 +436,8 @@ static Q_NORETURN void quest_resume_native(const QExceptionHandler *h) {
  *
  * Then it becomes quest_current_exception, every hold on collections is
  * released (quest_gc_release_all: the operation that held them is abandoned),
- * and control passes to the innermost handler, which tests its patterns and
+ * as are the comparisons of types in progress (their trails emptied), and
+ * control passes to the innermost handler, which tests its patterns and
  * raises again if none match: a native handler (arm64 code, docs/arm64.md §3.6)
  * by restoring its stack and frame pointers and branching to its resume
  * address, a C handler by Q_LONGJMP to its setjmp. Does not return */
@@ -457,6 +458,8 @@ void quest_reraise(QExceptionState state) {
     /* A raise leaves every operation of the runtime's that held collections
      * off */
     quest_gc_release_all();
+    quest_types_abandon();
+    quest_views_abandon();
     if (quest_current_exception_handler->resume != NULL) quest_resume_native(quest_current_exception_handler);
     Q_LONGJMP(quest_current_exception_handler->env_jmp, 1);
 }

@@ -1018,16 +1018,10 @@ static void quest_gc_mark_word(uintptr_t w, bool ambiguous) {
         return;
     }
     uintptr_t obj = quest_gc_start_before(b, a);
-    if (obj != 0 && quest_gc_reaches(obj, a)) {
-        quest_gc_mark_object(obj);
-        if (ambiguous && obj == a) {
-            /* The object that ends where this one begins, if one does */
-            uintptr_t before = quest_gc_start_before(b, a - 8);
-            if (before != 0 && before + quest_gc_object_bytes(before, quest_layout_of((const void *)before)) == a) {
-                quest_gc_mark_object(before);
-            }
-        }
-    }
+    /* The object the word is at, inside, or at the end of: an object ends at
+     * the next one's header, never at its first word, so a word at an
+     * object's end is not at the next one's start */
+    if (obj != 0 && quest_gc_reaches(obj, a)) quest_gc_mark_object(obj);
     if (!ambiguous) return;
     /* The object whose header, or whose byte count and header, the word is at */
     uintptr_t next = a + 8;

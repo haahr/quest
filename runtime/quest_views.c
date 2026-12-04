@@ -710,9 +710,11 @@ QVal quest_convert(QVal v, const QTypeDescriptor *from, const QTypeDescriptor *t
  * abstract type's is viewed at its bound, which agrees only with the bound's
  * own layout. Recursive descriptors are compared coinductively. */
 
-#define Q_EQUIV_TRAIL_MAX 64
-static Q_THREAD_LOCAL QSubtypePair quest_equiv_trail[Q_EQUIV_TRAIL_MAX];
-static Q_THREAD_LOCAL size_t quest_equiv_trail_len = 0;
+/* The pairs being compared, innermost last, as quest_is_subtype's trail
+ * (quest_types.c): it grows as deeply nested types need, in C memory, and its
+ * pairs in use are roots (quest_views_roots) */
+static Q_THREAD_LOCAL QSubtypePair *quest_equiv_trail = NULL;
+static Q_THREAD_LOCAL size_t quest_equiv_trail_len = 0, quest_equiv_trail_cap = 0;
 
 static bool quest_layout_equiv_rec(const QTypeDescriptor *a, const QTypeDescriptor *b);
 
@@ -779,7 +781,16 @@ static bool quest_layout_equiv_rec(const QTypeDescriptor *a, const QTypeDescript
     for (size_t i = 0; i < quest_equiv_trail_len; ++i) {
         if (quest_equiv_trail[i].sub == a && quest_equiv_trail[i].super_type == b) return true;
     }
-    if (quest_equiv_trail_len >= Q_EQUIV_TRAIL_MAX) return false;
+    if (quest_equiv_trail_len == quest_equiv_trail_cap) {
+        size_t cap = quest_equiv_trail_cap > 0 ? 2 * quest_equiv_trail_cap : 64;
+        QSubtypePair *grown = (QSubtypePair *)realloc(quest_equiv_trail, cap * sizeof *grown);
+        if (grown == NULL) {
+            fprintf(stderr, "quest: out of memory comparing layouts\n");
+            abort();
+        }
+        quest_equiv_trail = grown;
+        quest_equiv_trail_cap = cap;
+    }
     quest_equiv_trail[quest_equiv_trail_len++] = (QSubtypePair){ a, b };
 
     bool result = true;
@@ -1736,7 +1747,7 @@ QVariantVal quest_variant_adapt(const QTypeDescriptor *sub_desc, const QTypeDesc
                     break;
                 }
             }
-            tagmap[i] = target_idx >= 0 ? target_idx : 0;
+            tagmap[i] = target_idx;  /* -1: a case the supertype lacks */
         }
         cached = (QVariantAdapterCacheEntry *)quest_alloc(sizeof(QVariantAdapterCacheEntry), &quest_layout_variant_adapter_entry);
         cached->sub_desc = sub_desc;
@@ -1748,7 +1759,10 @@ QVariantVal quest_variant_adapt(const QTypeDescriptor *sub_desc, const QTypeDesc
 
     int64_t target_tag = (orig_var->tag >= 0 && (size_t)orig_var->tag < s_meta->case_count)
                              ? cached->tagmap[orig_var->tag]
-                             : 0;
+                             : -1;
+    /* A case the supertype lacks, which no well-typed conversion meets:
+     * dynamic.error, as WebAssembly's variantAdapt raises */
+    if (target_tag < 0) quest_raise_dynamic_error();
 
     /* Adapt payload if payload type is a compound subtype */
     QVal adapted_payload = orig_var->payload;
@@ -1766,9 +1780,11 @@ QVariantVal quest_variant_adapt(const QTypeDescriptor *sub_desc, const QTypeDesc
     return (QVariantVal){ .tag = target_tag, .payload = adapted_payload };
 }
 
+void quest_views_abandon(void) { quest_equiv_trail_len = 0; }
+
 /* This file's global roots, for the collector and its roots check */
 void quest_views_roots(QRootVisitor add) {
-    add(quest_equiv_trail, 2 * Q_EQUIV_TRAIL_MAX);
+    if (quest_equiv_trail_len > 0) add(quest_equiv_trail, 2 * quest_equiv_trail_len);
     add(&quest_record_dicts, 1);
     add(quest_inst_cache, Q_INST_CACHE_SIZE);
     add(quest_view_maps, Q_VIEW_MAP_CACHE_SIZE);

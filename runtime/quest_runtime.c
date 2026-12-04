@@ -171,6 +171,17 @@ int64_t quest_string_length(const QString *s) {
     return s->length;
 }
 
+/* A new string of len bytes, to be filled by the caller, which ends it with
+ * its NUL: its buffer allocated before it, as quest_string_new does, so that
+ * a string built from parts is copied once */
+static QString *quest_string_blank(int64_t len) {
+    char *data = (char *)quest_alloc_bytes((size_t)len + 1);
+    QString *s = (QString *)quest_alloc(sizeof(QString), &quest_layout_string);
+    s->length = len;
+    s->data = data;
+    return s;
+}
+
 QString *quest_string_cat_sub(const QString *s1, int64_t st1, int64_t sz1,
                               const QString *s2, int64_t st2, int64_t sz2) {
     if (s1 == NULL || s2 == NULL || st1 < 0 || sz1 < 0 || sz1 > s1->length || st1 > s1->length - sz1 ||
@@ -178,11 +189,11 @@ QString *quest_string_cat_sub(const QString *s1, int64_t st1, int64_t sz1,
         quest_raise_string_error();
     }
     int64_t total = sz1 + sz2;
-    char *buf = (char *)quest_alloc_bytes((size_t)total + 1);
-    if (sz1 > 0) memcpy(buf, s1->data + st1, (size_t)sz1);
-    if (sz2 > 0) memcpy(buf + sz1, s2->data + st2, (size_t)sz2);
-    buf[total] = '\0';
-    return quest_string_new(buf, total);
+    QString *s = quest_string_blank(total);
+    if (sz1 > 0) memcpy(s->data, s1->data + st1, (size_t)sz1);
+    if (sz2 > 0) memcpy(s->data + sz1, s2->data + st2, (size_t)sz2);
+    s->data[total] = '\0';
+    return s;
 }
 
 QString *quest_string_conc(const QArray *strings) {
@@ -196,17 +207,17 @@ QString *quest_string_conc(const QArray *strings) {
             total += part->length;
         }
     }
-    char *buf = (char *)quest_alloc_bytes((size_t)total + 1);
+    QString *s = quest_string_blank(total);
     int64_t offset = 0;
     for (int64_t i = 0; i < strings->length; ++i) {
         const QString *part = (const QString *)strings->data[i].p;
         if (part != NULL && part->length > 0) {
-            memcpy(buf + offset, part->data, (size_t)part->length);
+            memcpy(s->data + offset, part->data, (size_t)part->length);
             offset += part->length;
         }
     }
-    buf[total] = '\0';
-    return quest_string_new(buf, total);
+    s->data[total] = '\0';
+    return s;
 }
 
 bool quest_string_equal_sub(const QString *s1, int64_t st1, int64_t sz1,

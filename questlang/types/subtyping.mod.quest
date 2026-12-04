@@ -40,7 +40,10 @@ export
      * - When a top-level proof returns true, every pair it decided or assumed
      *   is a true fact, and all are cached.
      * - False results are always cached: extra assumptions only make more goals
-     *   provable.
+     *   provable. Not so a proof that ran short of fuel (a comparison of
+     *   quantifiers that could not pay for itself): a goal it failed deep
+     *   inside one proof may hold when asked alone, with fuel to spare, so such
+     *   a proof caches no false result.
      * - Conditional true results of a proof that returns false are discarded.
      *
      * Symbol meanings only become more defined, so the cache is dropped when an
@@ -96,6 +99,8 @@ export
         pairs: vector.T(Pair)
         (* The metavariable-free pairs decided during the proof *)
         results: vector.T(Result)
+        (* Whether a goal failed for want of fuel (see section 1) *)
+        var starved: Bool
     end
 
     let newTrail(): Trail =
@@ -103,6 +108,7 @@ export
             let assumed = maps.newStringSet()
             let pairs = vector.new()
             let results = vector.new()
+            let var starved = false
         end
 
     (* The fields a path type's root name passes through: ".y" for x.y.A,
@@ -133,6 +139,14 @@ export
 
     let isAssumed(trail: Trail k: String): Bool = hashSet.contains(trail.assumed k)
 
+    (* Enters sub <: sup on the trail for the rest of the proof. A pair whose
+     * own goal fails is never retracted, and later goals meeting it count it
+     * proved. That is sound only because a failed goal fails the whole
+     * proof: the prover tries no second way after one fails (step 5's bound
+     * falls through to structural, which fails for a named subtype too), and
+     * a failed proof's trail is dropped with its true results (commitProof).
+     * A rule that tried one way and then another would have to undo what the
+     * first assumed. *)
     let assume(trail: Trail k: String sub: Type sup: Type): Ok =
         begin
             hashSet.insert(trail.assumed k)
@@ -140,12 +154,13 @@ export
         end
 
     let commitProof(trail: Trail result: Bool env: MaybeLookup): Ok =
-        if result then
-            vector.forEach(trail.results fun(r: Result): Ok cacheStore(r.sub r.sup env r.result))
-            vector.forEach(trail.pairs fun(p: Pair): Ok cacheStore(p.sub p.sup env true))
-        else
+        begin
             vector.forEach(trail.results
-                    fun(r: Result): Ok if not(r.result) then cacheStore(r.sub r.sup env false) end)
+                    fun(r: Result): Ok
+                        if {r.result andif result} orif {not(r.result) andif not(trail.starved)} then
+                            cacheStore(r.sub r.sup env r.result)
+                        end)
+            if result then vector.forEach(trail.pairs fun(p: Pair): Ok cacheStore(p.sub p.sup env true)) end
         end
 
     (* ======================================================================
@@ -735,6 +750,7 @@ export
         if extent s.quantifiers isnot extent t.quantifiers then
             false
         elsif fuel0 <= quantifierFuel then
+            trail.starved := true
             false
         else
             let fuel = fuel0 - quantifierFuel

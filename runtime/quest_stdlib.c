@@ -49,7 +49,7 @@ void quest_writer_init_std(void) {
 }
 
 QWriter *quest_writer_file(const QString *name) {
-    if (name == NULL || name->data == NULL) {
+    if (quest_unusable_cstring(name)) {
         quest_raise_writer_error();
     }
     FILE *f = fopen(name->data, "w");
@@ -113,12 +113,17 @@ void quest_writer_close(QWriter *w) {
         quest_raise_writer_error();
     }
     if (!w->is_closed) {
+        /* Closed whatever the result, so that a second close does nothing:
+         * a write that fails only as the file is closed (its buffer flushed)
+         * raises, as it would have when written */
+        int failed = 0;
         if (w->is_file && w->file != NULL) {
-            fclose(w->file);
+            failed = fclose(w->file);
         } else if (w->file != NULL) {
-            fflush(w->file);
+            failed = fflush(w->file);
         }
         w->is_closed = true;
+        if (failed != 0) quest_raise_writer_error();
     }
 }
 
@@ -135,7 +140,7 @@ void quest_reader_init_std(void) {
 }
 
 QReader *quest_reader_file(const QString *name) {
-    if (name == NULL || name->data == NULL) {
+    if (quest_unusable_cstring(name)) {
         quest_raise_reader_error();
     }
     FILE *f = fopen(name->data, "r");

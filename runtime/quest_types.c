@@ -795,6 +795,8 @@ QAuto *quest_dynamic_copy(const QAuto *d) {
     return quest_auto_new(d->type_desc, (QVal){ .p = component });
 }
 
+void quest_types_abandon(void) { quest_subtyping_trail_len = 0; }
+
 /* This file's global roots, for the collector and its roots check */
 void quest_types_roots(QRootVisitor add) {
     if (quest_subtyping_trail_len > 0) add(quest_subtyping_trail, 2 * quest_subtyping_trail_len);
