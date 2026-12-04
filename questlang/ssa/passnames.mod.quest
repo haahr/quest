@@ -28,9 +28,11 @@ export
         "straighten"
     end
 
-    let skipped(name: String): Bool =
-        begin
-            let names = strutil.split(system.getEnv("QUEST_SKIP_PASSES") ",")
-            vector.any(names fun(n: String): Bool stringOp.equal(strutil.strip(n) name))
-        end
+    (* QUEST_SKIP_PASSES's names, read once: skipped is asked for each pass
+     * of each unit, and promote's, conditions' and value numbering's again
+     * for each function *)
+    let skippedNames =
+        vector.map(strutil.split(system.getEnv("QUEST_SKIP_PASSES") ",") fun(n: String): String strutil.strip(n))
+
+    let skipped(name: String): Bool = vector.any(skippedNames fun(n: String): Bool stringOp.equal(n name))
 end

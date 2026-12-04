@@ -171,10 +171,6 @@ export
             end
         end
 
-    (* The functions selectUnit converted a branch of, which straightenUnit
-     * merges the chains of once the passes after it have run *)
-    let converted = vector.new(:Function)
-
     let selectFunction(f: Function): Ok =
         begin
             let g = cfg.graph(f)
@@ -206,23 +202,22 @@ export
                     end
                 end
             end
-            if changed then
-                cfg.dropUnreached(f)
-                vector.append(converted f)
-            end
+            if changed then cfg.dropUnreached(f) end
         end
 
     let selectUnit(u: ssa.Unit): Ok =
-        begin
-            vector.clear(converted)
-            for i = 0 upto {vector.length(u.functions) - 1} do
-                selectFunction(vector.get(u.functions i))
-            end
-        end
+        for i = 0 upto {vector.length(u.functions) - 1} do selectFunction(vector.get(u.functions i)) end
+
+    (* Whether selectFunction converted a branch of f: a block of it ends in
+     * selects and a jump. Only this pass makes selects, so the functions are
+     * found again from their code rather than held between the passes. *)
+    let wasConverted(f: Function): Bool =
+        vector.any(f.blocks fun(blk: ssa.Block): Bool
+            blk.term?termJump andif {vector.length(blk.insts) > 0} andif ssa.isOp(vector.last(blk.insts) ssa.opSelect))
 
     let straightenUnit(u: ssa.Unit): Ok =
-        begin
-            for i = 0 upto {vector.length(converted) - 1} do straighten(vector.get(converted i)) end
-            vector.clear(converted)
+        for i = 0 upto {vector.length(u.functions) - 1} do
+            let f = vector.get(u.functions i)
+            if wasConverted(f) then straighten(f) end
         end
 end

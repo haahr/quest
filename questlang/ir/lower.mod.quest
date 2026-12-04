@@ -475,7 +475,7 @@ export
             (* A type parameter bounded by a tuple type is indexed as its
              * bound *)
             let s = layout.resolvedShape(shapes.shape(tupleType))
-            if not(shapes.kindIs(s shapes.shapeTuple)) then fail(:Ok "tuple component of a "
+            if not(s.kind?shapeTuple) then fail(:Ok "tuple component of a "
                 <> shapes.kindName(s.kind)) end
             let var found = ~1
             if maybe.isSome(field) then
@@ -2295,12 +2295,12 @@ export
      * bindings are appended to *)
     let moduleEnd(l: Lowerer m: nodes.Module): Body = hashMap.find(l.moduleEnds m.id)
 
-    (* Ends a module's initializer by making its record: of its members, or of
-     * its exports, with a var field for each var, which is where reads and
-     * writes from outside the module find it (select) *)
-    let addModuleRecord(l: Lowerer m: nodes.Module): Ok =
+    (* Makes the record of fields, with a var field for each var, which is
+     * where reads and writes from outside a module find it (select): add is
+     * given the statement binding it to a new variable, name_record, which
+     * is returned *)
+    let memberRecord(fields: nodes.Members name: String add: All(s: Stmt) Ok): Variable =
         begin
-            let fields = maybe.unwrapOr(m.exports m.members)
             let recordFields = vector.new(:model.RecordField)
             let atoms = vector.new(:nodes.FieldAtom)
             for i = 0 upto {vector.length(fields.names) - 1} do
@@ -2310,11 +2310,16 @@ export
                 vector.append(atoms tuple let name = n let atom = va(v) let isVar = v.isMutable end)
             end
             let recordType = model.recordType(vector.toArray(recordFields) maybe.none())
-            let rv = fresh(m.name <> "_record" recordType false)
-            m.recordVar := some(rv)
-            vector.append(moduleEnd(l m).statements
-                    nodes.letStmt(rv nodes.makeRecord(vector.toArray(atoms))))
+            let rv = fresh(name <> "_record" recordType false)
+            add(nodes.letStmt(rv nodes.makeRecord(vector.toArray(atoms))))
+            rv
         end
+
+    (* Ends a module's initializer by making its record: of its members, or of
+     * its exports *)
+    let addModuleRecord(l: Lowerer m: nodes.Module): Ok =
+        m.recordVar := some(memberRecord(maybe.unwrapOr(m.exports m.members) m.name
+                fun(s: Stmt): Ok vector.append(moduleEnd(l m).statements s)))
 
     let lowerProgram(prog: typedAst.Program e: env.T sourceMap: maybe.T(location.SourceMap) echo: Bool
             printResult: Bool):
@@ -2465,19 +2470,8 @@ export
                 end)
             (* Its record, of its members' values when the phrases have run,
              * made where they end (after a join, in its continuation) *)
-            let recordFields = vector.new(:model.RecordField)
-            let atoms = vector.new(:nodes.FieldAtom)
-            for i = 0 upto {vector.length(members.names) - 1} do
-                let n = vector.get(members.names i)
-                let v = hashMap.find(members.vars n)
-                vector.append(recordFields
-                        tuple let name = n let type = v.type let isVar = v.isMutable end)
-                vector.append(atoms tuple let name = n let atom = va(v) let isVar = v.isMutable end)
-            end
-            let recordType = model.recordType(vector.toArray(recordFields) maybe.none())
-            let rv = fresh(linked.phraseModuleName(number) <> "_record" recordType false)
             l.body := lastBody
-            emit(l nodes.letStmt(rv nodes.makeRecord(vector.toArray(atoms))))
+            let rv = memberRecord(members linked.phraseModuleName(number) fun(s: Stmt): Ok emit(l s))
             let m = nodes.newModule(linked.phraseModuleName(number) "" init members)
             m.exports := maybe.some(members)
             m.recordVar := some(rv)
