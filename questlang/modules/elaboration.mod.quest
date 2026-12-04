@@ -613,32 +613,29 @@ export
                     hashMap.insert(undefined abstract[i].key abstract[i].value)
                 end
             end
-            let still = vector.new(:Waiting)
-            for i = 0 upto {vector.length(own.waiting) - 1} do
-                let w = vector.get(own.waiting i)
+            (* Declares each waiting name whose definition is now complete;
+             * the rest still wait *)
+            vector.retain(own.waiting fun(w: Waiting): Bool
                 if maybe.isSome(w.type) then
                     let sym = maybe.unwrap(w.type)
                     let def = maybe.unwrap(sym.definition)
                     if mentionsAny(def.fv undefined) orif mentionsAny(sym.kind.fv undefined) then
-                        vector.append(still w)
+                        true
                     else
                         symbols.declareType(own.view symbols.newTypeSymbol(w.name env.freshSymbolId(e)
                                 model.substituteInKind(sym.kind subst) maybe.some(model.substitute(def subst))))
-                        ok
+                        false
                     end
                 else
                     let k = maybe.unwrap(w.kind)
                     if mentionsAny(k.kind.fv undefined) then
-                        vector.append(still w)
+                        true
                     else
                         symbols.declareKind(own.view
                                 symbols.newKindSymbol(w.name env.freshSymbolId(e) model.substituteInKind(k.kind subst)))
-                        ok
+                        false
                     end
-                end
-            end
-            vector.clear(own.waiting)
-            for i = 0 upto {vector.length(still) - 1} do vector.append(own.waiting vector.get(still i)) end
+                end)
         end
 
     let importItem(

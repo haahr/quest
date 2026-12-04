@@ -102,20 +102,10 @@ export
                 changed := false
                 for b = 0 upto {nBlocks - 1} do
                     let insts = block(f b).insts
-                    let kept = vector.new(:Inst)
-                    for j = 0 upto {vector.length(insts) - 1} do
-                        let i = vector.get(insts j)
-                        if dead(i) then
-                            count(i ~1)
-                            changed := true
-                        else
-                            vector.append(kept i)
-                        end
-                    end
-                    vector.clear(insts)
-                    for j = 0 upto {vector.length(kept) - 1} do
-                        vector.append(insts vector.get(kept j))
-                    end
+                    let before = vector.length(insts)
+                    vector.retain(insts fun(i: Inst): Bool
+                        if dead(i) then begin count(i ~1) false end else true end)
+                    if vector.length(insts) < before then changed := true end
                 end
             end
         end

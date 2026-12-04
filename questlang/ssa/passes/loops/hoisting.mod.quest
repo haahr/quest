@@ -156,15 +156,8 @@ export
     let removeMoved(f: Function inside: Array(Bool) moved: Array(Bool)): Ok =
         for b = 0 upto {extent inside - 1} do
             if inside[b] then
-                let blk = ssa.block(f b)
-                let kept = vector.new(:ssa.Inst)
-                for k = 0 upto {vector.length(blk.insts) - 1} do
-                    let i = vector.get(blk.insts k)
-                    let gone = {extent i.results > 0} andif {i.results[0] < extent moved} andif moved[i.results[0]]
-                    if not(gone) then vector.append(kept i) end
-                end
-                vector.clear(blk.insts)
-                for k = 0 upto {vector.length(kept) - 1} do vector.append(blk.insts vector.get(kept k)) end
+                vector.retain(ssa.block(f b).insts fun(i: ssa.Inst): Bool
+                    not({extent i.results > 0} andif {i.results[0] < extent moved} andif moved[i.results[0]]))
             end
         end
 

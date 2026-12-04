@@ -25,13 +25,9 @@ export
             let var dropped = 0
             for b = 0 upto {nBlocks - 1} do
                 let ps = ssa.block(f b).params
-                let kept = vector.new(:Int)
-                for j = 0 upto {vector.length(ps) - 1} do
-                    let p = vector.get(ps j)
-                    if drop(p) then dropped := dropped + 1 else vector.append(kept p) end
-                end
-                vector.clear(ps)
-                for j = 0 upto {vector.length(kept) - 1} do vector.append(ps vector.get(kept j)) end
+                let before = vector.length(ps)
+                vector.retain(ps fun(p: Int): Bool not(drop(p)))
+                dropped := dropped + {before - vector.length(ps)}
             end
             dropped
         end

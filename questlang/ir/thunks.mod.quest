@@ -1087,16 +1087,8 @@ export
             if not(hashSet.empty(t.dropped)) then
                 dropLets(t unit.main)
                 for k = 0 upto {vector.length(unit.modules) - 1} do dropLets(t vector.get(unit.modules k).init) end
-                let kept = vector.new(:Function)
-                for k = 0 upto {vector.length(unit.functions) - 1} do
-                    let f = vector.get(unit.functions k)
-                    if not(hashSet.contains(t.droppedFunctions f.id)) then
-                        dropLets(t f.body)
-                        vector.append(kept f)
-                    end
-                end
-                vector.clear(unit.functions)
-                for k = 0 upto {vector.length(kept) - 1} do vector.append(unit.functions vector.get(kept k)) end
+                vector.retain(unit.functions fun(f: Function): Bool
+                    not(hashSet.contains(t.droppedFunctions f.id)) andif begin dropLets(t f.body) true end)
             end
             unit
         end

@@ -929,20 +929,16 @@ export
                 for p = 0 upto {vector.length(blk.params) - 1} do
                     vector.set(blk.params p rename(vector.get(blk.params p)))
                 end
-                let kept = vector.new(:machine.Inst)
-                for j = 0 upto {vector.length(blk.insts) - 1} do
-                    let i = vector.get(blk.insts j)
-                    for a = 0 upto {extent i.operands - 1} do
-                        let o = i.operands[a]
-                        o.reg := rename(o.reg)
-                    end
-                    let self = machine.isKind(i machine.kindMove) andif {i.operands[0].reg is i.operands[1].reg}
-                    if not(self) then vector.append(kept i) end
-                end
-                if vector.length(kept) < vector.length(blk.insts) then
-                    vector.clear(blk.insts)
-                    for j = 0 upto {vector.length(kept) - 1} do vector.append(blk.insts vector.get(kept j)) end
-                end
+                (* Renames each instruction's registers, dropping the moves
+                 * that become a register's move to itself *)
+                vector.retain(blk.insts fun(i: machine.Inst): Bool
+                    begin
+                        for a = 0 upto {extent i.operands - 1} do
+                            let o = i.operands[a]
+                            o.reg := rename(o.reg)
+                        end
+                        not(machine.isKind(i machine.kindMove) andif {i.operands[0].reg is i.operands[1].reg})
+                    end)
             end
         end
 
