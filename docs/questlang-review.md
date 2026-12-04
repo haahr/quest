@@ -96,7 +96,7 @@ wrong-code bug needs:
   outlive or are taken for one another, names bound twice, operators
   written where types of values are wanted). The type checker refused all
   but §2.5, the duplicates of §2.6, the four escapes of §2.8, and the
-  annotations of §2.21; §2.7 and §2.14 are the other holes known.
+  annotations of §2.21; §2.14 is the other hole known.
   Four things it refused that a reader coming from such languages might
   expect are in §5.1.
 
@@ -155,37 +155,6 @@ doesn't).
 
 ## 2. Bugs
 
-### 2.7. The REPL's module declared again takes over its abstract type (type-system soundness)
-
-**Severity: medium.** The package half of this section was fixed in
-`bdb5f98c`: a package bound again at the REPL shadows the first, and
-`tests/repl/redefined_package.quest` holds every mode to it. A module
-declared again is not fixed, in either compiler:
-
-```
->> interface Box export T::TYPE make(n: Int): T show(t: T): String end
->> module box : Box import conv : Conv export Let T = Int ... end
->> let held = box.make(41)
->> module box : Box import conv : Conv export Let T = String ...
-       let show(t: T): String = t <> "!" end
->> say(box.show(held))
-```
-
-`held` keeps the type `box.T`, which now names the second module's type,
-and the call is accepted. Interpreted, both REPLs stop with `Operator '<>'
-requires String operands, got Int and String`; the JIT's REPL prints nothing
-more. An auto value made at the first `box.T` and inspected `when box.T`
-after the redefinition matches as well, since the runtime compares abstract
-types by their names (`runtime/quest_types.c`, the opaque case of
-`quest_subtype_in`). `tests/differential/redefined_module.quest`, listed in
-its `known.txt`.
-
-**Fix.** A design question: a module declared again is a new module, whose
-abstract types are not the old one's, and the bindings whose types name the
-old ones either keep them, under a name that can no longer be written, or
-go, as the bindings of a failed input do. Its transcript joins `tests/repl`
-once decided.
-
 ### 2.21. Differences that may be intended
 
 - **Recursion depth (implementation limitation).** The interpreter raises
@@ -243,7 +212,10 @@ once decided.
 - **Two path types that print alike.** A value of an earlier `k`'s
   component given to a later `k` is refused, rightly, as
   "`k.C(Int)` is not a subtype of expected type `k.C(Int)`". The message
-  should say that the two `k`s are different bindings.
+  should say that the two `k`s are different bindings. So with a module
+  declared again at the REPL: a value of the old `box.T` given to the new
+  `box.show` is refused as "`box.T` is not a subtype of expected type
+  `box.T`" (`tests/repl/redeclared_module_types`).
 
 ### 2.24. What every reader of a dynamic document does alike, and may not be wanted
 
@@ -788,12 +760,12 @@ places, now fixed in it too: §2.17's adapters, and the address of a
 top-level `Ok` var in its C backend (§2.19). WebAssembly ended out of
 memory for an array whose size in bytes would wrap natively, where native
 code raises `arrayOp.error`; now it raises too. It also found §2.7's module
-half open, and the effects and encoder findings above.
+half open, since fixed: a module declared again at the REPL has abstract
+types of its own (`tests/repl/redeclared_module_types`); and the effects
+and encoder findings above.
 
 Left to do:
 
-- **§2.7's module transcript,** in `tests/repl` once its fix is decided;
-  until then it is `tests/differential/redefined_module.quest`.
 - **The differential harness** (`tools/differential`, docs/testing.md
   §2.11) is not among `tools/check`'s suites. Its list of programs that
   disagree is down to seven, each with its reason, and six of those are

@@ -1,0 +1,21 @@
+(* A module declared again is a new module: its abstract types are not the old one's, which what was made at the old
+ * ones keeps, and what was bound to the old module keeps it *)
+interface Box export T::TYPE make(n: Int): T show(t: T): String end
+module box : Box export Let T = Int let make(n: Int): T = n let show(t: T): String = "an Int" end
+let held = box.make(41)
+let showHeld(): String = box.show(held)
+Let One = Auto A::TYPE with v: A end
+let a: One = auto :box.T with held end
+let which(o: One): String = inspect o when box.T with x then box.show(x.v) else "another type" end
+module box : Box export Let T = String let make(n: Int): T = "s" let show(t: T): String = t <> "!" end
+box.show(held)
+showHeld()
+which(a)
+inspect a when box.T with x then box.show(x.v) else "another type" end
+let b: One = auto :box.T with box.make(7) end
+inspect b when box.T with x then box.show(x.v) else "another type" end
+module box : Box export Let T = Bool let make(n: Int): T = n > 0 let show(t: T): String = "a Bool" end
+inspect b when box.T with x then box.show(x.v) else "another type" end
+let c: One = auto :box.T with box.make(7) end
+inspect c when box.T with x then box.show(x.v) else "another type" end
+which(c)

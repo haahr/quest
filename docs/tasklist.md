@@ -115,6 +115,21 @@ it is judged not worth adding.
 
 **Done when.** Each is in both compilers with an error test, or judged not worth it.
 
+## A REPL module's scalar abstract type under WebAssembly's JIT
+
+**Problem.** In a wasm session with the JIT, a module declared at the REPL whose abstract type is an `Int` underneath
+(`module box : Box export Let T = Int let make(n: Int): T = n ... end`) cannot be used by a later input: loading it
+fails with `imported function does not match the expected type` for `box.make`, so `let held = box.make(41)` binds
+nothing. The native JIT and both interpreters run it. Found by `tests/repl/redeclared_module_types`, pending there
+(`tests/self-hosted/wasm_session.py`); it fails as well before that test's change (244b9bb5), with no module declared
+again.
+
+**Where to start.** The type the later input gives the module's export in its import (`box.T` as opaque, a reference)
+against the one the module's unit gave it (its representation, `i64`): `wasm/codegen` and the JIT's import of a phrase
+unit's module (`jit/target.wasm`).
+
+**Done when.** The transcript is no longer pending under the wasm JIT.
+
 ---
 
 The entries below are the performance work benchmarks.md names as left and nothing has taken up: not done since, not

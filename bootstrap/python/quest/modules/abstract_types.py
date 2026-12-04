@@ -61,6 +61,21 @@ def abstract_type_symbol_id(global_name: str) -> int:
     return symbol_id
 
 
+def renew_abstract_type_symbol_id(global_name: str) -> None:
+    """Allocates global_name a new symbol id, which abstract_type_symbol_id
+    gives from now on, with a name of its own, global_name#id, for its
+    descriptors and abstract_type_global_name. A module declared again at the
+    REPL is a new module, whose abstract types are not the old one's: values
+    made at the old ones keep the old ids and names."""
+    symbol_id = allocate_symbol_id()
+    # The runtime compares abstract types by name: the new one's is its own,
+    # as a package's path type's is (repr/descriptors)
+    name = f"{global_name}#{symbol_id}"
+    _SYMBOL_IDS[global_name] = _SYMBOL_IDS[name] = symbol_id
+    _ABSTRACT_SYMBOL_IDS.add(symbol_id)
+    _GLOBAL_NAMES[symbol_id] = name
+
+
 def abstract_type_global_name(symbol_id: int) -> Optional[str]:
     """The global name a module abstract type's opaque type has its symbol id
     for (abstract_type_symbol_id), or None for any other symbol."""
@@ -79,7 +94,10 @@ def _record(global_name: str, type_var: QTypeVar, linked: bool) -> ModuleAbstrac
         # Elaborating the module's interface again (for another importer)
         # keeps the representation its source gave the same symbol
         same = entry is not None and entry.linked == linked and entry.type_var.symbol_id == type_var.symbol_id
-        entry = ModuleAbstractType(global_name, type_var, linked, entry.rep if same else None)
+        # A renewed type's own name (renew_abstract_type_symbol_id), which its
+        # descriptors have too
+        own_name = _GLOBAL_NAMES.get(type_var.symbol_id, global_name)
+        entry = ModuleAbstractType(own_name, type_var, linked, entry.rep if same else None)
         _BY_NAME[global_name] = entry
     _BY_SYMBOL[type_var.symbol_id] = entry
     return entry

@@ -2,6 +2,7 @@
 
 module abstractTypes : AbstractTypes
 import
+    conv : Conv
     stringOp = string : StringOp
 
     collections/hashMap : collections/HashMap
@@ -36,6 +37,18 @@ export
             end
         end
 
+    let renewAbstractTypeSymbolId(globalName: String): Ok =
+        begin
+            let symbolId = symbols.allocateSymbolId()
+            (* The runtime compares abstract types by name: the new one's is
+             * its own, as a package's path type's is (repr/staticdata) *)
+            let name = globalName <> "#" <> conv.int(symbolId)
+            hashMap.put(symbolIds globalName symbolId)
+            hashMap.put(symbolIds name symbolId)
+            hashSet.add(abstractSymbolIds symbolId)
+            hashMap.put(globalNames symbolId name)
+        end
+
     let isAbstractTypeSymbol(symbolId: Int): Bool = hashSet.contains(abstractSymbolIds symbolId)
 
     let abstractTypeGlobalName(symbolId: Int): maybe.T(String) = hashMap.get(globalNames symbolId)
@@ -68,7 +81,9 @@ export
                             maybe.none(:model.Type)
                         end
                     let e: ModuleAbstractType = tuple
-                        let globalName = globalName
+                        (* A renewed type's own name (renewAbstractTypeSymbolId),
+                         * which its descriptors have too *)
+                        let globalName = maybe.unwrapOr(hashMap.get(globalNames symbolOf(typeVar)) globalName)
                         let typeVar = typeVar
                         let linked = linked
                         let var rep = kept
@@ -114,8 +129,9 @@ export
     let registerAbstractTypeRepresentation(globalName: String typeVar: model.Type rep: model.Type): Ok =
         begin
             represented.count := represented.count + 1
-            if represented.apart then hashSet.add(apartNames globalName) end
-            recordType(globalName typeVar true).rep := maybe.some(rep)
+            let e = recordType(globalName typeVar true)
+            if represented.apart then hashSet.add(apartNames e.globalName) end
+            e.rep := maybe.some(rep)
         end
 
     let representationCount(): Int = represented.count

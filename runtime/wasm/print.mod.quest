@@ -155,7 +155,16 @@ export
                 witnesses.items[witnesses.count] := w
                 witnesses.count := witnesses.count + 1
                 let payload = autoPayload(v)
-                let var text = "auto :" <> w.name <> " with"
+                (* A module's abstract type declared again at the REPL is
+                 * named module.T#id, its own name at run time, and written as
+                 * declared *)
+                let var shown = stringOp.length(w.name)
+                if w.kind is core.kindOpaque then
+                    for i = stringOp.length(w.name) - 1 downto 0 do
+                        if stringOp.getChar(w.name i) is '#' then shown := i end
+                    end
+                end
+                let var text = "auto :" <> stringOp.getSub(w.name 0 shown) <> " with"
                 for i = 0 upto core.autoComponents(d) - 1 do
                     text := text <> " " <> d.labels[i] <> "=" <> show(tupleSlot(payload i) d.parts[i])
                 end

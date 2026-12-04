@@ -760,6 +760,14 @@ def elaborate_module(
     # its own, for its own interface
     module_export_scope = None if redeclared else unit.export_scope
     if module_export_scope is None:
+        # Its abstract types are new too: what was made at the old ones keeps
+        # their ids, and is not taken for the new ones' values
+        if redeclared:
+            from quest.modules.abstract_types import renew_abstract_type_symbol_id
+
+            for type_name, interface_type_symbol in target_interface_scope.types.items():
+                if interface_type_symbol.definition is None:
+                    renew_abstract_type_symbol_id(f"{canon}.{type_name}")
         # An external type is named as extract_module_external_types names it,
         # and as runs that type modules through their interfaces have it
         # (module.T); in a unit file's compile, as its binding names it

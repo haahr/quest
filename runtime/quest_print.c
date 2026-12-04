@@ -407,7 +407,15 @@ static void quest_put_value(QVal v, const QTypeDescriptor *t, const QWitnesses *
                 fputs("<val>", quest_out);
                 return;
             }
-            fprintf(quest_out, "auto :%s with", a->type_desc != NULL ? a->type_desc->name : "?");
+            /* A module's abstract type declared again at the REPL is named
+             * module.T#id, its own name at run time, and written as declared */
+            const char *type_name = a->type_desc != NULL ? a->type_desc->name : "?";
+            int shown = (int)strlen(type_name);
+            if (a->type_desc != NULL && a->type_desc->kind == QTYPE_KIND_OPAQUE) {
+                const char *hash = strchr(type_name, '#');
+                if (hash != NULL) shown = (int)(hash - type_name);
+            }
+            fprintf(quest_out, "auto :%.*s with", shown, type_name);
             const QWitnesses own = { a->type_desc, witness };
             const char *payload = (const char *)a->payload.p;
             for (size_t i = 0; payload != NULL && i < meta->component_count; ++i) {

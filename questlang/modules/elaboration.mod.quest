@@ -981,6 +981,17 @@ export
              * scope of its own, for its own interface *)
             let exportScope =
                 if maybe.isNone(u.exportScope) orif redeclared then
+                    (* Its abstract types are new too: what was made at the
+                     * old ones keeps their ids, and is not taken for the new
+                     * ones' values *)
+                    if redeclared then
+                        let ifaceTypes = pairs(targetInterface.types)
+                        for i = 0 upto {extent ifaceTypes - 1} do
+                            if maybe.isNone(ifaceTypes[i].value.definition) then
+                                abstractTypes.renewAbstractTypeSymbolId(canon <> "." <> ifaceTypes[i].key)
+                            end
+                        end
+                    end
                     let concrete = maps.newStringMap(:Type)
                     let types = pairs(internalScope.types)
                     for i = 0 upto {extent types - 1} do

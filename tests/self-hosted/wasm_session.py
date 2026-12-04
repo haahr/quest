@@ -66,6 +66,9 @@ PENDING_TRANSCRIPTS = {
         # (decision 12, docs/wasm.md section 2.9)
         "earlier_function_error": "a traceback is the raise site only (decision 12)",
         "module_errors": "a traceback is the raise site only (decision 12)",
+        # A REPL module's abstract type held as its representation, Int, is
+        # imported by a later input at another type (docs/tasklist.md)
+        "redeclared_module_types": "a later input cannot load the module's make (tasklist.md)",
     },
 }
 
