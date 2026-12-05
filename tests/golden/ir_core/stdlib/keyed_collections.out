@@ -1,0 +1,333 @@
+import conv = "conv" : Conv
+import stringOp = "string" : StringOp
+import writer = "writer" : Writer
+import bitset = "collections/bitset" : collections/Bitset
+import deque = "collections/deque" : collections/Deque
+import hashMap = "collections/hashMap" : collections/HashMap
+import hashSet = "collections/hashSet" : collections/HashSet
+import heap = "collections/heap" : collections/Heap
+import linkedHashMap = "collections/linkedHashMap" : collections/LinkedHashMap
+import sortedMap = "collections/sortedMap" : collections/SortedMap
+import sortedSet = "collections/sortedSet" : collections/SortedSet
+import vector = "collections/vector" : collections/Vector
+import arrays = "util/arrays" : util/Arrays
+import hash = "util/hash" : util/Hash
+import maybe = "util/maybe" : util/Maybe
+import sort = "util/sort" : util/Sort
+main {
+  funs {
+    fun print(s: String): Ok {
+      let %1: writer.T = member writer.output @23:45
+      let %2: String = prim <>(s, "\n") @23:59
+      let %3: Ok = call writer.putString(%1, %2) @23:28
+      return %3
+    }
+  }
+  funs {
+    fun quoted(s.1: String): String {
+      let %4: String = prim <>(s.1, "\"") @24:41
+      let %5: String = prim <>("\"", %4) @24:33
+      return %5
+    }
+  }
+  funs {
+    fun length(s.2: String): Int {
+      let %6: Int = call stringOp.length(s.2) @25:30
+      return %6
+    }
+  }
+  let im: hashMap.IntMap(String) = type_app hashMap.newIntMap [String] @28:34
+  do call hashMap.put [Int String](im, 3, "three") @29:1
+  do call hashMap.put [Int String](im, 1, "one") @30:1
+  do call hashMap.put [Int String](im, 2, "two") @31:1
+  let %7: Bool = call hashMap.insert [Int String](im, 1, "uno") @32:20
+  let replaced: Bool = prim not(%7) @32:16
+  let %8: Fun(n: Int): String = member conv.int @33:40
+  let %9: String = call hashMap.toString [Int String](im, %8, quoted) @33:20
+  let %10: Int = call hashMap.size [Int String](im) @33:81
+  let %11: String = call conv.int(%10) @33:72
+  let %12: String = call conv.bool(replaced) @34:8
+  let %13: String = prim <>(" replaced ", %12) @33:102
+  let %14: String = prim <>(%11, %13) @33:72
+  let %15: String = prim <>(" size ", %14) @33:60
+  let %16: String = prim <>(%9, %15) @33:20
+  let %17: String = prim <>("IntMap ", %16) @33:7
+  do call print(%17) @33:1
+  let %18: String = call hashMap.find [Int String](im, 2) @35:20
+  let %19: Bool = call hashMap.contains [Int String](im, 4) @35:71
+  let %20: String = call conv.bool(%19) @35:61
+  let %21: String = prim <>(", contains 4 ", %20) @35:42
+  let %22: String = prim <>(%18, %21) @35:20
+  let %23: String = prim <>("find 2 ", %22) @35:7
+  do call print(%23) @35:1
+  let deleted: maybe.T(String) = call hashMap.delete [Int String](im, 3) @36:15
+  let %24: String = call maybe.unwrap [String](deleted) @37:22
+  let %25: Fun(n: Int): String = member conv.int @37:79
+  let %26: String = call hashMap.toString [Int String](im, %25, quoted) @37:59
+  let %27: String = prim <>(", now ", %26) @37:47
+  let %28: String = prim <>(%24, %27) @37:22
+  let %29: String = prim <>("delete 3 ", %28) @37:7
+  do call print(%29) @37:1
+  let %30: hashMap.T(Int Int) = call hashMap.mapValues [Int String Int](im, length) @38:40
+  let %31: Fun(n: Int): String = member conv.int @38:69
+  let %32: Fun(n: Int): String = member conv.int @38:78
+  let %33: String = call hashMap.toString [Int Int](%30, %31, %32) @38:23
+  let %34: String = prim <>("mapValues ", %33) @38:7
+  do call print(%34) @38:1
+  let sm: Fun(V :: TYPE) hashMap.T(String V)(Int) = type_app hashMap.newStringMap [Int] @40:10
+  var i: Int = 0 @41:1
+  let %35: Bool = prim <=(i, 99) @41:1
+  if %35 { @41:1
+    loop L1 {
+      let i.1: Int = i @41:1
+      let %36: String = call conv.int(i.1) @41:44
+      let %37: String = prim <>("k", %36) @41:37
+      let %38: Int = prim *(i.1, i.1) @41:56
+      do call hashMap.put [String Int](sm, %37, %38) @41:22
+      let %39: Bool = prim is(i, 99) @41:1
+      if %39 { @41:1
+        break L1 @41:1
+      }
+      let %40: Int = prim +(i, 1) @41:1
+      i := %40 @41:1
+    }
+  }
+  funs {
+    fun f(acc: Int, k: String, v: Int): Int {
+      let %41: Int = prim +(acc, v) @42:65
+      return %41
+    }
+  }
+  let sum: Int = call hashMap.fold [String Int Int](sm, 0, f) @42:11
+  let %42: Int = call hashMap.size [String Int](sm) @43:37
+  let %43: String = call conv.int(%42) @43:28
+  let %44: Int = call hashMap.find [String Int](sm, "k7") @43:77
+  let %45: String = call conv.int(%44) @43:68
+  let %46: String = call conv.int(sum) @44:8
+  let %47: Bool = call hashMap.contains [String Int](sm, "k") @44:53
+  let %48: String = call conv.bool(%47) @44:43
+  let %49: String = prim <>(" contains k ", %48) @44:25
+  let %50: String = prim <>(%46, %49) @44:8
+  let %51: String = prim <>(" sum ", %50) @43:103
+  let %52: String = prim <>(%45, %51) @43:68
+  let %53: String = prim <>(" k7 ", %52) @43:58
+  let %54: String = prim <>(%43, %53) @43:28
+  let %55: String = prim <>("StringMap size ", %54) @43:7
+  do call print(%55) @43:1
+  let %56: String = call stringOp.cat("k", "42") @46:49
+  let %57: Int = call hashMap.find [String Int](sm, %56) @46:33
+  let %58: String = call conv.int(%57) @46:24
+  let %59: String = prim <>("by content ", %58) @46:7
+  do call print(%59) @46:1
+  let %60: Fun(V :: TYPE) hashMap.T(String V)(Int) = type_app hashMap.newStringMap [Int] @47:36
+  let %61: Fun(n: Int): String = member conv.int @47:70
+  let %62: String = call hashMap.toString [String Int](%60, quoted, %61) @47:19
+  let %63: String = prim <>("empty ", %62) @47:7
+  do call print(%63) @47:1
+  let ints: hashSet.T(Int) = call hashSet.newIntSet() @50:12
+  var i.2: Int = 0 @51:1
+  let %64: Bool = prim <=(i.2, 9) @51:1
+  if %64 { @51:1
+    loop L2 {
+      let i.3: Int = i.2 @51:1
+      let %65: Int = prim *(i.3, 7) @51:39
+      let %66: Int = prim %(%65, 5) @51:39
+      do call hashSet.add [Int](ints, %66) @51:21
+      let %67: Bool = prim is(i.2, 9) @51:1
+      if %67 { @51:1
+        break L2 @51:1
+      }
+      let %68: Int = prim +(i.2, 1) @51:1
+      i.2 := %68 @51:1
+    }
+  }
+  let %69: Fun(n: Int): String = member conv.int @52:42
+  let %70: String = call hashSet.toString [Int](ints, %69) @52:20
+  let %71: Bool = call hashSet.contains [Int](ints, 3) @52:83
+  let %72: String = call conv.bool(%71) @52:73
+  let %73: String = prim <>(" contains 3 ", %72) @52:55
+  let %74: String = prim <>(%70, %73) @52:20
+  let %75: String = prim <>("IntSet ", %74) @52:7
+  do call print(%75) @52:1
+  let ss: hashSet.StringSet = call hashSet.newStringSet() @53:29
+  do call hashSet.add [String](ss, "b") @54:1
+  do call hashSet.add [String](ss, "a") @55:1
+  let %76: String = call stringOp.cat("", "b") @56:16
+  do call hashSet.add [String](ss, %76) @56:1
+  let %77: String = call hashSet.toString [String](ss, quoted) @57:23
+  let %78: Bool = call hashSet.delete [String](ss, "a") @57:80
+  let %79: String = call conv.bool(%78) @57:70
+  let %80: String = call hashSet.toString [String](ss, quoted) @58:8
+  let %81: String = prim <>(" now ", %80) @57:107
+  let %82: String = prim <>(%79, %81) @57:70
+  let %83: String = prim <>(" delete a ", %82) @57:54
+  let %84: String = prim <>(%77, %83) @57:23
+  let %85: String = prim <>("StringSet ", %84) @57:7
+  do call print(%85) @57:1
+  let sim: sortedMap.IntMap(String) = type_app sortedMap.newIntMap [String] @61:37
+  let %86: Bool = call sortedMap.insert [Int String](sim, 30, "c") @62:1
+  let %87: Bool = call sortedMap.insert [Int String](sim, -5, "z") @63:1
+  let %88: Bool = call sortedMap.insert [Int String](sim, 10, "a") @64:1
+  let %89: Fun(n: Int): String = member conv.int @65:50
+  let %90: String = call sortedMap.toString [Int String](sim, %89, quoted) @65:27
+  let %91: maybe.T(Entry(Int String)) = call sortedMap.floor [Int String](sim, 20) @66:30
+  let %92: Tuple key: Int value: String end = call maybe.unwrap [Tuple key: Int value: String end](%91) @66:17
+  let %93: Int = tuple_field(%92, 0) @66:17
+  let %94: String = call conv.int(%93) @66:8
+  let %95: String = prim <>(" floor 20 ", %94) @65:70
+  let %96: String = prim <>(%90, %95) @65:27
+  let %97: String = prim <>("sorted IntMap ", %96) @65:7
+  do call print(%97) @65:1
+  funs {
+    fun f.1(s.3: String): String {
+      let %98: String = prim <>(s.3, s.3) @67:89
+      return %98
+    }
+  }
+  let %99: sortedMap.T(Int String) = call sortedMap.mapValues [Int String String](sim, f.1) @67:42
+  let %100: Fun(n: Int): String = member conv.int @67:97
+  let %101: String = call sortedMap.toString [Int String](%99, %100, quoted) @67:23
+  let %102: String = prim <>("mapValues ", %101) @67:7
+  do call print(%102) @67:1
+  let ssm: Fun(V :: TYPE) sortedMap.T(String V)(Int) = type_app sortedMap.newStringMap [Int] @68:11
+  let %103: Bool = call sortedMap.insert [String Int](ssm, "pear", 4) @69:1
+  let %104: Bool = call sortedMap.insert [String Int](ssm, "apple", 5) @70:1
+  let %105: Bool = call sortedMap.insert [String Int](ssm, "fig", 3) @71:1
+  let %106: Fun(n: Int): String = member conv.int @72:60
+  let %107: String = call sortedMap.toString [String Int](ssm, quoted, %106) @72:30
+  let %108: Int = call sortedMap.rank [String Int](ssm, "fig") @73:17
+  let %109: String = call conv.int(%108) @73:8
+  let %110: String = prim <>(" rank fig ", %109) @72:73
+  let %111: String = prim <>(%107, %110) @72:30
+  let %112: String = prim <>("sorted StringMap ", %111) @72:7
+  do call print(%112) @72:1
+  let sis: sortedSet.T(Int) = call sortedSet.newIntSet() @74:11
+  var i.4: Int = 0 @75:1
+  let %113: Bool = prim <=(i.4, 9) @75:1
+  if %113 { @75:1
+    loop L3 {
+      let i.5: Int = i.4 @75:1
+      let %114: Int = prim *(i.5, 7) @75:55
+      let %115: Int = prim %(%114, 10) @75:55
+      let added: Bool = call sortedSet.insert [Int](sis, %115) @75:33
+      let %116: Bool = prim is(i.4, 9) @75:1
+      if %116 { @75:1
+        break L3 @75:1
+      }
+      let %117: Int = prim +(i.4, 1) @75:1
+      i.4 := %117 @75:1
+    }
+  }
+  let %118: Fun(n: Int): String = member conv.int @76:50
+  let %119: String = call sortedSet.toString [Int](sis, %118) @76:27
+  let %120: String = prim <>("sorted IntSet ", %119) @76:7
+  do call print(%120) @76:1
+  let sss: sortedSet.StringSet = call sortedSet.newStringSet() @77:32
+  let a1: Bool = call sortedSet.insert [String](sss, "b") @78:10
+  let a2: Bool = call sortedSet.insert [String](sss, "a") @79:10
+  let a3: Bool = call sortedSet.insert [String](sss, "c") @80:10
+  let %121: String = call sortedSet.toString [String](sss, quoted) @81:30
+  let %122: maybe.T(String) = call sortedSet.least [String](sss) @81:90
+  let %123: String = call maybe.unwrap [String](%122) @81:77
+  let %124: String = prim <>(" least ", %123) @81:64
+  let %125: String = prim <>(%121, %124) @81:30
+  let %126: String = prim <>("sorted StringSet ", %125) @81:7
+  do call print(%126) @81:1
+  let %127: sortedSet.T(Int) = call sortedSet.newIntSet() @82:38
+  let %128: Fun(n: Int): String = member conv.int @82:60
+  let %129: String = call sortedSet.toString [Int](%127, %128) @82:19
+  let %130: Fun(V :: TYPE) sortedMap.T(String V)(Int) = type_app sortedMap.newStringMap [Int] @83:27
+  let %131: Fun(n: Int): String = member conv.int @83:63
+  let %132: String = call sortedMap.toString [String Int](%130, quoted, %131) @83:8
+  let %133: String = prim <>(" ", %132) @82:73
+  let %134: String = prim <>(%129, %133) @82:19
+  let %135: String = prim <>("empty ", %134) @82:7
+  do call print(%135) @82:1
+  let %136: Array(Int) = array(3, 1, 2) @86:26
+  let v.1: vector.T(Int) = call vector.fromArray [Int](%136) @86:9
+  let %137: Fun(n: Int): String = member conv.int @87:38
+  let %138: String = call vector.toString [Int](v.1, %137) @87:20
+  let %139: vector.T(Int) = type_app vector.new [Int] @87:74
+  let %140: Fun(n: Int): String = member conv.int @87:91
+  let %141: String = call vector.toString [Int](%139, %140) @87:58
+  let %142: Array(String) = array("x") @88:41
+  let %143: vector.T(String) = call vector.fromArray [String](%142) @88:24
+  let %144: String = call vector.toString [String](%143, quoted) @88:8
+  let %145: String = prim <>(" ", %144) @87:104
+  let %146: String = prim <>(%141, %145) @87:58
+  let %147: String = prim <>(" ", %146) @87:51
+  let %148: String = prim <>(%138, %147) @87:20
+  let %149: String = prim <>("vector ", %148) @87:7
+  do call print(%149) @87:1
+  let d: deque.T(Int) = type_app deque.new [Int] @89:9
+  do call deque.pushBack [Int](d, 2) @90:1
+  do call deque.pushFront [Int](d, 1) @91:1
+  do call deque.pushBack [Int](d, 3) @92:1
+  let %150: Fun(n: Int): String = member conv.int @93:36
+  let %151: String = call deque.toString [Int](d, %150) @93:19
+  let %152: deque.T(Int) = type_app deque.new [Int] @93:71
+  let %153: Fun(n: Int): String = member conv.int @93:87
+  let %154: String = call deque.toString [Int](%152, %153) @93:56
+  let %155: String = prim <>(" ", %154) @93:49
+  let %156: String = prim <>(%151, %155) @93:19
+  let %157: String = prim <>("deque ", %156) @93:7
+  do call print(%157) @93:1
+  let %158: Fun(s1: String s2: String): Bool = member stringOp.equal @94:41
+  let %159: Fun(s: String): word.T = member hash.string @94:56
+  let lm: linkedHashMap.T(String Int) = call linkedHashMap.new [String Int](%158, %159) @94:10
+  let l1: Bool = call linkedHashMap.insert [String Int](lm, "second", 2) @95:10
+  let l2: Bool = call linkedHashMap.insert [String Int](lm, "first", 1) @96:10
+  let %160: Fun(n: Int): String = member conv.int @97:60
+  let %161: String = call linkedHashMap.toString [String Int](lm, quoted, %160) @97:27
+  let %162: String = prim <>("linkedHashMap ", %161) @97:7
+  do call print(%162) @97:1
+  let %163: Fun(a: Int b: Int): Int = member sort.intCompare @98:23
+  let h: heap.T(Int) = call heap.new [Int](%163) @98:9
+  do call heap.push [Int](h, 5) @99:1
+  do call heap.push [Int](h, 1) @100:1
+  do call heap.push [Int](h, 3) @101:1
+  let %164: Fun(n: Int): String = member conv.int @102:34
+  let %165: String = call heap.toString [Int](h, %164) @102:18
+  let %166: Int = call heap.pop [Int](h) @102:68
+  let %167: String = call conv.int(%166) @102:59
+  let %168: String = prim <>(" pops ", %167) @102:47
+  let %169: String = prim <>(%165, %168) @102:18
+  let %170: String = prim <>("heap ", %169) @102:7
+  do call print(%170) @102:1
+  let b: bitset.T = call bitset.new(64) @103:9
+  do call bitset.add(b, 1) @104:1
+  do call bitset.add(b, 5) @105:1
+  do call bitset.add(b, 63) @106:1
+  let %171: String = call bitset.toString(b) @107:20
+  let %172: bitset.T = call bitset.new(8) @107:65
+  let %173: String = call bitset.toString(%172) @107:49
+  let %174: String = prim <>(" ", %173) @107:42
+  let %175: String = prim <>(%171, %174) @107:20
+  let %176: String = prim <>("bitset ", %175) @107:7
+  do call print(%176) @107:1
+  let %177: Array(Real) = array(1.5, 2.0) @108:36
+  let %178: Fun(r: Real): String = member conv.real @108:57
+  let %179: String = call arrays.toString [Real](%177, %178) @108:20
+  let %180: Array(Int) = array() @109:24
+  let %181: Fun(n: Int): String = member conv.int @109:42
+  let %182: String = call arrays.toString [Int](%180, %181) @109:8
+  let %183: String = prim <>(" ", %182) @108:71
+  let %184: String = prim <>(%179, %183) @108:20
+  let %185: String = prim <>("arrays ", %184) @108:7
+  do call print(%185) @108:1
+  let %186: Array(Int) = array(1, 2) @110:62
+  let %187: Array(Int) = array() @110:79
+  let %188: Array(Array(Int)) = array(%186, %187) @110:53
+  let %189: vector.T(Array(Int)) = call vector.fromArray [Array(Int)](%188) @110:36
+  funs {
+    fun f.2(xs: Array(Int)): String {
+      let %190: Fun(n: Int): String = member conv.int @111:56
+      let %191: String = call arrays.toString [Int](xs, %190) @111:37
+      return %191
+    }
+  }
+  let %192: String = call vector.toString [Array(Int)](%189, f.2) @110:20
+  let %193: String = prim <>("nested ", %192) @110:7
+  do call print(%193) @110:1
+}
+

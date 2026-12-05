@@ -1,0 +1,111 @@
+(* Standard library: the Int and String maps and sets of collections/hashMap,
+ * hashSet, sortedMap and sortedSet (docs/libraries.md sections 2.2 to 2.6),
+ * mapValues, and every collection's toString *)
+
+import conv : Conv
+import stringOp = string : StringOp
+import writer : Writer
+
+import collections/bitset : collections/Bitset
+import collections/deque : collections/Deque
+import collections/hashMap : collections/HashMap
+import collections/hashSet : collections/HashSet
+import collections/heap : collections/Heap
+import collections/linkedHashMap : collections/LinkedHashMap
+import collections/sortedMap : collections/SortedMap
+import collections/sortedSet : collections/SortedSet
+import collections/vector : collections/Vector
+import util/arrays : util/Arrays
+import util/hash : util/Hash
+import util/maybe : util/Maybe
+import util/sort : util/Sort
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+let quoted(s: String): String = "\"" <> s <> "\""
+let length(s: String): Int = stringOp.length(s)
+
+(* 1. Hash maps keyed by Int and by String: insert, find, delete, iteration *)
+let im: hashMap.IntMap(String) = hashMap.newIntMap()
+hashMap.put(im 3 "three")
+hashMap.put(im 1 "one")
+hashMap.put(im 2 "two")
+let replaced = not(hashMap.insert(im 1 "uno"))
+print("IntMap " <> hashMap.toString(im conv.int quoted) <> " size " <> conv.int(hashMap.size(im)) <> " replaced "
+    <> conv.bool(replaced))
+print("find 2 " <> hashMap.find(im 2) <> ", contains 4 " <> conv.bool(hashMap.contains(im 4)))
+let deleted = hashMap.delete(im 3)
+print("delete 3 " <> maybe.unwrap(deleted) <> ", now " <> hashMap.toString(im conv.int quoted))
+print("mapValues " <> hashMap.toString(hashMap.mapValues(im length) conv.int conv.int))
+
+let sm = hashMap.newStringMap(:Int)
+for i = 0 upto 99 do hashMap.put(sm "k" <> conv.int(i) i * i) end
+let sum = hashMap.fold(sm 0 fun(acc: Int k: String v: Int): Int acc + v)
+print("StringMap size " <> conv.int(hashMap.size(sm)) <> " k7 " <> conv.int(hashMap.find(sm "k7")) <> " sum "
+    <> conv.int(sum) <> " contains k " <> conv.bool(hashMap.contains(sm "k")))
+(* A key made apart from the one inserted finds it: equality by content *)
+print("by content " <> conv.int(hashMap.find(sm stringOp.cat("k" "42"))))
+print("empty " <> hashMap.toString(hashMap.newStringMap(:Int) quoted conv.int))
+
+(* 2. Hash sets of Int and of String *)
+let ints = hashSet.newIntSet()
+for i = 0 upto 9 do hashSet.add(ints {i * 7} % 5) end
+print("IntSet " <> hashSet.toString(ints conv.int) <> " contains 3 " <> conv.bool(hashSet.contains(ints 3)))
+let ss: hashSet.StringSet = hashSet.newStringSet()
+hashSet.add(ss "b")
+hashSet.add(ss "a")
+hashSet.add(ss stringOp.cat("" "b"))
+print("StringSet " <> hashSet.toString(ss quoted) <> " delete a " <> conv.bool(hashSet.delete(ss "a")) <> " now "
+    <> hashSet.toString(ss quoted))
+
+(* 3. Sorted maps and sets keyed by Int and by String, in their own order *)
+let sim: sortedMap.IntMap(String) = sortedMap.newIntMap()
+sortedMap.insert(sim 30 "c")
+sortedMap.insert(sim ~5 "z")
+sortedMap.insert(sim 10 "a")
+print("sorted IntMap " <> sortedMap.toString(sim conv.int quoted) <> " floor 20 "
+    <> conv.int(maybe.unwrap(sortedMap.floor(sim 20)).key))
+print("mapValues " <> sortedMap.toString(sortedMap.mapValues(sim fun(s: String): String s <> s) conv.int quoted))
+let ssm = sortedMap.newStringMap(:Int)
+sortedMap.insert(ssm "pear" 4)
+sortedMap.insert(ssm "apple" 5)
+sortedMap.insert(ssm "fig" 3)
+print("sorted StringMap " <> sortedMap.toString(ssm quoted conv.int) <> " rank fig "
+    <> conv.int(sortedMap.rank(ssm "fig")))
+let sis = sortedSet.newIntSet()
+for i = 0 upto 9 do let added = sortedSet.insert(sis {i * 7} % 10) end
+print("sorted IntSet " <> sortedSet.toString(sis conv.int))
+let sss: sortedSet.StringSet = sortedSet.newStringSet()
+let a1 = sortedSet.insert(sss "b")
+let a2 = sortedSet.insert(sss "a")
+let a3 = sortedSet.insert(sss "c")
+print("sorted StringSet " <> sortedSet.toString(sss quoted) <> " least " <> maybe.unwrap(sortedSet.least(sss)))
+print("empty " <> sortedSet.toString(sortedSet.newIntSet() conv.int) <> " "
+    <> sortedMap.toString(sortedMap.newStringMap(:Int) quoted conv.int))
+
+(* 4. toString of the other collections, and of an array *)
+let v = vector.fromArray(array of 3 1 2 end)
+print("vector " <> vector.toString(v conv.int) <> " " <> vector.toString(vector.new(:Int) conv.int) <> " "
+    <> vector.toString(vector.fromArray(array of "x" end) quoted))
+let d = deque.new(:Int)
+deque.pushBack(d 2)
+deque.pushFront(d 1)
+deque.pushBack(d 3)
+print("deque " <> deque.toString(d conv.int) <> " " <> deque.toString(deque.new(:Int) conv.int))
+let lm = linkedHashMap.new(:String :Int stringOp.equal hash.string)
+let l1 = linkedHashMap.insert(lm "second" 2)
+let l2 = linkedHashMap.insert(lm "first" 1)
+print("linkedHashMap " <> linkedHashMap.toString(lm quoted conv.int))
+let h = heap.new(:Int sort.intCompare)
+heap.push(h 5)
+heap.push(h 1)
+heap.push(h 3)
+print("heap " <> heap.toString(h conv.int) <> " pops " <> conv.int(heap.pop(h)))
+let b = bitset.new(64)
+bitset.add(b 1)
+bitset.add(b 5)
+bitset.add(b 63)
+print("bitset " <> bitset.toString(b) <> " " <> bitset.toString(bitset.new(8)))
+print("arrays " <> arrays.toString(array of 1.5 2.0 end conv.real) <> " "
+    <> arrays.toString(array of :Int end conv.int))
+print("nested " <> vector.toString(vector.fromArray(array of array of 1 2 end array of :Int end end)
+        fun(xs: Array(Int)): String arrays.toString(xs conv.int)))

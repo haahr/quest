@@ -7,11 +7,15 @@ import
     collections/vector : collections/Vector
     iterLib = util/iter : util/Iter
     util/maybe : util/Maybe
+    util/sort : util/Sort
+    util/strutil : util/Strutil
 export
     Let T = Fun(A::TYPE) bTree.T(A Ok)
     let error = bTree.error
 
     let new(A::TYPE)(compare: All(a: A b: A) Int): T(A) = bTree.new(:A :Ok compare)
+    let newIntSet(): IntSet = new(:Int sort.intCompare)
+    let newStringSet(): StringSet = new(:String sort.stringCompare)
     let size(A::TYPE)(s: T(A)): Int = bTree.size(:A :Ok s)
     let empty(A::TYPE)(s: T(A)): Bool = bTree.size(:A :Ok s) is 0
     let contains(A::TYPE)(s: T(A) elem: A): Bool = maybe.isSome(:Ok bTree.get(:A :Ok s elem))
@@ -99,5 +103,17 @@ export
             let s = bTree.new(:A :Ok compare)
             while iterLib.more(it) do bTree.insert(s iterLib.next(it) ok) end
             s
+        end
+
+    let toString(A::TYPE)(s: T(A) elem: All(a: A) String): String =
+        begin
+            let parts = array of(bTree.size(:A :Ok s) "")
+            let var i = 0
+            forEach(:A s fun(a: A): Ok
+                begin
+                    parts[i] := elem(a)
+                    i := i + 1
+                end)
+            "[" <> strutil.joinArray(", " parts) <> "]"
         end
 end

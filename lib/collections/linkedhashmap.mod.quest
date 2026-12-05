@@ -16,6 +16,7 @@ import
     collections/hashMap : collections/HashMap
     iterLib = util/iter : util/Iter
     util/maybe : util/Maybe
+    util/strutil : util/Strutil
 export
     Let T = Fun(K::TYPE V::TYPE) Tuple
         index: hashMap.T(K Int)
@@ -271,4 +272,16 @@ export
         slots(m fun(i: Int): Entry(K V) entryAt(m i))
     let keyIter(K::TYPE V::TYPE)(m: T(K V)): iterLib.T(K) = slots(m fun(i: Int): K m.keys[i])
     let valueIter(K::TYPE V::TYPE)(m: T(K V)): iterLib.T(V) = slots(m fun(i: Int): V m.values[i])
+
+    let toString(K::TYPE V::TYPE)(m: T(K V) key: All(k: K) String value: All(v: V) String): String =
+        begin
+            let parts = array of(m.count "")
+            let var i = 0
+            forEach(:K :V m fun(k: K v: V): Ok
+                begin
+                    parts[i] := key(k) <> "=" <> value(v)
+                    i := i + 1
+                end)
+            "[" <> strutil.joinArray(", " parts) <> "]"
+        end
 end

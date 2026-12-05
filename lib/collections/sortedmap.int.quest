@@ -16,6 +16,14 @@ export
      * sort.intCompare); keys compare 0 are one key *)
     new: All(K::TYPE V::TYPE) All(compare: All(a: K b: K) Int) T(K V)
 
+    (* Maps keyed by an Int and by a String, in the Int's order and the
+     * String's (sort.intCompare, sort.stringCompare): transparent, as
+     * hashMap's are *)
+    Def IntMap = Fun(V::TYPE) T(Int V)
+    Def StringMap = Fun(V::TYPE) T(String V)
+    newIntMap(V::TYPE): IntMap(V)
+    newStringMap(V::TYPE): StringMap(V)
+
     size: All(K::TYPE V::TYPE) All(m: T(K V)) Int
     empty: All(K::TYPE V::TYPE) All(m: T(K V)) Bool
     get: All(K::TYPE V::TYPE) All(m: T(K V) key: K) maybe.T(V)
@@ -58,6 +66,8 @@ export
     (* A new map with m's comparison, from each key k to f(k v); m is
      * unchanged *)
     map: All(K::TYPE V::TYPE W::TYPE) All(m: T(K V) f: All(k: K v: V) W) T(K W)
+    (* map's result with f given each value alone *)
+    mapValues: All(K::TYPE V::TYPE W::TYPE) All(m: T(K V) f: All(v: V) W) T(K W)
     filter: All(K::TYPE V::TYPE) All(m: T(K V) pred: All(k: K v: V) Bool) T(K V)
 
     (* ---- Iterators, in key order, raising error if a key is added or
@@ -74,4 +84,7 @@ export
     (* A new map, ordered by compare, of the entries of it; a key repeated
      * keeps its last value *)
     fromEntries: All(K::TYPE V::TYPE) All(it: iterLib.T(Entry(K V)) compare: All(a: K b: K) Int) T(K V)
+
+    (* The entries as text, in key order, as hashMap.toString writes them *)
+    toString: All(K::TYPE V::TYPE) All(m: T(K V) key: All(k: K) String value: All(v: V) String) String
 end

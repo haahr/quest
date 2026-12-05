@@ -7,11 +7,15 @@ import
     collections/vector : collections/Vector
     iterLib = util/iter : util/Iter
     util/maybe : util/Maybe
+    util/sort : util/Sort
+    util/strutil : util/Strutil
 export
     Let T = Fun(K::TYPE V::TYPE) bTree.T(K V)
     let error = bTree.error
 
     let new(K::TYPE V::TYPE)(compare: All(a: K b: K) Int): T(K V) = bTree.new(:K :V compare)
+    let newIntMap(V::TYPE): IntMap(V) = new(:Int :V sort.intCompare)
+    let newStringMap(V::TYPE): StringMap(V) = new(:String :V sort.stringCompare)
     let size(K::TYPE V::TYPE)(m: T(K V)): Int = bTree.size(:K :V m)
     let empty(K::TYPE V::TYPE)(m: T(K V)): Bool = bTree.size(:K :V m) is 0
     let get(K::TYPE V::TYPE)(m: T(K V) key: K): maybe.T(V) = bTree.get(:K :V m key)
@@ -97,6 +101,13 @@ export
             c
         end
 
+    let mapValues(K::TYPE V::TYPE W::TYPE)(m: T(K V) f: All(v: V) W): T(K W) =
+        begin
+            let c = bTree.new(:K :W bTree.compareOf(:K :V m))
+            forEach(:K :V m fun(k: K v: V): Ok begin let added = bTree.insert(:K :W c k f(v)) ok end)
+            c
+        end
+
     let filter(K::TYPE V::TYPE)(m: T(K V) pred: All(k: K v: V) Bool): T(K V) =
         begin
             let c = bTree.new(:K :V bTree.compareOf(:K :V m))
@@ -129,5 +140,17 @@ export
                 bTree.insert(m e.key e.value)
             end
             m
+        end
+
+    let toString(K::TYPE V::TYPE)(m: T(K V) key: All(k: K) String value: All(v: V) String): String =
+        begin
+            let parts = array of(bTree.size(:K :V m) "")
+            let var i = 0
+            forEach(:K :V m fun(k: K v: V): Ok
+                begin
+                    parts[i] := key(k) <> "=" <> value(v)
+                    i := i + 1
+                end)
+            "[" <> strutil.joinArray(", " parts) <> "]"
         end
 end

@@ -6,6 +6,7 @@
 
 module hashSet : HashSet
 import
+    stringOp = string : StringOp
     word : Word
 
     collections/hashMap : collections/HashMap
@@ -13,6 +14,7 @@ import
     util/hash : util/Hash
     iterLib = util/iter : util/Iter
     util/maybe : util/Maybe
+    util/strutil : util/Strutil
 export
     Let T = Fun(A::TYPE) Tuple
         map: hashMap.T(A Ok)
@@ -33,6 +35,10 @@ export
             let equal = equal
             let hash = hash
         end
+
+    let intEqual(a: Int b: Int): Bool = a is b
+    let newIntSet(): IntSet = new(:Int intEqual hash.int)
+    let newStringSet(): StringSet = new(:String stringOp.equal hash.string)
 
     let newIdentitySet(A::TYPE): T(A) =
         new(:A hash.identityEqual(:A) hash.identityHash(:A))
@@ -170,5 +176,17 @@ export
             let s = new(:A equal hash)
             while iterLib.more(it) do insert(s iterLib.next(it)) end
             s
+        end
+
+    let toString(A::TYPE)(s: T(A) elem: All(a: A) String): String =
+        begin
+            let parts = array of(hashMap.size(s.map) "")
+            let var i = 0
+            forEach(:A s fun(a: A): Ok
+                begin
+                    parts[i] := elem(a)
+                    i := i + 1
+                end)
+            "[" <> strutil.joinArray(", " parts) <> "]"
         end
 end

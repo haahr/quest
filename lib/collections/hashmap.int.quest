@@ -37,6 +37,17 @@ export
      * capacity *)
     newIdentityMapWithCapacity: All(K::TYPE V::TYPE) All(capacity: Int) T(K V)
 
+    (* Maps keyed by an Int and by a String, as most tables are. Each is an
+     * operator over the value type, transparent, so every operation here
+     * applies to it as it is; the constructors supply the key's equality and
+     * hash. A constructor called with no type argument takes its value type
+     * from where its result goes: let m: hashMap.IntMap(String) =
+     * hashMap.newIntMap() *)
+    Def IntMap = Fun(V::TYPE) T(Int V)
+    Def StringMap = Fun(V::TYPE) T(String V)
+    newIntMap(V::TYPE): IntMap(V)
+    newStringMap(V::TYPE): StringMap(V)
+
     (* Return the number of active key-value pairs stored in the map *)
     size: All(K::TYPE V::TYPE) All(m: T(K V)) Int
 
@@ -89,6 +100,12 @@ export
             All(m: T(K V) f: All(k: K v: V) W)
             T(K W)
 
+    (* map's result with f given each value alone, as vector.map gives an
+     * element, so that a function of the value is passed as it is *)
+    mapValues: All(K::TYPE V::TYPE W::TYPE)
+            All(m: T(K V) f: All(v: V) W)
+            T(K W)
+
     (* Retain entries where predicate holds *)
     filter: All(K::TYPE V::TYPE)
             All(m: T(K V) pred: All(k: K v: V) Bool)
@@ -117,4 +134,10 @@ export
     fromEntries: All(K::TYPE V::TYPE)
             All(it: iterLib.T(Entry(K V)) equal: All(k1: K k2: K) Bool hash: All(k: K) word.T)
             T(K V)
+
+    (* The entries as text, in insertion order, each key and value written by
+     * key and value: [1="a", 2="b"], and [] when m is empty *)
+    toString: All(K::TYPE V::TYPE)
+            All(m: T(K V) key: All(k: K) String value: All(v: V) String)
+            String
 end
