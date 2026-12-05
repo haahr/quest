@@ -318,9 +318,11 @@ calls the closure, or the typechecker's view of the export tells importers it is
 
 ## Where the interpreters and compiled code still read documents differently
 
-`tests/source/stdlib/dynamic_value_writer_random.quest` makes 787 documents; compiled code refuses 62 of them and the
-interpreters 54, of which 53 are the same (2026-12-03, once compiled code held an unlinked abstract type's name to one
-representation, [dynamic.md](dynamic.md) §3.5). So the test runs compiled alone. What is left:
+`tests/source/stdlib/dynamic_value_writer_random.quest` made 787 documents on 2026-12-03, once compiled code held an
+unlinked abstract type's name to one representation ([dynamic.md](dynamic.md) §3.5); compiled code refused 62 of them
+and the interpreters 54, of which 53 were the same. So the test runs compiled alone. (It makes 797 since it shares
+option and auto values, 2026-12-05, of which compiled code refuses 66; the interpreters' were not counted again.) What
+is left:
 
 - **An auto type whose one component is its parameter** (`{"auto":{"bound":null,"components":[["a",1]]}},{"param":0}`),
   with a value `{"@type":"Int","@value":[26]}`. The interpreters read it, and write it as a `Dynamic` holding 26: they
@@ -335,6 +337,30 @@ representation, [dynamic.md](dynamic.md) §3.5). So the test runs compiled alone
   reader had come. No document of the test shows it but the one above.
 - **WebAssembly's runtime** has no check for an abstract type that is its own representation (read from its code, not
   tried), which `dynamic_value_reader`, pending there, would show.
+
+## A shared object first reached at a supertype
+
+A writer writes a shared object at the type of the place it is first reached, and a reader asks of each `"@ref"` that
+the type the object was first read at be a subtype of the type the reference is read at
+([dynamic.md](dynamic.md) §2.5). So a record reached first at a type with fewer fields and then at its own, or a tuple
+at a prefix, or an option at a type with more cases, is written, and its document refused by every reader with
+`dynamic.error`. For an option or auto value with a `var` this is new on 2026-12-05: before, such a value was written
+twice and read as two, with its sharing lost and nothing raised.
+
+Two more things about `"@ref"` were noticed and not tried:
+
+- **Two auto values with different witnesses.** Whether an `"@ref"` to an auto value read under one enclosing witness
+  can be read under another, at a component whose type is the parameter, and so be seen at two types.
+- **An escaped `"@id"` key** (`"\u0040id"`) in compiled code's reader, which compares bytes on its first reading and
+  finds members on its second.
+
+**Where to start.** The first walk knows every type an object is reached at before anything is written. It could
+write the object at the least of them where there is one (the record's own type, or the tuple's longest), which
+needs the writer to convert at the first place as the reader does at an `"@ref"`; or the format could carry the
+object's own type beside its `"@id"`.
+
+**Done when.** A record held as itself and as a supertype's view, in either order, is read back shared, in every
+mode; or `extern` refuses what `intern` would.
 
 ## A canonical type table in less than quadratic time
 

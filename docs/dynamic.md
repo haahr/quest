@@ -226,34 +226,61 @@ its type raises `dynamic.error`.
 | `Tuple` | `[value, ...]` | In component order. |
 | `Array(T)` | `[value, ...]` | |
 | `Variant` | `"<tag>"` or `{"<tag>": value}` | Serde-style external tagging. A case without a payload, or with payload type `Ok`, is the bare tag. |
-| `Option` | `"<tag>"` or `{"<tag>": [value, ...]}` | A case without components is the bare tag; otherwise its components, in order. |
+| `Option` | `"<tag>"` or `{"<tag>": [value, ...]}` | A case without components is the bare tag; otherwise its components, in order. A value of a case with a `var` component may be shared (§2.5). |
 | `Dynamic.T` | `{"@type": TypeRef, "@value": value}` | The nested value's type is in the document's table. |
-| other auto types | `{"@type": TypeRef, "@value": [value, ...]}` | The witness, then the components in order, each at its type with the witness for the auto type's parameter (for `{"param": N}`, the witness of the `N`th enclosing auto value). A reader rejects a witness that is not a subtype of the auto type's bound. |
+| other auto types | `{"@type": TypeRef, "@value": [value, ...]}` | The witness, then the components in order, each at its type with the witness for the auto type's parameter (for `{"param": N}`, the witness of the `N`th enclosing auto value). A reader rejects a witness that is not a subtype of the auto type's bound. A value of an auto type with a `var` component may be shared (§2.5). |
 | abstract type | the value at its representation type | |
 | `external "uint64_t"` | integer | From 0 to 2^64 - 1. |
 
 ### 2.5. Sharing and Cycles
 
 `extern` and `intern` preserve sharing and circularities within one dynamic value, but not across values
-(Typeful Programming §9.1). Records, tuples and arrays that are reached more than once are written in full the
-first time, with an identifier, and as a reference afterwards:
+(Typeful Programming §9.1). Records, tuples and arrays, and the option and auto values that a program can store
+to, are written in full the first time when they are reached more than once, with an identifier, and as a reference
+afterwards:
 
 - A shared record has an `"@id": n` key alongside its fields. Field names never begin with `@`.
 - A shared tuple or array is written as `{"@id": n, "@items": [value, ...]}`; the type says which it is.
+- A shared option value of a case with a `var` component is written as `{"@id": n, "<tag>": [value, ...]}`. No
+  case's name begins with `@`.
+- A shared value of an auto type with a `var` component is written as
+  `{"@id": n, "@type": TypeRef, "@value": [value, ...]}`.
 - Every later occurrence is `{"@ref": n}`.
 
 Identifiers are integers, numbered from 1 in the order the writer first reaches the shared objects. Only objects
 reached more than once get one. An object's `@id` always precedes its `@ref`s in the document, so a reader can
-allocate the object when it meets the `@id`, before reading its components. Empty tuples and the components of an
-option value are never written as shared: compiled code has one empty tuple, and stores an option's components in the
-option value itself.
+allocate the object when it meets the `@id`, before reading its components. Writers put `"@id"` first; readers take
+it anywhere among an object's members. Empty tuples and the components of an option value are never written as
+shared: compiled code has one empty tuple, and stores an option's components in the option value itself. So an option
+value and the tuple that a case's binder gives of it (`when cons with c`) are written as two objects, each shared
+with itself only.
 
-**Sharing that is not kept.** An option value, a variant's payload, and an auto value are objects too, and are not
-entered: one reached twice is written in full twice and read as two. Where its components are immutable no program
-can tell. Where one is a `var`, a store through one reference was seen through the other before the value was
-written and is not after it is read; and such a value that holds itself (a `cons` cell whose `var next` is the
-cell) has nothing to end the walk, which stops where the stack does: `extern` raises `dynamic.error` (§3.6, Depth).
-[shared-payloads-plan.md](shared-payloads-plan.md) is the plan to enter them.
+A cell that holds itself is written once, where before it could not be written:
+
+    Let Rec L = Option nil cons with head: Int var next: L end end
+
+    {"@id": 1, "cons": [1, {"@ref": 1}]}
+
+**Which option and auto values are shared.** The rule is the case's, and not the type's: in `L` above a `cons` may
+have an `"@id"` and a `nil`, a bare tag, may not, nor may a case of the same type with no `var` among its components.
+An auto value may have one where its type has a `var` component; `Dynamic.T` has none. A type table says which these
+are, so a reader knows from the type where an `"@id"` may be. Where there is no `var`, no program can tell two copies
+from one, and no value can hold itself except through a slot that can be stored to, which is in an object that is
+shared; so such a value reached twice is written in full twice and read as two, and a list of immutable cells costs
+no lookup. A variant is never shared: it is its tag and its value, with no location of its own
+([extensions.md](extensions.md)), and nothing in the language stores to a variant's `var` case.
+
+**What a reader refuses,** with `dynamic.error`:
+
+- an `"@id"` on an option's case with no `var`, on an auto value whose type has none, or on a variant: no writer
+  writes one, and refusing it keeps one document for one value;
+- an `"@ref"` at a type that the type the object was first read at is not a subtype of, as for a record or a tuple.
+  A writer writes an object at the type of the place it is first reached, so an object reached first at a strict
+  supertype and then at its own type makes a document that no reader reads ([tasklist.md](tasklist.md)).
+
+An `"@id"` that no `"@ref"` refers to is read. A reader from before 2026-12-05 refuses a document with an `"@id"` on
+an option or an auto value, taking it for a case the type does not have; such a document is of a value that was
+written then with its sharing lost, or could not be written. The version is still `"quest": 1`.
 
 ### 2.6. Non-Externable Values and Errors
 
@@ -299,7 +326,8 @@ runtime share the type table's canonical form and its checks (`util/dynamicTypes
 
 ### 3.1. Writing
 
-Writing takes two passes over the value: the first finds objects reached more than once, and collects the types
+Writing takes two passes over the value: the first finds the objects reached more than once, among those that may be
+shared (§2.5), and collects the types
 of the dynamic value and of the nested dynamic values it reaches; the type table is then made canonical (§2.2); the
 second pass writes the document. Both passes follow the value's type, so a record viewed at a supertype writes only
 that type's fields.
@@ -307,7 +335,14 @@ that type's fields.
 ### 3.2. Reading
 
 Reading takes one pass over the value, after the type table is turned into types. An object with an `@id` is
-allocated and registered before its components are read, so `@ref`s inside it and after it resolve to it.
+allocated and registered before its components are read, so `@ref`s inside it and after it resolve to it. An auto
+value's is allocated once its witness is read, which `"@type"` before `"@value"` allows.
+
+Each implementation knows an object by what it has for an identity: the bootstrap by Python's `id` of a record, of an
+option's components or of an auto value's; the self-hosted interpreter by maps on identity, with one of their own for
+option and auto values, which are known by their components' tuple; compiled code by address (§3.6); and
+WebAssembly's runtime by reference, in a list of the objects met, each with whether it is an object, an option or an
+auto value.
 
 - **Interpreter** (`bootstrap/python/quest/values/dynamic_reader.py`): builds `QType`s from the graph. A node reached
   again while it is still being built is a back edge, so the node becomes a recursive type `Rec(X) ...` and the
@@ -397,9 +432,9 @@ only `util/dynamicTypes` and `util/json` with these.
 | A scalar | one of a few leaves: `Int`, `Real`, `Bool`, `Char`, `String`, `Ok`, `word.T` |
 | A record | an array of entries, a field each in name order: its label already escaped (`"name":`), whether it is `var`, and the field's plan |
 | A tuple | the same, with each component's offset |
-| A variant or option | an array by tag: the case's name escaped, whether it is bare, and its payload's plan or plans |
+| A variant or option | an array by tag: the case's name escaped, whether it is bare, whether an option's case has a `var` component and so may be shared (`entered`), and its payload's plan or plans |
 | An array | its element's plan |
-| An auto type | its components' entries and offsets; the witness's plan is found for each value |
+| An auto type | its components' entries and offsets, and whether one is a `var`; the witness's plan is found for each value |
 | An auto type's parameter | a leaf holding its depth: the plan is that of the witness that many auto values out, which the walk keeps on a stack of its own |
 | An abstract type, a stored type | its representation's plan, with the conversion to make first |
 
@@ -422,11 +457,14 @@ of every descriptor ever seen would hold each for good. An entry refers to its d
 and its address not another's while the entry is there. A plan refers to its children's plans directly, so an
 eviction breaks nothing, and a type met again gets a second plan.
 
-**Writing** walks the value twice by its plan: once to find the records, tuples, and arrays reached more than once
-(a table by address, open addressing, a record entered by its payload, which its views share, and a tuple by its
-original and not a proxy) and the witnesses of the auto values inside; and once to append the document to one
-buffer, which reaches the writer only when it is whole, so a value that can't be written writes nothing. A label is
-copied from the plan, already escaped. Between the two the canonical table is made from the plans' nodes
+**Writing** walks the value twice by its plan: once to find the objects reached more than once (a table by address,
+open addressing, a record entered by its payload, which its views share, a tuple and an option by its original and
+not a proxy, and an auto value by its address plus one, since its first component may be a tuple held in place at
+that address) and the witnesses of the auto values inside; and once to append the document to one
+buffer, which reaches the writer only when it is whole, so a value that can't be written writes nothing. An option
+value or an auto value is looked up only where its plan says it may be shared, and the first walk goes into one's
+components only the first time, which is what ends a cycle. A label is copied from the plan, already escaped.
+Between the two the canonical table is made from the plans' nodes
 (`dynamicTypes.canonicalTable`). Where the first walk meets no auto value, the table is the witness's type's alone,
 and the document's text up to its value is kept with the witness's plan: a second value of the type has no table
 made.
@@ -439,6 +477,11 @@ time, the plan saying which token comes next. No tree of the value is built.
   label, which is how every writer writes one. A record written another way is read by finding its members. An
   object whose `"@id"` is not its first member can be referred to by an `"@ref"` before the id in the text, so a
   value whose first reading is refused is read once more, with those objects found first.
+- **An option value** is read as before where the byte after its brace's key does not begin `"@`: its case's name,
+  then its components into an object large enough for any case. Otherwise it is an `"@ref"`, or an `"@id"` and then
+  the case, whose object is registered before its components are read; in a second reading the `"@id"` may be after
+  the case. A tree of options is read in as many instructions as before there was such a path
+  ([benchmarks.md](benchmarks.md) §58).
 - **An array with no `"@id"`** grows as it is read and is copied once to its length; one with an `"@id"` must exist
   before its elements are read, since an element may refer to it, so its elements are counted first.
 - **Ids** are numbered from 1 in order by every writer, so an array by id serves; a document that numbers them
@@ -457,7 +500,7 @@ from that moment, and then filled. The writer's table by address is sound becaus
 ([collector.md](collector.md)).
 
 **Depth.** Every walk here recurses a level of what it walks: of the value, of a document's value, or of a type.
-A value may be a list as long as memory holds or a cell that holds itself through an option (§2.5), and a document is
+A value may be a list as long as memory holds, and a document is
 nested as deep as its writer liked, so no stack is sure to hold the walk; and compiled code that runs out of stack
 ends the process, with no handler run ([exceptions.md](exceptions.md) §6). Each walk therefore brackets its
 recursion with `dynamic/depth`'s `enter` and `leave`, and raises `dynamic.error` where `enter` is false:

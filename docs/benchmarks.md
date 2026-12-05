@@ -4500,3 +4500,23 @@ three.
   (99 KB), `collections/vector` (97 KB), and `util/strutil` (91 KB); the five modules of the serializer itself are
   390 KB. Nothing takes out the functions of a module that a program does not call.
 - **The JIT's run is no longer:** importing `dynamic` costs it 57 M instructions before and after.
+
+## 58. Option and auto values that may be shared (2026-12-05)
+
+`dynamic.extern` and `dynamic.intern` keep the sharing of an option value of a case with a `var` component and of an
+auto value with one ([dynamic.md](dynamic.md) §2.5). A value of any other case is written and read as before, with no
+lookup, and every workload of `benchmarks/dynamic` that was there is within 1% of its instructions before, which is
+the benchmark's own variation. `cells` is new: tree with a `var` in each node, so that each node is looked up in the
+table by address in both of the writer's walks. arm64, instructions (the load was 27, so the times say little):
+
+| Workload | N | extern instr/N | intern instr/N | bytes |
+|---|--:|--:|--:|--:|
+| tree | 1,000,000 | 2,905 | 4,286 | 26,151,976 |
+| cells | 1,000,000 | 3,492 | 3,929 | 26,151,980 |
+
+- **An entry costs the writer about 590 instructions a node,** a fifth more than the node costs without one: two
+  probes of a table that grows to a million entries.
+- **The reader pays nothing where no `"@id"` is written:** a case whose key does not begin with `@` is read on the
+  path it was before, and tree is read in 4,286 instructions a node, where it was 4,304 before the change. That
+  cells is read in fewer than tree is not explained; a node's `var` is stored through the same `put`.
+
