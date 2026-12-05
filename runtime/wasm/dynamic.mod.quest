@@ -17,6 +17,7 @@ import
     writer : Writer
 
     collections/vector : collections/Vector
+    dynamic/depth : dynamic/Depth
     dt = util/dynamicTypes : util/DynamicTypes
     util/json : util/JSON
     util/maybe : util/Maybe
@@ -312,6 +313,45 @@ export
      * mentions; dynamic.error for types the format cannot express:
      * polymorphic functions, and abstract types other than modules'. A
      * descriptor has at most one node, found by identity *)
+    (* The levels a walk of a value, of a type, or of a document's text may
+     * be inside. A WebAssembly module cannot ask how much of its stack is
+     * left, and the engine's trap when it runs out is no exception, so the
+     * levels are counted: these are half of what the deepest walk here,
+     * reading a document, has room for in the 8 MB the driver gives a program
+     * under wasmtime (8,100, and twice that under node; docs/wasm.md section
+     * 8.2). A page's stack is a sixteenth of that, and what overflows it is
+     * the host's to catch, as any deep recursion there is (section 6.3) *)
+    let levels = 4000
+
+    (* How deep the walk now running is. extern and intern start it at
+     * nothing, since an earlier call that raised left its levels entered *)
+    let guard = depth.new(levels)
+    let deeper(): Ok = if not(depth.enter(guard)) then fail() end
+
+    (* dynamic.error for text nested deeper than levels: util/json's parser
+     * recurses a level of the text, and has no guard of its own *)
+    let checkLevels(text: String): Ok =
+        begin
+            let n = stringOp.length(text)
+            let var level = 0
+            let var inString = false
+            let var i = 0
+            while i < n do
+                let c = stringOp.getChar(text i)
+                if inString then
+                    if c is '"' then inString := false elsif c is '\\' then i := i + 1 end
+                elsif c is '"' then
+                    inString := true
+                elsif {c is '['} orif {c is '{'} then
+                    level := level + 1
+                    if level > levels then fail() end
+                elsif {c is ']'} orif {c is '}'} then
+                    level := level - 1
+                end
+                i := i + 1
+            end
+        end
+
     let rec ref(g: Graph d0: Desc): dt.Ref =
         begin
             let d = core.storedType(d0)
@@ -338,6 +378,13 @@ export
     (* Adds d's node: its ref. The node has its place before its children's
      * refs are taken, so a recursive type's cycle ends at it *)
     and addNode(g: Graph d: Desc): dt.Ref =
+        begin
+            deeper()
+            let r = nodeOf(g d)
+            depth.leave(guard)
+            r
+        end
+    and nodeOf(g: Graph d: Desc): dt.Ref =
         begin
             let index = vector.length(g.nodes)
             vector.append(g.nodes noNode)
@@ -506,6 +553,12 @@ export
      * (docs/dynamic.md section 2.5) *)
     let rec scan(d0: Desc v0: Any t: Table g: Graph): Ok =
         begin
+            deeper()
+            scanIn(d0 v0 t g)
+            depth.leave(guard)
+        end
+    and scanIn(d0: Desc v0: Any t: Table g: Graph): Ok =
+        begin
             let v = unstored(d0 v0)
             let d = concrete(d0)
             let k = d.kind
@@ -581,6 +634,12 @@ export
      * reached more than once is written in full with an "@id" where it first
      * occurs, and as {"@ref": n} after (section 2.5) *)
     let rec emit(o: Text d0: Desc v0: Any t: Table g: Graph ids: Ids): Ok =
+        begin
+            deeper()
+            emitIn(o d0 v0 t g ids)
+            depth.leave(guard)
+        end
+    and emitIn(o: Text d0: Desc v0: Any t: Table g: Graph ids: Ids): Ok =
         begin
             let v = unstored(d0 v0)
             let d = concrete(d0)
@@ -684,6 +743,7 @@ export
     let extern(wr: writer.T d: Any): Ok =
         begin
             witnesses.count := 0
+            guard.level := 0
             let w = core.autoWitness(d)
             let value = core.elementAt(autoPayload(d) 0)
             let t = newTable()
@@ -1000,6 +1060,12 @@ export
      * document's value, as the interpreters, which make a node's type when
      * it is reached, have it *)
     let rec reach(t: Types i: Int): Ok =
+        begin
+            deeper()
+            reachIn(t i)
+            depth.leave(guard)
+        end
+    and reachIn(t: Types i: Int): Ok =
         if not(t.reached[i]) then
             t.reached[i] := true
             let d = t.descs[i]
@@ -1091,6 +1157,13 @@ export
      * or extra field or component, an unknown case, or a bad "@id" or
      * "@ref" *)
     let rec readValue(cx: Context node: J d0: Desc): Any =
+        begin
+            deeper()
+            let v = readIn(cx node d0)
+            depth.leave(guard)
+            v
+        end
+    and readIn(cx: Context node: J d0: Desc): Any =
         begin
             let d = concrete(d0)
             let k = d.kind
@@ -1256,8 +1329,14 @@ export
      * value. A reader that is closed or fails is dynamic.error too *)
     let intern(rd: reader.T): Any =
         begin
+            guard.level := 0
             let root =
-                try json.parseWith(json.take(rd) json.parsingDynamic)
+                try
+                    begin
+                        let text = json.take(rd)
+                        checkLevels(text)
+                        json.parseWith(text json.parsingDynamic)
+                    end
                 when json.error then
                     begin
                         fail()
