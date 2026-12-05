@@ -222,20 +222,6 @@ doesn't).
   `box.show` is refused as "`box.T` is not a subtype of expected type
   `box.T`" (`tests/repl/redeclared_module_types`).
 
-### 2.24. What every reader of a dynamic document does alike, and may not be wanted
-
-**Severity: low.** Decided (user, 2026-12-02), and to be asked again:
-
-- **Depth** stays as it is: the compiled reader recurses once for each `[`,
-  so a document nested deep enough ends with `runtime.stackOverflow`, and not
-  `dynamic.error`. This said that a program can catch it, which is wrong:
-  in compiled code the stack guard ends the process
-  (docs/exceptions.md section 6), so a document nested deep enough, which
-  may come from anywhere, ends the program that reads it. The decision to
-  leave depth as it is was made with the wrong statement before it, and is
-  to be asked again (section 3, "Serialization, values that hold
-  themselves", has a limit on depth as one answer).
-
 ### 2.26. Four entries of the runtime's effects table are wrong
 
 **Severity: low.** A wrong entry in the effects table is wrong code in value
@@ -323,13 +309,11 @@ the compiler has no place for yet.
     read shared. So docs/dynamic.md section 2.5's "preserve sharing" does
     not hold for a payload with a `var`, and this is a wrong value, read
     without complaint.
-  - *The overflow cannot be caught but in the bootstrap.* Compiled code's
-    stack guard prints `runtime.stackOverflow` and ends the process
-    (docs/exceptions.md section 6); a `try` around the `extern` does not see
-    it. The self-hosted interpreter's writer is compiled code, so an
-    interpreted program's `try` does not either, though it catches its own
-    deep recursion. In a session it would end the session (not tried). A
-    list long enough and not cyclic ends the process the same way.
+  - *The overflow could not be caught but in the bootstrap,* and ended the
+    process elsewhere, as a list long enough and not cyclic did. Fixed
+    (2026-12-04): every walk stops where the stack does and raises
+    `dynamic.error` (docs/dynamic.md section 3.6, "Depth"). The cell that
+    holds itself is still not written.
 
   *Fixing it* means a format change: an option's payload, a variant's and
   an auto value given an `"@id"` and entered in the table of objects met,
@@ -364,11 +348,10 @@ the compiler has no place for yet.
   would make the cycle and the long list failures a program can catch. It
   does not give back the sharing.
 
-  *Decided* (user, 2026-12-04): both, the limit first. docs/depth-guard-plan.md
-  has the limit, set from the stack that is left, and
-  docs/shared-payloads-plan.md the format change, entering only what holds a
-  `var`. A variant is left out there: nothing was found that stores to a
-  variant's `var` case.
+  *Decided* (user, 2026-12-04): both, the limit first. The limit is in, set
+  from the stack that is left; docs/shared-payloads-plan.md has the format
+  change, entering only what holds a `var`. A variant is left out there:
+  nothing was found that stores to a variant's `var` case.
 
   *Living with it*, until then: a cyclic structure written through records or arrays,
   as the libraries' collections are, is written once, and an immutable

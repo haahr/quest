@@ -1,6 +1,6 @@
 # Shared Payloads
 
-A plan, not yet started (2026-12-04), to follow [depth-guard-plan.md](depth-guard-plan.md). It makes `dynamic.extern`
+A plan (2026-12-04), begun once the guard on depth was in ([dynamic.md](dynamic.md) §3.6). It makes `dynamic.extern`
 and `dynamic.intern` keep the sharing of an option value and of an auto value that a program can store to, and so
 write one that holds itself. It changes the format of [dynamic.md](dynamic.md) §2, with the version left at 1.
 
@@ -14,9 +14,9 @@ interpreters:
 - **Sharing is lost.** One `cons` cell with a `var head`, held twice by a tuple, is written in full twice and read
   as two cells. Before, a store through one reference is seen through the other; after `extern` and `intern`, it is
   not. Nothing is raised. The same with a tuple for the cell is read shared.
-- **A cell that holds itself** (`cons` with a `var next` that is the cell) has nothing to end the walk, which runs
-  out of stack; in compiled code that ends the process ([exceptions.md](exceptions.md) §6). Once the depth guard is
-  in, it raises `dynamic.error`, and is still not written.
+- **A cell that holds itself** (`cons` with a `var next` that is the cell) has nothing to end the walk, which
+  stops where the stack does: `extern` raises `dynamic.error` ([dynamic.md](dynamic.md) §3.6, Depth), and the cell is
+  not written.
 
 What cannot make either:
 

@@ -368,6 +368,12 @@ cannot catch it. Other faults keep their default action. The C compiler and the 
 overflowing. Since the self-hosted interpreter is compiled code, the handler also reports the rare overflow of its own
 stack that comes before its limit.
 
+**The library's walks of data from outside stop first.** A recursion as deep as a value or a document is, and not as
+a program's own calls are, cannot be left to end the process: the document may come from anywhere. `os/value`'s
+`stackLow` says whether less than 1 MB of the main thread's stack is left (`quest_value_stack_low`, beside the
+handler, from the same limit), and `dynamic.extern`, `dynamic.intern` and the subtype check under `dynamic.be` ask it
+as they go down and raise `dynamic.error`, which a handler catches ([dynamic.md](dynamic.md) §3.6, Depth).
+
 ---
 
 ## 7. Testing

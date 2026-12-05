@@ -2924,6 +2924,15 @@ backend, and an inline function in C, where `fetch` and `store` are calls; a nul
     putScalar(addr: T displ: Int w: T): Ok (* store a word that is no pointer: the collector is not told *)
 ```
 
+And one word about the stack, for a walk that recurses a level of data it did not make and must stop while it can
+still raise ([dynamic.md](dynamic.md) §3.6, Depth; `dynamic/depth`, §5):
+
+```quest
+    stackLow(): Bool                       (* whether under 1 MB of the main thread's stack is left *)
+```
+
+It is false where the stack's end is not known, and on WebAssembly, where a module cannot see its stack.
+
 `os/code` holds the rest:
 
 ```quest
@@ -3232,6 +3241,7 @@ two modules themselves ([interpreter.md](interpreter.md) §1).
 | `dynamic/valueReader : dynamic/ValueReader` | `ofString(text)`, the dynamic value of a document, and `intern(rd)`, the same of the one value next in a reader, which is left just after it whatever the text holds, and which is `dynamic.intern`; `error` is `dynamic.error` |
 | `dynamic/plans : dynamic/Plans` (unsound) | `planOf(d)`: what a type's descriptor says, read once and kept by the descriptor's address, by which a value of the type is walked with `os/value`'s words, and its node for the type table |
 | `dynamic/text : dynamic/Text` | JSON's scalars appended to a string builder: `int`, `real`, `char`, `string`, and `quoted` |
+| `dynamic/depth : dynamic/Depth` | How deep a walk is: `new(limit)`, `enter(d)`, which is false where the walk must stop, and `leave(d)`. `T` is manifest, a `var level` and the `var next` level at which `enter` asks `os/value`'s `stackLow` (every 16), so a walker may add to the level itself under `next`. The limit is unused but in the WebAssembly variant (`depth.wasm.mod.quest`), which cannot ask and counts against it. This one module is compiled for WebAssembly too, and the self-hosted interpreter's writer and reader import it |
 
 A value is walked twice by its type's plan, once to find the records, tuples, and arrays reached more than once and
 the types of the auto values inside, and once to write. The document reaches its writer only when it is whole, so a

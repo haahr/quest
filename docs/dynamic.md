@@ -252,8 +252,8 @@ option value itself.
 entered: one reached twice is written in full twice and read as two. Where its components are immutable no program
 can tell. Where one is a `var`, a store through one reference was seen through the other before the value was
 written and is not after it is read; and such a value that holds itself (a `cons` cell whose `var next` is the
-cell) has nothing to end the walk, which runs out of stack (§3.6, Depth). [questlang-review.md](questlang-review.md)
-§3 has what entering them would take.
+cell) has nothing to end the walk, which stops where the stack does: `extern` raises `dynamic.error` (§3.6, Depth).
+[shared-payloads-plan.md](shared-payloads-plan.md) is the plan to enter them.
 
 ### 2.6. Non-Externable Values and Errors
 
@@ -269,6 +269,9 @@ cell) has nothing to end the walk, which runs out of stack (§3.6, Depth). [ques
   a type node it does not recognize, a value that does not fit its type, an undefined `@ref`, an abstract type
   whose representation does not match (§2.3), or one whose representation, followed through abstract types, never
   reaches a type that is not one.
+- **A value, a document or a type nested past what the stack holds** raises `dynamic.error` from `extern`, `intern`
+  and `be`, at a depth that is each implementation's own (§3.6, Depth): a thousand levels are handled everywhere,
+  and millions nowhere.
 - **A number is one JSON number, whole:** `1-2`, `012`, `1.`, and `1.5.2` are malformed, though a C library's
   `strtoll` or `strtod` would read the start of each. Every reader refuses them
   (`tests/source/stdlib/dynamic_malformed.quest`).
@@ -477,11 +480,36 @@ recursion with `dynamic/depth`'s `enter` and `leave`, and raises `dynamic.error`
   node). It parses a whole document with `util/json` before it walks it, so the text's brackets are counted against
   the same number first. A page's stack is a sixteenth of the driver's; what overflows there is the host's to
   catch, as any deep recursion is ([wasm.md](wasm.md) §6.3).
+- **The self-hosted interpreter** is compiled code, and its writer and reader (`questlang/values/`) bracket their
+  walks of a value, of a document's value and of a type the same way, asking the stack. It holds a document as a
+  tree of JSON between the text and the walk, so `values/dynamicJson` has a `parse` and a `dump` of its own that
+  keep the containers they are inside in vectors and call `util/json` for scalars alone: neither recurses, and no
+  count of the text's nesting is needed. Compiled to WebAssembly, where it cannot ask, its walks count against
+  2,000.
 - **The bootstrap** turns Python's `RecursionError`, raised anywhere under its writer or its reader, into
   `dynamic.error`.
+- **Subtyping on descriptors** (`quest_is_subtype`, which `dynamic.be` calls) recurses a level of the two types in
+  C. It asks `stackLow` at each level and fails the proof where it is true, as it does when its fuel is gone, so
+  `be` of a value whose type the reader had stack for raises `dynamic.error` and does not end the program.
 
 `tests/differential/dynamic_depth.quest` has a value and a document of each kind a thousand levels deep, which every
-mode handles, and millions deep, which every mode refuses.
+mode handles, and millions deep, which every mode refuses. `tests/source/stdlib/dynamic_depth_types.quest` has a
+type table that is a chain of a million types, for compiled code alone, since the interpreters take minutes over it.
+
+What is not guarded:
+
+- **Time.** The canonical table's classes are found by rounds of refinement, and a chain of $n$ types takes $n$
+  rounds over $n$ nodes: writing a value whose type is a chain of 40,000 takes six minutes
+  ([tasklist.md](tasklist.md)). No type a program declares is such a chain; a document's may be, and a program that
+  writes back what it read pays for it.
+- **Other recursion over a type in C**: converting a value between two views of a type nested as deep
+  (`runtime/quest_views.c`) recurses a level of the type, unasked. It follows a subtype check of the same types,
+  which fails first on a stack that low, but nothing proves that it always does.
+- **A page's stack** is a sixteenth of what the driver gives a WebAssembly program, less than 4,000 levels of a
+  document take; what overflows there is the host's to catch, as above.
+- **`util/json`** in a program of its own: `json.parse` and `json.dump` recurse a level of the text.
+- **The margin is a guess.** 1 MB is for the 16 levels between two askings, the raise, a handler, and a collection
+  begun that deep; the largest guarded frame was not measured in each backend, nor a collection's own need there.
 
 [benchmarks.md](benchmarks.md) §53 to §57 measure these modules against the serializer in C they replaced
 (2,252 lines of `runtime/`, whose tables of objects and of ids did not grow, and which held the collector off for

@@ -335,3 +335,18 @@ representation, [dynamic.md](dynamic.md) §3.5). So the test runs compiled alone
   reader had come. No document of the test shows it but the one above.
 - **WebAssembly's runtime** has no check for an abstract type that is its own representation (read from its code, not
   tried), which `dynamic_value_reader`, pending there, would show.
+
+## A canonical type table in less than quadratic time
+
+`util/dynamicTypes`'s `canonicalTable` merges equivalent nodes by rounds of refinement, each over every node, until
+a round splits no class. A chain of $n$ types (each an array of the next) splits one class a round, so $n$ rounds:
+writing a value whose type is a chain of 10,000 takes 17 s, of 20,000 110 s, and of 40,000 six minutes (arm64,
+2026-12-04), nearly all in the rounds' keys (a string built and looked up for each node each round). No declared type
+is such a chain, but a document's may be, and reading one is fast, so a program that writes back what it read can be
+made to spend minutes. The same code is the interpreters' and WebAssembly's.
+
+**Where to start.** Hopcroft's refinement, which splits by the smaller half and is $O(n \log n)$; or, cheaper, a
+round that revisits only the nodes with a child whose class split in the round before.
+
+**Done when.** A chain of 100,000 types is written in seconds, with every table of `dynamic_value_writer`'s tests
+unchanged.
