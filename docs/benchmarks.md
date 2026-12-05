@@ -4520,3 +4520,23 @@ table by address in both of the writer's walks. arm64, instructions (the load wa
   path it was before, and tree is read in 4,286 instructions a node, where it was 4,304 before the change. That
   cells is read in fewer than tree is not explained; a node's `var` is stored through the same `put`.
 
+**A shared object written at the least of its types** (the same day; [dynamic.md](dynamic.md) §2.5) costs the
+writer the type an object is first reached at, kept in the entry's mark, and a compare where it is reached again;
+the walks for a value that needs them are not measured, since no workload has one. Instructions an object with
+`QUEST_GC_NEVER` set, at half the sizes, since a collection's timing moves a count here by up to a tenth either way
+(plain's reader, 6,054 against 6,772 at full size and 6,436 against 5,716 at half):
+
+| Workload | extern before | extern after | | intern before | intern after | |
+|---|--:|--:|--:|--:|--:|--:|
+| tree | 2,652 | 2,652 | 0.0% | 3,304 | 3,308 | +0.1% |
+| cells | 2,963 | 2,997 | +1.1% | 3,307 | 3,312 | +0.2% |
+| records | 93,449 | 93,433 | 0.0% | 8,110 | 8,183 | +0.9% |
+| plain | 2,917 | 2,928 | +0.4% | 5,090 | 5,114 | +0.5% |
+| shared | 94,626 | 94,708 | +0.1% | 11,056 | 11,154 | +0.9% |
+| small | 5,512 | 5,576 | +1.2% | 11,667 | 11,692 | +0.2% |
+| types | 696,102 | 706,420 | +1.5% | 1,711,607 | 1,711,626 | 0.0% |
+
+A first version tested for the rare case at every value of both walks, kept the type in a third array, and made the
+later walks' tables for every document: 1.2% on tree, 2.6% on cells, 5.7% on small. The test is now where an
+object is looked up, and the tables are made when a value needs them.
+

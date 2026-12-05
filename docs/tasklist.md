@@ -338,29 +338,24 @@ is left:
 - **WebAssembly's runtime** has no check for an abstract type that is its own representation (read from its code, not
   tried), which `dynamic_value_reader`, pending there, would show.
 
-## A shared object first reached at a supertype
+## Shared objects: what is left
 
-A writer writes a shared object at the type of the place it is first reached, and a reader asks of each `"@ref"` that
-the type the object was first read at be a subtype of the type the reference is read at
-([dynamic.md](dynamic.md) §2.5). So a record reached first at a type with fewer fields and then at its own, or a tuple
-at a prefix, or an option at a type with more cases, is written, and its document refused by every reader with
-`dynamic.error`. For an option or auto value with a `var` this is new on 2026-12-05: before, such a value was written
-twice and read as two, with its sharing lost and nothing raised.
+A shared object is written at the least of the types it is reached at, with `"@as"` where its first place has
+another ([dynamic.md](dynamic.md) §2.5). Left from that, and from before it:
 
-Two more things about `"@ref"` were noticed and not tried:
-
+- **An `"@as"` type under other witnesses.** Where the type to name mentions an enclosing auto type's parameter and
+  the object was reached at it inside other auto values than the place it is first written, `extern` raises
+  `dynamic.error`. The type means there what its own witnesses made it mean, which the table could say with the
+  parameter replaced by the witness; no program in the tree does this.
 - **Two auto values with different witnesses.** Whether an `"@ref"` to an auto value read under one enclosing witness
-  can be read under another, at a component whose type is the parameter, and so be seen at two types.
+  can be read under another, at a component whose type is the parameter, and so be seen at two types. Noticed and
+  not tried.
 - **An escaped `"@id"` key** (`"\u0040id"`) in compiled code's reader, which compares bytes on its first reading and
-  finds members on its second.
-
-**Where to start.** The first walk knows every type an object is reached at before anything is written. It could
-write the object at the least of them where there is one (the record's own type, or the tuple's longest), which
-needs the writer to convert at the first place as the reader does at an `"@ref"`; or the format could carry the
-object's own type beside its `"@id"`.
-
-**Done when.** A record held as itself and as a supertype's view, in either order, is read back shared, in every
-mode; or `extern` refuses what `intern` would.
+  finds members on its second. Noticed and not tried.
+- **Copies can be told by identity.** An object whose types have no least and share no `var` component is written
+  once for each of the least among them, so `is` on the two views is true before and false after.
+- **The self-hosted interpreter's writer has its own `open` and `varInBoth`,** since `questlang` builds against the
+  released library: after a release with `util/dynamicTypes`'s `reachesParam` and `varInBoth`, it can call those.
 
 ## A canonical type table in less than quadratic time
 

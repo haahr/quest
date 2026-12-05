@@ -1599,6 +1599,10 @@ types for a writer and their own types of nodes for a reader.
   auto type names a component twice. What depends on
   a reader's own types is left to it: whether an abstract type is known, whether a param has an auto type that far out,
   and whether an abstract type's representation is ever reached.
+- **`reachesParam(nodes r)`** is whether a type mentions the parameter of an auto type, and so means what the
+  witnesses around it make it mean; **`varInBoth(nodes a b)`** is whether a store through an object at one type can
+  be seen through it at the other: a component of both that is a `var` of either, and always for two array types. A
+  writer asks both where an object is reached at several types ([dynamic.md](dynamic.md) §2.5).
 
 `tests/source/stdlib/dynamic_types.quest` tests it.
 

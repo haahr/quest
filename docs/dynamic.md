@@ -246,6 +246,8 @@ afterwards:
 - A shared value of an auto type with a `var` component is written as
   `{"@id": n, "@type": TypeRef, "@value": [value, ...]}`.
 - Every later occurrence is `{"@ref": n}`.
+- A shared object written at another type than its place's has `"@as": TypeRef` after its `"@id"`, and is written as
+  that type has it (below).
 
 Identifiers are integers, numbered from 1 in the order the writer first reaches the shared objects. Only objects
 reached more than once get one. An object's `@id` always precedes its `@ref`s in the document, so a reader can
@@ -261,6 +263,29 @@ A cell that holds itself is written once, where before it could not be written:
 
     {"@id": 1, "cons": [1, {"@ref": 1}]}
 
+**An object reached at several types.** A record may be held as itself and through a view with fewer fields, a
+tuple at a prefix of its components, an option at a type with more cases. A reader asks of each `"@ref"` that the
+type the object was read at be a subtype of the type the reference is read at, so a writer writes the object at the
+least of the types it is reached at. Where the place it is first written has another type, a supertype's, the object
+is written there in full at the least type, which `"@as"` names, and a reader reads it at that type and has it at
+the place's type, as it would an `"@ref"` to it. A pair of a view of one field and the record of three it is a view
+of, in that order:
+
+    "types": [{"tuple": [["", 1], ["", 2]]}, {"record": {"c": "Real"}},
+              {"record": {"a": "Int", "b": "String", "c": "Real"}}]
+
+    [{"@id": 1, "@as": 2, "a": 1, "b": "two", "c": 3.0}, {"@ref": 1}]
+
+An object written with `"@as"` has an `"@id"` whether or not anything refers to it, and the type `"@as"` names is a
+root of the type table. Of types that are each other's subtypes the first reached is the one written at. Where the
+types have no least (two views of a record, neither with all the other's fields, and the record itself not reached),
+the object is written once for each of the least among them, and read as that many objects. No program can tell
+them from one unless a `var` component is in two of those types, when a store through one would be seen through
+the other; `extern` then raises `dynamic.error`, as it does for two array types, whose elements can always be
+stored to. A program can tell them by identity (`is`). `extern` also raises where the type to name with `"@as"`
+mentions the parameter of an enclosing auto type and the object was reached at that type inside other auto values,
+with other witnesses, than the place it is first written ([tasklist.md](tasklist.md)).
+
 **Which option and auto values are shared.** The rule is the case's, and not the type's: in `L` above a `cons` may
 have an `"@id"` and a `nil`, a bare tag, may not, nor may a case of the same type with no `var` among its components.
 An auto value may have one where its type has a `var` component; `Dynamic.T` has none. A type table says which these
@@ -274,13 +299,16 @@ no lookup. A variant is never shared: it is its tag and its value, with no locat
 
 - an `"@id"` on an option's case with no `var`, on an auto value whose type has none, or on a variant: no writer
   writes one, and refusing it keeps one document for one value;
-- an `"@ref"` at a type that the type the object was first read at is not a subtype of, as for a record or a tuple.
-  A writer writes an object at the type of the place it is first reached, so an object reached first at a strict
-  supertype and then at its own type makes a document that no reader reads ([tasklist.md](tasklist.md)).
+- an `"@ref"` at a type that the type the object was read at is not a subtype of, as for a record or a tuple;
+- an `"@as"` with no `"@id"` beside it; one that names a built-in type, an abstract type or a parameter; one whose
+  type is not a subtype of its place's, or is the same type as its place's, which a writer writes without one; and
+  one on a variant or on a `Dynamic.T`.
 
-An `"@id"` that no `"@ref"` refers to is read. A reader from before 2026-12-05 refuses a document with an `"@id"` on
-an option or an auto value, taking it for a case the type does not have; such a document is of a value that was
-written then with its sharing lost, or could not be written. The version is still `"quest": 1`.
+An `"@id"` that no `"@ref"` refers to is read, and `"@as"` is taken anywhere among an object's members. A reader
+from before 2026-12-05 refuses a document with an `"@id"` on an option or an auto value, taking it for a case the
+type does not have, and one with an `"@as"`, taking it for a field the type does not have; such a document is of a
+value that was written then with its sharing lost, or could not be written, or was written and could not be read.
+The version is still `"quest": 1`.
 
 ### 2.6. Non-Externable Values and Errors
 
@@ -332,11 +360,20 @@ of the dynamic value and of the nested dynamic values it reaches; the type table
 second pass writes the document. Both passes follow the value's type, so a record viewed at a supertype writes only
 that type's fields.
 
+The first pass keeps the type each object was first reached at, and notes a later reach at a type that the first is
+not a subtype of. Only then is the value walked twice more before the table is made (§2.5): once to collect every
+type each object is reached at, the object walked at each, with the witnesses around it; and, the type each is
+written at chosen, once as the first pass again, each object walked at that type and known by itself and that type.
+Every implementation does the same, so the documents agree; `tests/source/stdlib/dynamic_shared_supertypes.quest`
+has the cases.
+
 ### 3.2. Reading
 
 Reading takes one pass over the value, after the type table is turned into types. An object with an `@id` is
 allocated and registered before its components are read, so `@ref`s inside it and after it resolve to it. An auto
-value's is allocated once its witness is read, which `"@type"` before `"@value"` allows.
+value's is allocated once its witness is read, which `"@type"` before `"@value"` allows. An object with an `"@as"`
+is read at the type that names, as the same object without the `"@as"`, registered at that type, and converted to
+its place's type as an `"@ref"` to it is.
 
 Each implementation knows an object by what it has for an identity: the bootstrap by Python's `id` of a record, of an
 option's components or of an auto value's; the self-hosted interpreter by maps on identity, with one of their own for
@@ -463,7 +500,12 @@ not a proxy, and an auto value by its address plus one, since its first componen
 that address) and the witnesses of the auto values inside; and once to append the document to one
 buffer, which reaches the writer only when it is whole, so a value that can't be written writes nothing. An option
 value or an auto value is looked up only where its plan says it may be shared, and the first walk goes into one's
-components only the first time, which is what ends a cycle. A label is copied from the plan, already escaped.
+components only the first time, which is what ends a cycle. An entry's mark holds the descriptor of the type the
+object was first reached at with its count, so the test for a reach at another type (§3.1) is a compare where an
+object is reached again, and nothing where it is not; the walks that follow one keep a map by address of their own.
+The reader finds an `"@as"` where it reads an object by its members, which it does when the object is not as it
+expected: it makes a text of the object with the `"@id"` first and without the `"@as"`, and reads that at the type
+named. A label is copied from the plan, already escaped.
 Between the two the canonical table is made from the plans' nodes
 (`dynamicTypes.canonicalTable`). Where the first walk meets no auto value, the table is the witness's type's alone,
 and the document's text up to its value is kept with the witness's plan: a second value of the type has no table
