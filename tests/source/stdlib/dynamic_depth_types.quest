@@ -1,0 +1,65 @@
+(* A document whose type table is a chain of a million types: compiled
+ * code's reader makes its plans by a walk as deep as the chain, and raises
+ * dynamic.error where the stack would end (docs/dynamic.md section 3.6). The
+ * interpreters take minutes over a chain this long, so the test is compiled
+ * code's alone; tests/differential/dynamic_depth has the rest. Only the
+ * read: writing a chain back takes time that grows as the square of its
+ * length. *)
+(* @skip-phase: interpret, run_ir_core, run_ir_simplified, run_ir_specialized, run_ir_closed, run_ir_represented, run_ir_described *)
+(* @timeout: 120 *)
+
+import conv : Conv
+import dynamic : Dynamic
+import reader : Reader
+import stringOp = string : StringOp
+import writer : Writer
+
+import os/files : os/Files
+
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+(* Made at its first use, and not a binding of the top level, whose value the
+ * REPL's modes would print: the name differs from run to run *)
+let made = array of "" end
+let dir(): String =
+    begin
+        if stringOp.length(made[0]) is 0 then made[0] := files.makeTempDirectory("dynamic-depth") end
+        made[0]
+    end
+let spit(path: String text: String): Ok =
+    begin
+        let w = writer.file(path)
+        writer.putString(w text)
+        writer.close(w)
+    end
+
+(* A table that is a chain of types, each an array of the next *)
+let rec links(from: Int to: Int): String =
+    if from > to then ""
+    elsif from is to then "{\"array\":" <> conv.int(from) <> "},"
+    else
+        let mid = {from + to} / 2
+        links(from mid) <> links(mid + 1 to)
+    end
+let chain(n: Int): String =
+    "{\"quest\":1,\"types\":[" <> links(1 n - 1) <> "{\"array\":\"Int\"}],\"type\":0,\"value\":[]}"
+
+let read(label: String n: Int): Ok =
+    begin
+        spit(dir() <> "/in.json" chain(n))
+        let r = reader.file(dir() <> "/in.json")
+        let shown =
+            try
+                begin
+                    dynamic.intern(r)
+                    "read"
+                end
+            when dynamic.error then "dynamic.error"
+            end
+        reader.close(r)
+        say(label <> ": " <> shown)
+    end
+
+read("a chain of 1,000 types" 1000)
+read("a chain of 1,000,000 types" 1000000)
+files.remove(dir() <> "/in.json")
+files.removeDirectory(dir())

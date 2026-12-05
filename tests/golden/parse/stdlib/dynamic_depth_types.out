@@ -1,0 +1,465 @@
+(Program
+  :phrases (
+    (ImportPhrase
+      :items (
+        (ImportItem ('conv') 'Conv')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('dynamic') 'Dynamic')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('reader') 'Reader')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('stringOp') 'StringOp' ('string'))
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('writer') 'Writer')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('files') 'Files' ('os/files') 'os/Files')
+      )
+    )
+    (LetValueBinding
+      :name 'say'
+      :value (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'writer')
+          :field 'putString'
+        )
+        :args (
+          (ExprSelect
+            :target (ExprId 'writer')
+            :field 'output'
+          )
+          (ExprInfix
+            :left (ExprId 's')
+            :op '<>'
+            :right (ExprString '\n' '"\\n"')
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 's'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Ok'))
+    )
+    (LetValueBinding
+      :name 'made'
+      :value (ExprArray
+        :elements (
+          (ExprString '' '""')
+        )
+      )
+    )
+    (LetValueBinding
+      :name 'dir'
+      :value (ExprFun
+        :return_type (TypePath ('String'))
+        :body (ExprBlock
+          :bindings (
+            (ExprStmt
+              :expr (ExprIf
+                :cond (ExprInfix
+                  :left (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'stringOp')
+                      :field 'length'
+                    )
+                    :args (
+                      (ExprIndex
+                        :target (ExprId 'made')
+                        :index (ExprInt 0 '0')
+                      )
+                    )
+                  )
+                  :op 'is'
+                  :right (ExprInt 0 '0')
+                )
+                :then_branch (ExprInfix
+                  :left (ExprIndex
+                    :target (ExprId 'made')
+                    :index (ExprInt 0 '0')
+                  )
+                  :op ':='
+                  :right (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'files')
+                      :field 'makeTempDirectory'
+                    )
+                    :args (
+                      (ExprString 'dynamic-depth' '"dynamic-depth"')
+                    )
+                  )
+                )
+              )
+            )
+            (ExprStmt
+              :expr (ExprIndex
+                :target (ExprId 'made')
+                :index (ExprInt 0 '0')
+              )
+            )
+          )
+        )
+      )
+      :type_annot (TypeAll
+        :result_type (TypePath ('String'))
+      )
+    )
+    (LetValueBinding
+      :name 'spit'
+      :value (ExprBlock
+        :bindings (
+          (LetValueBinding
+            :name 'w'
+            :value (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'writer')
+                :field 'file'
+              )
+              :args (
+                (ExprId 'path')
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'writer')
+                :field 'putString'
+              )
+              :args (
+                (ExprId 'w')
+                (ExprId 'text')
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'writer')
+                :field 'close'
+              )
+              :args (
+                (ExprId 'w')
+              )
+            )
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'path'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+        (FormalParam
+          :name 'text'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Ok'))
+    )
+    (LetValueBinding
+      :name 'links'
+      :value (ExprIf
+        :cond (ExprInfix
+          :left (ExprId 'from')
+          :op '>'
+          :right (ExprId 'to')
+        )
+        :then_branch (ExprString '' '""')
+        :elsifs (
+          (
+            (ExprInfix
+              :left (ExprId 'from')
+              :op 'is'
+              :right (ExprId 'to')
+            )
+            (ExprInfix
+              :left (ExprString '{"array":' '"{\\"array\\":"')
+              :op '<>'
+              :right (ExprInfix
+                :left (ExprApp
+                  :func (ExprSelect
+                    :target (ExprId 'conv')
+                    :field 'int'
+                  )
+                  :args (
+                    (ExprId 'from')
+                  )
+                )
+                :op '<>'
+                :right (ExprString '},' '"},"')
+              )
+            )
+          )
+        )
+        :else_branch (ExprBlock
+          :bindings (
+            (LetValueBinding
+              :name 'mid'
+              :value (ExprInfix
+                :left (ExprInfix
+                  :left (ExprId 'from')
+                  :op '+'
+                  :right (ExprId 'to')
+                )
+                :op '/'
+                :right (ExprInt 2 '2')
+              )
+            )
+            (ExprStmt
+              :expr (ExprInfix
+                :left (ExprApp
+                  :func (ExprId 'links')
+                  :args (
+                    (ExprId 'from')
+                    (ExprId 'mid')
+                  )
+                )
+                :op '<>'
+                :right (ExprApp
+                  :func (ExprId 'links')
+                  :args (
+                    (ExprInfix
+                      :left (ExprId 'mid')
+                      :op '+'
+                      :right (ExprInt 1 '1')
+                    )
+                    (ExprId 'to')
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'from'
+          :type_annot (TypePath ('Int'))
+          :mode VALUE
+        )
+        (FormalParam
+          :name 'to'
+          :type_annot (TypePath ('Int'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('String'))
+      :is_rec True
+    )
+    (LetValueBinding
+      :name 'chain'
+      :value (ExprInfix
+        :left (ExprString '{"quest":1,"types":[' '"{\\"quest\\":1,\\"types\\":["')
+        :op '<>'
+        :right (ExprInfix
+          :left (ExprApp
+            :func (ExprId 'links')
+            :args (
+              (ExprInt 1 '1')
+              (ExprInfix
+                :left (ExprId 'n')
+                :op '-'
+                :right (ExprInt 1 '1')
+              )
+            )
+          )
+          :op '<>'
+          :right (ExprString '{"array":"Int"}],"type":0,"value":[]}' '"{\\"array\\":\\"Int\\"}],\\"type\\":0,\\"value\\":[]}"')
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'n'
+          :type_annot (TypePath ('Int'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('String'))
+    )
+    (LetValueBinding
+      :name 'read'
+      :value (ExprBlock
+        :bindings (
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprId 'spit')
+              :args (
+                (ExprInfix
+                  :left (ExprApp
+                    :func (ExprId 'dir')
+                  )
+                  :op '<>'
+                  :right (ExprString '/in.json' '"/in.json"')
+                )
+                (ExprApp
+                  :func (ExprId 'chain')
+                  :args (
+                    (ExprId 'n')
+                  )
+                )
+              )
+            )
+          )
+          (LetValueBinding
+            :name 'r'
+            :value (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'reader')
+                :field 'file'
+              )
+              :args (
+                (ExprInfix
+                  :left (ExprApp
+                    :func (ExprId 'dir')
+                  )
+                  :op '<>'
+                  :right (ExprString '/in.json' '"/in.json"')
+                )
+              )
+            )
+          )
+          (LetValueBinding
+            :name 'shown'
+            :value (ExprTry
+              :body (ExprBlock
+                :bindings (
+                  (ExprStmt
+                    :expr (ExprApp
+                      :func (ExprSelect
+                        :target (ExprId 'dynamic')
+                        :field 'intern'
+                      )
+                      :args (
+                        (ExprId 'r')
+                      )
+                    )
+                  )
+                  (ExprStmt
+                    :expr (ExprString 'read' '"read"')
+                  )
+                )
+              )
+              :branches (
+                (TryBranch
+                  :exc_pattern (ExprSelect
+                    :target (ExprId 'dynamic')
+                    :field 'error'
+                  )
+                  :body (ExprString 'dynamic.error' '"dynamic.error"')
+                )
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'reader')
+                :field 'close'
+              )
+              :args (
+                (ExprId 'r')
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprId 'say')
+              :args (
+                (ExprInfix
+                  :left (ExprId 'label')
+                  :op '<>'
+                  :right (ExprInfix
+                    :left (ExprString ': ' '": "')
+                    :op '<>'
+                    :right (ExprId 'shown')
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'label'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+        (FormalParam
+          :name 'n'
+          :type_annot (TypePath ('Int'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Ok'))
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'read')
+        :args (
+          (ExprString 'a chain of 1,000 types' '"a chain of 1,000 types"')
+          (ExprInt 1000 '1000')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'read')
+        :args (
+          (ExprString 'a chain of 1,000,000 types' '"a chain of 1,000,000 types"')
+          (ExprInt 1000000 '1000000')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'files')
+          :field 'remove'
+        )
+        :args (
+          (ExprInfix
+            :left (ExprApp
+              :func (ExprId 'dir')
+            )
+            :op '<>'
+            :right (ExprString '/in.json' '"/in.json"')
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'files')
+          :field 'removeDirectory'
+        )
+        :args (
+          (ExprApp
+            :func (ExprId 'dir')
+          )
+        )
+      )
+    )
+  )
+)

@@ -1,0 +1,264 @@
+(TypedProgram
+  :phrases (
+    (TypedImport
+      :items (
+        (TypedImportItem ('conv') : 'Conv')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('dynamic') : 'Dynamic')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('reader') : 'Reader')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('stringOp') : 'StringOp')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('writer') : 'Writer')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('files') : 'Files')
+      ))
+    (TypedLetValue 'say' :type Fun(s: String): Ok
+      :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+            :target (TypedVar 'writer' :type Module 'writer'))
+          :args (
+            (TypedSelect 'output' :type writer.T
+              :target (TypedVar 'writer' :type Module 'writer'))
+            (TypedInfix '<>' :type String
+              :left (TypedVar 's' :type String)
+              :right (TypedString '\n' :type String))
+          ))))
+    (TypedLetValue 'made' :type Array(String)
+      :value (TypedArray :type Array(String)
+        :elements (
+          (TypedString '' :type String)
+        )))
+    (TypedLetValue 'dir' :type Fun(): String
+      :value (TypedFun :params () :type Fun(): String
+        :body (TypedBlock :type String
+          :bindings (
+            (TypedExprStmt
+              :expr (TypedIf :type Ok
+                :cond (TypedInfix 'is' :type Bool
+                  :left (TypedApp :type Int
+                    :func (TypedSelect 'length' :type Fun(string: String): Int
+                      :target (TypedVar 'stringOp' :type Module 'stringOp'))
+                    :args (
+                      (TypedIndex :type String
+                        :target (TypedVar 'made' :type Array(String))
+                        :index (TypedInt 0 :type Int))
+                    ))
+                  :right (TypedInt 0 :type Int))
+                :then (TypedBlock :type Ok
+                  :bindings (
+                    (TypedExprStmt
+                      :expr (TypedIndexAssign
+                        :target (TypedVar 'made' :type Array(String))
+                        :index (TypedInt 0 :type Int)
+                        :value (TypedApp :type String
+                          :func (TypedSelect 'makeTempDirectory' :type Fun(prefix: String): String
+                            :target (TypedVar 'files' :type Module 'files'))
+                          :args (
+                            (TypedString 'dynamic-depth' :type String)
+                          ))))
+                  )
+                  :result (TypedOk))
+                :else (TypedOk)))
+          )
+          :result (TypedIndex :type String
+            :target (TypedVar 'made' :type Array(String))
+            :index (TypedInt 0 :type Int)))))
+    (TypedLetValue 'spit' :type Fun(path: String text: String): Ok
+      :value (TypedFun :params (('path' : String) ('text' : String)) :type Fun(path: String text: String): Ok
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedLetValue 'w' :type writer.T
+              :value (TypedApp :type writer.T
+                :func (TypedSelect 'file' :type Fun(name: String): writer.T
+                  :target (TypedVar 'writer' :type Module 'writer'))
+                :args (
+                  (TypedVar 'path' :type String)
+                )))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+                  :target (TypedVar 'writer' :type Module 'writer'))
+                :args (
+                  (TypedVar 'w' :type writer.T)
+                  (TypedVar 'text' :type String)
+                )))
+          )
+          :result (TypedApp :type Ok
+            :func (TypedSelect 'close' :type Fun(writer: writer.T): Ok
+              :target (TypedVar 'writer' :type Module 'writer'))
+            :args (
+              (TypedVar 'w' :type writer.T)
+            )))))
+    (TypedLetValue 'links' :rec :type Fun(from: Int to: Int): String
+      :value (TypedFun :params (('from' : Int) ('to' : Int)) :type Fun(from: Int to: Int): String
+        :body (TypedIf :type String
+          :cond (TypedInfix '>' :type Bool
+            :left (TypedVar 'from' :type Int)
+            :right (TypedVar 'to' :type Int))
+          :then (TypedString '' :type String)
+          :else (TypedIf :type String
+            :cond (TypedInfix 'is' :type Bool
+              :left (TypedVar 'from' :type Int)
+              :right (TypedVar 'to' :type Int))
+            :then (TypedInfix '<>' :type String
+              :left (TypedString '{"array":' :type String)
+              :right (TypedInfix '<>' :type String
+                :left (TypedApp :type String
+                  :func (TypedSelect 'int' :type Fun(n: Int): String
+                    :target (TypedVar 'conv' :type Module 'conv'))
+                  :args (
+                    (TypedVar 'from' :type Int)
+                  ))
+                :right (TypedString '},' :type String)))
+            :else (TypedBlock :type String
+              :bindings (
+                (TypedLetValue 'mid' :type Int
+                  :value (TypedInfix '/' :type Int
+                    :left (TypedInfix '+' :type Int
+                      :left (TypedVar 'from' :type Int)
+                      :right (TypedVar 'to' :type Int))
+                    :right (TypedInt 2 :type Int)))
+              )
+              :result (TypedInfix '<>' :type String
+                :left (TypedApp :type String
+                  :func (TypedVar 'links' :type Fun(from: Int to: Int): String)
+                  :args (
+                    (TypedVar 'from' :type Int)
+                    (TypedVar 'mid' :type Int)
+                  ))
+                :right (TypedApp :type String
+                  :func (TypedVar 'links' :type Fun(from: Int to: Int): String)
+                  :args (
+                    (TypedInfix '+' :type Int
+                      :left (TypedVar 'mid' :type Int)
+                      :right (TypedInt 1 :type Int))
+                    (TypedVar 'to' :type Int)
+                  ))))))))
+    (TypedLetValue 'chain' :type Fun(n: Int): String
+      :value (TypedFun :params (('n' : Int)) :type Fun(n: Int): String
+        :body (TypedInfix '<>' :type String
+          :left (TypedString '{"quest":1,"types":[' :type String)
+          :right (TypedInfix '<>' :type String
+            :left (TypedApp :type String
+              :func (TypedVar 'links' :type Fun(from: Int to: Int): String)
+              :args (
+                (TypedInt 1 :type Int)
+                (TypedInfix '-' :type Int
+                  :left (TypedVar 'n' :type Int)
+                  :right (TypedInt 1 :type Int))
+              ))
+            :right (TypedString '{"array":"Int"}],"type":0,"value":[]}' :type String)))))
+    (TypedLetValue 'read' :type Fun(label: String n: Int): Ok
+      :value (TypedFun :params (('label' : String) ('n' : Int)) :type Fun(label: String n: Int): Ok
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedVar 'spit' :type Fun(path: String text: String): Ok)
+                :args (
+                  (TypedInfix '<>' :type String
+                    :left (TypedApp :type String
+                      :func (TypedVar 'dir' :type Fun(): String)
+                      :args ())
+                    :right (TypedString '/in.json' :type String))
+                  (TypedApp :type String
+                    :func (TypedVar 'chain' :type Fun(n: Int): String)
+                    :args (
+                      (TypedVar 'n' :type Int)
+                    ))
+                )))
+            (TypedLetValue 'r' :type reader.T
+              :value (TypedApp :type reader.T
+                :func (TypedSelect 'file' :type Fun(name: String): reader.T
+                  :target (TypedVar 'reader' :type Module 'reader'))
+                :args (
+                  (TypedInfix '<>' :type String
+                    :left (TypedApp :type String
+                      :func (TypedVar 'dir' :type Fun(): String)
+                      :args ())
+                    :right (TypedString '/in.json' :type String))
+                )))
+            (TypedLetValue 'shown' :type String
+              :value (TypedTry :type String
+                :body (TypedBlock :type String
+                  :bindings (
+                    (TypedExprStmt
+                      :expr (TypedApp :type T
+                        :func (TypedSelect 'intern' :type Fun(rd: reader.T): T
+                          :target (TypedVar 'dynamic' :type Module 'dynamic'))
+                        :args (
+                          (TypedVar 'r' :type reader.T)
+                        )))
+                  )
+                  :result (TypedString 'read' :type String))
+                :branches (
+                  (TypedTryBranch
+                    :exc_pattern (TypedSelect 'error' :type Exception
+                      :target (TypedVar 'dynamic' :type Module 'dynamic'))
+                    :body (TypedString 'dynamic.error' :type String))
+                )))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedSelect 'close' :type Fun(reader: reader.T): Ok
+                  :target (TypedVar 'reader' :type Module 'reader'))
+                :args (
+                  (TypedVar 'r' :type reader.T)
+                )))
+          )
+          :result (TypedApp :type Ok
+            :func (TypedVar 'say' :type Fun(s: String): Ok)
+            :args (
+              (TypedInfix '<>' :type String
+                :left (TypedVar 'label' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedString ': ' :type String)
+                  :right (TypedVar 'shown' :type String)))
+            )))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'read' :type Fun(label: String n: Int): Ok)
+        :args (
+          (TypedString 'a chain of 1,000 types' :type String)
+          (TypedInt 1000 :type Int)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'read' :type Fun(label: String n: Int): Ok)
+        :args (
+          (TypedString 'a chain of 1,000,000 types' :type String)
+          (TypedInt 1000000 :type Int)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedSelect 'remove' :type Fun(path: String): Ok
+          :target (TypedVar 'files' :type Module 'files'))
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedApp :type String
+              :func (TypedVar 'dir' :type Fun(): String)
+              :args ())
+            :right (TypedString '/in.json' :type String))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedSelect 'removeDirectory' :type Fun(path: String): Ok
+          :target (TypedVar 'files' :type Module 'files'))
+        :args (
+          (TypedApp :type String
+            :func (TypedVar 'dir' :type Fun(): String)
+            :args ())
+        )))
+  ))

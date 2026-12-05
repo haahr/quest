@@ -1,0 +1,118 @@
+import conv = "conv" : Conv
+import dynamic = "dynamic" : Dynamic
+import reader = "reader" : Reader
+import stringOp = "string" : StringOp
+import writer = "writer" : Writer
+import files = "os/files" : os/Files
+main {
+  funs {
+    fun say(s: String): Ok {
+      let %1: writer.T = member writer.output @19:43
+      let %2: String = prim <>(s, "\n") @19:57
+      let %3: Ok = call writer.putString(%1, %2) @19:26
+      return %3
+    }
+  }
+  let made: Array(String) = array("") @22:12
+  funs {
+    fun dir(): String {
+      let %4: String = index(made, 0) @25:28
+      let %5: Int = call stringOp.length(%4) @25:12
+      let %6: Bool = prim is(%5, 0) @25:12
+      if %6 { @25:9
+        let %7: String = call files.makeTempDirectory("dynamic-depth") @25:58
+        store made[0] := %7 @25:47
+      }
+      let %8: String = index(made, 0) @26:9
+      return %8
+    }
+  }
+  funs {
+    fun spit(path: String, text: String): Ok {
+      let w: writer.T = call writer.file(path) @30:17
+      do call writer.putString(w, text) @31:9
+      let %9: Ok = call writer.close(w) @32:9
+      return %9
+    }
+  }
+  funs rec {
+    fun links(from: Int, to: Int): String {
+      join k1(r: String) {
+        return r
+      } in {
+        let %10: Bool = prim >(from, to) @37:8
+        if %10 { @37:5
+          jump k1("") @37:5
+        } else {
+          join k2(r.1: String) {
+            jump k1(r.1) @37:5
+          } in {
+            let %11: Bool = prim is(from, to) @38:11
+            if %11 { @38:11
+              let %12: String = call conv.int(from) @38:44
+              let %13: String = prim <>(%12, "},") @38:44
+              let %14: String = prim <>("{\"array\":", %13) @38:27
+              jump k2(%14) @38:11
+            } else {
+              let %15: Int = prim +(from, to) @40:20
+              let mid: Int = prim /(%15, 2) @40:20
+              let %16: String = call links(from, mid) @41:9
+              let %17: Int = prim +(mid, 1) @41:34
+              let %18: String = call links(%17, to) @41:28
+              let %19: String = prim <>(%16, %18) @41:9
+              jump k2(%19) @38:11
+            }
+          }
+        }
+      }
+    }
+  }
+  funs {
+    fun chain(n: Int): String {
+      let %20: Int = prim -(n, 1) @44:43
+      let %21: String = call links(1, %20) @44:35
+      let %22: String = prim <>(%21, "{\"array\":\"Int\"}],\"type\":0,\"value\":[]}") @44:35
+      let %23: String = prim <>("{\"quest\":1,\"types\":[", %22) @44:5
+      return %23
+    }
+  }
+  funs {
+    fun read(label: String, n.1: Int): Ok {
+      let %24: String = call dir() @48:14
+      let %25: String = prim <>(%24, "/in.json") @48:14
+      let %26: String = call chain(n.1) @48:34
+      do call spit(%25, %26) @48:9
+      let %27: String = call dir() @49:29
+      let %28: String = prim <>(%27, "/in.json") @49:29
+      let r.2: reader.T = call reader.file(%28) @49:17
+      join k3(shown: String) {
+        do call reader.close(r.2) @58:9
+        let %29: String = prim <>(": ", shown) @59:22
+        let %30: String = prim <>(label, %29) @59:13
+        let %31: Ok = call say(%30) @59:9
+        return %31
+      } in {
+        let %32: Exception = member dynamic.error @56:18
+        try catching (%32) {
+          let %33: T = call dynamic.intern(r.2) @53:21
+          jump k3("read") @51:13
+        } handle (e: Exception) {
+          let %34: Bool = prim is(e, %32) @51:13
+          if %34 { @51:13
+            jump k3("dynamic.error") @51:13
+          } else {
+            reraise e @51:13
+          }
+        }
+      }
+    }
+  }
+  do call read("a chain of 1,000 types", 1000) @62:1
+  do call read("a chain of 1,000,000 types", 1000000) @63:1
+  let %35: String = call dir() @64:14
+  let %36: String = prim <>(%35, "/in.json") @64:14
+  do call files.remove(%36) @64:1
+  let %37: String = call dir() @65:23
+  do call files.removeDirectory(%37) @65:1
+}
+
