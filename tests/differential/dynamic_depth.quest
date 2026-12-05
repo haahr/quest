@@ -1,0 +1,123 @@
+(* Values and documents nested deep: every mode reads and writes the ones a
+ * thousand levels deep, and raises dynamic.error for the ones millions deep,
+ * which no stack holds (docs/dynamic.md section 3.6). The depth at which a
+ * mode gives up is its own, so nothing here is near any mode's. *)
+import conv : Conv
+import dynamic : Dynamic
+import reader : Reader
+import stringOp = string : StringOp
+import writer : Writer
+
+import os/files : os/Files
+
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let rec times(s: String n: Int): String =
+    if n is 0 then
+        ""
+    else
+        let half = times(s n / 2)
+        if {n - {n / 2 * 2}} is 0 then half <> half else half <> half <> s end
+    end
+let dir = files.makeTempDirectory("dynamic-depth")
+let slurp(path: String): String =
+    begin
+        let r = reader.file(path)
+        let var text = ""
+        while reader.more(r) do text := text <> reader.getString(r 65536) end
+        reader.close(r)
+        text
+    end
+let spit(path: String text: String): Ok =
+    begin
+        let w = writer.file(path)
+        writer.putString(w text)
+        writer.close(w)
+    end
+
+(* What extern of d writes, or that it raised *)
+let written(d: dynamic.T): String =
+    begin
+        let w = writer.file(dir <> "/out.json")
+        let outcome =
+            try
+                begin
+                    dynamic.extern(w d)
+                    true
+                end
+            when dynamic.error then false
+            end
+        writer.close(w)
+        if outcome then slurp(dir <> "/out.json") else "dynamic.error" end
+    end
+
+(* A document read and written again: whether it is the same, or that the
+ * read raised *)
+let read(label: String text: String): Ok =
+    begin
+        spit(dir <> "/in.json" text)
+        let r = reader.file(dir <> "/in.json")
+        let shown =
+            try
+                let made = written(dynamic.intern(r))
+                if stringOp.equal(made text) then "read, and written the same" else "read, and written otherwise" end
+            when dynamic.error then "dynamic.error"
+            end
+        reader.close(r)
+        say(label <> ": " <> shown)
+    end
+
+(* An array of itself: [[[...]]] *)
+let nested(n: Int): String =
+    "{\"quest\":1,\"types\":[{\"array\":0}],\"type\":0,\"value\":" <> times("[" n) <> times("]" n) <> "}"
+
+(* A type table whose text is nested, which the format's is not *)
+let nestedTable(n: Int): String =
+    "{\"quest\":1,\"types\":" <> times("[" n) <> times("]" n) <> ",\"type\":\"Int\",\"value\":1}"
+
+(* A table that is a chain of types, each an array of the next. A chain long
+ * enough to run a compiled program out of stack takes the interpreters
+ * minutes, so that one is tests/source/stdlib/dynamic_depth_types's *)
+let rec links(from: Int to: Int): String =
+    if from > to then ""
+    elsif from is to then "{\"array\":" <> conv.int(from) <> "},"
+    else
+        let mid = {from + to} / 2
+        links(from mid) <> links(mid + 1 to)
+    end
+let chain(n: Int): String =
+    "{\"quest\":1,\"types\":[" <> links(1 n - 1) <> "{\"array\":\"Int\"}],\"type\":0,\"value\":[]}"
+
+Def Rec L = Option nil cons with var head: Int var tail: L end end
+let list(n: Int): L =
+    begin
+        let var l = option nil of L end
+        for i = 1 upto n do l := option cons of L with let var head = i let var tail = l end end
+        l
+    end
+let write(label: String l: L): Ok =
+    begin
+        let made = written(dynamic.new(:L l))
+        say(label <> ": "
+            <> if stringOp.equal(made "dynamic.error") then
+                made
+            else
+                "written, " <> conv.int(stringOp.length(made)) <> " bytes"
+            end)
+    end
+
+read("an array nested 1,000 deep" nested(1000))
+read("a table's text nested 1,000 deep" nestedTable(1000))
+write("a list of 1,000 cells" list(1000))
+read("a chain of 1,000 types" chain(1000))
+read("an array nested 4,000,000 deep" nested(4000000))
+read("a table's text nested 4,000,000 deep" nestedTable(4000000))
+write("a list of 2,000,000 cells" list(2000000))
+
+(* A cell that holds itself *)
+let ring = list(1)
+case ring when nil then ok when cons with c then c.tail := ring end
+write("a cell that holds itself" ring)
+
+files.remove(dir <> "/in.json")
+files.remove(dir <> "/out.json")
+files.removeDirectory(dir)
