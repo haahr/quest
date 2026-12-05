@@ -77,11 +77,7 @@ export
     let holdsPointer(t: Type): Bool =
         begin
             let ks = objectLayout.representationKinds(shapeOf(t))
-            let var found = false
-            for i = 0 upto {extent ks - 1} do
-                case ks[i] when kindScalar then ok else found := true end
-            end
-            found
+            arrays.any(ks fun(k: objectLayout.Kind): Bool not(k?kindScalar))
         end
     let componentShape(s: Shape i: Int): Shape = shapes.componentShape(s.components[i])
     let atomType(a: Atom): Type = nodes.atomType(a)
@@ -1448,10 +1444,8 @@ export
         begin
             let os = held(t shapes.shapeOption)
             let struct = layout.shapeTag(os)
-            let var allWithout = true
-            for i = 0 upto {extent os.cases - 1} do
-                if not(caseWithoutComponents(os maybe.unwrapOr(os.cases[i].name ""))) then allWithout := false end
-            end
+            let allWithout = arrays.all(os.cases fun(c: shapes.Component): Bool
+                caseWithoutComponents(os maybe.unwrapOr(c.name "")))
             if maybe.isNone(o.ordinalAtom) andif maybe.isSome(o.tag)
                     andif caseWithoutComponents(os maybe.unwrap(o.tag)) then
                 "((" <> struct <> " *)&" <> optionTable(p struct extent os.cases) <> "["
@@ -1525,10 +1519,7 @@ export
         begin
             let struct = layout.shapeTag(shapeOf(tupleType))
             let own(o: String): String = "((" <> struct <> " *)((const char *)(" <> o <> ") + sizeof(int64_t)))"
-            let var proxied = false
-            for i = 0 upto {extent access - 1} do
-                case access[i] when proxy then proxied := true when direct, original then ok end
-            end
+            let proxied = arrays.any(access fun(a: nodes.Access): Bool a?proxy)
             let tagDirect = case tagAccess when direct then true when original, proxy then false end
             if tagDirect then own(opt)
             elsif not(proxied) then own("quest_unproxy(" <> opt <> ")")
@@ -1906,12 +1897,8 @@ export
                             when typeRecord with rt then rt.fields
                             else vector.toArray(vector.new(:model.RecordField))
                         end
-                    let var fieldType = maybe.none(:Type)
-                    for i = 0 upto {extent fields - 1} do
-                        if maybe.isNone(fieldType) andif eq(fields[i].name fieldName) then
-                            fieldType := maybe.some(fields[i].type)
-                        end
-                    end
+                    let fieldType = maybe.map(arrays.find(fields fun(f: model.RecordField): Bool eq(f.name fieldName))
+                            fun(f: model.RecordField): Type f.type)
                     if maybe.isNone(fieldType) then
                         raise unsupported with
                             "module " <> x.i.name <> ": its interface has no member " <> fieldName

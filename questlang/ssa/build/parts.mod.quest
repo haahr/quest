@@ -3,6 +3,7 @@
 module parts : Parts
 import
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
 
     ir = questlang/ir/nodes : questlang/ir/Nodes
     questlang/repr/layout : questlang/repr/Layout
@@ -36,13 +37,8 @@ export
         end
 
     let partsHoldPointer(ps: Array(Part)): Bool =
-        begin
-            let var found = false
-            for i = 0 upto {extent ps - 1} do
-                case ps[i].type when typePtr, typeVal then found := true when typeInt, typeReal then ok end
-            end
-            found
-        end
+        arrays.any(ps fun(p: Part): Bool
+            case p.type when typePtr, typeVal then true when typeInt, typeReal then false end)
     let holdsPointer(t: Type): Bool = partsHoldPointer(ofType(t))
 
     (* The parts of a value of t in an aggregate's slot or a QVal word: one

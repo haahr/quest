@@ -196,40 +196,28 @@ export
         end
 
     let caseNamed(cases: Array(shapes.Component) name: String): maybe.T(shapes.Component) =
-        begin
-            let var found = maybe.none(:shapes.Component)
-            for i = {extent cases - 1} downto 0 do
-                if eq(maybe.unwrapOr(cases[i].name "") name) then found := maybe.some(cases[i]) end
-            end
-            found
-        end
+        arrays.find(cases fun(c: shapes.Component): Bool eq(maybe.unwrapOr(c.name "") name))
 
     (* Whether every case of the variant shape s is a case of t, with an equal
      * payload *)
     let variantSubtype(s: Shape t: Shape): Bool =
-        begin
-            let var all = true
-            for i = 0 upto {extent s.cases - 1} do
-                let c = s.cases[i]
+        arrays.all(s.cases fun(c: shapes.Component): Bool
+            begin
                 let other = caseNamed(t.cases maybe.unwrapOr(c.name ""))
                 if maybe.isNone(other) then
-                    all := false
+                    false
                 else
                     let o = maybe.unwrap(other).shape
-                    let same =
-                        if maybe.isSome(c.shape) andif maybe.isSome(o)
-                                andif shapes.same(maybe.unwrap(c.shape) maybe.unwrap(o)) then
-                            true
-                        elsif maybe.isNone(c.shape) orif maybe.isNone(o) then
-                            maybe.isNone(c.shape) andif maybe.isNone(o)
-                        else
-                            subtyping.isTypeEqual(maybe.unwrap(c.shape).type maybe.unwrap(o).type lookupNone)
-                        end
-                    if not(same) then all := false end
+                    if maybe.isSome(c.shape) andif maybe.isSome(o)
+                            andif shapes.same(maybe.unwrap(c.shape) maybe.unwrap(o)) then
+                        true
+                    elsif maybe.isNone(c.shape) orif maybe.isNone(o) then
+                        maybe.isNone(c.shape) andif maybe.isNone(o)
+                    else
+                        subtyping.isTypeEqual(maybe.unwrap(c.shape).type maybe.unwrap(o).type lookupNone)
+                    end
                 end
-            end
-            all
-        end
+            end)
 
     (* How a value passed to or returned from a polymorphic callee converts
      * between the callee's generic layout of its type and the native layout at
@@ -334,14 +322,13 @@ export
                     when repInt, repWord, repBool, repChar, repReal then pl.wordsAlike
                     else false
                 end
-            let var only = true
-            for i = 0 upto extent fields - 1 do
-                if maybe.isSome(fields[i]) then
-                    let p = maybe.unwrap(fields[i])
-                    if not(boxing(fields[i]) andif held(p.source) andif held(p.target)) then only := false end
-                end
-            end
-            only
+            arrays.all(fields fun(f: maybe.T(Plan)): Bool
+                if maybe.isSome(f) then
+                    let p = maybe.unwrap(f)
+                    boxing(f) andif held(p.source) andif held(p.target)
+                else
+                    true
+                end)
         end
 
     (* Returns lay's contribution to a planning key: "-" for none, or its

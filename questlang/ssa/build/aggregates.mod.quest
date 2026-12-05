@@ -426,10 +426,8 @@ export
     let makeOption(fn: vals.Fn o: ir.OpMakeOption t: Type): Array(Int) =
         begin
             let os = layout.resolvedShape(shapes.shape(t))
-            let var allWithout = true
-            for i = 0 upto {extent os.cases - 1} do
-                if not(caseWithoutComponents(os maybe.unwrapOr(os.cases[i].name ""))) then allWithout := false end
-            end
+            let allWithout = arrays.all(os.cases fun(c: shapes.Component): Bool
+                caseWithoutComponents(os maybe.unwrapOr(c.name "")))
             (* Payload-free option cases reuse static constants from the option
              * struct's table instead of allocating (docs/c-representation.md
              * section 5.3) *)
@@ -499,10 +497,7 @@ export
      * proxy. *)
     let optionCasePayload(fn: vals.Fn opt: Int tagAccess: ir.Access access: Array(ir.Access)): Int =
         begin
-            let var proxied = false
-            for i = 0 upto {extent access - 1} do
-                case access[i] when proxy then proxied := true when direct, original then ok end
-            end
+            let proxied = arrays.any(access fun(a: ir.Access): Bool a?proxy)
             let tagDirect = case tagAccess when direct then true when original, proxy then false end
             if tagDirect then vals.offsetPtr(fn opt 8)
             elsif not(proxied) then vals.offsetPtr(fn objects.unproxy(fn opt) 8)

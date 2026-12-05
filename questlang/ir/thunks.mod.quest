@@ -8,6 +8,7 @@ import
     collections/hashMap : collections/HashMap
     collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/maybe : util/Maybe
     util/sort : util/Sort
     util/strutil : util/Strutil
@@ -787,14 +788,7 @@ export
         case d
             when descVar with x then hashSet.contains(own x.v.id)
             when descStatic then true
-            when descInstantiate with x then
-                begin
-                    let var ok1 = true
-                    for i = 0 upto {extent x.args - 1} do
-                        if not(ownDescriptor(x.args[i] own)) then ok1 := false end
-                    end
-                    ok1
-                end
+            when descInstantiate with x then arrays.all(x.args fun(a: Descriptor): Bool ownDescriptor(a own))
         end
 
     (* Whether a plan (with descriptors descs and fields/thunk parameters a)

@@ -23,6 +23,7 @@ import
     collections/hashMap : collections/HashMap
     collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/maybe : util/Maybe
     sb = util/stringBuilder : util/StringBuilder
 
@@ -75,13 +76,7 @@ export
     (* Whether the type of shape s mentions one of the type parameters in
      * subst *)
     let mentions(s: Shape subst: model.Subst): Bool =
-        begin
-            let var found = false
-            for i = 0 upto {extent s.type.fv - 1} do
-                if hashMap.contains(subst s.type.fv[i]) then found := true end
-            end
-            found
-        end
+        arrays.any(s.type.fv fun(id: Int): Bool hashMap.contains(subst id))
     (* Whether a native value of arg agrees with a value of the type parameter
      * of shape v as generic code holds it in the place *)
     let storedValueAgrees(v: Shape arg: Type place: Place): Bool =
@@ -136,33 +131,18 @@ export
                      * opaque pointers *)
                     when shapeAbstract then s.type.form?typeApp
                     when shapeTuple, shapeRecord then
-                        let var all = true
-                        for i = 0 upto {extent s.components - 1} do
-                            if all andif not(slot(shapes.componentShape(s.components[i]))) then all := false end
-                        end
-                        all
+                        arrays.all(s.components fun(c: shapes.Component): Bool slot(shapes.componentShape(c)))
                     when shapeVariant, shapeOption then
-                        let var all = true
-                        for i = 0 upto {extent s.cases - 1} do
-                            let c = s.cases[i].shape
-                            if all andif maybe.isSome(c)
-                                    andif not(slot(maybe.unwrap(c))) then all := false end
-                        end
-                        all
+                        arrays.all(s.cases fun(c: shapes.Component): Bool
+                            maybe.isNone(c.shape) orif slot(maybe.unwrap(c.shape)))
                     (* An exception's payload is raised in a QVal word, read as
                      * a slot *)
                     when shapeArray, shapeException then slot(shapes.element(s))
                     when shapeCell, shapeOut then agrees(shapes.element(s) subst cellPlace seen)
                     when shapeFun then
-                        let var all = true
-                        for i = 0 upto {extent s.params - 1} do
-                            let p = s.params[i]
-                            if all andif not(agrees(p.shape subst
-                                    if p.mode?modeValue then registerPlace else cellPlace end seen)) then
-                                all := false
-                            end
-                        end
-                        all andif agrees(shapes.result(s) subst registerPlace seen)
+                        arrays.all(s.params fun(p: shapes.Param): Bool
+                            agrees(p.shape subst if p.mode?modeValue then registerPlace else cellPlace end seen))
+                            andif agrees(shapes.result(s) subst registerPlace seen)
                     when shapeAll then agrees(shapes.body(s) subst place seen)
                     (* Anything else that mentions a type parameter (auto types,
                      * path types) may differ *)
@@ -196,40 +176,24 @@ export
                         (* A tuple is converted through a proxy, which reads and
                          * writes its original's components *)
                         when shapeTuple then
-                            let var any = false
-                            for i = 0 upto {extent s.components - 1} do
-                                if not(any) andif visit(shapes.componentShape(s.components[i])) then any := true end
-                            end
-                            any
+                            arrays.any(s.components fun(c: shapes.Component): Bool visit(shapes.componentShape(c)))
                         when shapeRecord then
-                            let var any = false
-                            for i = 0 upto {extent s.components - 1} do
-                                let c = s.components[i]
-                                let cs = shapes.componentShape(c)
-                                if not(any) andif {{c.isVar andif disagrees(cs slotPlace)}
-                                        orif visit(cs)} then any := true end
-                            end
-                            any
+                            arrays.any(s.components fun(c: shapes.Component): Bool
+                                begin
+                                    let cs = shapes.componentShape(c)
+                                    {c.isVar andif disagrees(cs slotPlace)} orif visit(cs)
+                                end)
                         when shapeVariant then
-                            let var any = false
-                            for i = 0 upto {extent s.cases - 1} do
-                                let c = s.cases[i]
-                                if not(any) andif maybe.isSome(c.shape) then
+                            arrays.any(s.cases fun(c: shapes.Component): Bool
+                                if maybe.isSome(c.shape) then
                                     let cs = maybe.unwrap(c.shape)
-                                    if {c.isVar andif disagrees(cs slotPlace)} orif visit(cs) then any := true end
-                                end
-                            end
-                            any
+                                    {c.isVar andif disagrees(cs slotPlace)} orif visit(cs)
+                                else
+                                    false
+                                end)
                         when shapeOption then
-                            let var any = false
-                            for i = 0 upto {extent s.cases - 1} do
-                                let c = s.cases[i]
-                                if not(any) andif maybe.isSome(c.shape)
-                                        andif visit(maybe.unwrap(c.shape)) then
-                                    any := true
-                                end
-                            end
-                            any
+                            arrays.any(s.cases fun(c: shapes.Component): Bool
+                                maybe.isSome(c.shape) andif visit(maybe.unwrap(c.shape)))
                         (* Closures are adapted rather than copied *)
                         when shapeInt, shapeReal, shapeBool, shapeChar, shapeString, shapeOk, shapeWord, shapeBottom,
                                 shapeException, shapeFun, shapeAll, shapeAuto, shapeTypevar, shapeAbstract,
@@ -301,14 +265,7 @@ export
                      * differs when its generic and native layouts disagree;
                      * any other shape differs when one of its parts does *)
                     let any = fun(shapes0: Array(maybe.T(Shape))): Bool
-                        begin
-                            let var found = false
-                            for i = 0 upto {extent shapes0 - 1} do
-                                if not(found) andif maybe.isSome(shapes0[i])
-                                        andif visit(maybe.unwrap(shapes0[i])) then found := true end
-                            end
-                            found
-                        end
+                        arrays.any(shapes0 fun(m: maybe.T(Shape)): Bool maybe.isSome(m) andif visit(maybe.unwrap(m)))
                     let inner = vector.new(:maybe.T(Shape))
                     for i = 0 upto {extent s.components - 1} do
                         vector.append(inner maybe.some(shapes.componentShape(s.components[i])))
@@ -401,16 +358,11 @@ export
             when typeRecord with x then
                 case t.form
                     when typeRecord with y then
-                        let var all = true
-                        for i = 0 upto {extent y.fields - 1} do
-                            let f = model.getField(x.fields y.fields[i].name)
-                            if maybe.isNone(f) then
-                                all := false
-                            elsif not(typeEqual(maybe.unwrap(f).type y.fields[i].type)) then
-                                all := false
-                            end
-                        end
-                        all
+                        arrays.all(y.fields fun(yf: model.RecordField): Bool
+                            begin
+                                let f = model.getField(x.fields yf.name)
+                                maybe.isSome(f) andif typeEqual(maybe.unwrap(f).type yf.type)
+                            end)
                     else false
                 end
             else false

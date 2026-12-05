@@ -8,6 +8,7 @@ import
     collections/hashMap : collections/HashMap
     collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/maybe : util/Maybe
     util/sort : util/Sort
     util/strutil : util/Strutil
@@ -1224,25 +1225,14 @@ export
         end
 
     let tupleGetField(fields: Array(TupleComponent) name: String): maybe.T(TupleComponent) =
-        begin
-            let var found = maybe.none(:TupleComponent)
-            for i = {extent fields - 1} downto 0 do
-                let n = componentName(fields[i])
-                if maybe.isSome(n) andif stringOp.equal(maybe.unwrap(n) name) then
-                    found := maybe.some(fields[i])
-                end
-            end
-            found
-        end
+        arrays.find(fields fun(c: TupleComponent): Bool
+            begin
+                let n = componentName(c)
+                maybe.isSome(n) andif stringOp.equal(maybe.unwrap(n) name)
+            end)
 
     let getField(A::NAMED fields: Array(A) name: String): maybe.T(A) =
-        begin
-            let var found = maybe.none(:A)
-            for i = {extent fields - 1} downto 0 do
-                if stringOp.equal(fields[i].name name) then found := maybe.some(fields[i]) end
-            end
-            found
-        end
+        arrays.find(fields fun(f: A): Bool stringOp.equal(f.name name))
 
     let bindsModule(name: String t: Type): Bool =
         case t.form
@@ -1281,25 +1271,18 @@ export
     let autoMatchesSubtypes(t: Type): Bool =
         case t.form
             when typeAuto with x then
-                begin
-                    let var matches = true
-                    for i = 0 upto {extent x.signature - 1} do
-                        let f = x.signature[i]
-                        if f.isVar then
-                            matches := false
-                        elsif maps.intIsOneOf(x.symbolId f.type.fv) then
-                            let u = unalias(f.type)
-                            let isParam =
-                                case u.form
-                                    when typeVariable with v then v.symbolId is x.symbolId
-                                    when typeAbstract with v then v.symbolId is x.symbolId
-                                    else false
-                                end
-                            if not(isParam) then matches := false end
+                arrays.all(x.signature fun(f: RecordField): Bool
+                    if f.isVar then
+                        false
+                    elsif maps.intIsOneOf(x.symbolId f.type.fv) then
+                        case unalias(f.type).form
+                            when typeVariable with v then v.symbolId is x.symbolId
+                            when typeAbstract with v then v.symbolId is x.symbolId
+                            else false
                         end
-                    end
-                    matches
-                end
+                    else
+                        true
+                    end)
             else false
         end
 
@@ -1752,97 +1735,39 @@ export
                         when typeAbstract with v then has(v.symbolId)
                         when typePath with p then isPower(p.bound) andif visit(powerBound(p.bound))
                         when typeFun with f then
-                            begin
-                                let var found = false
-                                for i = 0 upto {extent f.params - 1} do
-                                    if not(found) andif visit(f.params[i].type) then found := true end
-                                end
-                                found orif visit(f.result)
-                            end
+                            arrays.any(f.params fun(p: Param): Bool visit(p.type)) orif visit(f.result)
                         when typeTuple with u then
-                            begin
-                                let var found = false
-                                for i = 0 upto {extent u.fields - 1} do
-                                    if not(found) then
-                                        case u.fields[i]
-                                            when tupleField with f then if visit(f.type) then found := true end
-                                            when tupleTypeBinding with f then if visit(f.type) then found := true end
-                                            when tupleTypeFormal with f then
-                                                if isPower(f.bound) andif visit(powerBound(f.bound)) then
-                                                    found := true
-                                                end
-                                        end
-                                    end
-                                end
-                                found
-                            end
+                            arrays.any(u.fields fun(c: TupleComponent): Bool
+                                case c
+                                    when tupleField with f then visit(f.type)
+                                    when tupleTypeBinding with f then visit(f.type)
+                                    when tupleTypeFormal with f then
+                                        isPower(f.bound) andif visit(powerBound(f.bound))
+                                end)
                         when typeRecord with r then
-                            begin
-                                let var found = false
-                                for i = 0 upto {extent r.fields - 1} do
-                                    if not(found) andif visit(r.fields[i].type) then found := true end
-                                end
-                                found
-                            end
+                            arrays.any(r.fields fun(f: RecordField): Bool visit(f.type))
                         when typeAll with a then
-                            begin
-                                let var found = false
-                                for i = 0 upto {extent a.quantifiers - 1} do
-                                    let b = a.quantifiers[i].bound
-                                    if not(found) andif isPower(b) andif visit(powerBound(b)) then found := true end
-                                end
-                                found orif visit(a.body)
-                            end
+                            arrays.any(a.quantifiers fun(q: Quantifier): Bool
+                                isPower(q.bound) andif visit(powerBound(q.bound)))
+                                orif visit(a.body)
                         when typeAuto with a then
-                            begin
-                                let var found = false
-                                for i = 0 upto {extent a.signature - 1} do
-                                    if not(found) andif visit(a.signature[i].type) then found := true end
-                                end
-                                found
-                            end
+                            arrays.any(a.signature fun(f: RecordField): Bool visit(f.type))
                         when typeOption with o then
-                            begin
-                                let var found = false
-                                for i = 0 upto {extent o.options - 1} do
-                                    let p = o.options[i].payload
-                                    if not(found) andif maybe.isSome(p) andif visit(maybe.unwrap(p)) then
-                                        found := true
-                                    end
-                                end
-                                found
-                            end
+                            arrays.any(o.options fun(f: OptionField): Bool
+                                maybe.isSome(f.payload) andif visit(maybe.unwrap(f.payload)))
                         when typeVariant with v then
-                            begin
-                                let var found = false
-                                for i = 0 upto {extent v.variants - 1} do
-                                    let p = v.variants[i].type
-                                    if not(found) andif maybe.isSome(p) andif visit(maybe.unwrap(p)) then
-                                        found := true
-                                    end
-                                end
-                                found
-                            end
+                            arrays.any(v.variants fun(f: VariantField): Bool
+                                maybe.isSome(f.type) andif visit(maybe.unwrap(f.type)))
                         when typeVar with e then visit(e.element)
                         when typeArray with e then visit(e.element)
                         when typeOut with e then visit(e.element)
                         when typeApp with a then
                             begin
-                                let var found = visit(a.constructor)
-                                for i = 0 upto {extent a.arguments - 1} do
-                                    if not(found) andif visit(a.arguments[i]) then found := true end
-                                end
-                                found
+                                visit(a.constructor) orif arrays.any(a.arguments fun(t: Type): Bool visit(t))
                             end
                         when typeRec with r then visit(r.body)
                         when typeRecGroup with g then
-                            begin
-                                let var found = false
-                                for i = 0 upto {extent g.bindings - 1} do
-                                    if not(found) andif visit(g.bindings[i].body) then found := true end
-                                end
-                                found
-                            end
+                            arrays.any(g.bindings fun(b: RecBinding): Bool visit(b.body))
                         when typeException with e then visit(e.payload)
                         when typeAlias with a then visit(a.target)
                         else false

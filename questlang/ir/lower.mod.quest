@@ -1054,16 +1054,7 @@ export
                         end
                         found
                     end
-                let inGroup = fun(i: Int): Bool
-                    begin
-                        let var found = false
-                        for g = 0 upto {extent x.recGroups - 1} do
-                            for k = 0 upto {extent x.recGroups[g] - 1} do
-                                if x.recGroups[g][k] is i then found := true end
-                            end
-                        end
-                        found
-                    end
+                let inGroup = fun(i: Int): Bool arrays.any(x.recGroups fun(g: Array(Int)): Bool maps.intIsOneOf(i g))
                 for i = 0 upto {n - 1} do
                     let element = x.elements[i]
                     let group = groupAt(i)
@@ -1608,10 +1599,7 @@ export
                 elsif maybe.isSome(x.elseBranch) then
                     catching := nodes.catchAll
                 else
-                    let var pure = true
-                    for i = 0 upto {extent x.branches - 1} do
-                        if pure andif not(purePattern(l x.branches[i].excPattern)) then pure := false end
-                    end
+                    let pure = arrays.all(x.branches fun(b: typedAst.TryBranch): Bool purePattern(l b.excPattern))
                     if pure then
                         let values = vector.new(:Atom)
                         for i = 0 upto {extent x.branches - 1} do
@@ -2027,10 +2015,7 @@ export
                     end
                 when bindLetValueGroup with x then
                     let isRec = {extent x.members > 0} andif x.members[0].isRec
-                    let var allFuns = true
-                    for i = 0 upto {extent x.members - 1} do
-                        if not(x.members[i].value.form?exprFun) then allFuns := false end
-                    end
+                    let allFuns = arrays.all(x.members fun(m: typedAst.LetValue): Bool m.value.form?exprFun)
                     let anyBoxed = arrays.any(x.members fun(m: typedAst.LetValue): Bool boxedLet(l m))
                     if isRec andif not(allFuns) then
                         recValues(l x.members show)

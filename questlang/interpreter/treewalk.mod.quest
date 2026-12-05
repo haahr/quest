@@ -7,6 +7,7 @@ import
 
     collections/hashMap : collections/HashMap
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/hash : util/Hash
     util/maybe : util/Maybe
 
@@ -473,16 +474,11 @@ export
     let declaresName(b: Binding f: Frame): Bool =
         begin
             let members = typedAst.bindingMembers(b)
-            let var found = false
-            for i = 0 upto {extent members - 1} do
-                let name = typedAst.declaredName(members[i])
-                if maybe.isSome(name)
-                        andif isBoundInChain(f maybe.unwrap(name))
-                        andif not(redefines(members[i])) then
-                    found := true
-                end
-            end
-            found
+            arrays.any(members fun(m: Binding): Bool
+                begin
+                    let name = typedAst.declaredName(m)
+                    maybe.isSome(name) andif isBoundInChain(f maybe.unwrap(name)) andif not(redefines(m))
+                end)
         end
 
     (* Evaluates a typed expression in f and returns its value.

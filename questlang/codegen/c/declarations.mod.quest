@@ -6,6 +6,7 @@ import
 
     collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/maybe : util/Maybe
     util/sort : util/Sort
     util/strutil : util/Strutil
@@ -366,10 +367,8 @@ export
                                     <> ", layout_" <> name <> "_size);")
                             when typeOption with o then
                                 add(lines "    int64_t tag;")
-                                let var anyPayload = false
-                                for j = 0 upto {extent o.options - 1} do
-                                    if maybe.isSome(o.options[j].payload) then anyPayload := true end
-                                end
+                                let anyPayload =
+                                    arrays.any(o.options fun(f: model.OptionField): Bool maybe.isSome(f.payload))
                                 if anyPayload then
                                     add(lines "    union {")
                                     for j = 0 upto {extent o.options - 1} do

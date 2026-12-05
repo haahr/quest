@@ -174,10 +174,7 @@ export
             (* A component is named as its type is: a type containing recursion
              * by its own canonical form *)
             let tag = shapeTag(shapes.shape(s.type))
-            let var aggregate = false
-            for i = 0 upto {extent aggregateTagPrefixes - 1} do
-                if startsWith(tag aggregateTagPrefixes[i]) then aggregate := true end
-            end
+            let aggregate = arrays.any(aggregateTagPrefixes fun(prefix: String): Bool startsWith(tag prefix))
             if aggregate andif not(endsWith(tag "_empty")) then tag <> "_end" else tag end
         end
 
@@ -570,13 +567,7 @@ export
             when shapeTuple then
                 true
             when shapeOption then
-                begin
-                    let var found = false
-                    for i = 0 upto {extent s.cases - 1} do
-                        if maybe.isSome(s.cases[i].shape) then found := true end
-                    end
-                    found
-                end
+                arrays.any(s.cases fun(c: shapes.Component): Bool maybe.isSome(c.shape))
             when shapeInt, shapeReal, shapeBool, shapeChar, shapeString, shapeOk, shapeWord, shapeBottom, shapeRecord,
                     shapeVariant, shapeArray, shapeCell, shapeOut, shapeException, shapeFun, shapeAll, shapeAuto,
                     shapeTypevar, shapeAbstract, shapeExternal, shapeOperator, shapePending then
@@ -604,11 +595,8 @@ export
                     if s.kind?shapeAll then
                         true
                     else
-                        let var found = viewSensitive(shapes.result(s) seen)
-                        for i = 0 upto {extent s.params - 1} do
-                            if not(found) andif viewSensitive(s.params[i].shape seen) then found := true end
-                        end
-                        found
+                        viewSensitive(shapes.result(s) seen)
+                            orif arrays.any(s.params fun(p: shapes.Param): Bool viewSensitive(p.shape seen))
                     end
                 end
             when shapeInt, shapeReal, shapeBool, shapeChar, shapeString, shapeOk, shapeWord, shapeBottom, shapeArray,
@@ -626,33 +614,16 @@ export
             hashSet.insert(seen s.id)
             case s.kind
                 when shapeTuple then
-                    let var found = false
-                    for i = 0 upto {extent s.components - 1} do
-                        if not(found) andif componentChangesView(shapes.componentShape(s.components[i]) seen) then
-                            found := true
-                        end
-                    end
-                    found
+                    arrays.any(s.components fun(c: shapes.Component): Bool
+                        componentChangesView(shapes.componentShape(c) seen))
                 when shapeOption then
                     if extent s.cases >= 2 then
                         true
                     else
-                        let var found = false
-                        for i = 0 upto {extent s.cases - 1} do
-                            let c = s.cases[i]
-                            if maybe.isSome(c.shape)
-                                    andif maybe.unwrap(c.shape).kind?shapeTuple then
-                                let payload = maybe.unwrap(c.shape)
-                                for j = 0 upto {extent payload.components - 1} do
-                                    if not(found)
-                                            andif componentChangesView(shapes.componentShape(payload.components[j])
-                                                    seen) then
-                                        found := true
-                                    end
-                                end
-                            end
-                        end
-                        found
+                        arrays.any(s.cases fun(c: shapes.Component): Bool
+                            maybe.isSome(c.shape) andif maybe.unwrap(c.shape).kind?shapeTuple
+                                andif arrays.any(maybe.unwrap(c.shape).components fun(k: shapes.Component): Bool
+                                    componentChangesView(shapes.componentShape(k) seen)))
                     end
                 when shapeInt, shapeReal, shapeBool, shapeChar, shapeString, shapeOk, shapeWord, shapeBottom,
                         shapeRecord, shapeVariant, shapeArray, shapeCell, shapeOut, shapeException, shapeFun, shapeAll,

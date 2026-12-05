@@ -8,6 +8,7 @@ import
     collections/hashMap : collections/HashMap
     collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/iter : util/Iter
     util/maybe : util/Maybe
 
@@ -666,27 +667,14 @@ export
             let lazy = model.evaluateLazily(t symbols.lookup)
             case lazy.form
                 when typeTuple with x then
-                    begin
-                        let var found = false
-                        for i = 0 upto {extent x.fields - 1} do
-                            if not(found) then
-                                case x.fields[i]
-                                    when tupleTypeFormal then found := true
-                                    when tupleTypeBinding then found := true
-                                    when tupleField with f then found := containsTypeComponentIn(f.type seen)
-                                end
-                            end
-                        end
-                        found
-                    end
+                    arrays.any(x.fields fun(c: model.TupleComponent): Bool
+                        case c
+                            when tupleTypeFormal then true
+                            when tupleTypeBinding then true
+                            when tupleField with f then containsTypeComponentIn(f.type seen)
+                        end)
                 when typeRecord with x then
-                    begin
-                        let var found = false
-                        for i = 0 upto {extent x.fields - 1} do
-                            if not(found) then found := containsTypeComponentIn(x.fields[i].type seen) end
-                        end
-                        found
-                    end
+                    arrays.any(x.fields fun(f: model.RecordField): Bool containsTypeComponentIn(f.type seen))
                 else false
             end
         end

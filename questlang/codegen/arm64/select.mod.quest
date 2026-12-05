@@ -8,6 +8,7 @@ import
 
     collections/hashMap : collections/HashMap
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/maybe : util/Maybe
     util/strutil : util/Strutil
 
@@ -1323,10 +1324,7 @@ export
             (* An add of an immediate is rematerializable only as an address
              * in the frame, reading sp, which does not move after the
              * prologue *)
-            let var readsSp = true
-            for k = 0 upto {extent i.operands - 1} do
-                if not(i.operands[k].defines) andif {i.operands[k].reg isnot sp} then readsSp := false end
-            end
+            let readsSp = arrays.all(i.operands fun(o: machine.Operand): Bool o.defines orif {o.reg is sp})
             machine.isKind(i machine.kindOrdinary) andif case vector.get(s.ops i.op)
                 when opAddImm then readsSp
                 else minst.info(vector.get(s.ops i.op)).constant

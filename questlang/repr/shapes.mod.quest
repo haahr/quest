@@ -125,16 +125,8 @@ export
     let isRecursive(s: Shape): Bool = s.type.form?typeRec orif s.type.form?typeRecGroup
 
     let named(items: Array(Component) name: String): maybe.T(Component) =
-        begin
-            let var found = maybe.none(:Component)
-            for i = 0 upto {extent items - 1} do
-                if maybe.isNone(found) andif maybe.isSome(items[i].name)
-                        andif stringOp.equal(maybe.unwrap(items[i].name) name) then
-                    found := maybe.some(items[i])
-                end
-            end
-            found
-        end
+        arrays.find(items fun(c: Component): Bool
+            maybe.isSome(c.name) andif stringOp.equal(maybe.unwrap(c.name) name))
 
     let component(s: Shape name: String): maybe.T(Component) = named(s.components name)
     let caseOf(s: Shape name: String): maybe.T(Component) = named(s.cases name)
@@ -209,10 +201,7 @@ export
                         let fv = x.bindings[index].body.fv
                         let found = vector.new(:Int)
                         for j = 0 upto {extent x.bindings - 1} do
-                            let var mentions = false
-                            for k = 0 upto {extent fv - 1} do
-                                if fv[k] is x.bindings[j].symbolId then mentions := true end
-                            end
+                            let mentions = arrays.any(fv fun(id: Int): Bool id is x.bindings[j].symbolId)
                             if mentions then vector.append(found j) end
                         end
                         found

@@ -483,29 +483,20 @@ export
             subFields: Array(model.RecordField) supFields: Array(model.RecordField) env: MaybeLookup trail: Trail
             fuel: Int forbid: maps.IntSet
             ): Bool =
-        begin
-            let var good = true
-            for i = 0 upto {extent supFields - 1} do
-                if good then
-                    let supField = supFields[i]
-                    let found = model.getField(subFields supField.name)
-                    if maybe.isNone(found) then
-                        good := false
+        arrays.all(supFields fun(supField: model.RecordField): Bool
+            begin
+                let found = model.getField(subFields supField.name)
+                if maybe.isNone(found) then
+                    false
+                else
+                    let subField = maybe.unwrap(found)
+                    if supField.isVar then
+                        subField.isVar andif both(subField.type supField.type env trail fuel forbid)
                     else
-                        let subField = maybe.unwrap(found)
-                        if supField.isVar then
-                            if not(subField.isVar)
-                                    orif not(both(subField.type supField.type env trail fuel forbid)) then
-                                good := false
-                            end
-                        elsif not(prove(subField.type supField.type env trail fuel forbid)) then
-                            good := false
-                        end
+                        prove(subField.type supField.type env trail fuel forbid)
                     end
                 end
-            end
-            good
-        end
+            end)
     (* Compares variant types, of the variants subVariants and supVariants:
      * width, covariant immutable payloads, and invariant var payloads. Every
      * variant of sub must be one of sup's, with a payload where it has one;
@@ -514,40 +505,32 @@ export
             subVariants: Array(model.VariantField) supVariants: Array(model.VariantField) env: MaybeLookup
             trail: Trail fuel: Int forbid: maps.IntSet
             ): Bool =
-        begin
-            let var good = true
-            for i = 0 upto {extent subVariants - 1} do
-                if good then
-                    let subVar = subVariants[i]
-                    let found = model.getField(supVariants subVar.name)
-                    if maybe.isNone(found) then
-                        good := false
-                    else
-                        let supVar = maybe.unwrap(found)
-                        if maybe.isSome(subVar.type) then
-                            if maybe.isNone(supVar.type) then
-                                good := false
+        arrays.all(subVariants fun(subVar: model.VariantField): Bool
+            begin
+                let found = model.getField(supVariants subVar.name)
+                if maybe.isNone(found) then
+                    false
+                else
+                    let supVar = maybe.unwrap(found)
+                    if maybe.isSome(subVar.type) then
+                        if maybe.isNone(supVar.type) then
+                            false
+                        else
+                            let a = maybe.unwrap(subVar.type)
+                            let b = maybe.unwrap(supVar.type)
+                            if supVar.isVar then
+                                subVar.isVar andif both(a b env trail fuel forbid)
+                            elsif subVar.isVar then
+                                both(a b env trail fuel forbid)
                             else
-                                let a = maybe.unwrap(subVar.type)
-                                let b = maybe.unwrap(supVar.type)
-                                let holds =
-                                    if supVar.isVar then
-                                        subVar.isVar andif both(a b env trail fuel forbid)
-                                    elsif subVar.isVar then
-                                        both(a b env trail fuel forbid)
-                                    else
-                                        prove(a b env trail fuel forbid)
-                                    end
-                                if not(holds) then good := false end
+                                prove(a b env trail fuel forbid)
                             end
-                        elsif maybe.isSome(supVar.type) then
-                            good := false
                         end
+                    else
+                        maybe.isNone(supVar.type)
                     end
                 end
-            end
-            good
-        end
+            end)
     (* Compares option types, of the options subOptions and supOptions: every
      * option of sub must be one of sup's, with a payload exactly where it has
      * one, and a payload of a subtype; the first that fails ends the
@@ -556,31 +539,21 @@ export
             subOptions: Array(model.OptionField) supOptions: Array(model.OptionField) env: MaybeLookup
             trail: Trail fuel: Int forbid: maps.IntSet
             ): Bool =
-        begin
-            let var good = true
-            for i = 0 upto {extent subOptions - 1} do
-                if good then
-                    let subOpt = subOptions[i]
-                    let found = model.getField(supOptions subOpt.name)
-                    if maybe.isNone(found) then
-                        good := false
+        arrays.all(subOptions fun(subOpt: model.OptionField): Bool
+            begin
+                let found = model.getField(supOptions subOpt.name)
+                if maybe.isNone(found) then
+                    false
+                else
+                    let supOpt = maybe.unwrap(found)
+                    if maybe.isSome(subOpt.payload) then
+                        maybe.isSome(supOpt.payload)
+                            andif prove(maybe.unwrap(subOpt.payload) maybe.unwrap(supOpt.payload) env trail fuel forbid)
                     else
-                        let supOpt = maybe.unwrap(found)
-                        if maybe.isSome(subOpt.payload) then
-                            let subPayload = maybe.unwrap(subOpt.payload)
-                            if maybe.isNone(supOpt.payload) then
-                                good := false
-                            elsif not(prove(subPayload maybe.unwrap(supOpt.payload) env trail fuel forbid)) then
-                                good := false
-                            end
-                        elsif maybe.isSome(supOpt.payload) then
-                            good := false
-                        end
+                        maybe.isNone(supOpt.payload)
                     end
                 end
-            end
-            good
-        end
+            end)
     (* Compares function types, of the parameters and results subParams and
      * subResult, and supParams and supResult: contravariant value
      * parameters, invariant var parameters, covariant out parameters and

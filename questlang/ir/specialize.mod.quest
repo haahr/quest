@@ -68,19 +68,10 @@ export
                         when shapeTypevar then
                             maybe.isSome(s.bound) andif holds(maybe.unwrap(s.bound))
                         when shapeTuple then
-                            let var found = false
-                            for i = 0 upto {extent s.components - 1} do
-                                if not(found) andif holds(shapes.componentShape(s.components[i])) then found := true end
-                            end
-                            found
+                            arrays.any(s.components fun(c: shapes.Component): Bool holds(shapes.componentShape(c)))
                         when shapeOption then
-                            let var found = false
-                            for i = 0 upto {extent s.cases - 1} do
-                                let c = s.cases[i].shape
-                                if not(found) andif maybe.isSome(c)
-                                        andif holds(maybe.unwrap(c)) then found := true end
-                            end
-                            found
+                            arrays.any(s.cases fun(c: shapes.Component): Bool
+                                maybe.isSome(c.shape) andif holds(maybe.unwrap(c.shape)))
                         when shapeArray, shapeCell, shapeOut then
                             holds(shapes.element(s))
                         when shapeInt, shapeReal, shapeBool, shapeChar, shapeString, shapeOk, shapeWord, shapeBottom,

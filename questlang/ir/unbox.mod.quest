@@ -5,6 +5,7 @@ import
     collections/hashMap : collections/HashMap
     collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/maybe : util/Maybe
 
     questlang/common/maps : questlang/common/Maps
@@ -85,16 +86,12 @@ export
                 orif {extent s.components > maxComponents} then
             false
         else
-            let var all = true
-            for i = 0 upto {extent s.components - 1} do
-                let c = s.components[i]
-                let k = shapes.componentShape(c)
-                if c.isVar orif not(k.kind?shapeInt orif k.kind?shapeBool
-                        orif k.kind?shapeChar orif k.kind?shapeString) then
-                    all := false
-                end
-            end
-            all
+            arrays.all(s.components fun(c: shapes.Component): Bool
+                begin
+                    let k = shapes.componentShape(c)
+                    not(c.isVar)
+                        andif {k.kind?shapeInt orif k.kind?shapeBool orif k.kind?shapeChar orif k.kind?shapeString}
+                end)
         end
 
     (* Returns the tuple variables returned by fun1, or none if any return is

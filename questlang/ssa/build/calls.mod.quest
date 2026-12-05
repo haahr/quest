@@ -4,6 +4,7 @@ module calls : Calls
 import
     collections/hashMap : collections/HashMap
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/maybe : util/Maybe
     util/sort : util/Sort
 
@@ -548,14 +549,7 @@ export
      * Mirrors the C printer's libraryExternal. *)
     let libraryExternal(imp: ir.Import member: String args: Array(Atom) calleeType: Type): maybe.T(String) =
         begin
-            let held(ps: Array(parts.Part)): Bool =
-                begin
-                    let var any = false
-                    for k = 0 upto {extent ps - 1} do
-                        case ps[k].type when typeVal then any := true else ok end
-                    end
-                    any
-                end
+            let held(ps: Array(parts.Part)): Bool = arrays.any(ps fun(p: parts.Part): Bool p.type?typeVal)
             let var unheld = not(held(resultParts(calleeType)))
             for i = 0 upto {extent args - 1} do
                 if held(parts.ofType(ir.atomType(args[i]))) then unheld := false end

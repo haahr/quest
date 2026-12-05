@@ -10,6 +10,7 @@ import
     collections/hashMap : collections/HashMap
     collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/maybe : util/Maybe
     util/strutil : util/Strutil
 
@@ -483,15 +484,7 @@ export
      * body, if any *)
     (* The case of a switch that matches tag, if one does *)
     let caseOf(x: nodes.StmtSwitch tag: String): maybe.T(nodes.Case) =
-        begin
-            let var found = maybe.none(:nodes.Case)
-            for i = 0 upto {extent x.cases - 1} do
-                for j = 0 upto {extent x.cases[i].tags - 1} do
-                    if maybe.isNone(found) andif eq(x.cases[i].tags[j] tag) then found := maybe.some(x.cases[i]) end
-                end
-            end
-            found
-        end
+        arrays.find(x.cases fun(c: nodes.Case): Bool arrays.any(c.tags fun(t: String): Bool eq(t tag)))
 
     (* The immutable variable an if's condition tests the tag of, and the
      * tag, when the condition is bound to an is_tag *)
@@ -1304,10 +1297,7 @@ export
                 body(s x.functions[k].body componentOf(s x.functions[k]))
             end
             forget(s)
-            let var used = false
-            for k = 0 upto {extent x.functions - 1} do
-                if {usesOf(s x.functions[k].v) > 0} orif pinned(s x.functions[k].v) then used := true end
-            end
+            let used = arrays.any(x.functions fun(f: nodes.Function): Bool {usesOf(s f.v) > 0} orif pinned(s f.v))
             if used then vector.append(kept st) else s.changed := true end
             goOn
         end

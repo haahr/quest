@@ -7,6 +7,7 @@ import
     collections/hashMap : collections/HashMap
     collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/maybe : util/Maybe
     util/strutil : util/Strutil
 
@@ -113,13 +114,7 @@ export
 
     (* Whether f takes or returns a function, or a value that holds one *)
     let passesFunctions(f: nodes.Function): Bool =
-        begin
-            let var found = holdsFunction(f.resultType)
-            for i = 0 upto {extent f.params - 1} do
-                if holdsFunction(f.params[i].v.type) then found := true end
-            end
-            found
-        end
+        holdsFunction(f.resultType) orif arrays.any(f.params fun(p: nodes.ParamEntry): Bool holdsFunction(p.v.type))
 
     (* The canonical name of the inlined module m copies, if it is a copy *)
     let openedName(m: Module): maybe.T(String) = nodes.openedModuleName(m)
@@ -294,15 +289,12 @@ export
                 for k = 0 upto {vector.length(groups) - 1} do
                     case vector.get(groups k)
                         when sFuns with x then
-                            let var large = false
-                            for j = 0 upto {extent x.functions - 1} do
-                                let f = x.functions[j]
-                                let bound = if passesFunctions(f) then copyFunBound else copyBound end
-                                let size = hashMap.get(sizes f.v.id)
-                                if {bound >= 0} andif {maybe.isNone(size) orif {maybe.unwrap(size) > bound}} then
-                                    large := true
-                                end
-                            end
+                            let large = arrays.any(x.functions fun(f: nodes.Function): Bool
+                                begin
+                                    let bound = if passesFunctions(f) then copyFunBound else copyBound end
+                                    let size = hashMap.get(sizes f.v.id)
+                                    {bound >= 0} andif {maybe.isNone(size) orif {maybe.unwrap(size) > bound}}
+                                end)
                             if large then
                                 vector.set(live k false)
                                 for j = 0 upto {extent x.functions - 1} do

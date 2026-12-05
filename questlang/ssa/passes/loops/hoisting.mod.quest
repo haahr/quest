@@ -5,6 +5,7 @@ import
     stringOp = string : StringOp
 
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/maybe : util/Maybe
     util/strutil : util/Strutil
 
@@ -97,21 +98,9 @@ export
 
     (* Whether every argument of i is invariant or rematerialized *)
     let argumentsReady(x: Hoist defs: Array(maybe.T(ssa.Inst)) i: ssa.Inst): Bool =
-        begin
-            let var ready = true
-            for k = 0 upto {extent i.args - 1} do
-                let a = i.args[k]
-                if not(x.invariant[a]) then
-                    if {a < extent defs} andif maybe.isSome(defs[a])
-                            andif rematerialized(defs maybe.unwrap(defs[a])) then
-                        ok
-                    else
-                        ready := false
-                    end
-                end
-            end
-            ready
-        end
+        arrays.all(i.args fun(a: Int): Bool
+            x.invariant[a]
+                orif {{a < extent defs} andif maybe.isSome(defs[a]) andif rematerialized(defs maybe.unwrap(defs[a]))})
 
     let copied(vs: Array(Int)): Array(Int) =
         begin

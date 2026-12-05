@@ -7,6 +7,7 @@ import
     writer : Writer
 
     collections/vector : collections/Vector
+    util/arrays : util/Arrays
     util/json : util/JSON
     util/maybe : util/Maybe
     util/strutil : util/Strutil
@@ -274,24 +275,16 @@ export
                 true
             else
                 (* Transitive interface staleness *)
-                let var stale = false
-                for i = 0 upto {extent m.importedInterfaces - 1} do
-                    let src = m.importedInterfaces[i].source
-                    if {stringOp.length(src) > 0} andif newerFile(src qm) then stale := true end
-                end
-                stale
+                arrays.any(m.importedInterfaces fun(r: ImportedInterfaceRef): Bool
+                    {stringOp.length(r.source) > 0} andif newerFile(r.source qm))
             end
         elsif {stringOp.length(m.source) is 0} orif not(system.fileExists(m.source)) then
             (* Precompiled (binary) mode: a .qm and .o without a source are up
              * to date *)
             false
         else
-            let var stale = false
-            for i = 0 upto {extent m.importedInterfaces - 1} do
-                let src = m.importedInterfaces[i].source
-                if {stringOp.length(src) > 0} andif newerFile(src qm) then stale := true end
-            end
-            stale
+            arrays.any(m.importedInterfaces fun(r: ImportedInterfaceRef): Bool
+                {stringOp.length(r.source) > 0} andif newerFile(r.source qm))
         end
 
     let unitStaleness(source: String qm: String c: String o: String
