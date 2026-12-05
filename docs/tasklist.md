@@ -354,8 +354,6 @@ another ([dynamic.md](dynamic.md) §2.5). Left from that, and from before it:
   finds members on its second. Noticed and not tried.
 - **Copies can be told by identity.** An object whose types have no least and share no `var` component is written
   once for each of the least among them, so `is` on the two views is true before and false after.
-- **The self-hosted interpreter's writer has its own `open` and `varInBoth`,** since `questlang` builds against the
-  released library: after a release with `util/dynamicTypes`'s `reachesParam` and `varInBoth`, it can call those.
 
 ## A canonical type table in less than quadratic time
 
