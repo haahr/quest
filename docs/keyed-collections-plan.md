@@ -94,6 +94,11 @@ change. `collections/matrix` is B, the two-dimensional type, where operations th
 `subtract`, `scale`, `multiply`, and a matrix times a vector), as plain functions of that type, since an operation
 need not be generic over the element.
 
+A matrix times a vector takes the vector either way a program holds one (the user, 2026-12-04):
+`timesArray(m: T(Real) x: Array(Real)): Array(Real)` and `timesVector(m: T(Real) x: vector.T(Real)): vector.T(Real)`,
+each failing unless the vector's length is the matrix's cols, and giving a new one of the matrix's rows; so `matrix`
+imports `collections/vector`.
+
 The two are independent (the user, 2026-12-04): `matrix.T(A)` is abstract over its own rows, cols and flat
 row-major `Array(A)`, with its own `get(m i j)` and `set(m i j x)`, each index checked against its own dimension, and
 imports nothing of `ndArray`. Conversions between them, if wanted, copy (`ndArray`'s side, so that `matrix` stays
