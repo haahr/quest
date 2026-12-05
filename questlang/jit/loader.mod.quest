@@ -10,7 +10,6 @@ import
     util/maybe : util/Maybe
 
     questlang/codegen/arm64/encode : questlang/codegen/arm64/Encode
-    questlang/common/maps : questlang/common/Maps
     questlang/repr/symbols : questlang/repr/Symbols
 export
     Let T = Tuple
@@ -20,9 +19,9 @@ export
         var dataUsed: Int
         (* The addresses of the exported symbols of the units loaded, and of
          * the GOT slots and stubs made *)
-        exported: maps.StringMap(Int)
-        slots: maps.StringMap(Int)
-        stubs: maps.StringMap(Int)
+        exported: hashMap.StringMap(Int)
+        slots: hashMap.StringMap(Int)
+        stubs: hashMap.StringMap(Int)
     end
 
     let loadError: Exception(String) = exception loadError: String end
@@ -36,9 +35,9 @@ export
                 let var codeUsed = 0
                 let data = region
                 let var dataUsed = 0
-                let exported = maps.newStringMap()
-                let slots = maps.newStringMap()
-                let stubs = maps.newStringMap()
+                let exported = hashMap.newStringMap()
+                let slots = hashMap.newStringMap()
+                let stubs = hashMap.newStringMap()
             end
         end
 
@@ -139,7 +138,7 @@ export
      * Loading
      * ====================================================================== *)
 
-    let load(l: T e: encode.Encoded): maps.StringMap(value.T) =
+    let load(l: T e: encode.Encoded): hashMap.StringMap(value.T) =
         begin
             let codeOffset = allocateCode(l 4 * extent e.code)
             let codeAt = codeBase(l) + codeOffset
@@ -152,7 +151,7 @@ export
             let framesAt = if extent e.frames > 0 then codeBase(l) + allocateCode(l 4 * extent e.frames) else 0 end
             (* The unit's own symbols, then the exported ones of the units
              * before it, then the driver's *)
-            let own = maps.newStringMap(:Int)
+            let own = hashMap.newStringMap(:Int)
             for k = 0 upto {extent e.functions - 1} do
                 hashMap.insert(own e.functions[k].name codeAt + e.functions[k].offset)
             end
@@ -239,7 +238,7 @@ export
             for k = 0 upto {extent e.dataSymbols - 1} do
                 if e.dataSymbols[k].exported then exportAt(e.dataSymbols[k].name dataAt + e.dataSymbols[k].offset) end
             end
-            let result = maps.newStringMap(:value.T)
+            let result = hashMap.newStringMap(:value.T)
             hashMap.forEach(own fun(name: String a: Int): Ok
                 hashMap.put(result name pointer(a)))
             result

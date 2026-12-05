@@ -24,7 +24,6 @@ import
     questlang/codegen/machine/machine : questlang/codegen/machine/Machine
     questlang/codegen/machine/regalloc : questlang/codegen/machine/Regalloc
     targets = questlang/codegen/machine/target : questlang/codegen/machine/Target
-    questlang/common/maps : questlang/common/Maps
     questlang/repr/symbols : questlang/repr/Symbols
     ssa = questlang/ssa/nodes : questlang/ssa/Nodes
 export
@@ -365,7 +364,7 @@ export
      * the registers left by the raising function rather than restored by
      * intermediate frames, so the function must restore all of its caller's
      * callee-saved registers from its own frame. *)
-    let compile(f: Function index: Int defined: maps.StringMap(Bool)): Compiled =
+    let compile(f: Function index: Int defined: hashMap.StringMap(Bool)): Compiled =
         begin
             let s = select.select(f "Lf" <> conv.int(index) defined)
             let m = s.f
@@ -472,7 +471,7 @@ export
             end
         end
 
-    let frameSlots(f: Function): Array(FrameSlot) = compile(f 0 maps.newStringMap()).slots
+    let frameSlots(f: Function): Array(FrameSlot) = compile(f 0 hashMap.newStringMap()).slots
 
     (* =========================================================================
      * Emitting a function's code: the prologue, each block's instructions,
@@ -897,7 +896,7 @@ export
      * call tracks its return address through peephole pairing and branch
      * relaxation, then is stripped once its instruction offset is recorded. *)
     Let Machined = Tuple code: Code frame: maybe.T(Frame) end
-    let machineCode(f: Function index: Int defined: maps.StringMap(Bool)): Machined =
+    let machineCode(f: Function index: Int defined: hashMap.StringMap(Bool)): Machined =
         begin
             let c = compile(f index defined)
             let s = c.selection
@@ -934,7 +933,7 @@ export
 
     let frameMaps(f: Function): Array(String) =
         begin
-            let made = machineCode(f 0 maps.newStringMap())
+            let made = machineCode(f 0 hashMap.newStringMap())
             let lines = vector.new(:String)
             if maybe.isSome(made.frame) then
                 let frame = maybe.unwrap(made.frame)
@@ -996,9 +995,9 @@ export
      * tail-calls, for a narrow result, an external function, an indirect
      * function pointer, or another local function that lacks the guarantee.
      * Data symbols map to false. *)
-    let definedSymbols(u: ssa.Unit): maps.StringMap(Bool) =
+    let definedSymbols(u: ssa.Unit): hashMap.StringMap(Bool) =
         begin
-            let defined = maps.newStringMap(:Bool)
+            let defined = hashMap.newStringMap(:Bool)
             for k = 0 upto {vector.length(u.data) - 1} do
                 hashMap.put(defined vector.get(u.data k).symbol false)
             end
@@ -1101,7 +1100,7 @@ export
     (* Compiles every function in u to machine code and GC frame metadata,
      * shared by assembleUnit and encodeUnit *)
     Let UnitCode = Tuple machines: Array(encode.Function) frames: Array(maybe.T(Frame)) end
-    let unitCode(u: ssa.Unit defined: maps.StringMap(Bool)): UnitCode =
+    let unitCode(u: ssa.Unit defined: hashMap.StringMap(Bool)): UnitCode =
         begin
             let machines = array of(vector.length(u.functions) tuple
                 let symbol = ""

@@ -13,7 +13,6 @@ import
     util/maybe : util/Maybe
     util/strutil : util/Strutil
 
-    questlang/common/maps : questlang/common/Maps
     questlang/common/pyRepr : questlang/common/PyRepr
     questlang/ir/nodes : questlang/ir/Nodes
     questlang/ir/walk : questlang/ir/Walk
@@ -31,8 +30,8 @@ export
     let eq(a: String b: String): Bool = stringOp.equal(a b)
 
     Let Printer = Tuple
-        names: maps.IntMap(String)
-        used: maps.StringMap(Int)
+        names: hashMap.IntMap(String)
+        used: hashMap.StringMap(Int)
         lines: vector.T(String)
         (* The unit whose files statements' positions are in, if known *)
         unit: maybe.T(nodes.Unit)
@@ -40,8 +39,8 @@ export
 
     let newPrinter(unit: maybe.T(nodes.Unit)): Printer =
         tuple
-            let names = maps.newIntMap()
-            let used = maps.newStringMap()
+            let names = hashMap.newIntMap()
+            let used = hashMap.newStringMap()
             let lines = vector.new()
             let unit = unit
         end
@@ -193,7 +192,7 @@ export
         begin
             let texts = vector.new(:String)
             for i = 0 upto {extent items - 1} do
-                vector.append(texts if maps.intIsOneOf(i embedded) then
+                vector.append(texts if arrays.any(embedded fun(m: Int): Bool m is i) then
                     "box " <> atom(p items[i])
                 else
                     atom(p items[i])
@@ -316,7 +315,7 @@ export
                 for i = 0 upto {extent x.fields - 1} do
                     let f = x.fields[i]
                     vector.append(fields if f.isVar then "var " else "" end <> f.name <> " = "
-                        <> if maps.intIsOneOf(i x.embedded) then "box " else "" end <> atom(p f.atom))
+                        <> if arrays.any(x.embedded fun(m: Int): Bool m is i) then "box " else "" end <> atom(p f.atom))
                 end
                 let var text = "record(" <> joinWith(", " fields) <> ")"
                 if x.runtimeOffsets then

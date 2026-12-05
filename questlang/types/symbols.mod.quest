@@ -8,7 +8,6 @@ import
     util/maybe : util/Maybe
 
     questlang/common/diagnostics : questlang/common/Diagnostics
-    questlang/common/maps : questlang/common/Maps
     questlang/types/model : questlang/types/Model
 export
     (* ======================================================================
@@ -24,10 +23,10 @@ export
      * the ids that a lookup saw undeclared (or, for types, without a
      * definition). Because meanings only become more defined, cached type
      * judgments go stale only when one of these ids gains a meaning. *)
-    let typesById = maps.newIntMap(:TypeSymbol)
-    let kindsById = maps.newIntMap(:KindSymbol)
-    let typeIdsSeenUndefined = maps.newIntSet()
-    let kindIdsSeenUndefined = maps.newIntSet()
+    let typesById = hashMap.newIntMap(:TypeSymbol)
+    let kindsById = hashMap.newIntMap(:KindSymbol)
+    let typeIdsSeenUndefined = hashSet.newIntSet()
+    let kindIdsSeenUndefined = hashSet.newIntSet()
 
     (* Increments the counter meaningGeneration returns, whenever a symbol id
      * gains or changes a meaning after a lookup saw it undefined *)
@@ -35,8 +34,8 @@ export
 
     (* The symbols failed declarations bound, by id: value ids have a counter of
      * their own *)
-    let poisonedValues = maps.newIntSet()
-    let poisonedTypes = maps.newIntSet()
+    let poisonedValues = hashSet.newIntSet()
+    let poisonedTypes = hashSet.newIntSet()
     let poisonValue(symbolId: Int): Ok = hashSet.add(poisonedValues symbolId)
     let isPoisonedValue(symbolId: Int): Bool = hashSet.contains(poisonedValues symbolId)
     let poisonTypeOrKind(symbolId: Int): Ok = hashSet.add(poisonedTypes symbolId)
@@ -97,11 +96,11 @@ export
             let var isUnsound = false
             let var isLocal = false
             let var declarations = vector.new()
-            let var values = maps.newStringMap()
-            let var types = maps.newStringMap()
-            let var typesById = maps.newIntMap()
-            let var kinds = maps.newStringMap()
-            let var kindsById = maps.newIntMap()
+            let var values = hashMap.newStringMap()
+            let var types = hashMap.newStringMap()
+            let var typesById = hashMap.newIntMap()
+            let var kinds = hashMap.newStringMap()
+            let var kindsById = hashMap.newIntMap()
         end
 
     let declareValue(s: Scope sym: ValueSymbol): ValueSymbol =

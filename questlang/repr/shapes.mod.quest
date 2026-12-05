@@ -12,7 +12,6 @@ import
     util/sort : util/Sort
 
     questlang/common/diagnostics : questlang/common/Diagnostics
-    questlang/common/maps : questlang/common/Maps
     namedUtil = questlang/common/named : questlang/common/Named
     questlang/common/strings : questlang/common/Strings
     questlang/modules/abstractTypes : questlang/modules/AbstractTypes
@@ -184,9 +183,9 @@ export
 
     (* Shapes by the id of the type node they were built from (canonical forms,
      * their unfoldings and parts) *)
-    let built = maps.newIntMap(:Shape)
+    let built = hashMap.newIntMap(:Shape)
     (* The shapes of the types asked for (shape), by the id of the type node *)
-    let asked = maps.newIntMap(:Shape)
+    let asked = hashMap.newIntMap(:Shape)
 
     (* Whether a recursive type refers to itself: its body mentions its
      * variable, or for a group's member, its own variable is reachable from its
@@ -206,7 +205,7 @@ export
                         end
                         found
                     end
-                let seen = maps.newIntSet()
+                let seen = hashSet.newIntSet()
                 let pending = mentioned(x.activeIndex)
                 let var result = false
                 while not(result) andif not(vector.empty(pending)) do
@@ -591,9 +590,9 @@ export
     (* Cache of shapes built without expanding abstract types, kept separate
      * from asked so a module compiled on its own within a whole-program
      * process never observes transparent shapes from the program *)
-    let opaquelyAsked = maps.newIntMap(:Shape)
+    let opaquelyAsked = hashMap.newIntMap(:Shape)
 
-    let rec shapeIn(cache: maps.IntMap(Shape) open: Bool t0: Type): Shape =
+    let rec shapeIn(cache: hashMap.IntMap(Shape) open: Bool t0: Type): Shape =
         begin
             let t = model.prune(t0)
             let cached = hashMap.get(cache t.id)

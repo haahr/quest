@@ -24,7 +24,6 @@ import
 
     questlang/common/files : questlang/common/Files
     questlang/common/location : questlang/common/Location
-    questlang/common/maps : questlang/common/Maps
     questlang/modules/paths : questlang/modules/Paths
     questlang/syntax/ast : questlang/syntax/AST
     questlang/syntax/tokens : questlang/syntax/Tokens
@@ -36,20 +35,20 @@ export
         toks: vector.T(tokens.Token)
         (* The source line of each token *)
         lineNumbers: Array(Int)
-        byStart: maps.IntMap(Int)
-        byEnd: maps.IntMap(Int)
-        rules: maps.IntMap(Rule)
+        byStart: hashMap.IntMap(Int)
+        byEnd: hashMap.IntMap(Int)
+        rules: hashMap.IntMap(Rule)
         phrases: vector.T(Range)
-        spacedColons: maps.IntSet
-        pathSlashes: maps.IntSet
+        spacedColons: hashSet.IntSet
+        pathSlashes: hashSet.IntSet
         imports: vector.T(ImportList)
-        ends: maps.IntMap(Int)
+        ends: hashMap.IntMap(Int)
         runs: vector.T(Run)
         lifts: vector.T(Lift)
         joins: vector.T(Join)
         armEnds: vector.T(ArmEnd)
-        conditions: maps.IntMap(Int)
-        armHeads: maps.IntMap(Int)
+        conditions: hashMap.IntMap(Int)
+        armHeads: hashMap.IntMap(Int)
         (* The directory of the file, from which its imports resolve *)
         dir: String
         (* The end of the construct whose parts are being walked, or ~1 *)
@@ -1071,9 +1070,9 @@ export
 
     (* The innermost phrase holding each token that begins after the phrase
      * does *)
-    let continuations(st: St): maps.IntMap(Int) =
+    let continuations(st: St): hashMap.IntMap(Int) =
         begin
-            let result = maps.newIntMap(:Int)
+            let result = hashMap.newIntMap(:Int)
             let ps = vector.copy(st.phrases)
             sort.sortVector(ps fun(a: Range b: Range): Int
                 if a.start isnot b.start then sort.intCompare(a.start b.start) else sort.intCompare(b.stop a.stop) end)
@@ -1096,8 +1095,8 @@ export
         begin
             let n = vector.length(toks)
             let lineNumbers = array of(n 0)
-            let byStart = maps.newIntMap(:Int)
-            let byEnd = maps.newIntMap(:Int)
+            let byStart = hashMap.newIntMap(:Int)
+            let byEnd = hashMap.newIntMap(:Int)
             for i = 0 upto {n - 1} do
                 let t = vector.get(toks i)
                 lineNumbers[i] := location.locate(sm t.span.startOffset).line
@@ -1111,18 +1110,18 @@ export
                 let lineNumbers = lineNumbers
                 let byStart = byStart
                 let byEnd = byEnd
-                let rules = maps.newIntMap(:Rule)
+                let rules = hashMap.newIntMap(:Rule)
                 let phrases = vector.new(:Range)
-                let spacedColons = maps.newIntSet()
-                let pathSlashes = maps.newIntSet()
+                let spacedColons = hashSet.newIntSet()
+                let pathSlashes = hashSet.newIntSet()
                 let imports = vector.new(:ImportList)
-                let ends = maps.newIntMap(:Int)
+                let ends = hashMap.newIntMap(:Int)
                 let runs = vector.new(:Run)
                 let lifts = vector.new(:Lift)
                 let joins = vector.new(:Join)
                 let armEnds = vector.new(:ArmEnd)
-                let conditions = maps.newIntMap(:Int)
-                let armHeads = maps.newIntMap(:Int)
+                let conditions = hashMap.newIntMap(:Int)
+                let armHeads = hashMap.newIntMap(:Int)
                 let dir = files.parent(files.absolute(sm.file))
                 var closing = ~1
             end

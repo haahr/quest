@@ -12,7 +12,6 @@ import
     util/strutil : util/Strutil
 
     questlang/codegen/c/types : questlang/codegen/c/Types
-    questlang/common/maps : questlang/common/Maps
     questlang/ir/slots : questlang/ir/Slots
     questlang/repr/layout : questlang/repr/Layout
     questlang/repr/shapes : questlang/repr/Shapes
@@ -123,12 +122,12 @@ export
             let result = vector.new(:Aggregate)
             let variantTypes = vector.new(:Type)
             let allTypes = vector.new(:Type)
-            let names = maps.newStringSet()
-            let visitedTypes = maps.newIntSet()
-            let visitedNodes = maps.newIntSet()
-            let visitedKinds = maps.newIntSet()
-            let visitedShapes = maps.newIntSet()
-            let variantShapes = maps.newIntSet()
+            let names = hashSet.newStringSet()
+            let visitedTypes = hashSet.newIntSet()
+            let visitedNodes = hashSet.newIntSet()
+            let visitedKinds = hashSet.newIntSet()
+            let visitedShapes = hashSet.newIntSet()
+            let variantShapes = hashSet.newIntSet()
             let addAggregate(name: String t: Type): Ok =
                 if not(hashSet.contains(names name)) then
                     hashSet.insert(names name)
@@ -216,16 +215,16 @@ export
         var emittedDescriptorTags: vector.T(String)
         var emittedFunTypes: vector.T(Aggregate)
         ctx: staticdata.RecordNaming
-        emittedBefore: maps.StringSet
-        definedStructs: maps.StringSet
+        emittedBefore: hashSet.StringSet
+        definedStructs: hashSet.StringSet
     end
     let newEmitter(ctx: staticdata.RecordNaming): Emitter =
         tuple
             let var emittedDescriptorTags = vector.new()
             let var emittedFunTypes = vector.new()
             let ctx = ctx
-            let emittedBefore = maps.newStringSet()
-            let definedStructs = maps.newStringSet()
+            let emittedBefore = hashSet.newStringSet()
+            let definedStructs = hashSet.newStringSet()
         end
 
     let emitForwardTypedefs(e: Emitter aggregates: vector.T(Aggregate)): Lines =
@@ -233,7 +232,7 @@ export
             let lines = vector.new(:String)
             if not(vector.empty(aggregates)) then
                 add(lines "/* Forward declarations for aggregate types */")
-                let seen = maps.newStringSet()
+                let seen = hashSet.newStringSet()
                 for i = 0 upto {vector.length(aggregates) - 1} do
                     let name = vector.get(aggregates i).name
                     if not(hashSet.contains(seen name)) then
@@ -315,7 +314,7 @@ export
             let lines = vector.new(:String)
             if not(vector.empty(aggregates)) then
                 add(lines "/* Aggregate struct definitions */")
-                let seen = maps.newStringSet()
+                let seen = hashSet.newStringSet()
                 for i = 0 upto {vector.length(aggregates) - 1} do
                     let a = vector.get(aggregates i)
                     let name = a.name

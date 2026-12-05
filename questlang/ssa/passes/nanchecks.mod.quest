@@ -9,7 +9,6 @@ import
     collections/vector : collections/Vector
     util/maybe : util/Maybe
 
-    questlang/common/maps : questlang/common/Maps
     questlang/ssa/cfg : questlang/ssa/CFG
     ssa = questlang/ssa/nodes : questlang/ssa/Nodes
 export
@@ -82,12 +81,12 @@ export
     (* Each value's uses: the blocks of the propagating operations it is an
      * operand of (usedBy, a block once per use), and whether it has any other
      * use (bad). Uses in a test of the value itself are not counted *)
-    Let Census = Tuple usedBy: maps.IntMap(vector.T(Int)) bad: Array(Bool) end
+    Let Census = Tuple usedBy: hashMap.IntMap(vector.T(Int)) bad: Array(Bool) end
 
     (* The census of f's values' uses *)
     let useCensus(f: ssa.Function): Census =
         begin
-            let usedBy = maps.newIntMap(:vector.T(Int))
+            let usedBy = hashMap.newIntMap(:vector.T(Int))
             let bad = array of(vector.length(f.types) false)
             let note(v: Int b: Int): Ok =
                 begin
@@ -150,9 +149,9 @@ export
 
     (* The values made in the region of blocks, which starts at index start
      * of its first block *)
-    let madeInRegion(f: ssa.Function blocks: vector.T(Int) start: Int): maps.IntSet =
+    let madeInRegion(f: ssa.Function blocks: vector.T(Int) start: Int): hashSet.IntSet =
         begin
-            let madeIn = maps.newIntSet()
+            let madeIn = hashSet.newIntSet()
             for r = 0 upto {vector.length(blocks) - 1} do
                 let blk = ssa.block(f vector.get(blocks r))
                 let from = if r is 0 then start else 0 end
@@ -170,7 +169,7 @@ export
      * value made in the region (madeIn), by a propagating operation, whose
      * uses (census) are all propagating operations in the region (inRegion
      * gives each block's region) *)
-    let droppable(gr: Graph census: Census madeIn: maps.IntSet inRegion: Array(Int) id: Int c: Check): Bool =
+    let droppable(gr: Graph census: Census madeIn: hashSet.IntSet inRegion: Array(Int) id: Int c: Check): Bool =
         begin
             let d = gr.defs[c.value]
             let users = hashMap.get(census.usedBy c.value)
@@ -196,8 +195,8 @@ export
      * without a covering check jumping to replay. *)
     let coverChecks(gr: Graph blocks: vector.T(Int) start: Int removable: All(c: Check) Bool): Cover =
         begin
-            let covered = maps.newIntSet()
-            let reachesLater = maps.newIntSet()
+            let covered = hashSet.newIntSet()
+            let reachesLater = hashSet.newIntSet()
             let checks = vector.new(:Check)
             let drop = vector.new(:Bool)
             for r = 0 upto {vector.length(blocks) - 1} do
@@ -247,7 +246,7 @@ export
         begin
             let f = gr.f
             let replay = ssa.newBlock(f)
-            let copies = maps.newIntMap(:Int)
+            let copies = hashMap.newIntMap(:Int)
             let mapped(v: Int): Int = maybe.unwrapOr(hashMap.get(copies v) v)
             let var at = replay
             let var last = vector.length(blocks) - 1

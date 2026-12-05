@@ -17,7 +17,6 @@ import
     util/stringBuilder : util/StringBuilder
 
     questlang/common/location : questlang/common/Location
-    questlang/common/maps : questlang/common/Maps
     questlang/common/pyRepr : questlang/common/PyRepr
     questlang/modules/graph : questlang/modules/Graph
     questlang/typechecker/typedAst : questlang/typechecker/TypedAST
@@ -37,15 +36,15 @@ export
     let charValue(c: Char): Value = option vChar of Value with let c = c end
     let stringValue(s: String): Value = option vString of Value with let s = s end
 
-    let newFields(): maps.StringMap(Value) = maps.newStringMap()
+    let newFields(): hashMap.StringMap(Value) = hashMap.newStringMap()
 
-    let recordValue(fields: maps.StringMap(Value)): Value =
+    let recordValue(fields: hashMap.StringMap(Value)): Value =
         option vRecord of Value with let r = tuple let fields = fields end end
 
     (* A tuple value's payload, with each label mapped to its index *)
     let tupleOf(elements: Array(Value) labels: maybe.T(Array(maybe.T(String)))): TupleValue =
         begin
-            let nameToIndex = maps.newStringMap(:Int)
+            let nameToIndex = hashMap.newStringMap(:Int)
             if maybe.isSome(labels) then
                 let ls = maybe.unwrap(labels)
                 for i = 0 upto {extent ls - 1} do
@@ -168,9 +167,10 @@ export
             else hashMap.put(r.fields name v)
         end
 
-    let bindTypeArguments(bound: maps.IntMap(tm.Type) params: Array(Int) args: Array(tm.Type)): maps.IntMap(tm.Type) =
+    let bindTypeArguments(bound: hashMap.IntMap(tm.Type) params: Array(Int)
+            args: Array(tm.Type)): hashMap.IntMap(tm.Type) =
         begin
-            let bindings = maps.newIntMap(:tm.Type)
+            let bindings = hashMap.newIntMap(:tm.Type)
             hashMap.forEach(bound fun(k: Int t: tm.Type): Ok hashMap.put(bindings k t))
             let var next = 0
             for i = 0 upto {extent params - 1} do
@@ -182,7 +182,7 @@ export
             bindings
         end
 
-    let runsWhenApplied(typeOnly: Bool params: Array(Int) bound: maps.IntMap(tm.Type)): Bool =
+    let runsWhenApplied(typeOnly: Bool params: Array(Int) bound: hashMap.IntMap(tm.Type)): Bool =
         begin
             let var all = typeOnly
             for i = 0 upto {extent params - 1} do if not(hashMap.contains(bound params[i])) then all := false end end
@@ -313,7 +313,7 @@ export
 
     let isVisited(visited: Visited v: Value): Bool = vector.any(visited fun(w: Value): Bool same(w v))
 
-    let sortedNames(fields: maps.StringMap(Value)): vector.T(String) =
+    let sortedNames(fields: hashMap.StringMap(Value)): vector.T(String) =
         sort.sortedVector(hashMap.keys(fields) sort.stringCompare)
 
     let rec show(v: Value visited: Visited): String =

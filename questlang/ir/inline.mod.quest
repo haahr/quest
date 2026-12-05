@@ -11,7 +11,6 @@ import
     util/arrays : util/Arrays
     util/maybe : util/Maybe
 
-    questlang/common/maps : questlang/common/Maps
     questlang/common/scc : questlang/common/SCC
     questlang/ir/clone : questlang/ir/Clone
     questlang/ir/nodes : questlang/ir/Nodes
@@ -69,7 +68,7 @@ export
 
     (* The functions a function's body names (not those its own functions'
      * bodies do), by their variables' ids *)
-    let named(f: nodes.Function functions: maps.IntMap(nodes.Function)): Array(Int) =
+    let named(f: nodes.Function functions: hashMap.IntMap(nodes.Function)): Array(Int) =
         begin
             let found = vector.new(:Int)
             let stmts = walk.walkStatements(f.body false)
@@ -91,10 +90,10 @@ export
     (* The strongly connected components of the graph of which functions
      * name which, by function id, numbered in the order they are completed,
      * with the walk's roots taken in order's order *)
-    let components(order: vector.T(nodes.Function) functions: maps.IntMap(nodes.Function)): maps.IntMap(Int) =
+    let components(order: vector.T(nodes.Function) functions: hashMap.IntMap(nodes.Function)): hashMap.IntMap(Int) =
         begin
             let n = vector.length(order)
-            let index = maps.newIntMap(:Int)
+            let index = hashMap.newIntMap(:Int)
             for i = 0 upto {n - 1} do hashMap.insert(index vector.get(order i).v.id i) end
             let successors(i: Int): Array(Int) =
                 begin
@@ -104,7 +103,7 @@ export
                     found
                 end
             let numbers = scc.components(n successors)
-            let result = maps.newIntMap(:Int)
+            let result = hashMap.newIntMap(:Int)
             for i = 0 upto {n - 1} do hashMap.insert(result vector.get(order i).v.id numbers[i]) end
             result
         end
@@ -114,7 +113,7 @@ export
      * first named *)
     let freeVariables(f: nodes.Function): Array(Variable) =
         begin
-            let bound = maps.newIntMap(:Bool)
+            let bound = hashMap.newIntMap(:Bool)
             for i = 0 upto {extent f.params - 1} do hashMap.insert(bound f.params[i].v.id true) end
             hashMap.insert(bound f.v.id true)
             let stmts = walk.walkStatements(f.body true)
@@ -134,7 +133,7 @@ export
                 end
             end
             let found = vector.new(:Variable)
-            let seen = maps.newIntSet()
+            let seen = hashSet.newIntSet()
             for i = 0 upto {vector.length(stmts) - 1} do
                 let used = walk.statementUses(vector.get(stmts i))
                 for k = 0 upto {extent used - 1} do
@@ -246,8 +245,8 @@ export
     let analyze(all: Array(Body)): Analysis =
         begin
             let order = collect(all)
-            let functions = maps.newIntMap(:nodes.Function)
-            let sizes = maps.newIntMap(:Int)
+            let functions = hashMap.newIntMap(:nodes.Function)
+            let sizes = hashMap.newIntMap(:Int)
             for i = 0 upto {vector.length(order) - 1} do
                 let f = vector.get(order i)
                 hashMap.insert(functions f.v.id f)
@@ -258,12 +257,12 @@ export
             let numbers = components(order functions)
             (* A function is recursive if it names itself, or another of its
              * component *)
-            let members = maps.newIntMap(:Int)
+            let members = hashMap.newIntMap(:Int)
             for i = 0 upto {vector.length(order) - 1} do
                 let c = hashMap.find(numbers vector.get(order i).v.id)
                 hashMap.insert(members c 1 + maybe.unwrapOr(hashMap.get(members c) 0))
             end
-            let recursive = maps.newIntMap(:Bool)
+            let recursive = hashMap.newIntMap(:Bool)
             for i = 0 upto {vector.length(order) - 1} do
                 let f = vector.get(order i)
                 let targets = named(f functions)
@@ -273,7 +272,7 @@ export
             end
             (* A function recursive through itself alone may have static
              * parameters *)
-            let static = maps.newIntMap(:Array(Bool))
+            let static = hashMap.newIntMap(:Array(Bool))
             for i = 0 upto {vector.length(order) - 1} do
                 let f = vector.get(order i)
                 let alone = hashMap.find(members hashMap.find(numbers f.v.id)) is 1
@@ -283,7 +282,7 @@ export
                     if some then hashMap.insert(static f.v.id params) end
                 end
             end
-            let externals = maps.newIntMap(:Bool)
+            let externals = hashMap.newIntMap(:Bool)
             for i = 0 upto {vector.length(order) - 1} do
                 let f = vector.get(order i)
                 hashMap.insert(externals f.v.id callsExternalAtTypes(f))

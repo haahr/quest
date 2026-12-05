@@ -9,7 +9,6 @@ import
     collections/vector : collections/Vector
     util/maybe : util/Maybe
 
-    questlang/common/maps : questlang/common/Maps
     questlang/ssa/blockParams : questlang/ssa/BlockParams
     questlang/ssa/cfg : questlang/ssa/CFG
     ssa = questlang/ssa/nodes : questlang/ssa/Nodes
@@ -111,9 +110,9 @@ export
      * ====================================================================== *)
 
     (* The static data's words of a symbol that is never written *)
-    let constantWords(u: ssa.Unit): maps.StringMap(Array(ssa.Word)) =
+    let constantWords(u: ssa.Unit): hashMap.StringMap(Array(ssa.Word)) =
         begin
-            let found = maps.newStringMap(:Array(ssa.Word))
+            let found = hashMap.newStringMap(:Array(ssa.Word))
             for i = 0 upto {vector.length(u.data) - 1} do
                 let d = vector.get(u.data i)
                 if not(d.writable) then
@@ -557,11 +556,11 @@ export
         end
 
     (* The layouts of the live groups, by their roots *)
-    let layouts(s: State): maps.IntMap(Layout) =
+    let layouts(s: State): hashMap.IntMap(Layout) =
         begin
             let f = s.f
             let n = vector.length(s.origins)
-            let size = maps.newIntMap(:Int)
+            let size = hashMap.newIntMap(:Int)
             let grow(g: Int words: Int): Ok =
                 if words > maybe.unwrapOr(hashMap.get(size g) 0) then hashMap.insert(size g words) end
             for a = 0 upto {n - 1} do
@@ -582,7 +581,7 @@ export
                     end
                 end
             end
-            let result = maps.newIntMap(:Layout)
+            let result = hashMap.newIntMap(:Layout)
             for a = 0 upto {n - 1} do
                 let g = find(s a)
                 if not(origin(s a).dead) andif not(hashMap.contains(result g)) then
@@ -629,7 +628,7 @@ export
 
     (* Returns the number of scalar values that replace an object in group g
      * (recursing into nested groups), or ~1 if a group nests inside itself *)
-    let rec leafCount(ls: maps.IntMap(Layout) g: Int visiting: maps.IntSet): Int =
+    let rec leafCount(ls: hashMap.IntMap(Layout) g: Int visiting: hashSet.IntSet): Int =
         if hashSet.contains(visiting g) then ~1
         else begin
             hashSet.add(visiting g)
@@ -674,7 +673,7 @@ export
                         if not(origin(s a).dead) then
                             let l = hashMap.find(ls g)
                             if not(l.valid) then kill(s a "its objects' words differ")
-                            elsif leafCount(ls g maps.newIntSet()) < 0 then
+                            elsif leafCount(ls g hashSet.newIntSet()) < 0 then
                                 kill(s a "it holds a pointer of its own group")
                             end
                         end
@@ -705,7 +704,7 @@ export
      * ====================================================================== *)
 
     (* The types of a group's values, in order *)
-    let rec leafTypes(ls: maps.IntMap(Layout) g: Int into: vector.T(ssa.Type)): Ok =
+    let rec leafTypes(ls: hashMap.IntMap(Layout) g: Int into: vector.T(ssa.Type)): Ok =
         begin
             let l = hashMap.find(ls g)
             for w = 0 upto {extent l.kind - 1} do
@@ -716,14 +715,14 @@ export
         end
 
     (* The index of word w's first value among its group's *)
-    let leafStart(ls: maps.IntMap(Layout) g: Int w: Int): Int =
+    let leafStart(ls: hashMap.IntMap(Layout) g: Int w: Int): Int =
         begin
             let l = hashMap.find(ls g)
             let var n = 0
             for k = 0 upto {w - 1} do
                 if l.kind[k] is wordScalar then n := n + 1
                 elsif l.kind[k] is wordNested then
-                    n := n + leafCount(ls l.group[k] maps.newIntSet())
+                    n := n + leafCount(ls l.group[k] hashSet.newIntSet())
                 end
             end
             n
@@ -754,11 +753,11 @@ export
                 let nBlocks = vector.length(f.blocks)
                 let isPointer(v: Int): Bool = {v < nValues} andif live(s v)
                 let groupOf(v: Int): Int = find(s s.ptr[v])
-                let countOf(g: Int): Int = leafCount(ls g maps.newIntSet())
+                let countOf(g: Int): Int = leafCount(ls g hashSet.newIntSet())
                 (* Maps each replaced object's base pointer (base[v]) to its
                  * flattened scalar values, and maps each replaced load result
                  * (renamed[v]) to its replacement value *)
-                let values = maps.newIntMap(:Array(Int))
+                let values = hashMap.newIntMap(:Array(Int))
                 let base = array of(nValues ~1)
                 let renamed = array of(nValues ~1)
                 let rec resolve(v: Int): Int =

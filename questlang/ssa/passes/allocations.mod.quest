@@ -9,7 +9,6 @@ import
     util/maybe : util/Maybe
     util/strutil : util/Strutil
 
-    questlang/common/maps : questlang/common/Maps
     questlang/ssa/cfg : questlang/ssa/CFG
     ssa = questlang/ssa/nodes : questlang/ssa/Nodes
     questlang/ssa/runtimeFunctions : questlang/ssa/RuntimeFunctions
@@ -25,9 +24,9 @@ export
 
     (* The heap space for each layout defined in u, keyed by the layout's
      * symbol: 1 for a pointer-free (noscan) layout, 0 otherwise *)
-    let spaces(u: ssa.Unit): maps.StringMap(Int) =
+    let spaces(u: ssa.Unit): hashMap.StringMap(Int) =
         begin
-            let m = maps.newStringMap(:Int)
+            let m = hashMap.newStringMap(:Int)
             for i = 0 upto {vector.length(u.data) - 1} do
                 let d = vector.get(u.data i)
                 case d.contents
@@ -166,7 +165,7 @@ export
             cfg.appendTail(f rest tail)
         end
 
-    let inlineFunction(f: Function spaces: maps.StringMap(Int)): Ok =
+    let inlineFunction(f: Function spaces: hashMap.StringMap(Int)): Ok =
         begin
             let cs = constants(f)
             (* Collect symbol definitions before expanding calls; values added

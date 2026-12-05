@@ -13,7 +13,6 @@ import
     util/strutil : util/Strutil
 
     questlang/common/diagnostics : questlang/common/Diagnostics
-    questlang/common/maps : questlang/common/Maps
     questlang/types/model : questlang/types/Model
     questlang/types/symbols : questlang/types/Symbols
 export
@@ -55,7 +54,7 @@ export
 
     Let CacheState = Tuple var generation: Int end
     let cacheState: CacheState = tuple let var generation = symbols.meaningGeneration() end
-    let cache = maps.newStringMap(:Bool)
+    let cache = hashMap.newStringMap(:Bool)
 
     let checkGeneration(): Ok =
         begin
@@ -95,7 +94,7 @@ export
     Let Pair = Tuple sub: Type sup: Type end
     Let Result = Tuple sub: Type sup: Type result: Bool end
     Let Trail = Tuple
-        assumed: maps.StringSet
+        assumed: hashSet.StringSet
         (* The pairs assumed, in order *)
         pairs: vector.T(Pair)
         (* The metavariable-free pairs decided during the proof *)
@@ -106,7 +105,7 @@ export
 
     let newTrail(): Trail =
         tuple
-            let assumed = maps.newStringSet()
+            let assumed = hashSet.newStringSet()
             let pairs = vector.new()
             let results = vector.new()
             let var starved = false
@@ -202,17 +201,17 @@ export
             maybe.isNone(a) andif maybe.isNone(b)
         end
 
-    let noForbid: maps.IntSet = maps.newIntSet()
+    let noForbid: hashSet.IntSet = hashSet.newIntSet()
 
-    let withForbid(forbid: maps.IntSet sid: Int): maps.IntSet =
+    let withForbid(forbid: hashSet.IntSet sid: Int): hashSet.IntSet =
         begin
-            let copy = maps.newIntSet()
+            let copy = hashSet.newIntSet()
             hashSet.forEach(forbid fun(k: Int): Ok hashSet.add(copy k))
             hashSet.insert(copy sid)
             copy
         end
 
-    let mentionsForbidden(t: Type forbid: maps.IntSet): Bool =
+    let mentionsForbidden(t: Type forbid: hashSet.IntSet): Bool =
         if hashSet.empty(forbid) then
             false
         else
@@ -249,7 +248,7 @@ export
             tuple let quantifiers = vector.toArray(all) let body = body end
         end
 
-    let rec prove(sub: Type sup: Type env: MaybeLookup trail: Trail fuel: Int forbid: maps.IntSet): Bool =
+    let rec prove(sub: Type sup: Type env: MaybeLookup trail: Trail fuel: Int forbid: hashSet.IntSet): Bool =
         if model.same(sub sup) then
             true
         else
@@ -265,7 +264,7 @@ export
                 result
             end
         end
-    and both(a: Type b: Type env: MaybeLookup trail: Trail fuel: Int forbid: maps.IntSet): Bool =
+    and both(a: Type b: Type env: MaybeLookup trail: Trail fuel: Int forbid: hashSet.IntSet): Bool =
         prove(a b env trail fuel forbid) andif prove(b a env trail fuel forbid)
     (* Decides one goal, sub <: sup, by the structure of the two types.
      *
@@ -310,7 +309,7 @@ export
      * bounded polymorphic types is undecidable, so a goal posed with no fuel
      * left raises a fatal diagnostic rather than looping; quantified, when
      * it cannot pay its cost, instead fails the comparison. *)
-    and step(sub0: Type sup0: Type env: MaybeLookup trail: Trail fuel0: Int forbid: maps.IntSet): Bool =
+    and step(sub0: Type sup0: Type env: MaybeLookup trail: Trail fuel0: Int forbid: hashSet.IntSet): Bool =
         begin
             if fuel0 <= 0 then
                 let err = diagnostics.fatalAt("Fatal compiler error: Subtyping proof exceeded step limit of "
@@ -395,7 +394,7 @@ export
         end
     (* 6. The rules for pairs of type constructors: one rule for each, given
      * the two types' parts, where both are the same constructor *)
-    and structural(sub: Type sup: Type env: MaybeLookup trail: Trail fuel: Int forbid: maps.IntSet): Bool =
+    and structural(sub: Type sup: Type env: MaybeLookup trail: Trail fuel: Int forbid: hashSet.IntSet): Bool =
         case sub.form
             when typeTuple with s then
                 case sup.form when typeTuple with t then tuples(s.fields t.fields env trail fuel forbid) else false end
@@ -481,7 +480,7 @@ export
      * first that fails ends the comparison *)
     and records(
             subFields: Array(model.RecordField) supFields: Array(model.RecordField) env: MaybeLookup trail: Trail
-            fuel: Int forbid: maps.IntSet
+            fuel: Int forbid: hashSet.IntSet
             ): Bool =
         arrays.all(supFields fun(supField: model.RecordField): Bool
             begin
@@ -503,7 +502,7 @@ export
      * the first that fails ends the comparison *)
     and variants(
             subVariants: Array(model.VariantField) supVariants: Array(model.VariantField) env: MaybeLookup
-            trail: Trail fuel: Int forbid: maps.IntSet
+            trail: Trail fuel: Int forbid: hashSet.IntSet
             ): Bool =
         arrays.all(subVariants fun(subVar: model.VariantField): Bool
             begin
@@ -537,7 +536,7 @@ export
      * comparison *)
     and options(
             subOptions: Array(model.OptionField) supOptions: Array(model.OptionField) env: MaybeLookup
-            trail: Trail fuel: Int forbid: maps.IntSet
+            trail: Trail fuel: Int forbid: hashSet.IntSet
             ): Bool =
         arrays.all(subOptions fun(subOpt: model.OptionField): Bool
             begin
@@ -561,7 +560,7 @@ export
      * they all hold *)
     and funs(
             subParams: Array(model.Param) subResult: Type supParams: Array(model.Param) supResult: Type
-            env: MaybeLookup trail: Trail fuel: Int forbid: maps.IntSet
+            env: MaybeLookup trail: Trail fuel: Int forbid: hashSet.IntSet
             ): Bool =
         if extent subParams isnot extent supParams then
             false
@@ -596,7 +595,7 @@ export
     and autos(
             subParam: String subSymbolId: Int subBound: Kind subSignature: Array(model.RecordField) supSymbolId: Int
             supBound: Kind supSignature: Array(model.RecordField) env: MaybeLookup trail: Trail fuel: Int
-            forbid: maps.IntSet
+            forbid: hashSet.IntSet
             ): Bool =
         if {extent subSignature < extent supSignature}
                 orif not(isSubkindIn(subBound supBound env trail fuel forbid)) then
@@ -630,7 +629,7 @@ export
      * and the bodies with all of them *)
     and operators(
             subParams: Array(model.TypeFormal) subBody: Type supParams: Array(model.TypeFormal) supBody: Type
-            env: MaybeLookup trail: Trail fuel: Int forbid: maps.IntSet
+            env: MaybeLookup trail: Trail fuel: Int forbid: hashSet.IntSet
             ): Bool =
         if extent subParams isnot extent supParams then
             false
@@ -659,7 +658,7 @@ export
      * variance *)
     and apps(
             subConstructor: Type subArguments: Array(Type) supConstructor: Type supArguments: Array(Type)
-            env: MaybeLookup trail: Trail fuel: Int forbid: maps.IntSet
+            env: MaybeLookup trail: Trail fuel: Int forbid: hashSet.IntSet
             ): Bool =
         if {extent subArguments isnot extent supArguments}
                 orif not(model.same(subConstructor supConstructor)
@@ -683,7 +682,7 @@ export
      * substituted into sup's later components (rename). *)
     and tuples(
             subFields: Array(model.TupleComponent) supFields0: Array(model.TupleComponent) env: MaybeLookup trail: Trail
-            fuel: Int forbid: maps.IntSet
+            fuel: Int forbid: hashSet.IntSet
             ): Bool =
         if extent subFields < extent supFields0 then
             false
@@ -769,7 +768,7 @@ export
      * F<:, this rule is undecidable, so fuel keeps it terminating. Each
      * comparison costs quantifierFuel and returns false (with no diagnostic)
      * when fuel0 cannot pay it. *)
-    and quantified(s: Quantified t: Quantified env: MaybeLookup trail: Trail fuel0: Int forbid: maps.IntSet): Bool =
+    and quantified(s: Quantified t: Quantified env: MaybeLookup trail: Trail fuel0: Int forbid: hashSet.IntSet): Bool =
         if extent s.quantifiers isnot extent t.quantifiers then
             false
         elsif fuel0 <= quantifierFuel then
@@ -838,7 +837,7 @@ export
      * comparing recursive types (an auto type's bound, Auto A <: T1 with ...
      * end, inside T1) finds the goals already assumed, and a search diverging
      * through bounds still runs out of fuel *)
-    and isSubkindIn(sub0: Kind sup0: Kind env: MaybeLookup trail: Trail fuel: Int forbid: maps.IntSet): Bool =
+    and isSubkindIn(sub0: Kind sup0: Kind env: MaybeLookup trail: Trail fuel: Int forbid: hashSet.IntSet): Bool =
         begin
             let sub = model.evaluateKindLazily(sub0 lookupOf(env))
             let sup = model.evaluateKindLazily(sup0 lookupOf(env))

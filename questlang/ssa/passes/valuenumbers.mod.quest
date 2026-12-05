@@ -11,7 +11,6 @@ import
     util/maybe : util/Maybe
     util/strutil : util/Strutil
 
-    questlang/common/maps : questlang/common/Maps
     questlang/ssa/blockParams : questlang/ssa/BlockParams
     questlang/ssa/cfg : questlang/ssa/CFG
     ssa = questlang/ssa/nodes : questlang/ssa/Nodes
@@ -190,9 +189,9 @@ export
      * an ldp instruction (codegen/arm64/peephole's pairs). Replacing one half
      * of a pair breaks ldp formation (which slowed psdes-random's loop from
      * 1.39x to 1.90x of C's time). *)
-    let wordsLoaded(k: Keys blk: ssa.Block): maps.StringSet =
+    let wordsLoaded(k: Keys blk: ssa.Block): hashSet.StringSet =
         begin
-            let words = maps.newStringSet()
+            let words = hashSet.newStringSet()
             for j = 0 upto {vector.length(blk.insts) - 1} do
                 let i = vector.get(blk.insts j)
                 if ssa.isOp(i ssa.opLoad) andif {i.width is 8} then hashSet.add(words addressKey(k i.args[0] i.imm)) end
@@ -217,8 +216,8 @@ export
             let f = k.f
             let repl = k.repl
             let nBlocks = vector.length(f.blocks)
-            let table = maps.newStringMap(:Int)
-            let madeIn = maps.newStringMap(:Int)
+            let table = hashMap.newStringMap(:Int)
+            let madeIn = hashMap.newStringMap(:Int)
             let enter(text: String v: Int b: Int): Ok =
                 begin
                     hashMap.put(table text v)

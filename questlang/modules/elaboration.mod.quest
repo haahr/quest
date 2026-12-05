@@ -18,7 +18,6 @@ import
     questlang/common/diagnostics : questlang/common/Diagnostics
     questlang/common/files : questlang/common/Files
     questlang/common/location : questlang/common/Location
-    questlang/common/maps : questlang/common/Maps
     questlang/modules/abstractTypes : questlang/modules/AbstractTypes
     questlang/modules/graph : questlang/modules/Graph
     questlang/modules/inlined : questlang/modules/Inlined
@@ -62,7 +61,7 @@ export
 
     (* A map's entries, in insertion order *)
     Let Pair(V::TYPE) = Tuple key: String value: V end
-    let pairs(V::TYPE m: maps.StringMap(V)): Array(Pair(V)) =
+    let pairs(V::TYPE m: hashMap.StringMap(V)): Array(Pair(V)) =
         begin
             let entries = hashMap.entryIter(m)
             let result = vector.new(:Pair(V))
@@ -73,7 +72,7 @@ export
             vector.toArray(result)
         end
 
-    let lookupLocal(A::TYPE m: maps.StringMap(A) name: String): maybe.T(A) = hashMap.get(m name)
+    let lookupLocal(A::TYPE m: hashMap.StringMap(A) name: String): maybe.T(A) = hashMap.get(m name)
 
     let buildRecordTypeFromScope(scope: Scope provenance: maybe.T(String)): Type =
         begin
@@ -155,7 +154,7 @@ export
      * abstract types to the opaque ones, and to the external types. *)
     let createModuleExportScope(
             moduleName: String canon: String interfaceScope: Scope e: env.T
-            concreteDefs: maybe.T(maps.StringMap(Type))
+            concreteDefs: maybe.T(hashMap.StringMap(Type))
             ): Scope =
         begin
             let exportScope = symbols.newScope(maybe.none() "module_export_" <> moduleName)
@@ -164,7 +163,7 @@ export
             let types = pairs(interfaceScope.types)
             (* The abstract types first, since a manifest type may mention
              * one, before or after it *)
-            let abstractSyms = maps.newStringMap(:symbols.TypeSymbol)
+            let abstractSyms = hashMap.newStringMap(:symbols.TypeSymbol)
             for i = 0 upto {extent types - 1} do
                 let entry = types[i]
                 let typeName = entry.key
@@ -228,13 +227,13 @@ export
 
     (* extractModuleExternalTypes's results by the text of the module it read,
      * so that a module that each of its importers asks about is parsed once *)
-    let externalsByText = maps.newStringMap(:maps.StringMap(Type))
+    let externalsByText = hashMap.newStringMap(:hashMap.StringMap(Type))
 
     (* The external types of the lib/ module at modulePath (os/process),
      * as the compiler has them built in (questlang/repr/externals) *)
-    let libraryExternalTypes(modulePath: String): maps.StringMap(Type) =
+    let libraryExternalTypes(modulePath: String): hashMap.StringMap(Type) =
         begin
-            let defs = maps.newStringMap(:Type)
+            let defs = hashMap.newStringMap(:Type)
             for i = 0 upto {extent externals.types - 1} do
                 let entry = externals.types[i]
                 if stringOp.equal(entry[0] modulePath) then
@@ -250,18 +249,18 @@ export
      * Any other module is parsed if its text mentions external, without type
      * checking; an unreadable, unparseable, or absent src yields an empty
      * map. *)
-    let extractModuleExternalTypes(src: maybe.T(String)): maps.StringMap(Type) =
+    let extractModuleExternalTypes(src: maybe.T(String)): hashMap.StringMap(Type) =
         if maybe.isSome(src) andif maybe.isSome(paths.libModulePath(maybe.unwrap(src))) then
             libraryExternalTypes(maybe.unwrap(paths.libModulePath(maybe.unwrap(src))))
         else
             begin
-                let defs = maps.newStringMap(:Type)
+                let defs = hashMap.newStringMap(:Type)
                 let text = if maybe.isSome(src) then files.readText(maybe.unwrap(src)) else maybe.none(:String) end
                 let known =
                     if maybe.isSome(text) then
                         hashMap.get(externalsByText maybe.unwrap(text))
                     else
-                        maybe.none(:maps.StringMap(Type))
+                        maybe.none(:hashMap.StringMap(Type))
                     end
                 if maybe.isSome(known) then
                     ok
@@ -452,10 +451,10 @@ export
              *    name may be declared at most once per namespace (values,
              *    types, kinds), because a module could not implement two
              *    members of the same name and C could not declare both. *)
-            let declaredValues = maps.newStringSet()
-            let declaredTypes = maps.newStringSet()
-            let declaredKinds = maps.newStringSet()
-            let declareOnce(declared: maps.StringSet what: String name: String at: Int): Ok =
+            let declaredValues = hashSet.newStringSet()
+            let declaredTypes = hashSet.newStringSet()
+            let declaredKinds = hashSet.newStringSet()
+            let declareOnce(declared: hashSet.StringSet what: String name: String at: Int): Ok =
                 if hashSet.contains(declared name) then
                     diagnostics.fail(:Ok
                             what <> "'" <> name <> "' is declared more than once in interface '" <> decl.name <> "'" at)
@@ -540,21 +539,21 @@ export
     Let Waiting = Tuple name: String type: maybe.T(symbols.TypeSymbol) kind: maybe.T(symbols.KindSymbol) end
     Let ModuleView = Tuple
         view: Scope
-        abstract: maps.StringMap(Int)
+        abstract: hashMap.StringMap(Int)
         waiting: vector.T(Waiting)
     end
 
-    let mentionsAny(fv: Array(Int) ids: maps.StringMap(Int)): Bool =
+    let mentionsAny(fv: Array(Int) ids: hashMap.StringMap(Int)): Bool =
         begin
             let entries = pairs(ids)
-            arrays.any(entries fun(e: Pair(Int)): Bool maps.intIsOneOf(e.value fv))
+            arrays.any(entries fun(e: Pair(Int)): Bool arrays.any(fv fun(m: Int): Bool m is e.value))
         end
 
     let moduleView(name: String targetInterface: Scope e: env.T): ModuleView =
         begin
             let own = tuple
                 let view = symbols.newScope(maybe.some(e.baseScope) "module_view_" <> name)
-                let abstract = maps.newStringMap(:Int)
+                let abstract = hashMap.newStringMap(:Int)
                 let waiting = vector.new(:Waiting)
             end
             let types = pairs(targetInterface.types)
@@ -590,7 +589,7 @@ export
     let declareDefined(own: ModuleView internalScope: Scope e: env.T): Ok =
         if not(vector.empty(own.waiting)) then
             let subst = model.newSubst()
-            let undefined = maps.newStringMap(:Int)
+            let undefined = hashMap.newStringMap(:Int)
             let abstract = pairs(own.abstract)
             for i = 0 upto {extent abstract - 1} do
                 let found = lookupLocal(internalScope.types abstract[i].key)
@@ -989,7 +988,7 @@ export
                             end
                         end
                     end
-                    let concrete = maps.newStringMap(:Type)
+                    let concrete = hashMap.newStringMap(:Type)
                     let types = pairs(internalScope.types)
                     for i = 0 upto {extent types - 1} do
                         let entry = types[i]

@@ -16,7 +16,6 @@ import
     questlang/build/moduleCompiler : questlang/build/ModuleCompiler
     questlang/common/diagnostics : questlang/common/Diagnostics
     questlang/common/location : questlang/common/Location
-    questlang/common/maps : questlang/common/Maps
     questlang/ir/lower : questlang/ir/Lower
     questlang/ir/nodes : questlang/ir/Nodes
     questlang/ir/verify : questlang/ir/Verify
@@ -35,13 +34,13 @@ export
         target: target.T
         var count: Int
         (* The bindings of the inputs that ran, by symbol *)
-        earlier: maps.IntMap(lower.Earlier)
+        earlier: hashMap.IntMap(lower.Earlier)
         (* The source of each input, by the name its code gives it (<repl>#N),
          * and of each module file loaded, by its own *)
-        sources: maps.StringMap(location.SourceMap)
+        sources: hashMap.StringMap(location.SourceMap)
         (* The module files loaded, by canonical name, and those the input
          * running loaded *)
-        loaded: maps.StringSet
+        loaded: hashSet.StringSet
         loadedNow: vector.T(String)
     end
 
@@ -52,14 +51,14 @@ export
 
     let new(e: env.T args: Array(String)): T =
         begin
-            let sources = maps.newStringMap(:location.SourceMap)
+            let sources = hashMap.newStringMap(:location.SourceMap)
             tuple
                 let e = e
                 let target = target.new(e args sources)
                 let var count = 0
-                let earlier = maps.newIntMap()
+                let earlier = hashMap.newIntMap()
                 let sources = sources
-                let loaded = maps.newStringSet()
+                let loaded = hashSet.newStringSet()
                 let loadedNow = vector.new()
             end
         end

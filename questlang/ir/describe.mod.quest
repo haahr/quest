@@ -12,7 +12,6 @@ import
     util/maybe : util/Maybe
     util/strutil : util/Strutil
 
-    questlang/common/maps : questlang/common/Maps
     questlang/ir/nodes : questlang/ir/Nodes
     questlang/ir/stages : questlang/ir/Stages
     questlang/ir/walk : questlang/ir/Walk
@@ -96,11 +95,11 @@ export
             if not(any) then
                 array of :Type end
             else
-                let isFree = maps.newIntSet()
+                let isFree = hashSet.newIntSet()
                 for i = 0 upto {extent free - 1} do hashSet.insert(isFree free[i]) end
                 let found = vector.new(:Type)
-                let foundIds = maps.newIntSet()
-                let seen = maps.newIntSet()
+                let foundIds = hashSet.newIntSet()
+                let seen = hashSet.newIntSet()
                 let note = fun(node: Type symbolId: Int): Ok
                     if hashSet.contains(isFree symbolId) andif wanted(symbolId)
                             andif not(hashSet.contains(foundIds symbolId)) then
@@ -169,17 +168,17 @@ export
         end
 
     (* Counts one more (by 1) or one fewer (by ~1) of v's uses in uses *)
-    let use(uses: maps.IntMap(Int) v: Variable by: Int): Ok =
+    let use(uses: hashMap.IntMap(Int) v: Variable by: Int): Ok =
         hashMap.put(uses v.id maybe.unwrapOr(hashMap.get(uses v.id) 0) + by)
     let descStatic(d: nodes.StaticDescriptor): Descriptor = option descStatic of Descriptor with let d = d end
 
     Let Rec Capture = Tuple
-        outerScope: maps.IntMap(Variable)
-        outerTypes: maps.IntMap(nodes.TypeParam)
+        outerScope: hashMap.IntMap(Variable)
+        outerTypes: hashMap.IntMap(nodes.TypeParam)
         outerCapture: maybe.T(Capture)
-        scope: maps.IntMap(Variable)
-        typeParams: maps.IntMap(nodes.TypeParam)
-        seen: maps.IntMap(Variable)
+        scope: hashMap.IntMap(Variable)
+        typeParams: hashMap.IntMap(nodes.TypeParam)
+        seen: hashMap.IntMap(Variable)
         params: vector.T(nodes.TypeParam)
         descriptors: vector.T(nodes.DescriptorParam)
         args: vector.T(Descriptor)
@@ -192,26 +191,26 @@ export
     Let Describer = Tuple
         unit: nodes.Unit
         data: nodes.StaticData
-        staticKeys: maps.StringMap(nodes.StaticDescriptor)
-        offsetKeys: maps.StringMap(nodes.OffsetTable)
-        tagKeys: maps.StringMap(nodes.TagMap)
+        staticKeys: hashMap.StringMap(nodes.StaticDescriptor)
+        offsetKeys: hashMap.StringMap(nodes.OffsetTable)
+        tagKeys: hashMap.StringMap(nodes.TagMap)
         (* The descriptor variables in scope, by the symbols of the type
          * parameters they describe, and the symbols of type parameters whose
          * descriptors are not available here (an enclosing function's, in a
          * thunk) *)
-        var scope: maps.IntMap(Variable)
-        var typeParams: maps.IntMap(nodes.TypeParam)
-        var unavailable: maps.IntMap(Bool)
+        var scope: hashMap.IntMap(Variable)
+        var typeParams: hashMap.IntMap(nodes.TypeParam)
+        var unavailable: hashMap.IntMap(Bool)
         var capture: maybe.T(Capture)
         (* The view maps of the function being described, by the symbols of
          * their type parameters, in order *)
-        var viewMaps: maps.IntMap(nodes.ViewMapParam)
+        var viewMaps: hashMap.IntMap(nodes.ViewMapParam)
         var viewMapOrder: vector.T(nodes.ViewMapParam)
         (* Handlers' exception variables, which is compares as exceptions *)
-        handlerVars: maps.IntSet
+        handlerVars: hashSet.IntSet
         (* How many descriptor operands (and view maps) name each descriptor
          * variable, by its id (unusedEnclosing) *)
-        uses: maps.IntMap(Int)
+        uses: hashMap.IntMap(Int)
     end
 
     let descVar(d: Describer v: Variable): Descriptor =
@@ -220,7 +219,7 @@ export
             option descVar of Descriptor with let v = v end
         end
 
-    let newScope(): maps.IntMap(Variable) = maps.newIntMap()
+    let newScope(): hashMap.IntMap(Variable) = hashMap.newIntMap()
 
     (* Returns a static descriptor operand for t (a closed type or a template)
      * and records its descriptor once in the unit's static data. Types with the
@@ -407,13 +406,13 @@ export
             let savedTypes = d.typeParams
             let savedUnavailable = d.unavailable
             let savedCapture = d.capture
-            let unavailable = maps.newIntMap(:Bool)
+            let unavailable = hashMap.newIntMap(:Bool)
             hashMap.forEach(d.unavailable fun(k: Int b: Bool): Ok hashMap.put(unavailable k b))
             if not(canCapture) then
                 hashMap.forEach(d.scope fun(k: Int v: Variable): Ok hashMap.put(unavailable k true))
             end
             let scope = newScope()
-            let tps = maps.newIntMap(:nodes.TypeParam)
+            let tps = hashMap.newIntMap(:nodes.TypeParam)
             for k = 0 upto {extent params - 1} do
                 for j = 0 upto {extent params[k].symbols - 1} do
                     hashMap.insert(scope params[k].symbols[j] params[k].v)
@@ -427,7 +426,7 @@ export
                         let outerCapture = savedCapture
                         let scope = scope
                         let typeParams = tps
-                        let seen = maps.newIntMap(:Variable)
+                        let seen = hashMap.newIntMap(:Variable)
                         let params = vector.new(:nodes.TypeParam)
                         let descriptors = vector.new(:nodes.DescriptorParam)
                         let args = vector.new(:Descriptor)
@@ -881,21 +880,21 @@ export
             let params = vector.toArray(made)
             f.descriptorParams := params
             let scope = newScope()
-            let tps = maps.newIntMap(:nodes.TypeParam)
+            let tps = hashMap.newIntMap(:nodes.TypeParam)
             for i = 0 upto {extent params - 1} do
                 hashMap.insert(scope params[i].symbols[0] params[i].v)
                 hashMap.insert(tps f.typeParams[i].symbolId f.typeParams[i])
             end
             d.scope := scope
             d.typeParams := tps
-            d.viewMaps := maps.newIntMap()
+            d.viewMaps := hashMap.newIntMap()
             d.viewMapOrder := vector.new()
             body(d f.body)
             f.viewMaps := vector.toArray(d.viewMapOrder)
-            d.viewMaps := maps.newIntMap()
+            d.viewMaps := hashMap.newIntMap()
             d.viewMapOrder := vector.new()
             d.scope := newScope()
-            d.typeParams := maps.newIntMap(:nodes.TypeParam)
+            d.typeParams := hashMap.newIntMap(:nodes.TypeParam)
         end
 
     (* A module's abstract types, each registered with its representation (an
@@ -969,9 +968,9 @@ export
      * share the same numeric id *)
     Let Collector = Tuple
         found: vector.T(Type)
-        seenTypes: maps.IntSet
-        seenNodes: maps.IntSet
-        seenKinds: maps.IntSet
+        seenTypes: hashSet.IntSet
+        seenNodes: hashSet.IntSet
+        seenKinds: hashSet.IntSet
     end
 
     let add(c: Collector t: Type): Ok =
@@ -1151,9 +1150,9 @@ export
         begin
             let c = tuple
                 let found = vector.new(:Type)
-                let seenTypes = maps.newIntSet()
-                let seenNodes = maps.newIntSet()
-                let seenKinds = maps.newIntSet()
+                let seenTypes = hashSet.newIntSet()
+                let seenNodes = hashSet.newIntSet()
+                let seenKinds = hashSet.newIntSet()
             end
             for i = 0 upto {vector.length(unit.modules) - 1} do moduleTypes(c vector.get(unit.modules i)) end
             bodyTypes(c unit.main)
@@ -1169,9 +1168,9 @@ export
      * type-parameter values around as uniform words). Removing one function's
      * descriptors may make its enclosing function's descriptors unused as well,
      * so this repeats to a fixed point. *)
-    let unusedEnclosing(unit: nodes.Unit uses: maps.IntMap(Int)): Ok =
+    let unusedEnclosing(unit: nodes.Unit uses: hashMap.IntMap(Int)): Ok =
         begin
-            let closures = maps.newIntMap(:vector.T(nodes.OpMakeClosure))
+            let closures = hashMap.newIntMap(:vector.T(nodes.OpMakeClosure))
             let collect = fun(b: Body): Ok
                 begin
                     let stmts = walk.walkStatements(b false)
@@ -1247,17 +1246,17 @@ export
                     let tagMaps = vector.new(:nodes.TagMap)
                     let types = vector.new(:Type)
                 end
-                let staticKeys = maps.newStringMap(:nodes.StaticDescriptor)
-                let offsetKeys = maps.newStringMap(:nodes.OffsetTable)
-                let tagKeys = maps.newStringMap(:nodes.TagMap)
+                let staticKeys = hashMap.newStringMap(:nodes.StaticDescriptor)
+                let offsetKeys = hashMap.newStringMap(:nodes.OffsetTable)
+                let tagKeys = hashMap.newStringMap(:nodes.TagMap)
                 let var scope = newScope()
-                let var typeParams = maps.newIntMap(:nodes.TypeParam)
-                let var unavailable = maps.newIntMap(:Bool)
+                let var typeParams = hashMap.newIntMap(:nodes.TypeParam)
+                let var unavailable = hashMap.newIntMap(:Bool)
                 let var capture = maybe.none(:Capture)
-                let var viewMaps = maps.newIntMap(:nodes.ViewMapParam)
+                let var viewMaps = hashMap.newIntMap(:nodes.ViewMapParam)
                 let var viewMapOrder = vector.new(:nodes.ViewMapParam)
-                let handlerVars = maps.newIntSet()
-                let uses = maps.newIntMap(:Int)
+                let handlerVars = hashSet.newIntSet()
+                let uses = hashMap.newIntMap(:Int)
             end
             for i = 0 upto {vector.length(unit.modules) - 1} do
                 let m = vector.get(unit.modules i)

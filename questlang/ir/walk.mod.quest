@@ -8,7 +8,6 @@ import
     util/iter : util/Iter
     util/maybe : util/Maybe
 
-    questlang/common/maps : questlang/common/Maps
     questlang/ir/nodes : questlang/ir/Nodes
 export
     Let Variable = nodes.Variable
@@ -654,12 +653,12 @@ export
 
     let replaceVarsInStmt(s: Stmt f: Rename): Ok = mapInStmt(s f fun(a: Atom): Atom atom(a f))
 
-    let globalVariables(unit: nodes.Unit): maps.IntSet =
+    let globalVariables(unit: nodes.Unit): hashSet.IntSet =
         begin
             (* The variables each top level binds outside loops and functions,
              * by the index of the top level (a module's initializer, or the
              * main body after them) *)
-            let bound = maps.newIntMap(:Int)
+            let bound = hashMap.newIntMap(:Int)
             let rec visit(b: Body where: Int): Ok =
                 for i = 0 upto {vector.length(b.statements) - 1} do
                     let s = vector.get(b.statements i)
@@ -675,7 +674,7 @@ export
             visit(unit.main n)
             (* Of those, the ones named where they are not bound: by a function
              * (where is ~1), or by another top level *)
-            let found = maps.newIntSet()
+            let found = hashSet.newIntSet()
             let note(v: Variable where: Int): Ok =
                 begin
                     let b = hashMap.get(bound v.id)
@@ -762,9 +761,9 @@ export
         end
 
     (* Each function's closures, by its id, in the order of stmts *)
-    let allClosuresByFunction(stmts: vector.T(nodes.Stmt)): maps.IntMap(vector.T(nodes.OpMakeClosure)) =
+    let allClosuresByFunction(stmts: vector.T(nodes.Stmt)): hashMap.IntMap(vector.T(nodes.OpMakeClosure)) =
         begin
-            let closuresOf = maps.newIntMap(:vector.T(nodes.OpMakeClosure))
+            let closuresOf = hashMap.newIntMap(:vector.T(nodes.OpMakeClosure))
             for k = 0 upto {vector.length(stmts) - 1} do
                 case vector.get(stmts k)
                     when sLet with x then
@@ -783,9 +782,9 @@ export
             closuresOf
         end
 
-    let closuresByFunction(unit: nodes.Unit): maps.IntMap(nodes.OpMakeClosure) =
+    let closuresByFunction(unit: nodes.Unit): hashMap.IntMap(nodes.OpMakeClosure) =
         begin
-            let first = maps.newIntMap(:nodes.OpMakeClosure)
+            let first = hashMap.newIntMap(:nodes.OpMakeClosure)
             let all = hashMap.entryIter(allClosuresByFunction(closureStatements(unit)))
             while iter.more(all) do
                 let e = iter.next(all)
@@ -794,10 +793,10 @@ export
             first
         end
 
-    let knownClosures(unit: nodes.Unit): maps.IntMap(nodes.OpMakeClosure) =
+    let knownClosures(unit: nodes.Unit): hashMap.IntMap(nodes.OpMakeClosure) =
         begin
             let same = fun(a: Int b: Int): Bool a is b
-            let known = maps.newIntMap(:nodes.OpMakeClosure)
+            let known = hashMap.newIntMap(:nodes.OpMakeClosure)
             let stmts = closureStatements(unit)
             let closuresOf = allClosuresByFunction(stmts)
             (* Each read of a lifted function's environment: the variable it
@@ -921,7 +920,7 @@ export
             end
         end
 
-    let countBodyUses(b: Body uses: maps.IntMap(Int) pinned: maps.IntSet): Ok =
+    let countBodyUses(b: Body uses: hashMap.IntMap(Int) pinned: hashSet.IntSet): Ok =
         begin
             let stmts = walkStatements(b true)
             for i = 0 upto {vector.length(stmts) - 1} do
@@ -944,7 +943,7 @@ export
             end
         end
 
-    let countUses(unit: nodes.Unit uses: maps.IntMap(Int) pinned: maps.IntSet): Ok =
+    let countUses(unit: nodes.Unit uses: hashMap.IntMap(Int) pinned: hashSet.IntSet): Ok =
         begin
             hashMap.clear(uses)
             hashSet.clear(pinned)

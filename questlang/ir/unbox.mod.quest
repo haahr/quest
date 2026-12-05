@@ -8,7 +8,6 @@ import
     util/arrays : util/Arrays
     util/maybe : util/Maybe
 
-    questlang/common/maps : questlang/common/Maps
     questlang/ir/nodes : questlang/ir/Nodes
     questlang/ir/walk : questlang/ir/Walk
     questlang/repr/shapes : questlang/repr/Shapes
@@ -28,17 +27,17 @@ export
      * their use counts say (modules' members and exports, which are named
      * from outside the bodies, and let rec's variables) *)
     Let Facts = Tuple
-        uses: maps.IntMap(Int)
-        callees: maps.IntMap(Int)
-        reads: maps.IntMap(Int)
-        defs: maps.IntMap(Op)
-        closures: maps.IntMap(vector.T(Variable))
+        uses: hashMap.IntMap(Int)
+        callees: hashMap.IntMap(Int)
+        reads: hashMap.IntMap(Int)
+        defs: hashMap.IntMap(Op)
+        closures: hashMap.IntMap(vector.T(Variable))
         calls: vector.T(Stmt)
-        pinned: maps.IntSet
+        pinned: hashSet.IntSet
     end
 
-    let bump(m: maps.IntMap(Int) id: Int): Ok = hashMap.put(m id 1 + maybe.unwrapOr(hashMap.get(m id) 0))
-    let countOf(m: maps.IntMap(Int) v: Variable): Int = maybe.unwrapOr(hashMap.get(m v.id) 0)
+    let bump(m: hashMap.IntMap(Int) id: Int): Ok = hashMap.put(m id 1 + maybe.unwrapOr(hashMap.get(m id) 0))
+    let countOf(m: hashMap.IntMap(Int) v: Variable): Int = maybe.unwrapOr(hashMap.get(m v.id) 0)
 
     let gather(f: Facts b: Body): Ok =
         begin
@@ -130,13 +129,13 @@ export
     let unboxUnit(unit: nodes.Unit): nodes.Unit =
         begin
             let f = tuple
-                let uses = maps.newIntMap(:Int)
-                let callees = maps.newIntMap(:Int)
-                let reads = maps.newIntMap(:Int)
-                let defs = maps.newIntMap(:Op)
-                let closures = maps.newIntMap(:vector.T(Variable))
+                let uses = hashMap.newIntMap(:Int)
+                let callees = hashMap.newIntMap(:Int)
+                let reads = hashMap.newIntMap(:Int)
+                let defs = hashMap.newIntMap(:Op)
+                let closures = hashMap.newIntMap(:vector.T(Variable))
                 let calls = vector.new(:Stmt)
-                let pinned = maps.newIntSet()
+                let pinned = hashSet.newIntSet()
             end
             walk.countUses(unit f.uses f.pinned)
             let all = walk.unitBodies(unit)

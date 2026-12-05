@@ -11,7 +11,6 @@ import
     util/maybe : util/Maybe
     util/sort : util/Sort
 
-    questlang/common/maps : questlang/common/Maps
     questlang/common/named : questlang/common/Named
     questlang/common/pyRepr : questlang/common/PyRepr
     questlang/repr/descriptors : questlang/repr/Descriptors
@@ -103,7 +102,7 @@ export
      * every record the bootstrap's name for it.
      * ====================================================================== *)
 
-    let newRecordNaming(): RecordNaming = tuple let canonicalNames = maps.newStringMap() end
+    let newRecordNaming(): RecordNaming = tuple let canonicalNames = hashMap.newStringMap() end
 
     let recordFields(t: Type): Array(model.RecordField) =
         case t.form
@@ -564,16 +563,16 @@ export
     let formsOf(c: Collected kind: FormKind): vector.T(DescriptorForm) = hashMap.find(c.byKind kindName(kind))
 
     let collectDescriptors(ts: vector.T(Type) echoTypes: vector.T(Type) ctx: maybe.T(RecordNaming)
-            emittedBefore: maps.StringSet): Collected =
+            emittedBefore: hashSet.StringSet): Collected =
         begin
             let c = tuple
                 let tags = vector.new(:String)
-                let byKind = maps.newStringMap(:vector.T(DescriptorForm))
+                let byKind = hashMap.newStringMap(:vector.T(DescriptorForm))
             end
             for i = 0 upto {extent descriptorKinds - 1} do
                 hashMap.insert(c.byKind kindName(descriptorKinds[i]) vector.new(:DescriptorForm))
             end
-            let seen = maps.newStringSet()
+            let seen = hashSet.newStringSet()
             let isNew(tag: String): Bool =
                 not(hashSet.contains(seen tag)) andif not(hashSet.contains(emittedBefore tag))
             let remember(f: DescriptorForm): Ok =

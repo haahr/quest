@@ -16,7 +16,6 @@ import
     util/maybe : util/Maybe
     util/strutil : util/Strutil
 
-    questlang/common/maps : questlang/common/Maps
     questlang/modules/abstractTypes : questlang/modules/AbstractTypes
     tm = questlang/types/model : questlang/types/Model
     questlang/types/subtyping : questlang/types/Subtyping
@@ -98,17 +97,17 @@ export
         (* The type of each node made so far, by index, kept only when it
          * mentions no recursive type's binder and no enclosing auto type's
          * parameter (a type that does is made again wherever it is reached) *)
-        types: maps.IntMap(Type)
+        types: hashMap.IntMap(Type)
         (* The nodes whose types are being made, and those of them reached
          * again while being made, which become recursive types *)
-        active: maps.IntSet
-        recursive: maps.IntMap(Bool)
+        active: hashSet.IntSet
+        recursive: hashMap.IntMap(Bool)
         (* A fresh symbol id for each node, the binder of its recursive type
          * if it becomes one, and the same ids as a set *)
         binderIds: Array(Int)
-        binderIdSet: maps.IntSet
+        binderIdSet: hashSet.IntSet
         (* The objects read so far, by their @id *)
-        objects: maps.IntMap(Seen)
+        objects: hashMap.IntMap(Seen)
         (* The type parameters of the auto types being built, innermost last,
          * which param nodes refer to; and the witnesses of the auto values
          * being read, which values of those parameters are read at *)
@@ -128,15 +127,15 @@ export
         begin
             let entries = try dt.readTable(table) when dt.error then fail(:Array(dt.Node)) end
             let binderIds = array of(extent entries 0)
-            let binderIdSet = maps.newIntSet()
+            let binderIdSet = hashSet.newIntSet()
             let rd: Reader = tuple
                 let table = entries
-                let types = maps.newIntMap()
-                let active = maps.newIntSet()
-                let recursive = maps.newIntMap()
+                let types = hashMap.newIntMap()
+                let active = hashSet.newIntSet()
+                let recursive = hashMap.newIntMap()
                 let binderIds = binderIds
                 let binderIdSet = binderIdSet
-                let objects = maps.newIntMap()
+                let objects = hashMap.newIntMap()
                 let autoParams = vector.new()
                 let witnesses = vector.new()
             end
@@ -195,7 +194,7 @@ export
             end
             r
         end
-    let mentionsAny(t: Type ids: maps.IntSet): Bool = arrays.any(t.fv fun(id: Int): Bool hashSet.contains(ids id))
+    let mentionsAny(t: Type ids: hashSet.IntSet): Bool = arrays.any(t.fv fun(id: Int): Bool hashSet.contains(ids id))
     (* The module abstract type name (applied to args), whose recorded
      * representation is rep: the linked module's type if rep is its
      * representation, or the opaque type of an unlinked module (docs/dynamic.md

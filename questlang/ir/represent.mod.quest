@@ -14,7 +14,6 @@ import
     util/maybe : util/Maybe
 
     questlang/common/diagnostics : questlang/common/Diagnostics
-    questlang/common/maps : questlang/common/Maps
     questlang/ir/nodes : questlang/ir/Nodes
     questlang/ir/slots : questlang/ir/Slots
     questlang/ir/stages : questlang/ir/Stages
@@ -123,14 +122,14 @@ export
      * represented: representUnit clears it, so that a process that compiles
      * many units (the REPL, the JIT, a driver build) does not keep every
      * type's *)
-    let typeVarsMemo = maps.newIntMap(:Array(Type))
+    let typeVarsMemo = hashMap.newIntMap(:Array(Type))
 
     (* The type variables t0 mentions, each once, in the order first met; a
      * subterm's are taken from typeVarsMemo when an earlier call found them *)
     let typeVars(t0: Type): Array(Type) =
         begin
             let found = vector.new(:Type)
-            let foundIds = maps.newIntSet()
+            let foundIds = hashSet.newIntSet()
             let rec visit(p: model.Part): Ok =
                 case p
                     when partType with x then
@@ -167,7 +166,7 @@ export
         if {extent a.fv is 0} orif {extent b.fv is 0} then
             true
         else
-            let bounds = maps.newIntMap(:maybe.T(model.Kind))
+            let bounds = hashMap.newIntMap(:maybe.T(model.Kind))
             let var same = true
             let vars = vector.fromArray(typeVars(a))
             let more = typeVars(b)
@@ -297,8 +296,8 @@ export
          * which is why the planner is new for each unit: else a module the
          * REPL or the JIT rejected would, imported again, find its pair "being
          * planned" and be compiled without the conversion it needs. *)
-        planning: maps.StringSet
-        adapting: maps.StringSet
+        planning: hashSet.StringSet
+        adapting: hashSet.StringSet
         (* Whether the backend holds a pointer and a QVal word alike (such as
          * WebAssembly's eqref, docs/wasm.md section 3.2), so that boxing or
          * unboxing a pointer changes no function's signature; and whether
@@ -369,7 +368,7 @@ export
      * met again within itself (a recursive type's) agrees *)
     let sameSlots(source0: Type target0: Type): Bool =
         begin
-            let seen = maps.newStringSet()
+            let seen = hashSet.newStringSet()
             let rec agree(source: Type target: Type): Bool =
                 begin
                     let key = conv.int(source.id) <> " " <> conv.int(target.id)
@@ -1178,7 +1177,7 @@ export
         unit: nodes.Unit
         (* The unit's planner, which every plan is made with *)
         planner: Planner
-        joins: maps.StringMap(Array(Variable))
+        joins: hashMap.StringMap(Array(Variable))
         (* The position of the statement being represented, or of the nearest
          * before it that has one, in its function or initializer *)
         var pos: Int
@@ -1760,12 +1759,12 @@ export
             let r = tuple
                 let unit = unit
                 let planner = tuple
-                    let planning = maps.newStringSet()
-                    let adapting = maps.newStringSet()
+                    let planning = hashSet.newStringSet()
+                    let adapting = hashSet.newStringSet()
                     let referencesAlike = referencesAlike
                     let wordsAlike = wordsAlike
                 end
-                let joins = maps.newStringMap(:Array(Variable))
+                let joins = hashMap.newStringMap(:Array(Variable))
                 let var pos = ~1
             end
             for i = 0 upto {vector.length(unit.modules) - 1} do

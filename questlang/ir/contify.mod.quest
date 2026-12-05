@@ -10,7 +10,6 @@ import
     collections/vector : collections/Vector
     util/maybe : util/Maybe
 
-    questlang/common/maps : questlang/common/Maps
     questlang/ir/clone : questlang/ir/Clone
     questlang/ir/nodes : questlang/ir/Nodes
     questlang/ir/walk : questlang/ir/Walk
@@ -56,9 +55,9 @@ export
      * variable's uses; and the places of the calls of each function *)
     Let Holdings = Tuple
         functions: vector.T(nodes.Function)
-        funs: maps.IntMap(nodes.StmtFuns)
-        uses: maps.IntMap(Int)
-        sites: maps.IntMap(vector.T(Site))
+        funs: hashMap.IntMap(nodes.StmtFuns)
+        uses: hashMap.IntMap(Int)
+        sites: hashMap.IntMap(vector.T(Site))
     end
 
     let rec gather(u: Holdings b: Body): Ok =
@@ -96,7 +95,7 @@ export
 
     (* Records the ids of b and all nested bodies (including inside nested
      * functions) in ids *)
-    let rec bodyIds(b: Body ids: maps.IntSet): Ok =
+    let rec bodyIds(b: Body ids: hashSet.IntSet): Ok =
         begin
             hashSet.insert(ids b.id)
             for i = 0 upto {vector.length(b.statements) - 1} do
@@ -362,14 +361,14 @@ export
      * functions, uses, and call sites afresh each round because each
      * transformation moves bodies and statements, invalidating earlier
      * sites. *)
-    let contifyOne(all: Array(Body) recursive: maps.IntMap(Bool) pinned: maps.IntSet labels: clone.Labels)
+    let contifyOne(all: Array(Body) recursive: hashMap.IntMap(Bool) pinned: hashSet.IntSet labels: clone.Labels)
             : Bool =
         begin
             let u = tuple
                 let functions = vector.new(:nodes.Function)
-                let funs = maps.newIntMap(:nodes.StmtFuns)
-                let uses = maps.newIntMap(:Int)
-                let sites = maps.newIntMap(:vector.T(Site))
+                let funs = hashMap.newIntMap(:nodes.StmtFuns)
+                let uses = hashMap.newIntMap(:Int)
+                let sites = hashMap.newIntMap(:vector.T(Site))
             end
             for b = 0 upto {extent all - 1} do gather(u all[b]) end
             let var done = false
@@ -385,7 +384,7 @@ export
                         andif {uses is vector.length(sites)} andif {uses > 0} andif endsControl(f.body) then
                     let sc = tuple let tails = vector.new(:Tail) let var calls = 0 end
                     scan(f sc f.body true false)
-                    let inside = maps.newIntSet()
+                    let inside = hashSet.newIntSet()
                     bodyIds(f.body inside)
                     let outside = vector.new(:Site)
                     for k = 0 upto {vector.length(sites) - 1} do
@@ -409,7 +408,7 @@ export
             done
         end
 
-    let contify(all: Array(Body) recursive: maps.IntMap(Bool) pinned: maps.IntSet labels: clone.Labels)
+    let contify(all: Array(Body) recursive: hashMap.IntMap(Bool) pinned: hashSet.IntSet labels: clone.Labels)
             : Bool =
         begin
             let var any = false

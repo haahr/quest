@@ -11,7 +11,6 @@ import
     util/maybe : util/Maybe
 
     questlang/common/diagnostics : questlang/common/Diagnostics
-    questlang/common/maps : questlang/common/Maps
     questlang/types/env : questlang/types/Env
     questlang/types/model : questlang/types/Model
     questlang/types/subtyping : questlang/types/Subtyping
@@ -49,11 +48,11 @@ export
      * 1. The kind memo
      * ====================================================================== *)
 
-    Let Memo = Tuple kinds: maps.IntMap(Kind) e: MaybeEnv end
+    Let Memo = Tuple kinds: hashMap.IntMap(Kind) e: MaybeEnv end
     Let MemoState = Tuple var active: maybe.T(Memo) end
     let memo: MemoState = tuple let var active = maybe.none() end
 
-    let newKinds(): maps.IntMap(Kind) = maps.newIntMap()
+    let newKinds(): hashMap.IntMap(Kind) = hashMap.newIntMap()
 
     let sameEnv(a: MaybeEnv b: MaybeEnv): Bool =
         if maybe.isSome(a) andif maybe.isSome(b) then
@@ -448,8 +447,8 @@ export
      * revisits a head it already unfolded or a variable it already followed. *)
     let resolveBound(t: Type e: MaybeEnv wanted: All(u: Type) Bool): maybe.T(Type) =
         begin
-            let visited = maps.newIntSet()
-            let unfolded = maps.newIntSet()
+            let visited = hashSet.newIntSet()
+            let unfolded = hashSet.newIntSet()
             let var current = t
             let var result = maybe.none(:Type)
             let var searching = true

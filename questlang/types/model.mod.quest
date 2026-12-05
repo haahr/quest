@@ -15,7 +15,6 @@ import
 
     questlang/common/diagnostics : questlang/common/Diagnostics
     questlang/common/keys : questlang/common/Keys
-    questlang/common/maps : questlang/common/Maps
 export
     (* ======================================================================
      * 1. Reserved symbol ids
@@ -660,7 +659,7 @@ export
      * 6. Substitution
      * ====================================================================== *)
 
-    let newSubst(): Subst = maps.newIntMap()
+    let newSubst(): Subst = hashMap.newIntMap()
     let singleSubst(symbolId: Int t: Type): Subst =
         begin
             let s = newSubst()
@@ -1274,7 +1273,7 @@ export
                 arrays.all(x.signature fun(f: RecordField): Bool
                     if f.isVar then
                         false
-                    elsif maps.intIsOneOf(x.symbolId f.type.fv) then
+                    elsif arrays.any(f.type.fv fun(m: Int): Bool m is x.symbolId) then
                         case unalias(f.type).form
                             when typeVariable with v then v.symbolId is x.symbolId
                             when typeAbstract with v then v.symbolId is x.symbolId
@@ -1558,7 +1557,7 @@ export
             else k
         end
 
-    let newMemo(A::TYPE): maps.IntMap(A) = maps.newIntMap()
+    let newMemo(A::TYPE): hashMap.IntMap(A) = hashMap.newIntMap()
 
     let mapAliases(t: Type replace: All(alias: Type) maybe.T(Type)): Type =
         begin
@@ -1719,7 +1718,7 @@ export
         end
 
     (* Whether t mentions any of the ids *)
-    let typeMentionsSymbolIds(t: Type ids: maps.IntSet): Bool =
+    let typeMentionsSymbolIds(t: Type ids: hashSet.IntSet): Bool =
         if hashSet.empty(ids) then
             false
         else

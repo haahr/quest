@@ -11,7 +11,6 @@ import
     util/maybe : util/Maybe
 
     questlang/common/diagnostics : questlang/common/Diagnostics
-    questlang/common/maps : questlang/common/Maps
     questlang/syntax/ast : questlang/syntax/AST
     questlang/typechecker/checks : questlang/typechecker/Checks
     questlang/typechecker/nearMiss : questlang/typechecker/NearMiss
@@ -29,7 +28,7 @@ export
     let declare(e: env.T sym: symbols.TypeSymbol): symbols.TypeSymbol = symbols.declareType(e.currentScope sym)
     let declareVariable(e: env.T name: String symbolId: Int kind: Kind): Ok =
         begin declare(e symbols.newTypeSymbol(name symbolId kind maybe.none())) ok end
-    let newIds(): maps.IntSet = maps.newIntSet()
+    let newIds(): hashSet.IntSet = hashSet.newIntSet()
     let joinPath(path: vector.T(String)): String =
         begin
             let var s = ""
@@ -50,7 +49,7 @@ export
      * ====================================================================== *)
 
     Let RecOperator = Tuple name: String formals: Array(model.TypeFormal) recVar: Type end
-    let recOperators: maps.IntMap(RecOperator) = maps.newIntMap()
+    let recOperators: hashMap.IntMap(RecOperator) = hashMap.newIntMap()
 
     let recOperatorOf(sym: symbols.TypeSymbol): maybe.T(RecOperator) = hashMap.get(recOperators sym.symbolId)
 
@@ -269,7 +268,7 @@ export
                 when typeRecord with x then
                     begin
                         let fields = vector.new(:model.RecordField)
-                        let seen = maps.newStringSet()
+                        let seen = hashSet.newStringSet()
                         for i = 0 upto {vector.length(x.fields) - 1} do
                             let f = vector.get(x.fields i)
                             if hashSet.contains(seen f.name) then
@@ -287,7 +286,7 @@ export
                 when typeVariant with x then
                     begin
                         let variants = vector.new(:model.VariantField)
-                        let seen = maps.newStringSet()
+                        let seen = hashSet.newStringSet()
                         for i = 0 upto {vector.length(x.fields) - 1} do
                             let v = vector.get(x.fields i)
                             if hashSet.contains(seen v.tag) then
@@ -305,7 +304,7 @@ export
                 when typeOption with x then
                     begin
                         let options = vector.new(:model.OptionField)
-                        let seen = maps.newStringSet()
+                        let seen = hashSet.newStringSet()
                         for i = 0 upto {vector.length(x.variants) - 1} do
                             let opt = vector.get(x.variants i)
                             if hashSet.contains(seen opt.tag) then
@@ -387,7 +386,7 @@ export
                             let symbolId = env.freshSymbolId(e)
                             declareVariable(e paramName symbolId kindBound)
                             let fields = vector.new(:model.RecordField)
-                            let seen = maps.newStringSet()
+                            let seen = hashSet.newStringSet()
                             for i = 0 upto {vector.length(x.signature) - 1} do
                                 let f = vector.get(x.signature i)
                                 let fname = maybe.unwrapOr(f.name "")
@@ -470,7 +469,7 @@ export
     and elaborateFormals(params: vector.T(ast.TypeFormal) e: env.T): Array(model.TypeFormal) =
         begin
             let formals = vector.new(:model.TypeFormal)
-            let seen = maps.newStringSet()
+            let seen = hashSet.newStringSet()
             for i = 0 upto {vector.length(params) - 1} do
                 let p = vector.get(params i)
                 if hashSet.contains(seen p.name) then
@@ -643,8 +642,8 @@ export
         env.scoped(e "tuple_sig" fun(s: symbols.Scope): Type
             begin
                 let components = vector.new(:model.TupleComponent)
-                let seenValues = maps.newStringSet()
-                let seenTypes = maps.newStringSet()
+                let seenValues = hashSet.newStringSet()
+                let seenTypes = hashSet.newStringSet()
                 for i = 0 upto {vector.length(sigs) - 1} do
                     case vector.get(sigs i)
                         when sigType with x then
@@ -714,7 +713,7 @@ export
 
     (* The members of a group are elaborated together, then declared together *)
     and declareTupleTypeBindings(
-            components: vector.T(model.TupleComponent) seenTypes: maps.StringSet
+            components: vector.T(model.TupleComponent) seenTypes: hashSet.StringSet
             members: vector.T(ast.TypeBinding) isGroup: Bool e: env.T
             ): Ok =
         begin
@@ -749,8 +748,8 @@ export
             begin
                 let quants = vector.new(:model.Quantifier)
                 let valParams = vector.new(:model.Param)
-                let seenTypes = maps.newStringSet()
-                let seenParams = maps.newStringSet()
+                let seenTypes = hashSet.newStringSet()
+                let seenParams = hashSet.newStringSet()
                 for i = 0 upto {vector.length(quantifiers) - 1} do
                     let q = vector.get(quantifiers i)
                     let bound = elaborateKind(q.bound e)

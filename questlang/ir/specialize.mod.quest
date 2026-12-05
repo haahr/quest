@@ -12,7 +12,6 @@ import
     util/maybe : util/Maybe
     util/strutil : util/Strutil
 
-    questlang/common/maps : questlang/common/Maps
     cloning = questlang/ir/clone : questlang/ir/Clone
     questlang/ir/nodes : questlang/ir/Nodes
     questlang/ir/stages : questlang/ir/Stages
@@ -37,8 +36,8 @@ export
      * generic: polymorphic recursion would otherwise specialize without end *)
     let maxDepth = 16
 
-    Let Ids = maps.IntSet
-    let newIds(): Ids = maps.newIntSet()
+    Let Ids = hashSet.IntSet
+    let newIds(): Ids = hashSet.newIntSet()
     let withIds(ids: Ids more: Array(nodes.TypeParam)): Ids =
         begin
             let result = hashSet.copy(ids)
@@ -233,9 +232,9 @@ export
      *   function of A calling itself at List(A)) does not clone without
      *   end. *)
     Let Specializer = Tuple
-        definitions: maps.IntMap(Definition)
-        clones: maps.StringMap(nodes.Function)
-        counts: maps.IntMap(Int)
+        definitions: hashMap.IntMap(Definition)
+        clones: hashMap.StringMap(nodes.Function)
+        counts: hashMap.IntMap(Int)
         pending: vector.T(Pending)
         var depth: Int
     end
@@ -463,9 +462,9 @@ export
     let specializeUnit(unit: nodes.Unit): nodes.Unit =
         begin
             let sp = tuple
-                let definitions = maps.newIntMap(:Definition)
-                let clones = maps.newStringMap(:nodes.Function)
-                let counts = maps.newIntMap(:Int)
+                let definitions = hashMap.newIntMap(:Definition)
+                let clones = hashMap.newStringMap(:nodes.Function)
+                let counts = hashMap.newIntMap(:Int)
                 let pending = vector.new(:Pending)
                 let var depth = 0
             end

@@ -11,7 +11,6 @@ import
     util/arrays : util/Arrays
     sb = util/stringBuilder : util/StringBuilder
 
-    questlang/common/maps : questlang/common/Maps
     questlang/repr/runtimeLayout : questlang/repr/RuntimeLayout
     questlang/repr/syntax : questlang/repr/Syntax
     questlang/ssa/cfg : questlang/ssa/CFG
@@ -567,14 +566,14 @@ export
     let printUnit(u: ssa.Unit): String =
         begin
             let buf = sb.new()
-            let defined = maps.newStringSet()
+            let defined = hashSet.newStringSet()
             for k = 0 upto {vector.length(u.functions) - 1} do
                 hashSet.add(defined vector.get(u.functions k).symbol)
             end
             for k = 0 upto {vector.length(u.data) - 1} do hashSet.add(defined vector.get(u.data k).symbol) end
             (* The symbols the unit refers to but does not define, in order *)
             let externs = vector.new(:String)
-            let seen = maps.newStringSet()
+            let seen = hashSet.newStringSet()
             let refer(symbol: String): Ok =
                 if {stringOp.length(symbol) > 0} andif not(hashSet.contains(defined symbol))
                         andif not(hashSet.contains(seen symbol)) then
@@ -582,7 +581,7 @@ export
                     vector.append(externs symbol)
                 end
             (* The sizes of the composites passed through memory *)
-            let memorySizes = maps.newIntSet()
+            let memorySizes = hashSet.newIntSet()
             let referInst(f: Function i: ssa.Inst): Ok =
                 begin
                     if ssa.isOp(i ssa.opSymbol) orif ssa.isOp(i ssa.opCall) then refer(i.symbol) end

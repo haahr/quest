@@ -13,7 +13,6 @@ import
     util/sort : util/Sort
     util/strutil : util/Strutil
 
-    questlang/common/maps : questlang/common/Maps
     questlang/ir/clone : questlang/ir/Clone
     questlang/ir/nodes : questlang/ir/Nodes
     questlang/ir/slots : questlang/ir/Slots
@@ -37,7 +36,7 @@ export
     let eq(a: String b: String): Bool = stringOp.equal(a b)
 
     let isOk(t: Type): Bool = shapes.shape(t).kind?shapeOk
-    let countOf(m: maps.IntMap(Int) id: Int): Int = if hashMap.contains(m id) then hashMap.find(m id) else 0 end
+    let countOf(m: hashMap.IntMap(Int) id: Int): Int = if hashMap.contains(m id) then hashMap.find(m id) else 0 end
     let isFunctionType(t: Type): Bool = shapes.shape(t).kind?shapeFun orif shapes.shape(t).kind?shapeAll
     let okAtom(): Atom =
         nodes.atomOfConst(tuple
@@ -95,10 +94,10 @@ export
     Let ThunkCache = Tuple
         (* The thunks made so far, by key (typeKey, layoutKey), so that
          * thunks alike are one function *)
-        thunks: maps.StringMap(Function)
+        thunks: hashMap.StringMap(Function)
         (* Each adapt plan's fields and thunk parameters, by plan id, once its
          * adapter is made *)
-        adapted: maps.IntMap(Adapted)
+        adapted: hashMap.IntMap(Adapted)
     end
 
     (* What variables are known to hold, so that their uses need not call
@@ -106,10 +105,10 @@ export
     Let KnownVariables = Tuple
         (* The variables bound to closures without captures or type
          * arguments, or to imported modules' members, by id *)
-        values: maps.IntMap(Known)
+        values: hashMap.IntMap(Known)
         (* The variables bound to external C functions used as functions, by
          * id, and their symbols *)
-        externals: maps.IntMap(String)
+        externals: hashMap.IntMap(String)
     end
 
     (* For closures made only to be converted (lambdaOf): the closures with
@@ -118,11 +117,11 @@ export
      * and the variables and functions such a conversion leaves unused,
      * dropped once the unit is done *)
     Let Lambdas = Tuple
-        closures: maps.IntMap(nodes.OpMakeClosure)
-        uses: maps.IntMap(Int)
-        madeInto: maps.IntMap(Int)
-        dropped: maps.IntSet
-        droppedFunctions: maps.IntSet
+        closures: hashMap.IntMap(nodes.OpMakeClosure)
+        uses: hashMap.IntMap(Int)
+        madeInto: hashMap.IntMap(Int)
+        dropped: hashSet.IntSet
+        droppedFunctions: hashSet.IntSet
     end
 
     (* For conversions of immutable globals, made once: where each such global
@@ -130,8 +129,8 @@ export
      * and the plan's types; and the lets of those, each to go where its
      * global is bound *)
     Let Hoisted = Tuple
-        topLets: maps.IntMap(Site)
-        globalConversions: maps.StringMap(Variable)
+        topLets: hashMap.IntMap(Site)
+        globalConversions: hashMap.StringMap(Variable)
         pending: vector.T(Tuple after: Int stmt: Stmt end)
     end
 
@@ -555,7 +554,7 @@ export
             let copied = clone.copyBody(cl f.body)
             (* Count uses of the copy's fresh variables so conversions inside
              * the copy can detect single-use closures *)
-            walk.countBodyUses(copied t.lambdas.uses maps.newIntSet())
+            walk.countBodyUses(copied t.lambdas.uses hashSet.newIntSet())
             let last = if extent a.fields > 0 then a.fields[extent a.fields - 1] else maybe.none(:Plan) end
             if maybe.isSome(last) then convertReturns(copied maybe.unwrap(last)) end
             for i = 0 upto {vector.length(copied.statements) - 1} do
@@ -784,7 +783,7 @@ export
         end
 
     (* Whether a descriptor mentions only the descriptor variables own holds *)
-    let rec ownDescriptor(d: Descriptor own: maps.IntSet): Bool =
+    let rec ownDescriptor(d: Descriptor own: hashSet.IntSet): Bool =
         case d
             when descVar with x then hashSet.contains(own x.v.id)
             when descStatic then true
@@ -794,7 +793,7 @@ export
     (* Whether a plan (with descriptors descs and fields/thunk parameters a)
      * uses only static descriptors and its own thunk parameters, so the
      * conversion can be hoisted out of the local scope where it appears *)
-    let rec planOwnDescriptors(descs: Array(Descriptor) a: Adapted own: maps.IntSet): Bool =
+    let rec planOwnDescriptors(descs: Array(Descriptor) a: Adapted own: hashSet.IntSet): Bool =
         begin
             for i = 0 upto {extent a.thunkParams - 1} do
                 hashSet.add(own a.thunkParams[i].v.id)
@@ -828,7 +827,7 @@ export
                     andif {extent x.plan.capturedParams is 0}
                 if isAdapt andif not(v.v.isMutable) andif hashMap.contains(t.hoisted.topLets v.v.id)
                         andif planOwnDescriptors(x.plan.descriptors adaptedOf(t.cache x.plan)
-                                maps.newIntSet()) then
+                                hashSet.newIntSet()) then
                     let key = conv.int(v.v.id) <> "\n" <> typeKey(x.plan.target) <> "\n" <> layoutKey(x.plan.layout)
                     let found = hashMap.get(t.hoisted.globalConversions key)
                     if maybe.isSome(found) then
@@ -1011,23 +1010,23 @@ export
             let t = tuple
                 let unit = unit
                 let cache = tuple
-                    let thunks = maps.newStringMap(:Function)
-                    let adapted = maps.newIntMap(:Adapted)
+                    let thunks = hashMap.newStringMap(:Function)
+                    let adapted = hashMap.newIntMap(:Adapted)
                 end
                 let known = tuple
-                    let values = maps.newIntMap(:Known)
-                    let externals = maps.newIntMap(:String)
+                    let values = hashMap.newIntMap(:Known)
+                    let externals = hashMap.newIntMap(:String)
                 end
                 let lambdas = tuple
-                    let closures = maps.newIntMap(:nodes.OpMakeClosure)
-                    let uses = maps.newIntMap(:Int)
-                    let madeInto = maps.newIntMap(:Int)
-                    let dropped = maps.newIntSet()
-                    let droppedFunctions = maps.newIntSet()
+                    let closures = hashMap.newIntMap(:nodes.OpMakeClosure)
+                    let uses = hashMap.newIntMap(:Int)
+                    let madeInto = hashMap.newIntMap(:Int)
+                    let dropped = hashSet.newIntSet()
+                    let droppedFunctions = hashSet.newIntSet()
                 end
                 let hoisted = tuple
-                    let topLets = maps.newIntMap(:Site)
-                    let globalConversions = maps.newStringMap(:Variable)
+                    let topLets = hashMap.newIntMap(:Site)
+                    let globalConversions = hashMap.newStringMap(:Variable)
                     let pending = vector.new(:Tuple after: Int stmt: Stmt end)
                 end
             end
@@ -1060,7 +1059,7 @@ export
                 end
             sites(unit.main)
             for i = 0 upto {vector.length(unit.modules) - 1} do sites(vector.get(unit.modules i).init) end
-            walk.countUses(unit t.lambdas.uses maps.newIntSet())
+            walk.countUses(unit t.lambdas.uses hashSet.newIntSet())
             let bodies = vector.new(:Body)
             vector.append(bodies unit.main)
             for i = 0 upto {vector.length(unit.modules) - 1} do

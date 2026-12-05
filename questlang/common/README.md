@@ -84,11 +84,9 @@ each component's work as the walk completes it.
 
 ## Keyed maps and sets
 
-Nearly every table in the compiler is keyed by an integer (a symbol's, a variable's, or a node's id) or by a name.
-[`maps.int.quest`](maps.int.quest) names those maps and sets: `IntMap(V)` and `StringMap(V)`, operators over the
-values' type, and `IntSet` and `StringSet`, all transparent, so `collections/hashMap`'s and `collections/hashSet`'s
-operations apply to them. Their constructors, `newIntMap`, `newStringMap`, `newIntSet`, and `newStringSet`, supply the
-key's equality and hash, and `newIntMap()` with no type argument takes its values' type from where the map goes.
+Nearly every table in the compiler is keyed by an integer (a symbol's, a variable's, or a node's id) or by a name. They
+are the library's own: `collections/hashMap`'s `IntMap(V)` and `StringMap(V)`, made by `newIntMap` and `newStringMap`,
+and `collections/hashSet`'s `IntSet` and `StringSet`, made by `newIntSet` and `newStringSet` (docs/libraries.md).
 
 [`strings.int.quest`](strings.int.quest) holds the one string helper the compiler needs beyond `lib/util/strutil`. It
 lives here rather than in `lib/` because the released compiler that builds this one compiles it against the release's

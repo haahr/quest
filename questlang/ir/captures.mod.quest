@@ -6,19 +6,18 @@ import
     collections/hashSet : collections/HashSet
     util/maybe : util/Maybe
 
-    questlang/common/maps : questlang/common/Maps
     questlang/typechecker/typedAst : questlang/typechecker/TypedAST
 export
     (* Adds to captured the symbol ids of local var variables used by functions
      * nested in their scope. A qualifying variable is any let var not declared
      * directly at a unit's or module's top level (where it is global) that is
      * referenced inside an inner function. *)
-    let capturedMutables(prog: typedAst.Program captured: maps.IntSet): Ok =
+    let capturedMutables(prog: typedAst.Program captured: hashSet.IntSet): Ok =
         begin
             (* Maps each local var's symbol id to the function-nesting depth
              * where it is declared. A reference at a greater depth is inside a
              * nested function and therefore captures the variable. *)
-            let declared = maps.newIntMap(:Int)
+            let declared = hashMap.newIntMap(:Int)
             let rec walkChild(c: typedAst.Child depth: Int top: Bool): Ok =
                 case c
                     when childExpr with x then walkExpr(x.e depth)

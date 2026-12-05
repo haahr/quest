@@ -13,7 +13,6 @@ import
     util/maybe : util/Maybe
 
     questlang/common/diagnostics : questlang/common/Diagnostics
-    questlang/common/maps : questlang/common/Maps
     questlang/syntax/ast : questlang/syntax/AST
     questlang/typechecker/checker : questlang/typechecker/Checker
     questlang/typechecker/checks : questlang/typechecker/Checks
@@ -39,11 +38,11 @@ export
     let showParam(p: model.Param): String =
         {if p.isVar then "var " elsif p.isOut then "out " else "" end} <> p.name <> ": " <> model.show(p.type)
 
-    let newIds(): maps.IntSet = maps.newIntSet()
+    let newIds(): hashSet.IntSet = hashSet.newIntSet()
 
     (* The ids of all values ever declared in a scope, including those later
      * shadowed in the same scope *)
-    let valueIds(s: symbols.Scope): maps.IntSet =
+    let valueIds(s: symbols.Scope): hashSet.IntSet =
         begin
             let ids = newIds()
             for i = 0 upto {vector.length(s.declarations) - 1} do
@@ -119,7 +118,7 @@ export
         begin
             let typed = vector.new(:typedAst.Param)
             let formals = vector.new(:model.Param)
-            let seenParams = maps.newStringSet()
+            let seenParams = hashSet.newStringSet()
             let seenParamIds = newIds()
             for i = 0 upto {vector.length(params) - 1} do
                 let p = vector.get(params i)
@@ -342,7 +341,7 @@ export
                                 begin
                                     let renaming = model.newSubst()
                                     let quants = vector.new(:model.Quantifier)
-                                    let seenTParams = maps.newStringSet()
+                                    let seenTParams = hashSet.newStringSet()
                                     for idx = 0 upto {extent all.quantifiers - 1} do
                                         let q = all.quantifiers[idx]
                                         let bound = model.substituteInKind(q.bound renaming)
@@ -566,7 +565,7 @@ export
             env.localScoped(c.env "fun" fun(s: symbols.Scope): typedAst.Expr
                 begin
                     let quants = vector.new(:model.Quantifier)
-                    let seenTParams = maps.newStringSet()
+                    let seenTParams = hashSet.newStringSet()
                     for i = 0 upto {vector.length(typeParams) - 1} do
                         let tp = vector.get(typeParams i)
                         if hashSet.contains(seenTParams tp.name) then
@@ -659,7 +658,7 @@ export
      * the earlier symbol, with a warning if that was a slot. *)
     (* Whether t is or contains a tuple with type components (a package), which
      * must not be redefined in place at an interactive top level *)
-    let rec containsTypeComponentIn(t: Type seen: maps.IntSet): Bool =
+    let rec containsTypeComponentIn(t: Type seen: hashSet.IntSet): Bool =
         if hashSet.contains(seen t.id) then
             false
         else
@@ -764,7 +763,7 @@ export
 
     (* Rejects references to recursive bindings outside a function body in the
      * right-hand side of a recursive value declaration *)
-    let rec checkRecValueSafe(name: String recIds: maps.IntSet e: typedAst.Expr): Ok =
+    let rec checkRecValueSafe(name: String recIds: hashSet.IntSet e: typedAst.Expr): Ok =
         begin
             let check = fun(x: typedAst.Expr): Ok checkRecValueSafe(name recIds x)
             let checkOpt = fun(x: maybe.T(typedAst.Expr)): Ok
@@ -845,7 +844,7 @@ export
         end
 
     let checkRecValueWith(
-            c: checker.T b: ast.Decl sym: symbols.ValueSymbol recIds: maps.IntSet
+            c: checker.T b: ast.Decl sym: symbols.ValueSymbol recIds: hashSet.IntSet
             ): typedAst.LetValue =
         case b.form
             when declLetVal with x then
@@ -878,7 +877,7 @@ export
 
     let checkRecValue(c: checker.T b: ast.Decl sym: symbols.ValueSymbol): typedAst.LetValue =
         begin
-            let recIds = maps.newIntSet()
+            let recIds = hashSet.newIntSet()
             hashSet.insert(recIds sym.symbolId)
             checkRecValueWith(c b sym recIds)
         end
@@ -1087,7 +1086,7 @@ export
                 end
             else
                 let syms = vector.new(:symbols.ValueSymbol)
-                let recIds = maps.newIntSet()
+                let recIds = hashSet.newIntSet()
                 for i = 0 upto {n - 1} do
                     let s = declareRecValue(c vector.get(members i))
                     vector.append(syms s)

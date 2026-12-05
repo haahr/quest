@@ -19,7 +19,6 @@ import
     questlang/common/diagbag : questlang/common/DiagBag
     questlang/common/files : questlang/common/Files
     questlang/common/location : questlang/common/Location
-    questlang/common/maps : questlang/common/Maps
     questlang/common/strings : questlang/common/Strings
     questlang/lsp/analysis : questlang/lsp/Analysis
     questlang/syntax/ast : questlang/syntax/AST
@@ -71,8 +70,8 @@ export
         occurrences: vector.T(Occurrence)
         (* The interface path each imported module's local name was imported
          * through, and each declared module's interface name *)
-        imports: maps.StringMap(String)
-        units: maps.StringMap(maybe.T(Unit))
+        imports: hashMap.StringMap(String)
+        units: hashMap.StringMap(maybe.T(Unit))
     end
 
     (* ======================================================================
@@ -330,7 +329,7 @@ export
      * where the typed bindings put nothing *)
     let addLoose(ix: T made: Array(typedAst.Expr)): Ok =
         if extent made > 0 then
-            let taken = maps.newStringSet()
+            let taken = hashSet.newStringSet()
             for i = 0 upto {vector.length(ix.occurrences) - 1} do
                 hashSet.insert(taken conv.int(vector.get(ix.occurrences i).start))
             end
@@ -370,8 +369,8 @@ export
                 let a = a
                 let toks = maybe.unwrapOr(a.tokens noTokens)
                 let occurrences = vector.new(:Occurrence)
-                let imports = maps.newStringMap(:String)
-                let units = maps.newStringMap(:maybe.T(Unit))
+                let imports = hashMap.newStringMap(:String)
+                let units = hashMap.newStringMap(:maybe.T(Unit))
             end
             for i = 0 upto {extent a.typed - 1} do gatherImports(ix a.typed[i]) end
             for i = 0 upto {extent a.typed - 1} do walkBinding(ix a.typed[i]) end
@@ -954,7 +953,7 @@ export
                 end
             end
             (* Those that start with the prefix, once each, the first kept *)
-            let seen = maps.newStringSet()
+            let seen = hashSet.newStringSet()
             let items = vector.new(:Completion)
             for i = 0 upto {vector.length(all) - 1} do
                 let c = vector.get(all i)

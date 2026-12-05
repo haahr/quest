@@ -9,10 +9,11 @@
 
 interface Values
 import
+    collections/hashMap : collections/HashMap
+    collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
     util/maybe : util/Maybe
 
-    questlang/common/maps : questlang/common/Maps
     ir = questlang/ir/nodes : questlang/ir/Nodes
     questlang/repr/layout : questlang/repr/Layout
     questlang/repr/objectLayout : questlang/repr/ObjectLayout
@@ -45,8 +46,8 @@ export
         built: ssa.Unit
         (* The closure each lifted function is made by, by function id, and
          * the closures variables are bound to, by variable id *)
-        closuresOf: maps.IntMap(ir.OpMakeClosure)
-        closureVars: maps.IntMap(ir.OpMakeClosure)
+        closuresOf: hashMap.IntMap(ir.OpMakeClosure)
+        closureVars: hashMap.IntMap(ir.OpMakeClosure)
         (* Names records and their offset tables as the unit's static data
          * does *)
         naming: staticdata.RecordNaming
@@ -58,7 +59,7 @@ export
          * with its words *)
         roots: vector.T(RootEntry)
     end
-    newUnitBuilder(unit: ir.Unit globals: maps.IntSet): UnitBuilder
+    newUnitBuilder(unit: ir.Unit globals: hashSet.IntSet): UnitBuilder
     (* The blocks of a loop: its head, where continue jumps, and the block
      * after it, where break jumps *)
     Def LoopTargets = Tuple head: Int after: Int end
@@ -70,7 +71,7 @@ export
      * variables that the let rec has not bound yet (its own, or a sibling's,
      * or an enclosing let rec's), so the environment's words for them are
      * stored after the body of the let rec that binds them. *)
-    Def Deferred = Tuple vars: maps.IntSet captures: vector.T(DeferredCapture) end
+    Def Deferred = Tuple vars: hashSet.IntSet captures: vector.T(DeferredCapture) end
     Fn <: Tuple
         u: UnitBuilder
         f: Function
@@ -81,10 +82,10 @@ export
          * the IR's sJoin: a labelled continuation that a jump in its body
          * enters with arguments, like a local function called only in tail
          * position. *)
-        joins: maps.StringMap(Int)
-        joinParts: maps.StringMap(Array(Int))
+        joins: hashMap.StringMap(Int)
+        joinParts: hashMap.StringMap(Array(Int))
         (* The blocks of each loop, by its label *)
-        loops: maps.StringMap(LoopTargets)
+        loops: hashMap.StringMap(LoopTargets)
         (* The function's IR closure (its environment's layout), if it is a
          * lifted function's *)
         closure: maybe.T(ir.OpMakeClosure)
@@ -94,7 +95,7 @@ export
         (* The handler records of the trys entered, innermost last, and for
          * each loop and join point the number entered where it is defined *)
         handlers: vector.T(Int)
-        labelDepth: maps.StringMap(Int)
+        labelDepth: hashMap.StringMap(Int)
     end
     (* The symbol of f's code, qf_ and its name, made unique in the unit the
      * first time it is asked for *)

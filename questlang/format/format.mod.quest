@@ -28,7 +28,6 @@ import
     questlang/common/diagbag : questlang/common/DiagBag
     questlang/common/files : questlang/common/Files
     questlang/common/location : questlang/common/Location
-    questlang/common/maps : questlang/common/Maps
     questlang/format/structure : questlang/format/Structure
     questlang/syntax/ast : questlang/syntax/AST
     questlang/syntax/astprint : questlang/syntax/ASTPrint
@@ -196,8 +195,8 @@ export
             end
             for l = 0 upto {vector.length(ordered) - 1} do
                 let importList = vector.get(ordered l)
-                let byStart = maps.newIntMap(:Int)
-                let byStop = maps.newIntMap(:Int)
+                let byStart = hashMap.newIntMap(:Int)
+                let byStop = hashMap.newIntMap(:Int)
                 for i = 0 upto {vector.length(current) - 1} do
                     let e = vector.get(current i)
                     if not(e.comment) then
@@ -316,7 +315,7 @@ export
      * splitParts *)
     let splitPartsOnce(elems: vector.T(Elem) st: structure.T): Ok =
         begin
-            let at = maps.newIntMap(:Int)
+            let at = hashMap.newIntMap(:Int)
             for i = 0 upto {vector.length(elems) - 1} do
                 let e = vector.get(elems i)
                 if not(e.comment) then hashMap.insert(at e.start i) end
@@ -458,8 +457,8 @@ export
      * end's *)
     let indent(ls: vector.T(Line) st: structure.T): Ok =
         begin
-            let lineOf = maps.newIntMap(:Int)
-            let startsLine = maps.newIntSet()
+            let lineOf = hashMap.newIntMap(:Int)
+            let startsLine = hashSet.newIntSet()
             for i = 0 upto {vector.length(ls) - 1} do
                 let l = vector.get(ls i)
                 let var firstToken = true
@@ -474,7 +473,7 @@ export
             end
             (* The innermost bracket open where each line starts, by the
              * offset of the line's first token *)
-            let openAt = maps.newIntMap(:Int)
+            let openAt = hashMap.newIntMap(:Int)
             let stack = vector.new(:Int)
             for i = 0 upto {vector.length(ls) - 1} do
                 let l = vector.get(ls i)
@@ -628,7 +627,7 @@ export
                 orif {{x is '.'} andif b.kind?intLit}
         end
 
-    let marked(m: maps.IntSet e: Elem): Bool = not(e.comment) andif hashSet.contains(m e.start)
+    let marked(m: hashSet.IntSet e: Elem): Bool = not(e.comment) andif hashSet.contains(m e.start)
 
     (* Whether the colon b after a is a type annotation's (x: T), which is
      * written against what it follows: one after a name or a bracket, unless
@@ -1005,7 +1004,7 @@ export
         begin
             let ls = lines(elems)
             indent(ls st)
-            let lineOf = maps.newIntMap(:Int)
+            let lineOf = hashMap.newIntMap(:Int)
             for i = 0 upto {vector.length(ls) - 1} do
                 let l = vector.get(ls i)
                 for j = 0 upto {vector.length(l.elems) - 1} do

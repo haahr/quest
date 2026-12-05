@@ -35,7 +35,6 @@ import
 
     questlang/common/diagnostics : questlang/common/Diagnostics
     questlang/common/location : questlang/common/Location
-    questlang/common/maps : questlang/common/Maps
     questlang/common/strings : questlang/common/Strings
     questlang/interpreter/builtins : questlang/interpreter/Builtins
     questlang/interpreter/formatting : questlang/interpreter/Formatting
@@ -81,23 +80,23 @@ export
         parent: maybe.T(Frame)
         (* A variable's value by its id; none for a let rec's variable before
          * its value is computed *)
-        values: maps.IntMap(maybe.T(Value))
+        values: hashMap.IntMap(maybe.T(Value))
         (* The type arguments of the type parameters (by symbol id) of the
          * functions being run *)
-        types: maps.IntMap(Type)
+        types: hashMap.IntMap(Type)
         (* The errors raised that handlers' exception variables (by id) hold *)
-        raised: maps.IntMap(model.RunError)
+        raised: hashMap.IntMap(model.RunError)
         (* The frame of the top level this frame runs in (none: this one), the
          * parent of lifted functions' frames *)
         top: maybe.T(Frame)
     end
 
-    let newFrame(parent: maybe.T(Frame) types: maps.IntMap(Type)): Frame =
+    let newFrame(parent: maybe.T(Frame) types: hashMap.IntMap(Type)): Frame =
         tuple
             let parent = parent
-            let values = maps.newIntMap()
+            let values = hashMap.newIntMap()
             let types = types
-            let raised = maps.newIntMap()
+            let raised = hashMap.newIntMap()
             let top =
                 if maybe.isSome(parent) then
                     let p = maybe.unwrap(parent)
@@ -107,7 +106,7 @@ export
                 end
         end
 
-    let newTypes(): maps.IntMap(Type) = maps.newIntMap()
+    let newTypes(): hashMap.IntMap(Type) = hashMap.newIntMap()
     let childFrame(parent: Frame): Frame = newFrame(maybe.some(parent) newTypes())
     let topOf(f: Frame): Frame = maybe.unwrapOr(f.top f)
 
@@ -197,7 +196,7 @@ export
     Let IrClosure = Tuple
         function: nodes.Function
         frame: Frame
-        typeBindings: maps.IntMap(Type)
+        typeBindings: hashMap.IntMap(Type)
     end
 
     Let Signal = Option
@@ -254,25 +253,25 @@ export
         renv: model.Frame
         (* The unit's modules and those it imports (by id), as records of their
          * members *)
-        modules: maps.IntMap(Value)
+        modules: hashMap.IntMap(Value)
         (* The variables (by id) a let rec has declared, each set when its
          * let rec starts and never removed. The let rec makes an empty slot
          * for each in its own frame; the let in its body that computes the
          * value may run in a nested frame (a loop body's), so statement binds
          * these variables with bindDeclared, which fills the slot where the
          * let rec and its fixups look, rather than in the current frame. *)
-        declared: maps.IntSet
+        declared: hashSet.IntSet
         fixups: vector.T(vector.T(Fixup))
         var sourceMap: maybe.T(location.SourceMap)
         (* The symbols of the type parameters the unit's functions' descriptor
          * variables describe (by variable) *)
-        descriptorSymbols: maps.IntMap(Int)
+        descriptorSymbols: hashMap.IntMap(Int)
         (* The IR closures, by their builtin values *)
         closures: hashMap.T(model.Builtin IrClosure)
         (* The calls in tail position (by their result variables' ids) of the
          * functions analyzed so far (by id), found by findTailCalls *)
-        tailCalls: maps.IntSet
-        analyzed: maps.IntSet
+        tailCalls: hashSet.IntSet
+        analyzed: hashSet.IntSet
     end
 
     let stack(it: Interpreter): vector.T(String) = it.renv.root.callStack
@@ -487,7 +486,7 @@ export
      * returns, directly or through Converts and jumps to joins (returning, by
      * label) that return their parameter. A call in a try's body or handler
      * is not one, nor one in another function's body. *)
-    let rec findTailCalls(b: Body returning: Array(String) found: maps.IntSet): Ok =
+    let rec findTailCalls(b: Body returning: Array(String) found: hashSet.IntSet): Ok =
         for i = 0 upto {vector.length(b.statements) - 1} do
             case vector.get(b.statements i)
                 when sLet with x then
@@ -1290,7 +1289,7 @@ export
 
     let runUnit(unit: nodes.Unit renv: model.Frame): Ok =
         begin
-            let symbols = maps.newIntMap(:Int)
+            let symbols = hashMap.newIntMap(:Int)
             for i = 0 upto {vector.length(unit.functions) - 1} do
                 let fn = vector.get(unit.functions i)
                 for j = 0 upto {extent fn.descriptorParams - 1} do
@@ -1300,14 +1299,14 @@ export
             end
             let it: Interpreter = tuple
                 let renv = renv
-                let modules = maps.newIntMap()
-                let declared = maps.newIntSet()
+                let modules = hashMap.newIntMap()
+                let declared = hashSet.newIntSet()
                 let fixups = vector.new()
                 let var sourceMap = unit.sourceMap
                 let descriptorSymbols = symbols
                 let closures = hashMap.new(builtinEqual builtinHash)
-                let tailCalls = maps.newIntSet()
-                let analyzed = maps.newIntSet()
+                let tailCalls = hashSet.newIntSet()
+                let analyzed = hashSet.newIntSet()
             end
             (* Everything runs in the program's frame, imported modules'
              * initializers included *)

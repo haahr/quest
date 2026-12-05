@@ -13,7 +13,6 @@ import
     util/maybe : util/Maybe
     util/strutil : util/Strutil
 
-    questlang/common/maps : questlang/common/Maps
     ir = questlang/ir/nodes : questlang/ir/Nodes
     questlang/repr/layout : questlang/repr/Layout
     questlang/repr/objectLayout : questlang/repr/ObjectLayout
@@ -50,8 +49,8 @@ export
         built: ssa.Unit
         (* The closure each lifted function is made by, by function id, and
          * the closures variables are bound to, by variable id *)
-        closuresOf: maps.IntMap(ir.OpMakeClosure)
-        closureVars: maps.IntMap(ir.OpMakeClosure)
+        closuresOf: hashMap.IntMap(ir.OpMakeClosure)
+        closureVars: hashMap.IntMap(ir.OpMakeClosure)
         (* Names records and their offset tables as the unit's static data
          * does *)
         naming: staticdata.RecordNaming
@@ -60,38 +59,38 @@ export
         (* The unit's global variables, by id (walk.globalVariables): those its
          * top-level bodies bind that functions or other bodies name, which
          * live in static data rather than in values or slots *)
-        globals: maps.IntSet
+        globals: hashSet.IntSet
         (* The symbols of the unit's global variables and functions, by id,
          * each made the first time it is asked for (globalSymbol, codeName),
          * and every symbol so far made, so that a fresh one is unique *)
-        globalSymbols: maps.IntMap(String)
-        codeNames: maps.IntMap(String)
-        usedNames: maps.StringSet
+        globalSymbols: hashMap.IntMap(String)
+        codeNames: hashMap.IntMap(String)
+        usedNames: hashSet.StringSet
         (* String literals' symbols, by text, and how many there are, which
          * numbers the next *)
-        strings: maps.StringMap(String)
+        strings: hashMap.StringMap(String)
         var stringCount: Int
-        stringObjects: maps.StringMap(String)
-        optionTables: maps.StringMap(String)
+        stringObjects: hashMap.StringMap(String)
+        optionTables: hashMap.StringMap(String)
     end
 
-    let newUnitBuilder(unit: ir.Unit globals: maps.IntSet): UnitBuilder =
+    let newUnitBuilder(unit: ir.Unit globals: hashSet.IntSet): UnitBuilder =
         tuple
             let unit = unit
             let built = ssa.newUnit()
-            let closuresOf = maps.newIntMap(:ir.OpMakeClosure)
-            let closureVars = maps.newIntMap(:ir.OpMakeClosure)
+            let closuresOf = hashMap.newIntMap(:ir.OpMakeClosure)
+            let closureVars = hashMap.newIntMap(:ir.OpMakeClosure)
             let naming = staticdata.newRecordNaming()
             let layouts = objectLayout.newTable()
             let roots = vector.new(:RootEntry)
             let globals = globals
-            let globalSymbols = maps.newIntMap(:String)
-            let codeNames = maps.newIntMap(:String)
-            let usedNames = maps.newStringSet()
-            let strings = maps.newStringMap(:String)
+            let globalSymbols = hashMap.newIntMap(:String)
+            let codeNames = hashMap.newIntMap(:String)
+            let usedNames = hashSet.newStringSet()
+            let strings = hashMap.newStringMap(:String)
             let var stringCount = 0
-            let stringObjects = maps.newStringMap(:String)
-            let optionTables = maps.newStringMap(:String)
+            let stringObjects = hashMap.newStringMap(:String)
+            let optionTables = hashMap.newStringMap(:String)
         end
 
     (* How a variable of the function being built is held: as SSA values (an
@@ -117,10 +116,10 @@ export
          * the IR's sJoin: a labelled continuation that a jump in its body
          * enters with arguments, like a local function called only in tail
          * position. *)
-        joins: maps.StringMap(Int)
-        joinParts: maps.StringMap(Array(Int))
+        joins: hashMap.StringMap(Int)
+        joinParts: hashMap.StringMap(Array(Int))
         (* The blocks of each loop, by its label *)
-        loops: maps.StringMap(LoopTargets)
+        loops: hashMap.StringMap(LoopTargets)
         (* The function's IR closure (its environment's layout), if it is a
          * lifted function's *)
         closure: maybe.T(ir.OpMakeClosure)
@@ -130,7 +129,7 @@ export
         (* The handler records of the trys entered, innermost last, and for
          * each loop and join point the number entered where it is defined *)
         handlers: vector.T(Int)
-        labelDepth: maps.StringMap(Int)
+        labelDepth: hashMap.StringMap(Int)
         (* The calls emitted so far that may collect, and the objects whose
          * initializing stores are being emitted, outermost first, each with
          * the calls emitted before its allocation ended (beginInit) *)
@@ -138,7 +137,7 @@ export
         initObjects: vector.T(Int)
         initMarks: vector.T(Int)
         (* How each variable is held, by variable id *)
-        bindings: maps.IntMap(Binding)
+        bindings: hashMap.IntMap(Binding)
     end
     let freshName(u: UnitBuilder base: String): String =
         begin
@@ -869,17 +868,17 @@ export
             let u = u
             let f = f
             let var cur = 0
-            let joins = maps.newStringMap()
-            let joinParts = maps.newStringMap()
-            let loops = maps.newStringMap()
+            let joins = hashMap.newStringMap()
+            let joinParts = hashMap.newStringMap()
+            let loops = hashMap.newStringMap()
             let closure = closure
             let deferred = vector.new()
             let handlers = vector.new()
-            let labelDepth = maps.newStringMap()
+            let labelDepth = hashMap.newStringMap()
             let var calls = 0
             let initObjects = vector.new()
             let initMarks = vector.new()
-            let bindings = maps.newIntMap()
+            let bindings = hashMap.newIntMap()
         end
 
     (* Finishes a function: blocks nothing reaches the end of end in

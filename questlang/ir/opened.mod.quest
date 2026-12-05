@@ -13,7 +13,6 @@ import
 
     questlang/common/files : questlang/common/Files
     questlang/common/location : questlang/common/Location
-    questlang/common/maps : questlang/common/Maps
     questlang/ir/inline : questlang/ir/Inline
     questlang/ir/lower : questlang/ir/Lower
     questlang/ir/nodes : questlang/ir/Nodes
@@ -80,7 +79,7 @@ export
      * copy *)
     let holdsFunction(t0: model.Type): Bool =
         begin
-            let seen = maps.newIntSet()
+            let seen = hashSet.newIntSet()
             let var found = false
             let rec visit(t0: model.Type): Ok =
                 begin
@@ -170,7 +169,7 @@ export
     (* Whether a top-level let's value may be made again in a copy: a scalar
      * constant, whose identity nothing can see, or a copy of a variable that
      * is one (by id, in kept) *)
-    let remade(o: nodes.Op kept: maps.IntSet): Bool =
+    let remade(o: nodes.Op kept: hashSet.IntSet): Bool =
         case o
             when opAtom with x then
                 case x.atom
@@ -186,9 +185,9 @@ export
 
     (* The ids of the variables a function's body uses, its callees', the
      * variables it assigns, and those whose addresses it takes included *)
-    let usedIds(f: nodes.Function): maps.IntSet =
+    let usedIds(f: nodes.Function): hashSet.IntSet =
         begin
-            let ids = maps.newIntSet()
+            let ids = hashSet.newIntSet()
             let note = fun(v: nodes.Variable): Ok hashSet.add(ids v.id)
             let all = walk.walkStatements(f.body true)
             for i = 0 upto {vector.length(all) - 1} do
@@ -226,15 +225,15 @@ export
         begin
             let exports = maybe.unwrapOr(m.exports m.members)
             (* The name each exported variable is exported by, by id *)
-            let exportedAs = maps.newIntMap(:String)
+            let exportedAs = hashMap.newIntMap(:String)
             for k = 0 upto {vector.length(exports.names) - 1} do
                 let name = vector.get(exports.names k)
                 hashMap.put(exportedAs hashMap.find(exports.vars name).id name)
             end
             (* The variables the copy binds (kept), and those it does not,
              * which a function using them cannot be copied for (lost) *)
-            let kept = maps.newIntSet()
-            let lost = maps.newIntSet()
+            let kept = hashSet.newIntSet()
+            let lost = hashSet.newIntSet()
             let lets = vector.new(:nodes.Stmt)
             let groups = vector.new(:nodes.Stmt)
             let ref = option refImport of nodes.ModuleRef with let i = i end
@@ -270,15 +269,15 @@ export
             (* A group is copied unless one of its functions uses a variable
              * the copy does not bind, or a function not copied *)
             let live = vector.new(:Bool)
-            let uses = vector.new(:Array(maps.IntSet))
+            let uses = vector.new(:Array(hashSet.IntSet))
             for k = 0 upto {vector.length(groups) - 1} do
                 vector.append(live true)
                 case vector.get(groups k)
                     when sFuns with x then
-                        let u = vector.new(:maps.IntSet)
+                        let u = vector.new(:hashSet.IntSet)
                         for j = 0 upto {extent x.functions - 1} do vector.append(u usedIds(x.functions[j])) end
                         vector.append(uses vector.toArray(u))
-                    else vector.append(uses array of :maps.IntSet end)
+                    else vector.append(uses array of :hashSet.IntSet end)
                 end
             end
             (* A function larger than its bound is left out, with the functions
@@ -372,7 +371,7 @@ export
     (* Each call of a copied module's member in body made a call of the copy,
      * by canonical name (copies); every other reference to an imported
      * module made one to the import the unit keeps for it (imports) *)
-    let rewriteRefs(body: nodes.Body copies: maps.StringMap(Module) imports: maps.StringMap(nodes.Import)): Ok =
+    let rewriteRefs(body: nodes.Body copies: hashMap.StringMap(Module) imports: hashMap.StringMap(nodes.Import)): Ok =
         begin
             let toImport(r: nodes.ModuleRef): nodes.ModuleRef =
                 case r
@@ -432,7 +431,7 @@ export
             (* The statement of an initializer's top level that binds each
              * variable a module may drop, by the variable's id: a let of a
              * pure operation, or a function of a funs statement *)
-            let binding = maps.newIntMap(:nodes.Stmt)
+            let binding = hashMap.newIntMap(:nodes.Stmt)
             let roots = vector.new(:nodes.Stmt)
             for k = 0 upto {vector.length(unit.modules) - 1} do
                 let init = vector.get(unit.modules k).init
@@ -467,8 +466,8 @@ export
             end
             (* The variables reached, by id, and the modules whose records are
              * read, by their ids *)
-            let reached = maps.newIntSet()
-            let records = maps.newIntSet()
+            let reached = hashSet.newIntSet()
+            let records = hashSet.newIntSet()
             let pending = vector.new(:nodes.Stmt)
             let reach = fun(v: nodes.Variable): Ok
                 if not(hashSet.contains(reached v.id)) then
@@ -525,7 +524,7 @@ export
             for k = 0 upto {vector.length(roots) - 1} do visit(vector.get(roots k)) end
             (* A funs statement is visited once, whichever function reaches
              * it, and reaches all its functions *)
-            let visited = maps.newIntSet()
+            let visited = hashSet.newIntSet()
             while not(vector.empty(pending)) do
                 let st = vector.pop(pending)
                 let key =
@@ -584,14 +583,14 @@ export
     let openImports(unit: nodes.Unit e: env.T): nodes.Unit =
         begin
             vector.clear(lastSources)
-            let copies = maps.newStringMap(:Module)
-            let visiting = maps.newStringSet()
+            let copies = hashMap.newStringMap(:Module)
+            let visiting = hashSet.newStringSet()
             (* The copies, each after those it calls into *)
             let order = vector.new(:Module)
             let functions = vector.new(:nodes.Function)
             (* The unit's imports, one for each module, and the copies' too *)
             let imports = vector.new(:nodes.Import)
-            let importByKey = maps.newStringMap(:nodes.Import)
+            let importByKey = hashMap.newStringMap(:nodes.Import)
             let rec visit(i0: nodes.Import): Ok =
                 begin
                     let k = key(i0.canonicalPath)

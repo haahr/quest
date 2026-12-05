@@ -24,7 +24,6 @@ import
     questlang/common/diagnostics : questlang/common/Diagnostics
     questlang/common/files : questlang/common/Files
     questlang/common/location : questlang/common/Location
-    questlang/common/maps : questlang/common/Maps
     questlang/config/abi : questlang/config/ABI
     questlang/ir/nodes : questlang/ir/Nodes
     passes = questlang/ir/pipeline : questlang/ir/Pipeline
@@ -403,10 +402,10 @@ export
      * that module. A node listed twice has its last list of neighbors. *)
     let detectModuleCycle(g: vector.T(Edges)): maybe.T(Array(String)) =
         begin
-            let visited = maps.newStringSet()
+            let visited = hashSet.newStringSet()
             let stack = vector.new(:String)
-            let onStack = maps.newStringSet()
-            let edges = maps.newStringMap(:Array(String))
+            let onStack = hashSet.newStringSet()
+            let edges = hashMap.newStringMap(:Array(String))
             for i = 0 upto {vector.length(g) - 1} do
                 hashMap.insert(edges vector.get(g i).node vector.get(g i).neighbors)
             end
@@ -502,26 +501,26 @@ export
         queue: vector.T(String)
         var head: Int
         (* The modules discovered, by name and lowercased name *)
-        discovered: maps.StringSet
+        discovered: hashSet.StringSet
         (* The first source an importer recorded for each module *)
-        sources: maps.StringMap(String)
+        sources: hashMap.StringMap(String)
         (* The objects to link, in order, and the same as a set *)
         linked: vector.T(String)
-        isLinked: maps.StringSet
+        isLinked: hashSet.StringSet
         (* The import graph, for the check for cycles *)
         moduleGraph: vector.T(Edges)
         (* The interfaces expected of each module, and the modules in the
          * order first expected, which they are checked again in *)
-        expected: maps.StringMap(vector.T(Expected))
+        expected: hashMap.StringMap(vector.T(Expected))
         expectedNames: vector.T(String)
         (* The manifests read, by lowercased name *)
-        manifests: maps.StringMap(manifest.ModuleManifest)
+        manifests: hashMap.StringMap(manifest.ModuleManifest)
         (* The modules popped, in the order popped; the outcome of each one a
          * child process compiled; and each module's index in prepared, where
          * it is popped once *)
         prepared: vector.T(Popped)
         outcomes: vector.T(maybe.T(workers.Outcome))
-        preparedAt: maps.StringMap(Int)
+        preparedAt: hashMap.StringMap(Int)
     end
 
     (* Whether a module is discovered, and the sources and manifests recorded
@@ -552,10 +551,10 @@ export
         begin
             let search = searchPaths(eng)
             let queue = vector.new(:String)
-            let discovered = maps.newStringSet()
-            let sources = maps.newStringMap(:String)
+            let discovered = hashSet.newStringSet()
+            let sources = hashMap.newStringMap(:String)
             let linked = vector.fromArray(strs(eng.extraObjects))
-            let isLinked = maps.newStringSet()
+            let isLinked = hashSet.newStringSet()
             for i = 0 upto {vector.length(linked) - 1} do hashSet.insert(isLinked vector.get(linked i)) end
             let b = tuple
                 let eng = eng
@@ -569,12 +568,12 @@ export
                 let linked = linked
                 let isLinked = isLinked
                 let moduleGraph = vector.new(:Edges)
-                let expected = maps.newStringMap(:vector.T(Expected))
+                let expected = hashMap.newStringMap(:vector.T(Expected))
                 let expectedNames = vector.new(:String)
-                let manifests = maps.newStringMap(:manifest.ModuleManifest)
+                let manifests = hashMap.newStringMap(:manifest.ModuleManifest)
                 let prepared = vector.new(:Popped)
                 let outcomes = vector.new(:maybe.T(workers.Outcome))
-                let preparedAt = maps.newStringMap(:Int)
+                let preparedAt = hashMap.newStringMap(:Int)
             end
             for i = 0 upto {extent eng.extraObjects - 1} do
                 discover(b files.stem(str(eng.extraObjects[i])))
@@ -716,7 +715,8 @@ export
      * written when its turn comes (followQueue); it reads only the sources
      * importers recorded, not the queue, so a wave can pop a module before
      * the serial order reaches it. *)
-    let popModule(eng: T search: Array(String) programDir: maybe.T(String) sources: maps.StringMap(String) item: String
+    let popModule(eng: T search: Array(String) programDir: maybe.T(String) sources: hashMap.StringMap(String)
+            item: String
             notes: vector.T(Note)): Popped =
         begin
             let note = fun(tag: String message: String): Ok
@@ -788,7 +788,8 @@ export
     (* popModule's result for item, or, if popping it raised an error, a
      * Popped holding the error (failure), to be raised again when its turn
      * comes, so that the build fails at the module a serial build would *)
-    let popOrFail(eng: T search: Array(String) programDir: maybe.T(String) sources: maps.StringMap(String) item: String)
+    let popOrFail(eng: T search: Array(String) programDir: maybe.T(String) sources: hashMap.StringMap(String)
+            item: String)
             : Popped =
         begin
             let notes = vector.new(:Note)
