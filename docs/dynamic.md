@@ -453,10 +453,35 @@ is filled through `put`, whose barrier a store of a pointer needs. A descriptor 
 from that moment, and then filled. The writer's table by address is sound because the heap does not move
 ([collector.md](collector.md)).
 
-**Depth.** Both walks recurse a level of the value, and a value nested deep enough ends with
-`runtime.stackOverflow`. In compiled code that is the stack guard's report as it ends the process, and no handler
-sees it ([exceptions.md](exceptions.md) §6); the self-hosted interpreter's writer and reader are compiled code, so
-the same holds there, and only the bootstrap raises an exception that a program can catch.
+**Depth.** Every walk here recurses a level of what it walks: of the value, of a document's value, or of a type.
+A value may be a list as long as memory holds or a cell that holds itself through an option (§2.5), and a document is
+nested as deep as its writer liked, so no stack is sure to hold the walk; and compiled code that runs out of stack
+ends the process, with no handler run ([exceptions.md](exceptions.md) §6). Each walk therefore brackets its
+recursion with `dynamic/depth`'s `enter` and `leave`, and raises `dynamic.error` where `enter` is false:
+
+- **Compiled code asks how much of the stack is left** (`os/value`'s `stackLow`: under 1 MB above the stack guard's
+  limit), once every 16 levels, so each walk stops where its own frames no longer fit and no depth is written down
+  anywhere. A `dynamic/depth.T` is two words, the level and the level at which to ask next, and the writer and
+  the reader add to the level themselves where it is under the next asking, since a call to another module is not
+  inlined. Against no guard at all the cost is 2.0% of the instructions to write a tree of options, 1.7% to write
+  documents of 300 types, and under 1% in every other row of `benchmarks/dynamic` (2026-12-04).
+- **The walks guarded** are the writer's `scan`, `emit` and `refOf`, the reader's `read` and `visit`, and `plans`'s
+  `make`, whose guard is the module's own, started again with the cache after a `make` that raised.
+  `util/dynamicTypes`'s canonical table is made with a stack of its own, since that module is no part of the
+  unsound library and is interpreted as written.
+- **`util/json` recurses a level of the text and has no guard.** The compiled reader gives it one thing, a type
+  table's text, and counts that text's brackets first: more than 16 inside one another is no table.
+- **WebAssembly cannot ask.** A module does not see its stack, and an engine's trap is no exception, so
+  `runtime/wasm/dynamic` counts levels (`lib/dynamic/depth.wasm.mod.quest`) against 4,000, half of what reading a
+  document has room for in the 8 MB the driver gives a program under wasmtime (8,100 levels measured, 16,200 under
+  node). It parses a whole document with `util/json` before it walks it, so the text's brackets are counted against
+  the same number first. A page's stack is a sixteenth of the driver's; what overflows there is the host's to
+  catch, as any deep recursion is ([wasm.md](wasm.md) §6.3).
+- **The bootstrap** turns Python's `RecursionError`, raised anywhere under its writer or its reader, into
+  `dynamic.error`.
+
+`tests/differential/dynamic_depth.quest` has a value and a document of each kind a thousand levels deep, which every
+mode handles, and millions deep, which every mode refuses.
 
 [benchmarks.md](benchmarks.md) §53 to §57 measure these modules against the serializer in C they replaced
 (2,252 lines of `runtime/`, whose tables of objects and of ids did not grow, and which held the collector off for
