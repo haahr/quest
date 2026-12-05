@@ -170,6 +170,13 @@
           )
           :mode VALUE
         )
+        (FieldSig
+          :name 'stack'
+          :type_sig (TypeAll
+            :result_type (TypePath ('String'))
+          )
+          :mode VALUE
+        )
       )
     )
     (ModuleDecl
@@ -1123,6 +1130,166 @@
           )
           :type_annot (TypePath ('Int'))
         )
+        (LetValueBinding
+          :name 'descend'
+          :value (ExprIf
+            :cond (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'value')
+                :field 'stackLow'
+              )
+            )
+            :then_branch (ExprBool True)
+            :elsifs (
+              (
+                (ExprInfix
+                  :left (ExprId 'n')
+                  :op '>'
+                  :right (ExprInt 50000000 '50000000')
+                )
+                (ExprBool False)
+              )
+            )
+            :else_branch (ExprBlock
+              :bindings (
+                (LetValueBinding
+                  :name 'found'
+                  :value (ExprApp
+                    :func (ExprId 'descend')
+                    :args (
+                      (ExprInfix
+                        :left (ExprId 'n')
+                        :op '+'
+                        :right (ExprInt 1 '1')
+                      )
+                      (ExprId 'reached')
+                    )
+                  )
+                )
+                (ExprStmt
+                  :expr (ExprInfix
+                    :left (ExprIndex
+                      :target (ExprId 'reached')
+                      :index (ExprInt 0 '0')
+                    )
+                    :op ':='
+                    :right (ExprId 'n')
+                  )
+                )
+                (ExprStmt
+                  :expr (ExprId 'found')
+                )
+              )
+            )
+          )
+          :params (
+            (FormalParam
+              :name 'n'
+              :type_annot (TypePath ('Int'))
+              :mode VALUE
+            )
+            (FormalParam
+              :name 'reached'
+              :type_annot (TypeArray
+                :element_type (TypePath ('Int'))
+              )
+              :mode VALUE
+            )
+          )
+          :type_annot (TypePath ('Bool'))
+          :is_rec True
+        )
+        (LetValueBinding
+          :name 'shown'
+          :value (ExprIf
+            :cond (ExprId 'b')
+            :then_branch (ExprString 'low' '"low"')
+            :else_branch (ExprString 'not low' '"not low"')
+          )
+          :params (
+            (FormalParam
+              :name 'b'
+              :type_annot (TypePath ('Bool'))
+              :mode VALUE
+            )
+          )
+          :type_annot (TypePath ('String'))
+        )
+        (LetValueBinding
+          :name 'stack'
+          :value (ExprFun
+            :return_type (TypePath ('String'))
+            :body (ExprBlock
+              :bindings (
+                (LetValueBinding
+                  :name 'before'
+                  :value (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'value')
+                      :field 'stackLow'
+                    )
+                  )
+                )
+                (LetValueBinding
+                  :name 'deep'
+                  :value (ExprApp
+                    :func (ExprId 'descend')
+                    :args (
+                      (ExprInt 0 '0')
+                      (ExprArray
+                        :elements (
+                          (ExprInt 0 '0')
+                        )
+                      )
+                    )
+                  )
+                )
+                (ExprStmt
+                  :expr (ExprInfix
+                    :left (ExprApp
+                      :func (ExprId 'shown')
+                      :args (
+                        (ExprId 'before')
+                      )
+                    )
+                    :op '<>'
+                    :right (ExprInfix
+                      :left (ExprString ', ' '", "')
+                      :op '<>'
+                      :right (ExprInfix
+                        :left (ExprApp
+                          :func (ExprId 'shown')
+                          :args (
+                            (ExprId 'deep')
+                          )
+                        )
+                        :op '<>'
+                        :right (ExprInfix
+                          :left (ExprString ', ' '", "')
+                          :op '<>'
+                          :right (ExprApp
+                            :func (ExprId 'shown')
+                            :args (
+                              (ExprApp
+                                :func (ExprSelect
+                                  :target (ExprId 'value')
+                                  :field 'stackLow'
+                                )
+                              )
+                            )
+                          )
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+          :type_annot (TypeAll
+            :result_type (TypePath ('String'))
+          )
+        )
       )
       :imports (
         (ImportItem ('conv') 'Conv')
@@ -1377,6 +1544,19 @@
                 :op '+'
                 :right (ExprInt 4 '4')
               )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'print')
+        :args (
+          (ExprApp
+            :func (ExprSelect
+              :target (ExprId 'words')
+              :field 'stack'
             )
           )
         )

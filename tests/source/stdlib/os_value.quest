@@ -16,6 +16,7 @@ export
     misaligned(): String
     unchecked(t: Tuple var a: Int var b: String c: Int end): String
     sumWords(a: Array(Int)): Int
+    stack(): String
 end
 
 unsound module words : Words
@@ -74,6 +75,24 @@ export
             for i = 0 upto extent a - 1 do total := total + value.be(:Int value.load(data 8 + {8 * i})) end
             total
         end
+    (* The stack is not low at the top, is low somewhere down a recursion
+     * that does not end, and is not low again once that has returned. The
+     * store after the call keeps the call from being a jump *)
+    let rec descend(n: Int reached: Array(Int)): Bool =
+        if value.stackLow() then true
+        elsif n > 50000000 then false
+        else
+            let found = descend(n + 1 reached)
+            reached[0] := n
+            found
+        end
+    let shown(b: Bool): String = if b then "low" else "not low" end
+    let stack(): String =
+        begin
+            let before = value.stackLow()
+            let deep = descend(0 array of 0 end)
+            shown(before) <> ", " <> shown(deep) <> ", " <> shown(value.stackLow())
+        end
 end
 
 let print(s: String): Ok = begin writer.putString(writer.output s) writer.putString(writer.output "\n") end
@@ -86,3 +105,4 @@ print(words.misaligned())
 print(words.unchecked(tuple let var a = 40 let var b = "put" let c = 2 end))
 print(conv.int(words.sumWords(array of 1 2 3 4 5 end)))
 print(conv.int(4 + 4))
+print(words.stack())

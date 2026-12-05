@@ -1215,6 +1215,8 @@ Q_INLINE void quest_value_put(void *addr, int64_t displ, void *w) {
 Q_INLINE void quest_value_put_scalar(void *addr, int64_t displ, void *w) {
     *(void **)((char *)addr + displ) = w;
 }
+/* os/value's stackLow (quest_exceptions.c, with the stack guard) */
+bool quest_value_stack_low(void);
 /* lib/os/descriptor (quest_code.c; docs/dynamic.md §3.6): a type
  * descriptor read part by part, and tuples and options that may be proxies.
  * Each raises value.error where the descriptor's kind has no such thing. */

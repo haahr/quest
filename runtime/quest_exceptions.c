@@ -620,6 +620,19 @@ static void quest_on_fault(int sig, siginfo_t *info, void *context) {
     signal(sig, SIG_DFL);
 }
 
+/* os/value's stackLow: whether less than Q_STACK_MARGIN of the main thread's
+ * stack is left below the caller. A walk that recurses a level of a value
+ * asks every few levels and gives up with an exception of its own while it
+ * still can (lib/dynamic/depth): the fault above ends the program. The margin
+ * is for the levels between two askings, the raise, a handler, and a
+ * collection. */
+#define Q_STACK_MARGIN ((uintptr_t)1 << 20)
+
+bool quest_value_stack_low(void) {
+    char here;
+    return quest_stack_low != 0 && (uintptr_t)&here < quest_stack_low + Q_STACK_MARGIN;
+}
+
 void quest_install_stack_guard(void) {
     pthread_t self = pthread_self();
 #ifdef __APPLE__
@@ -648,6 +661,11 @@ void quest_install_stack_guard(void) {
 #else
 /* Without a guard, a stack overflow is the fault's default action */
 void quest_install_stack_guard(void) {}
+
+/* Where the stack ends is not known here */
+bool quest_value_stack_low(void) {
+    return false;
+}
 #endif
 
 /* This file's global roots, for the collector and its roots check */

@@ -464,6 +464,87 @@
               )
               :result (TypedDerefCell :type Int
                 :target (TypedVar 'total' :type Var(Int))))))
+        (TypedLetValue 'descend' :rec :type Fun(n: Int reached: Array(Int)): Bool
+          :value (TypedFun :params (('n' : Int) ('reached' : Array(Int))) :type Fun(n: Int reached: Array(Int)): Bool
+            :body (TypedIf :type Bool
+              :cond (TypedApp :type Bool
+                :func (TypedSelect 'stackLow' :type Fun(): Bool
+                  :target (TypedVar 'value' :type Module 'value'))
+                :args ())
+              :then (TypedBool true)
+              :else (TypedIf :type Bool
+                :cond (TypedInfix '>' :type Bool
+                  :left (TypedVar 'n' :type Int)
+                  :right (TypedInt 50000000 :type Int))
+                :then (TypedBool false)
+                :else (TypedBlock :type Bool
+                  :bindings (
+                    (TypedLetValue 'found' :type Bool
+                      :value (TypedApp :type Bool
+                        :func (TypedVar 'descend' :type Fun(n: Int reached: Array(Int)): Bool)
+                        :args (
+                          (TypedInfix '+' :type Int
+                            :left (TypedVar 'n' :type Int)
+                            :right (TypedInt 1 :type Int))
+                          (TypedVar 'reached' :type Array(Int))
+                        )))
+                    (TypedExprStmt
+                      :expr (TypedIndexAssign
+                        :target (TypedVar 'reached' :type Array(Int))
+                        :index (TypedInt 0 :type Int)
+                        :value (TypedVar 'n' :type Int)))
+                  )
+                  :result (TypedVar 'found' :type Bool))))))
+        (TypedLetValue 'shown' :type Fun(b: Bool): String
+          :value (TypedFun :params (('b' : Bool)) :type Fun(b: Bool): String
+            :body (TypedIf :type String
+              :cond (TypedVar 'b' :type Bool)
+              :then (TypedString 'low' :type String)
+              :else (TypedString 'not low' :type String))))
+        (TypedLetValue 'stack' :type Fun(): String
+          :value (TypedFun :params () :type Fun(): String
+            :body (TypedBlock :type String
+              :bindings (
+                (TypedLetValue 'before' :type Bool
+                  :value (TypedApp :type Bool
+                    :func (TypedSelect 'stackLow' :type Fun(): Bool
+                      :target (TypedVar 'value' :type Module 'value'))
+                    :args ()))
+                (TypedLetValue 'deep' :type Bool
+                  :value (TypedApp :type Bool
+                    :func (TypedVar 'descend' :type Fun(n: Int reached: Array(Int)): Bool)
+                    :args (
+                      (TypedInt 0 :type Int)
+                      (TypedArray :type Array(Int)
+                        :elements (
+                          (TypedInt 0 :type Int)
+                        ))
+                    )))
+              )
+              :result (TypedInfix '<>' :type String
+                :left (TypedApp :type String
+                  :func (TypedVar 'shown' :type Fun(b: Bool): String)
+                  :args (
+                    (TypedVar 'before' :type Bool)
+                  ))
+                :right (TypedInfix '<>' :type String
+                  :left (TypedString ', ' :type String)
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedApp :type String
+                      :func (TypedVar 'shown' :type Fun(b: Bool): String)
+                      :args (
+                        (TypedVar 'deep' :type Bool)
+                      ))
+                    :right (TypedInfix '<>' :type String
+                      :left (TypedString ', ' :type String)
+                      :right (TypedApp :type String
+                        :func (TypedVar 'shown' :type Fun(b: Bool): String)
+                        :args (
+                          (TypedApp :type Bool
+                            :func (TypedSelect 'stackLow' :type Fun(): Bool
+                              :target (TypedVar 'value' :type Module 'value'))
+                            :args ())
+                        )))))))))
       ))
     (TypedLetValue 'print' :type Fun(s: String): Ok
       :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
@@ -615,5 +696,14 @@
                 :left (TypedInt 4 :type Int)
                 :right (TypedInt 4 :type Int))
             ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedApp :type String
+            :func (TypedSelect 'stack' :type Fun(): String
+              :target (TypedVar 'words' :type Module 'words'))
+            :args ())
         )))
   ))
