@@ -49,7 +49,6 @@ questlang/
 │   ├── pyrepr               # Python's repr of strings, lists, and tuples, as the bootstrap's messages show them
 │   ├── strings              # String helpers beyond lib/util/strutil's (isOneOf)
 │   ├── scc                  # Strongly connected components (Tarjan's), for tail jumps and the inliner
-│   ├── maps                 # Maps and sets keyed by Int or String (IntMap(V), StringMap(V), IntSet, StringSet)
 │   └── sha256               # SHA-256, for layout tags, type digests, and fingerprints
 │
 ├── syntax/                  # Concrete syntax and parsing
@@ -514,12 +513,13 @@ The layout above follows these conventions:
 - **A move renames the moved module's C symbols** (`mangleModuleName`: `questlang/repr/layout` is
   `questlang__repr__layout`) but not the scheme, so it needs no ABI bump; nor does moving text between the runtime's
   headers, whose digest in the ABI corpus covers `quest_runtime.h` and the two it includes.
-- **Tables keyed by an id or a name are `common/maps`' operators:** `maps.IntMap(V)` and `maps.StringMap(V)`, made by
-  `maps.newIntMap(:V)` (or `maps.newIntMap()` where the type is inferred), not `hashMap.T(Int V)` and a hashMap.new
-  that repeats the key's equality and hash. A table of true values only is a set, `maps.IntSet` or `maps.StringSet`;
-  a map to `Bool` whose `false` means something, a memo or a flag, stays a map. Made so on 2026-11-26, it cost the
-  compiler 0.34% more instructions (stage 2 compiling hamlet, mlyacc, model-elimination, and raytrace with
-  `QUEST_GC_NEVER=1`), under the 1% bar: a set is a tuple around a map, one more load per operation.
+- **Tables keyed by an id or a name are the library's keyed types:** `hashMap.IntMap(V)` and `hashMap.StringMap(V)`,
+  made by `hashMap.newIntMap(:V)` (or `hashMap.newIntMap()` where the type is inferred), not `hashMap.T(Int V)` and a
+  `hashMap.new` that repeats the key's equality and hash. A table of true values only is a set, `hashSet.IntSet` or
+  `hashSet.StringSet`; a map to `Bool` whose `false` means something, a memo or a flag, stays a map. Made so on
+  2026-11-26 with the compiler's own `common/maps`, it cost 0.34% more instructions (stage 2 compiling hamlet, mlyacc,
+  model-elimination, and raytrace with `QUEST_GC_NEVER=1`), under the 1% bar: a set is a tuple around a map, one more
+  load per operation. The types moved into `collections` on 2026-12-04, at no measurable cost.
 - **A table by register class is `targets.PerClass(A)`,** read for a class with `targets.at(table targets.classInt)`;
   the allocator's loops over classes index it by `targets.index`.
 - **Process-wide compilation switches** are module state that a compilation sets before it checks any unit, and

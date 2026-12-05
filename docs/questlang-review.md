@@ -461,7 +461,7 @@ load key are each built by concatenating `conv.int` and names. It works and
 it can be printed, but it allocates a string for each instruction, and what
 makes two keys equal is spread through the code that builds them. A key
 type with its own `equal` and `hash`, or a pair-of-ints map in
-`common/maps`, would be faster and would put the rule in one place.
+`collections/hashMap`, would be faster and would put the rule in one place.
 
 Tried and not kept: interning the five keys through `common/keys` made the
 compiler build itself no faster (30.7 s against 31.0 s, 134.6 s of user
