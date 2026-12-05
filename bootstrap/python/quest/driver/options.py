@@ -108,6 +108,13 @@ def driver_parser() -> argparse.ArgumentParser:
         help="Expected exit code of target program (for testing).",
     )
     arg_parser.add_argument(
+        "--run-timeout",
+        dest="run_timeout",
+        type=float,
+        default=10.0,
+        help="Seconds run_c_compiled gives the target program (for testing).",
+    )
+    arg_parser.add_argument(
         "-v", "--verbose",
         dest="verbose",
         action="store_true",

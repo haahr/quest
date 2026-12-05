@@ -647,6 +647,7 @@ class RunCCompiledPhase(Phase):
             proc = run_binary(
                 bin_path,
                 args=ctx.options.target_args,
+                timeout=ctx.options.run_timeout,
             )
             if proc.returncode != ctx.options.expected_exit:
                 if proc.stderr:

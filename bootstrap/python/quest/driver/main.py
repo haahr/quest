@@ -294,6 +294,7 @@ def run_driver(args: list[str]) -> int:
         print_result=print_result,
         target_args=target_args,
         expected_exit=parsed_args.expected_exit,
+        run_timeout=parsed_args.run_timeout,
         extra_objects=extra_objects,
         # Every phase reuses (and builds) interface and module artifacts here
         # (docs/build-process.md §5.2.4).

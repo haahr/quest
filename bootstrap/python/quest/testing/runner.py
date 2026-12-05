@@ -407,6 +407,10 @@ def run_single_golden_test(
             build_dir = ROOT_DIR / ".build"
         build_dir.mkdir(parents=True, exist_ok=True)
         command.extend(["--build-dir", str(build_dir)])
+        # The driver gives a compiled program ten seconds unless told: a
+        # test that asks for longer gets it there too
+        if phase_name == "run_c_compiled" and directives.timeout is not None:
+            command.extend(["--run-timeout", str(directives.timeout)])
     if expected_exit != 0:
         command.extend(["--expected-exit", str(expected_exit)])
     if directives.echo and phase_name in RUN_PHASES:

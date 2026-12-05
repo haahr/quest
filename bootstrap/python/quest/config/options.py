@@ -43,10 +43,11 @@ class CompilerOptions:
     # the source interpreter does
     print_result: bool = False
     # What run_c_compiled runs the binary with, which inherits the driver's
-    # environment and standard input: its arguments, and the exit status
-    # expected of it (any other is an error)
+    # environment and standard input: its arguments, the exit status
+    # expected of it (any other is an error), and the seconds it is given
     target_args: list[str] = field(default_factory=list)
     expected_exit: int = 0
+    run_timeout: float = 10.0
     # Objects (.o) named on the command line, linked into the binary
     extra_objects: list[Path] = field(default_factory=list)
     # Where interface and module artifacts are built and reused
