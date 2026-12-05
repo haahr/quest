@@ -113,11 +113,14 @@ open; a determinant or a solver is later, if wanted.
 1. **Text.** Echo stays as it is: an abstract `matrix.T` or `ndArray.T` echoes as `<hidden>`. Each gets a `toString`
    function, and `matrix` a `format` function that writes its rows with aligned columns. Every collection gets a
    `toString` function too (`vector`, `deque`, `hashMap`, `hashSet`, `linkedHashMap`, `sortedMap`, `sortedSet`,
-   `heap`, `btree`, `bitset`), each taking a function for each type parameter, since Quest has no type classes and
-   nothing formats a value by its type: `vector.toString(v conv.int)`, `hashMap.toString(m conv.int f)`. The text
-   mirrors echo's spelling of an array, `vector of 1 2 3 end`, `hashMap of 1="a" 2="b" end`, `matrix of 2 3: 1 2 3 4
-   5 6 end`, in each collection's own order (insertion for the hash ones, sorted for the sorted ones); the
-   conventional `[1, 2, 3]` and `{1: "a"}` is the alternative, if the user prefers it.
+   `heap`, `btree`, `bitset`), and so does `util/arrays` for an `Array(A)`, each taking a function for each type
+   parameter, since Quest has no type classes and nothing formats a value by its type: `vector.toString(v conv.int)`,
+   `hashMap.toString(m conv.int f)`. The text is meant to be easy to read, not to mirror echo (the user, 2026-12-04):
+   a sequence or a set is `[1, 2, 3]`, a map `[1="a", 2="b"]`, an empty one `[]`; a matrix is its rows,
+   `[[1, 2, 3], [4, 5, 6]]`, and an `ndArray` nests alike by rank (rank 0 is its element alone). The order is the
+   collection's own (insertion for `linkedHashMap`, the table's for the hash ones, sorted for the sorted ones, a
+   heap's array order). Strings are written as the formatter writes them, so a caller wanting quotes passes a
+   quoting function.
 2. **Errors.** An index out of range raises `arrayOp.error`, as an array's does; shapes that do not agree (a product
    of 2x3 and 2x3, a vector of the wrong length, `fromNdArray`-like conversions) raise each module's own
    `shapeError: Exception(String)`, whose text says which dimensions disagreed.
@@ -133,5 +136,5 @@ open; a determinant or a solver is later, if wanted.
    `ndArray.map(a f(indices x))`), with `mapValues`, which gives it the element alone, as `hashMap` has both.
 7. **`sortedMap.mapValues`,** as `hashMap`'s.
 8. **Keyed types beyond the hash collections.** `sortedMap` gains `IntMap(V)`, `StringMap(V)`, `newIntMap(:V)` and
-   `newStringMap(:V)`, ordered by the Int's and the String's own comparison. (`sortedSet` would take `IntSet` and
-   `StringSet` alike, if the user wants them.)
+   `newStringMap(:V)`, and `sortedSet` gains `IntSet`, `StringSet`, `newIntSet()` and `newStringSet()`, ordered by
+   the Int's and the String's own comparison (the user, 2026-12-04).
