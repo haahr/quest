@@ -8,6 +8,7 @@ import
 
     collections/hashMap : collections/HashMap
     collections/vector : collections/Vector
+    dynamic/depth : dynamic/Depth
     dt = util/dynamicTypes : util/DynamicTypes
     util/hash : util/Hash
     util/json : util/JSON
@@ -62,6 +63,10 @@ export
      * type parameter (witnesses). *)
     Let Writer = Tuple
         graph: dynamicJson.Graph
+        (* How deep a walk of the value is: a value may hold itself through
+         * an option, which is not among the objects met, and a list may be
+         * as long as it likes *)
+        depth: depth.T
         (* The types the table must hold: the document's type, and the
          * witness of each dynamic or auto value written inside it *)
         roots: vector.T(Ref)
@@ -242,6 +247,12 @@ export
     (* Finds the records, tuples, and arrays reached more than once *)
     let rec scan(w: Writer v0: Value r: Ref): Ok =
         begin
+            if not(depth.enter(w.depth)) then fail(:Ok) end
+            scanIn(w v0 r)
+            depth.leave(w.depth)
+        end
+    and scanIn(w: Writer v0: Value r: Ref): Ok =
+        begin
             let v = model.unwrapRefs(v0)
             let var done = false
             if hasIdentity(v) then
@@ -275,6 +286,13 @@ export
         end
     let isInfinite(r: Real): Bool = {r >> realOp.maxReal} orif {r << {0.0 -- realOp.maxReal}}
     let rec encodeValue(w: Writer v0: Value r0: Ref): json.Value =
+        begin
+            if not(depth.enter(w.depth)) then fail(:Ok) end
+            let j = encodeIn(w v0 r0)
+            depth.leave(w.depth)
+            j
+        end
+    and encodeIn(w: Writer v0: Value r0: Ref): json.Value =
         begin
             let v = model.unwrapRefs(v0)
             let r = concrete(w r0)
@@ -410,6 +428,7 @@ export
         begin
             let w: Writer = tuple
                 let graph = dynamicJson.newGraph()
+                let depth = depth.new(dynamicJson.levels)
                 let roots = vector.new()
                 let nested = vector.new()
                 let seen = newIdentityMap()
@@ -437,6 +456,6 @@ export
             json.put(document "types" table.types)
             json.put(document "type" dt.refJSON(root table))
             json.put(document "value" value)
-            json.dump(json.object(document))
+            dynamicJson.dump(json.object(document))
         end
 end

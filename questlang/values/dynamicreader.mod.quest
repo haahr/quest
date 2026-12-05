@@ -10,6 +10,7 @@ import
     collections/hashMap : collections/HashMap
     collections/hashSet : collections/HashSet
     collections/vector : collections/Vector
+    dynamic/depth : dynamic/Depth
     util/arrays : util/Arrays
     dt = util/dynamicTypes : util/DynamicTypes
     util/json : util/JSON
@@ -92,6 +93,9 @@ export
      * objects as it is made, so that a later {"@ref": n} returns that same
      * object, shared as it was when written. *)
     Let Reader = Tuple
+        (* How deep the reading is, in the value or in a type: a document is
+         * nested as deep as its writer liked *)
+        depth: depth.T
         (* The type table's entries as nodes, by index *)
         table: Array(dt.Node)
         (* The type of each node made so far, by index, kept only when it
@@ -129,6 +133,7 @@ export
             let binderIds = array of(extent entries 0)
             let binderIdSet = hashSet.newIntSet()
             let rd: Reader = tuple
+                let depth = depth.new(dynamicJson.levels)
                 let table = entries
                 let types = hashMap.newIntMap()
                 let active = hashSet.newIntSet()
@@ -233,6 +238,13 @@ export
     (* The type of a table entry; a node reached again while it is being built
      * becomes a recursive type *)
     let rec typeOf(rd: Reader r: Ref): Type =
+        begin
+            if not(depth.enter(rd.depth)) then fail(:Ok) end
+            let t = typeIn(rd r)
+            depth.leave(rd.depth)
+            t
+        end
+    and typeIn(rd: Reader r: Ref): Type =
         if isBuiltin(r) then
             dynamicJson.builtinType(r.name)
         elsif hashMap.contains(rd.types r.index) then
@@ -429,6 +441,13 @@ export
             maybe.some(labels)
         end
     let rec value(rd: Reader data: json.Value r0: Ref): Value =
+        begin
+            if not(depth.enter(rd.depth)) then fail(:Ok) end
+            let v = valueIn(rd data r0)
+            depth.leave(rd.depth)
+            v
+        end
+    and valueIn(rd: Reader data: json.Value r0: Ref): Value =
         begin
             let r = concreteRef(rd r0)
             if isBuiltin(r) then
@@ -635,6 +654,5 @@ export
         end
 
     (* A repeated key is an error, as in every reader *)
-    let decode(text: String): Value =
-        decodeDocument(try json.parseWith(text json.parsingDynamic) when json.error then fail(:json.Value) end)
+    let decode(text: String): Value = decodeDocument(dynamicJson.parse(text))
 end

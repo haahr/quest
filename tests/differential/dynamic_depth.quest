@@ -18,7 +18,14 @@ let rec times(s: String n: Int): String =
         let half = times(s n / 2)
         if {n - {n / 2 * 2}} is 0 then half <> half else half <> half <> s end
     end
-let dir = files.makeTempDirectory("dynamic-depth")
+(* Made at its first use, and not a binding of the top level, whose value the
+ * REPL's modes would print: the name differs from run to run *)
+let made = array of "" end
+let dir(): String =
+    begin
+        if stringOp.length(made[0]) is 0 then made[0] := files.makeTempDirectory("dynamic-depth") end
+        made[0]
+    end
 let slurp(path: String): String =
     begin
         let r = reader.file(path)
@@ -37,7 +44,7 @@ let spit(path: String text: String): Ok =
 (* What extern of d writes, or that it raised *)
 let written(d: dynamic.T): String =
     begin
-        let w = writer.file(dir <> "/out.json")
+        let w = writer.file(dir() <> "/out.json")
         let outcome =
             try
                 begin
@@ -47,15 +54,15 @@ let written(d: dynamic.T): String =
             when dynamic.error then false
             end
         writer.close(w)
-        if outcome then slurp(dir <> "/out.json") else "dynamic.error" end
+        if outcome then slurp(dir() <> "/out.json") else "dynamic.error" end
     end
 
 (* A document read and written again: whether it is the same, or that the
  * read raised *)
 let read(label: String text: String): Ok =
     begin
-        spit(dir <> "/in.json" text)
-        let r = reader.file(dir <> "/in.json")
+        spit(dir() <> "/in.json" text)
+        let r = reader.file(dir() <> "/in.json")
         let shown =
             try
                 let made = written(dynamic.intern(r))
@@ -118,6 +125,6 @@ let ring = list(1)
 case ring when nil then ok when cons with c then c.tail := ring end
 write("a cell that holds itself" ring)
 
-files.remove(dir <> "/in.json")
-files.remove(dir <> "/out.json")
-files.removeDirectory(dir)
+files.remove(dir() <> "/in.json")
+files.remove(dir() <> "/out.json")
+files.removeDirectory(dir())

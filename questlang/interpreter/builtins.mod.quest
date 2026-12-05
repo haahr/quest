@@ -262,14 +262,14 @@ export
         end
 
     (* Implements dynamic.intern(r): reads one dynamic value from r (as
-     * dynamic.extern writes it) and no further (via json.read, since a reader
+     * dynamic.extern writes it) and no further (via json.take, since a reader
      * may hold several documents in a row), then decodes it via
-     * dynamicReader.decodeDocument (which handles @id and @ref for shared
-     * objects). Raises dynamic.error for a closed reader, truncated or
+     * dynamicReader.decode (which handles @id and @ref for shared objects).
+     * Neither recurses a level of the text, as json.read does. Raises dynamic.error for a closed reader, truncated or
      * non-JSON input, a failed read, or a document that does not decode. *)
     let dynamicIntern(r: reader.T): Value =
-        dynamicReader.decodeDocument(
-                try json.read(r json.parsingDynamic)
+        dynamicReader.decode(
+                try json.take(r)
                 when reader.error then dynamicFailure()
                 when json.error then dynamicFailure()
                 end)

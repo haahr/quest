@@ -44,6 +44,173 @@ export
     let items(v: json.Value): vector.T(json.Value) = case v when jArray with x then x.items else fail() end
     let text(v: json.Value): String = case v when jString with x then x.s else fail() end
 
+    let levels = 2000
+
+    (* The containers being read are kept here, innermost last: an array's
+     * items or an object, and for an object the name its next value has.
+     * Scalars are util/json's to read *)
+    let parseText(text: String): json.Value =
+        begin
+            let s = json.scanner(text json.parsingDynamic)
+            let n = stringOp.length(text)
+            let peek(): Char =
+                begin
+                    json.skipSpace(s)
+                    if s.pos >= n then fail(:Char) else stringOp.getChar(text s.pos) end
+                end
+            let pass(): Ok = s.pos := s.pos + 1
+            let isObject = vector.new(:Bool)
+            let arrays = vector.new(:vector.T(json.Value))
+            let objects = vector.new(:json.Object)
+            let names = vector.new(:String)
+            let name(): Ok =
+                begin
+                    if peek() isnot '"' then fail(:Ok) end
+                    vector.append(names json.scanString(s))
+                    if peek() isnot ':' then fail(:Ok) end
+                    pass()
+                end
+            (* v: a value read and not yet put where it goes, if have *)
+            let var v = json.null
+            let var have = false
+            let var done = false
+            while not(done) do
+                if not(have) then
+                    let c = peek()
+                    if c is '[' then
+                        pass()
+                        if peek() is ']' then
+                            pass()
+                            v := json.arrayValue(vector.new(:json.Value))
+                            have := true
+                        else
+                            vector.append(isObject false)
+                            vector.append(arrays vector.new(:json.Value))
+                        end
+                    elsif c is '{' then
+                        pass()
+                        if peek() is '}' then
+                            pass()
+                            v := json.object(json.newObject())
+                            have := true
+                        else
+                            vector.append(isObject true)
+                            vector.append(objects json.newObject())
+                            name()
+                        end
+                    else
+                        v := json.scanValue(s)
+                        have := true
+                    end
+                elsif vector.empty(isObject) then
+                    done := true
+                elsif vector.last(isObject) then
+                    let o = vector.last(objects)
+                    let member = vector.pop(names)
+                    if maybe.isSome(json.get(o member)) then fail(:Ok) end
+                    json.put(o member v)
+                    let c = peek()
+                    pass()
+                    if c is ',' then
+                        name()
+                        have := false
+                    elsif c is '}' then
+                        vector.removeLast(objects)
+                        vector.removeLast(isObject)
+                        v := json.object(o)
+                    else
+                        fail(:Ok)
+                    end
+                else
+                    let items = vector.last(arrays)
+                    vector.append(items v)
+                    let c = peek()
+                    pass()
+                    if c is ',' then
+                        have := false
+                    elsif c is ']' then
+                        vector.removeLast(arrays)
+                        vector.removeLast(isObject)
+                        v := json.arrayValue(items)
+                    else
+                        fail(:Ok)
+                    end
+                end
+            end
+            json.skipSpace(s)
+            if s.pos isnot n then fail(:Ok) end
+            v
+        end
+    let parse(text: String): json.Value = try parseText(text) when json.error then fail(:json.Value) end
+
+    (* The arrays and objects being written are kept here, innermost last,
+     * each with the member it writes next and, an object, its names *)
+    let dump(v0: json.Value): String =
+        begin
+            let b = sb.new()
+            let inside = vector.new(:json.Value)
+            let next = vector.new(:Int)
+            let names = vector.new(:Array(String))
+            let noNames = array of :String end
+            let start(v: json.Value): Ok =
+                case v
+                    when jArray with x then
+                        if vector.empty(x.items) then
+                            sb.str(b "[]")
+                        else
+                            sb.char(b '[')
+                            vector.append(inside v)
+                            vector.append(next 0)
+                            vector.append(names noNames)
+                        end
+                    when jObject with x then
+                        if json.size(x.o) is 0 then
+                            sb.str(b "{}")
+                        else
+                            sb.char(b '{')
+                            vector.append(inside v)
+                            vector.append(next 0)
+                            vector.append(names json.names(x.o))
+                        end
+                    else sb.str(b json.dump(v))
+                end
+            let finish(close: Char): Ok =
+                begin
+                    sb.char(b close)
+                    vector.removeLast(inside)
+                    vector.removeLast(next)
+                    vector.removeLast(names)
+                end
+            start(v0)
+            while not(vector.empty(inside)) do
+                let top = vector.length(inside) - 1
+                let i = vector.get(next top)
+                case vector.get(inside top)
+                    when jArray with x then
+                        if i >= vector.length(x.items) then
+                            finish(']')
+                        else
+                            if i > 0 then sb.char(b ',') end
+                            vector.set(next top i + 1)
+                            start(vector.get(x.items i))
+                        end
+                    when jObject with x then
+                        let ns = vector.get(names top)
+                        if i >= extent ns then
+                            finish('}')
+                        else
+                            if i > 0 then sb.char(b ',') end
+                            sb.str(b json.dump(json.string(ns[i])))
+                            sb.char(b ':')
+                            vector.set(next top i + 1)
+                            start(maybe.unwrap(json.get(x.o ns[i])))
+                        end
+                    else ok
+                end
+            end
+            sb.toString(b)
+        end
+
     (* The built-in types a ref may name *)
     let builtinNames = array of "Ok" "Bool" "Char" "String" "Int" "Real" "Dynamic" end
     let builtinTypes =
