@@ -1,0 +1,813 @@
+(TypedProgram
+  :phrases (
+    (TypedImport
+      :items (
+        (TypedImportItem ('conv') : 'Conv')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('dynamic') : 'Dynamic')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('reader') : 'Reader')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('stringOp') : 'StringOp')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('writer') : 'Writer')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('files') : 'Files')
+      ))
+    (TypedLetValue 'say' :type Fun(s: String): Ok
+      :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+            :target (TypedVar 'writer' :type Module 'writer'))
+          :args (
+            (TypedSelect 'output' :type writer.T
+              :target (TypedVar 'writer' :type Module 'writer'))
+            (TypedInfix '<>' :type String
+              :left (TypedVar 's' :type String)
+              :right (TypedString '\n' :type String))
+          ))))
+    (TypedLetValue 'dir' :type String
+      :value (TypedApp :type String
+        :func (TypedSelect 'makeTempDirectory' :type Fun(prefix: String): String
+          :target (TypedVar 'files' :type Module 'files'))
+        :args (
+          (TypedString 'dynamic-shared-supertypes' :type String)
+        )))
+    (TypedLetValue 'slurp' :type Fun(path: String): String
+      :value (TypedFun :params (('path' : String)) :type Fun(path: String): String
+        :body (TypedBlock :type String
+          :bindings (
+            (TypedLetValue 'r' :type reader.T
+              :value (TypedApp :type reader.T
+                :func (TypedSelect 'file' :type Fun(name: String): reader.T
+                  :target (TypedVar 'reader' :type Module 'reader'))
+                :args (
+                  (TypedVar 'path' :type String)
+                )))
+            (TypedLetValue 'text' :type String
+              :value (TypedString '' :type String))
+            (TypedExprStmt
+              :expr (TypedWhile
+                :cond (TypedApp :type Bool
+                  :func (TypedSelect 'more' :type Fun(reader: reader.T): Bool
+                    :target (TypedVar 'reader' :type Module 'reader'))
+                  :args (
+                    (TypedVar 'r' :type reader.T)
+                  ))
+                :body (TypedAssign
+                  :target (TypedVar 'text' :type Var(String))
+                  :value (TypedInfix '<>' :type String
+                    :left (TypedDerefCell :type String
+                      :target (TypedVar 'text' :type Var(String)))
+                    :right (TypedApp :type String
+                      :func (TypedSelect 'getString' :type Fun(reader: reader.T size: Int): String
+                        :target (TypedVar 'reader' :type Module 'reader'))
+                      :args (
+                        (TypedVar 'r' :type reader.T)
+                        (TypedInt 65536 :type Int)
+                      ))))))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedSelect 'close' :type Fun(reader: reader.T): Ok
+                  :target (TypedVar 'reader' :type Module 'reader'))
+                :args (
+                  (TypedVar 'r' :type reader.T)
+                )))
+          )
+          :result (TypedDerefCell :type String
+            :target (TypedVar 'text' :type Var(String))))))
+    (TypedLetValue 'spit' :type Fun(path: String text: String): Ok
+      :value (TypedFun :params (('path' : String) ('text' : String)) :type Fun(path: String text: String): Ok
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedLetValue 'w' :type writer.T
+              :value (TypedApp :type writer.T
+                :func (TypedSelect 'file' :type Fun(name: String): writer.T
+                  :target (TypedVar 'writer' :type Module 'writer'))
+                :args (
+                  (TypedVar 'path' :type String)
+                )))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+                  :target (TypedVar 'writer' :type Module 'writer'))
+                :args (
+                  (TypedVar 'w' :type writer.T)
+                  (TypedVar 'text' :type String)
+                )))
+          )
+          :result (TypedApp :type Ok
+            :func (TypedSelect 'close' :type Fun(writer: writer.T): Ok
+              :target (TypedVar 'writer' :type Module 'writer'))
+            :args (
+              (TypedVar 'w' :type writer.T)
+            )))))
+    (TypedLetValue 'written' :type Fun(d: dynamic.T): String
+      :value (TypedFun :params (('d' : dynamic.T)) :type Fun(d: dynamic.T): String
+        :body (TypedBlock :type String
+          :bindings (
+            (TypedLetValue 'w' :type writer.T
+              :value (TypedApp :type writer.T
+                :func (TypedSelect 'file' :type Fun(name: String): writer.T
+                  :target (TypedVar 'writer' :type Module 'writer'))
+                :args (
+                  (TypedInfix '<>' :type String
+                    :left (TypedVar 'dir' :type String)
+                    :right (TypedString '/out.json' :type String))
+                )))
+            (TypedLetValue 'outcome' :type Bool
+              :value (TypedTry :type Bool
+                :body (TypedBlock :type Bool
+                  :bindings (
+                    (TypedExprStmt
+                      :expr (TypedApp :type Ok
+                        :func (TypedSelect 'extern' :type Fun(wr: writer.T d: T): Ok
+                          :target (TypedVar 'dynamic' :type Module 'dynamic'))
+                        :args (
+                          (TypedVar 'w' :type writer.T)
+                          (TypedVar 'd' :type dynamic.T)
+                        )))
+                  )
+                  :result (TypedBool true))
+                :branches (
+                  (TypedTryBranch
+                    :exc_pattern (TypedSelect 'error' :type Exception
+                      :target (TypedVar 'dynamic' :type Module 'dynamic'))
+                    :body (TypedBool false))
+                )))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedSelect 'close' :type Fun(writer: writer.T): Ok
+                  :target (TypedVar 'writer' :type Module 'writer'))
+                :args (
+                  (TypedVar 'w' :type writer.T)
+                )))
+          )
+          :result (TypedIf :type String
+            :cond (TypedVar 'outcome' :type Bool)
+            :then (TypedApp :type String
+              :func (TypedVar 'slurp' :type Fun(path: String): String)
+              :args (
+                (TypedInfix '<>' :type String
+                  :left (TypedVar 'dir' :type String)
+                  :right (TypedString '/out.json' :type String))
+              ))
+            :else (TypedString 'dynamic.error on extern' :type String)))))
+    (TypedLetValue 'read' :type Fun(text: String): dynamic.T
+      :value (TypedFun :params (('text' : String)) :type Fun(text: String): dynamic.T
+        :body (TypedBlock :type dynamic.T
+          :bindings (
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedVar 'spit' :type Fun(path: String text: String): Ok)
+                :args (
+                  (TypedInfix '<>' :type String
+                    :left (TypedVar 'dir' :type String)
+                    :right (TypedString '/in.json' :type String))
+                  (TypedVar 'text' :type String)
+                )))
+            (TypedLetValue 'r' :type reader.T
+              :value (TypedApp :type reader.T
+                :func (TypedSelect 'file' :type Fun(name: String): reader.T
+                  :target (TypedVar 'reader' :type Module 'reader'))
+                :args (
+                  (TypedInfix '<>' :type String
+                    :left (TypedVar 'dir' :type String)
+                    :right (TypedString '/in.json' :type String))
+                )))
+            (TypedLetValue 'd' :type T
+              :value (TypedTry :type T
+                :body (TypedApp :type T
+                  :func (TypedSelect 'intern' :type Fun(rd: reader.T): T
+                    :target (TypedVar 'dynamic' :type Module 'dynamic'))
+                  :args (
+                    (TypedVar 'r' :type reader.T)
+                  ))
+                :branches (
+                  (TypedTryBranch
+                    :exc_pattern (TypedSelect 'error' :type Exception
+                      :target (TypedVar 'dynamic' :type Module 'dynamic'))
+                    :body (TypedApp :type T
+                      :func (TypedTypeApp [String] :type Fun(a: String): T
+                        :func (TypedSelect 'new' :type All(A :: TYPE) Fun(a: A): T
+                          :target (TypedVar 'dynamic' :type Module 'dynamic')))
+                      :args (
+                        (TypedString 'dynamic.error on intern' :type String)
+                      )))
+                )))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedSelect 'close' :type Fun(reader: reader.T): Ok
+                  :target (TypedVar 'reader' :type Module 'reader'))
+                :args (
+                  (TypedVar 'r' :type reader.T)
+                )))
+          )
+          :result (TypedVar 'd' :type T))))
+    (TypedLetValue 'roundTrip' :type Fun(label: String d: dynamic.T): dynamic.T
+      :value (TypedFun :params (('label' : String) ('d' : dynamic.T)) :type Fun(label: String d: dynamic.T): dynamic.T
+        :body (TypedBlock :type dynamic.T
+          :bindings (
+            (TypedLetValue 'text' :type String
+              :value (TypedApp :type String
+                :func (TypedVar 'written' :type Fun(d: dynamic.T): String)
+                :args (
+                  (TypedVar 'd' :type dynamic.T)
+                )))
+            (TypedExprStmt
+              :expr (TypedApp :type Ok
+                :func (TypedVar 'say' :type Fun(s: String): Ok)
+                :args (
+                  (TypedInfix '<>' :type String
+                    :left (TypedVar 'label' :type String)
+                    :right (TypedInfix '<>' :type String
+                      :left (TypedString ': ' :type String)
+                      :right (TypedVar 'text' :type String)))
+                )))
+          )
+          :result (TypedIf :type dynamic.T
+            :cond (TypedApp :type Bool
+              :func (TypedSelect 'equal' :type Fun(s1: String s2: String): Bool
+                :target (TypedVar 'stringOp' :type Module 'stringOp'))
+              :args (
+                (TypedVar 'text' :type String)
+                (TypedString 'dynamic.error on extern' :type String)
+              ))
+            :then (TypedVar 'd' :type dynamic.T)
+            :else (TypedBlock :type dynamic.T
+              :bindings (
+                (TypedLetValue 'back' :type dynamic.T
+                  :value (TypedApp :type dynamic.T
+                    :func (TypedVar 'read' :type Fun(text: String): dynamic.T)
+                    :args (
+                      (TypedVar 'text' :type String)
+                    )))
+                (TypedLetValue 'again' :type String
+                  :value (TypedApp :type String
+                    :func (TypedVar 'written' :type Fun(d: dynamic.T): String)
+                    :args (
+                      (TypedVar 'back' :type dynamic.T)
+                    )))
+                (TypedExprStmt
+                  :expr (TypedIf :type Ok
+                    :cond (TypedApp :type Bool
+                      :func (TypedVar 'not' :type Fun(b: Bool): Bool)
+                      :args (
+                        (TypedApp :type Bool
+                          :func (TypedSelect 'equal' :type Fun(s1: String s2: String): Bool
+                            :target (TypedVar 'stringOp' :type Module 'stringOp'))
+                          :args (
+                            (TypedVar 'again' :type String)
+                            (TypedVar 'text' :type String)
+                          ))
+                      ))
+                    :then (TypedBlock :type Ok
+                      :bindings (
+                        (TypedExprStmt
+                          :expr (TypedApp :type Ok
+                            :func (TypedVar 'say' :type Fun(s: String): Ok)
+                            :args (
+                              (TypedInfix '<>' :type String
+                                :left (TypedString '  written again: ' :type String)
+                                :right (TypedVar 'again' :type String))
+                            )))
+                      )
+                      :result (TypedOk))
+                    :else (TypedOk)))
+              )
+              :result (TypedVar 'back' :type dynamic.T))))))
+    (TypedLetValue 'reads' :type Fun(label: String text: String): Ok
+      :value (TypedFun :params (('label' : String) ('text' : String)) :type Fun(label: String text: String): Ok
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedLetValue 'again' :type String
+              :value (TypedApp :type String
+                :func (TypedVar 'written' :type Fun(d: dynamic.T): String)
+                :args (
+                  (TypedApp :type dynamic.T
+                    :func (TypedVar 'read' :type Fun(text: String): dynamic.T)
+                    :args (
+                      (TypedVar 'text' :type String)
+                    ))
+                )))
+          )
+          :result (TypedApp :type Ok
+            :func (TypedVar 'say' :type Fun(s: String): Ok)
+            :args (
+              (TypedInfix '<>' :type String
+                :left (TypedVar 'label' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedString ': ' :type String)
+                  :right (TypedIf :type String
+                    :cond (TypedApp :type Bool
+                      :func (TypedSelect 'equal' :type Fun(s1: String s2: String): Bool
+                        :target (TypedVar 'stringOp' :type Module 'stringOp'))
+                      :args (
+                        (TypedVar 'again' :type String)
+                        (TypedVar 'text' :type String)
+                      ))
+                    :then (TypedString 'read, and written the same' :type String)
+                    :else (TypedVar 'again' :type String))))
+            )))))
+    (TypedLetType 'Point' :kind TYPE)
+    (TypedLetType 'Colored' :kind TYPE)
+    (TypedLetType 'OwnFirst' :kind TYPE)
+    (TypedLetType 'SuperFirst' :kind TYPE)
+    (TypedLetValue 'colored' :type Colored
+      :value (TypedRecord :type Record var x: Int var y: Int color: String end
+        :fields (
+          (TypedRecordField 'x' :var
+            :value (TypedInt 1 :type Int))
+          (TypedRecordField 'y' :var
+            :value (TypedInt 2 :type Int))
+          (TypedRecordField 'color'
+            :value (TypedString 'red' :type String))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type dynamic.T
+        :func (TypedVar 'roundTrip' :type Fun(label: String d: dynamic.T): dynamic.T)
+        :args (
+          (TypedString 'a record at its own type, then a supertype' :type String)
+          (TypedApp :type T
+            :func (TypedTypeApp [OwnFirst] :type Fun(a: OwnFirst): T
+              :func (TypedSelect 'new' :type All(A :: TYPE) Fun(a: A): T
+                :target (TypedVar 'dynamic' :type Module 'dynamic')))
+            :args (
+              (TypedTuple :type Tuple a: Colored b: Point end
+                :elements (
+                  (TypedVar 'colored' :type Colored)
+                  (TypedVar 'colored' :type Colored)
+                ))
+            ))
+        )))
+    (TypedLetValue 'back' :type dynamic.T
+      :value (TypedApp :type dynamic.T
+        :func (TypedVar 'roundTrip' :type Fun(label: String d: dynamic.T): dynamic.T)
+        :args (
+          (TypedString 'a record at a supertype, then its own type' :type String)
+          (TypedApp :type T
+            :func (TypedTypeApp [SuperFirst] :type Fun(a: SuperFirst): T
+              :func (TypedSelect 'new' :type All(A :: TYPE) Fun(a: A): T
+                :target (TypedVar 'dynamic' :type Module 'dynamic')))
+            :args (
+              (TypedTuple :type Tuple a: Point b: Colored end
+                :elements (
+                  (TypedVar 'colored' :type Colored)
+                  (TypedVar 'colored' :type Colored)
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedTry :type Ok
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedLetValue 'pair' :type SuperFirst
+              :value (TypedApp :type SuperFirst
+                :func (TypedTypeApp [SuperFirst] :type Fun(d: T): SuperFirst
+                  :func (TypedSelect 'be' :type All(A :: TYPE) Fun(d: T): A
+                    :target (TypedVar 'dynamic' :type Module 'dynamic')))
+                :args (
+                  (TypedVar 'back' :type dynamic.T)
+                )))
+            (TypedExprStmt
+              :expr (TypedAssign
+                :target (TypedSelect 'x' :type Int
+                  :target (TypedSelect 'a' :type Point
+                    :target (TypedVar 'pair' :type SuperFirst)))
+                :value (TypedInt 10 :type Int)))
+          )
+          :result (TypedApp :type Ok
+            :func (TypedVar 'say' :type Fun(s: String): Ok)
+            :args (
+              (TypedInfix '<>' :type String
+                :left (TypedString '  after a store through the supertype: ' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedApp :type String
+                    :func (TypedSelect 'int' :type Fun(n: Int): String
+                      :target (TypedVar 'conv' :type Module 'conv'))
+                    :args (
+                      (TypedSelect 'x' :type Int
+                        :target (TypedSelect 'b' :type Colored
+                          :target (TypedVar 'pair' :type SuperFirst)))
+                    ))
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedString ' ' :type String)
+                    :right (TypedSelect 'color' :type String
+                      :target (TypedSelect 'b' :type Colored
+                        :target (TypedVar 'pair' :type SuperFirst))))))
+            )))
+        :branches (
+          (TypedTryBranch
+            :exc_pattern (TypedSelect 'error' :type Exception
+              :target (TypedVar 'dynamic' :type Module 'dynamic'))
+            :body (TypedApp :type Ok
+              :func (TypedVar 'say' :type Fun(s: String): Ok)
+              :args (
+                (TypedString '  not read' :type String)
+              )))
+        )))
+    (TypedLetType 'Three' :kind TYPE)
+    (TypedExprStmt
+      :expr (TypedApp :type dynamic.T
+        :func (TypedVar 'roundTrip' :type Fun(label: String d: dynamic.T): dynamic.T)
+        :args (
+          (TypedString 'a record at a supertype, its own type, the supertype' :type String)
+          (TypedApp :type T
+            :func (TypedTypeApp [Three] :type Fun(a: Three): T
+              :func (TypedSelect 'new' :type All(A :: TYPE) Fun(a: A): T
+                :target (TypedVar 'dynamic' :type Module 'dynamic')))
+            :args (
+              (TypedTuple :type Tuple a: Point b: Colored c: Point end
+                :elements (
+                  (TypedVar 'colored' :type Colored)
+                  (TypedVar 'colored' :type Colored)
+                  (TypedVar 'colored' :type Colored)
+                ))
+            ))
+        )))
+    (TypedLetType 'Short' :kind TYPE)
+    (TypedLetType 'Long' :kind TYPE)
+    (TypedLetType 'ShortFirst' :kind TYPE)
+    (TypedLetValue 'long' :type Long
+      :value (TypedTuple :type Tuple var n: Int s: String end
+        :elements (
+          (TypedInt 3 :type Int)
+          (TypedString 'three' :type String)
+        )))
+    (TypedLetValue 'backTuple' :type dynamic.T
+      :value (TypedApp :type dynamic.T
+        :func (TypedVar 'roundTrip' :type Fun(label: String d: dynamic.T): dynamic.T)
+        :args (
+          (TypedString 'a tuple at a prefix, then its own type' :type String)
+          (TypedApp :type T
+            :func (TypedTypeApp [ShortFirst] :type Fun(a: ShortFirst): T
+              :func (TypedSelect 'new' :type All(A :: TYPE) Fun(a: A): T
+                :target (TypedVar 'dynamic' :type Module 'dynamic')))
+            :args (
+              (TypedTuple :type Tuple a: Short b: Long end
+                :elements (
+                  (TypedVar 'long' :type Long)
+                  (TypedVar 'long' :type Long)
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedTry :type Ok
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedLetValue 'pair' :type ShortFirst
+              :value (TypedApp :type ShortFirst
+                :func (TypedTypeApp [ShortFirst] :type Fun(d: T): ShortFirst
+                  :func (TypedSelect 'be' :type All(A :: TYPE) Fun(d: T): A
+                    :target (TypedVar 'dynamic' :type Module 'dynamic')))
+                :args (
+                  (TypedVar 'backTuple' :type dynamic.T)
+                )))
+            (TypedExprStmt
+              :expr (TypedAssign
+                :target (TypedSelect 'n' :type Int
+                  :target (TypedSelect 'a' :type Short
+                    :target (TypedVar 'pair' :type ShortFirst)))
+                :value (TypedInt 30 :type Int)))
+          )
+          :result (TypedApp :type Ok
+            :func (TypedVar 'say' :type Fun(s: String): Ok)
+            :args (
+              (TypedInfix '<>' :type String
+                :left (TypedString '  after a store through the prefix: ' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedApp :type String
+                    :func (TypedSelect 'int' :type Fun(n: Int): String
+                      :target (TypedVar 'conv' :type Module 'conv'))
+                    :args (
+                      (TypedSelect 'n' :type Int
+                        :target (TypedSelect 'b' :type Long
+                          :target (TypedVar 'pair' :type ShortFirst)))
+                    ))
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedString ' ' :type String)
+                    :right (TypedSelect 's' :type String
+                      :target (TypedSelect 'b' :type Long
+                        :target (TypedVar 'pair' :type ShortFirst))))))
+            )))
+        :branches (
+          (TypedTryBranch
+            :exc_pattern (TypedSelect 'error' :type Exception
+              :target (TypedVar 'dynamic' :type Module 'dynamic'))
+            :body (TypedApp :type Ok
+              :func (TypedVar 'say' :type Fun(s: String): Ok)
+              :args (
+                (TypedString '  not read' :type String)
+              )))
+        )))
+    (TypedLetType 'L' :kind TYPE)
+    (TypedLetType 'Wide' :kind TYPE)
+    (TypedLetType 'WideFirst' :kind TYPE)
+    (TypedLetValue 'cell' :type L
+      :value (TypedOption 'cons' :type L
+        :payload (TypedTuple :type Tuple var head: Int var tail: L end
+          :elements (
+            (TypedInt 4 :type Int)
+            (TypedOption 'nil' :type L)
+          ))))
+    (TypedLetValue 'backOption' :type dynamic.T
+      :value (TypedApp :type dynamic.T
+        :func (TypedVar 'roundTrip' :type Fun(label: String d: dynamic.T): dynamic.T)
+        :args (
+          (TypedString 'an option at a supertype, then its own type' :type String)
+          (TypedApp :type T
+            :func (TypedTypeApp [WideFirst] :type Fun(a: WideFirst): T
+              :func (TypedSelect 'new' :type All(A :: TYPE) Fun(a: A): T
+                :target (TypedVar 'dynamic' :type Module 'dynamic')))
+            :args (
+              (TypedTuple :type Tuple a: Wide b: L end
+                :elements (
+                  (TypedVar 'cell' :type L)
+                  (TypedVar 'cell' :type L)
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedTry :type Ok
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedLetValue 'pair' :type WideFirst
+              :value (TypedApp :type WideFirst
+                :func (TypedTypeApp [WideFirst] :type Fun(d: T): WideFirst
+                  :func (TypedSelect 'be' :type All(A :: TYPE) Fun(d: T): A
+                    :target (TypedVar 'dynamic' :type Module 'dynamic')))
+                :args (
+                  (TypedVar 'backOption' :type dynamic.T)
+                )))
+            (TypedExprStmt
+              :expr (TypedCase :type Ok
+                :target (TypedSelect 'a' :type Wide
+                  :target (TypedVar 'pair' :type WideFirst))
+                :branches (
+                  (TypedCaseBranch tags=(cons) :binder 'c'
+                    :body (TypedAssign
+                      :target (TypedSelect 'head' :type Int
+                        :target (TypedVar 'c' :type Tuple var head: Int var tail: L end))
+                      :value (TypedInt 40 :type Int)))
+                )
+                :else (TypedOk)))
+          )
+          :result (TypedApp :type Ok
+            :func (TypedVar 'say' :type Fun(s: String): Ok)
+            :args (
+              (TypedInfix '<>' :type String
+                :left (TypedString '  after a store through the supertype: ' :type String)
+                :right (TypedCase :type String
+                  :target (TypedSelect 'b' :type L
+                    :target (TypedVar 'pair' :type WideFirst))
+                  :branches (
+                    (TypedCaseBranch tags=(cons) :binder 'c'
+                      :body (TypedApp :type String
+                        :func (TypedSelect 'int' :type Fun(n: Int): String
+                          :target (TypedVar 'conv' :type Module 'conv'))
+                        :args (
+                          (TypedSelect 'head' :type Int
+                            :target (TypedVar 'c' :type Tuple var head: Int var tail: L end))
+                        )))
+                  )
+                  :else (TypedString 'nil' :type String)))
+            )))
+        :branches (
+          (TypedTryBranch
+            :exc_pattern (TypedSelect 'error' :type Exception
+              :target (TypedVar 'dynamic' :type Module 'dynamic'))
+            :body (TypedApp :type Ok
+              :func (TypedVar 'say' :type Fun(s: String): Ok)
+              :args (
+                (TypedString '  not read' :type String)
+              )))
+        )))
+    (TypedLetTypeGroup 'Node' 'Next'
+      :members (
+        (TypedLetType 'Node' :kind TYPE)
+        (TypedLetType 'Next' :kind TYPE)
+      ))
+    (TypedLetType 'Named' :kind TYPE)
+    (TypedLetType 'Ring' :kind TYPE)
+    (TypedLetValue 'node' :type Node
+      :value (TypedRecord :type Record var next: Next name: String end
+        :fields (
+          (TypedRecordField 'next' :var
+            :value (TypedOption 'none' :type Next))
+          (TypedRecordField 'name'
+            :value (TypedString 'n' :type String))
+        )))
+    (TypedExprStmt
+      :expr (TypedAssign
+        :target (TypedSelect 'next' :type Next
+          :target (TypedVar 'node' :type Node))
+        :value (TypedOption 'some' :type Next
+          :payload (TypedTuple :type Tuple n: Node end
+            :elements (
+              (TypedVar 'node' :type Node)
+            )))))
+    (TypedExprStmt
+      :expr (TypedApp :type dynamic.T
+        :func (TypedVar 'roundTrip' :type Fun(label: String d: dynamic.T): dynamic.T)
+        :args (
+          (TypedString 'a record that holds itself, at a supertype first' :type String)
+          (TypedApp :type T
+            :func (TypedTypeApp [Ring] :type Fun(a: Ring): T
+              :func (TypedSelect 'new' :type All(A :: TYPE) Fun(a: A): T
+                :target (TypedVar 'dynamic' :type Module 'dynamic')))
+            :args (
+              (TypedTuple :type Tuple a: Named b: Node end
+                :elements (
+                  (TypedVar 'node' :type Node)
+                  (TypedVar 'node' :type Node)
+                ))
+            ))
+        )))
+    (TypedLetType 'Whole' :kind TYPE)
+    (TypedLetType 'Left' :kind TYPE)
+    (TypedLetType 'Right' :kind TYPE)
+    (TypedLetType 'Apart' :kind TYPE)
+    (TypedLetValue 'whole' :type Whole
+      :value (TypedRecord :type Record a: Int var b: Int c: Int end
+        :fields (
+          (TypedRecordField 'a'
+            :value (TypedInt 1 :type Int))
+          (TypedRecordField 'b' :var
+            :value (TypedInt 2 :type Int))
+          (TypedRecordField 'c'
+            :value (TypedInt 3 :type Int))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type dynamic.T
+        :func (TypedVar 'roundTrip' :type Fun(label: String d: dynamic.T): dynamic.T)
+        :args (
+          (TypedString 'a record at two types with no least, and no var in both' :type String)
+          (TypedApp :type T
+            :func (TypedTypeApp [Apart] :type Fun(a: Apart): T
+              :func (TypedSelect 'new' :type All(A :: TYPE) Fun(a: A): T
+                :target (TypedVar 'dynamic' :type Module 'dynamic')))
+            :args (
+              (TypedTuple :type Tuple l: Left r: Right l2: Left end
+                :elements (
+                  (TypedVar 'whole' :type Whole)
+                  (TypedVar 'whole' :type Whole)
+                  (TypedVar 'whole' :type Whole)
+                ))
+            ))
+        )))
+    (TypedLetType 'LeftVar' :kind TYPE)
+    (TypedLetType 'RightVar' :kind TYPE)
+    (TypedLetType 'Torn' :kind TYPE)
+    (TypedExprStmt
+      :expr (TypedApp :type dynamic.T
+        :func (TypedVar 'roundTrip' :type Fun(label: String d: dynamic.T): dynamic.T)
+        :args (
+          (TypedString 'a record at two types with no least, and a var in both' :type String)
+          (TypedApp :type T
+            :func (TypedTypeApp [Torn] :type Fun(a: Torn): T
+              :func (TypedSelect 'new' :type All(A :: TYPE) Fun(a: A): T
+                :target (TypedVar 'dynamic' :type Module 'dynamic')))
+            :args (
+              (TypedTuple :type Tuple l: LeftVar r: RightVar end
+                :elements (
+                  (TypedVar 'whole' :type Whole)
+                  (TypedVar 'whole' :type Whole)
+                ))
+            ))
+        )))
+    (TypedLetType 'Joined' :kind TYPE)
+    (TypedExprStmt
+      :expr (TypedApp :type dynamic.T
+        :func (TypedVar 'roundTrip' :type Fun(label: String d: dynamic.T): dynamic.T)
+        :args (
+          (TypedString 'a record at two types, then at one under both' :type String)
+          (TypedApp :type T
+            :func (TypedTypeApp [Joined] :type Fun(a: Joined): T
+              :func (TypedSelect 'new' :type All(A :: TYPE) Fun(a: A): T
+                :target (TypedVar 'dynamic' :type Module 'dynamic')))
+            :args (
+              (TypedTuple :type Tuple l: LeftVar r: RightVar w: Whole end
+                :elements (
+                  (TypedVar 'whole' :type Whole)
+                  (TypedVar 'whole' :type Whole)
+                  (TypedVar 'whole' :type Whole)
+                ))
+            ))
+        )))
+    (TypedLetValue 'types' :type String
+      :value (TypedInfix '<>' :type String
+        :left (TypedString '{"tuple":[["a",1],["b",2]]},{"record":{"var x":"Int","var y":"Int"}},' :type String)
+        :right (TypedString '{"record":{"color":"String","var x":"Int","var y":"Int"}}' :type String)))
+    (TypedLetValue 'doc' :type Fun(value: String): String
+      :value (TypedFun :params (('value' : String)) :type Fun(value: String): String
+        :body (TypedInfix '<>' :type String
+          :left (TypedString '{"quest":1,"types":[' :type String)
+          :right (TypedInfix '<>' :type String
+            :left (TypedVar 'types' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedString '],"type":0,"value":' :type String)
+              :right (TypedInfix '<>' :type String
+                :left (TypedVar 'value' :type String)
+                :right (TypedString '}' :type String)))))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'reads' :type Fun(label: String text: String): Ok)
+        :args (
+          (TypedString 'an @as with its @id' :type String)
+          (TypedApp :type String
+            :func (TypedVar 'doc' :type Fun(value: String): String)
+            :args (
+              (TypedString '[{"@id":1,"@as":2,"color":"red","x":1,"y":2},{"@ref":1}]' :type String)
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'reads' :type Fun(label: String text: String): Ok)
+        :args (
+          (TypedString 'an @as after the fields' :type String)
+          (TypedApp :type String
+            :func (TypedVar 'doc' :type Fun(value: String): String)
+            :args (
+              (TypedString '[{"color":"red","x":1,"y":2,"@as":2,"@id":1},{"@ref":1}]' :type String)
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'reads' :type Fun(label: String text: String): Ok)
+        :args (
+          (TypedString 'an @as and no @id' :type String)
+          (TypedApp :type String
+            :func (TypedVar 'doc' :type Fun(value: String): String)
+            :args (
+              (TypedString '[{"@as":2,"color":"red","x":1,"y":2},{"color":"blue","x":1,"y":2}]' :type String)
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'reads' :type Fun(label: String text: String): Ok)
+        :args (
+          (TypedString "an @as that is the place's type" :type String)
+          (TypedApp :type String
+            :func (TypedVar 'doc' :type Fun(value: String): String)
+            :args (
+              (TypedString '[{"@id":1,"@as":1,"x":1,"y":2},{"color":"red","x":1,"y":2}]' :type String)
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'reads' :type Fun(label: String text: String): Ok)
+        :args (
+          (TypedString "an @as that is a supertype of the place's" :type String)
+          (TypedApp :type String
+            :func (TypedVar 'doc' :type Fun(value: String): String)
+            :args (
+              (TypedString '[{"x":1,"y":2},{"@id":1,"@as":1,"x":1,"y":2}]' :type String)
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'reads' :type Fun(label: String text: String): Ok)
+        :args (
+          (TypedString 'an @as that no @ref needs' :type String)
+          (TypedApp :type String
+            :func (TypedVar 'doc' :type Fun(value: String): String)
+            :args (
+              (TypedString '[{"@id":1,"@as":2,"color":"red","x":1,"y":2},{"color":"blue","x":1,"y":2}]' :type String)
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedSelect 'remove' :type Fun(path: String): Ok
+          :target (TypedVar 'files' :type Module 'files'))
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedVar 'dir' :type String)
+            :right (TypedString '/in.json' :type String))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedSelect 'remove' :type Fun(path: String): Ok
+          :target (TypedVar 'files' :type Module 'files'))
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedVar 'dir' :type String)
+            :right (TypedString '/out.json' :type String))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedSelect 'removeDirectory' :type Fun(path: String): Ok
+          :target (TypedVar 'files' :type Module 'files'))
+        :args (
+          (TypedVar 'dir' :type String)
+        )))
+  ))

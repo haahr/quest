@@ -37,6 +37,7 @@ from quest.values.dynamic_json import (
     _field_name,
     _is_var_label,
 )
+from quest.types import is_subtype
 
 
 class _Writer:
@@ -57,7 +58,20 @@ class _Writer:
 
         [{"@id": 1, "x": 10, "y": 20}, {"@ref": 1}]
 
-    and a cycle of objects ends in a @ref. Writing adds the types it meets to
+    and a cycle of objects ends in a @ref.
+
+    A shared object is written at one type, and a reader asks that it be a
+    subtype of the type at each @ref. So where scan finds an object at a
+    type that the type it was first reached at is no subtype of (mixed), the
+    value is walked again (regroup): every type each object is reached at is
+    collected, the least of them is the type it is written at, which "@as"
+    names where the place it is first written has another, and the objects
+    reached more than once are found again by a walk of each at that type.
+    An object whose types have no least is written once for each of the
+    least among them (_Groups), which no program can tell from one where no
+    var component is in two of those, and is not written where one is.
+
+    Writing adds the types it meets to
     the graph; an abstract type's value is written at its representation's
     type, and an auto value's components at their types with the auto value's
     witness, the type it hides, for its type parameter (witnesses)."""
@@ -65,7 +79,9 @@ class _Writer:
     def __init__(self) -> None:
         self.graph = _TypeGraph()
         self.roots: list[TypeRef] = []
-        self.nested: list[tuple[dict[str, Any], TypeRef]] = []
+        # The objects written with a type's reference under a key ("@type",
+        # "@as"), which is known once the table is canonical
+        self.nested: list[tuple[dict[str, Any], str, TypeRef]] = []
         # Objects by id(), and an entered option or auto value by its
         # components' tuple, with "option" or "auto": a case's binder is that
         # tuple, which a program may hold as a tuple too, and the two are
@@ -73,6 +89,17 @@ class _Writer:
         self.seen: set[Any] = set()
         self.shared: set[Any] = set()
         self.ids: dict[Any, int] = {}
+        # The type each object was first reached at, and whether one was
+        # reached again at a type that is no supertype of it
+        self.first: dict[Any, TypeRef] = {}
+        self.mixed = False
+        # After regroup: the types each object is reached at, in the order
+        # they are met, the witnesses each was first met under, and the type
+        # each is written at. seen, shared and ids are then by an object's
+        # key and that type
+        self.reached: dict[Any, list[TypeRef]] = {}
+        self.stacks: dict[tuple[Any, TypeRef], tuple[TypeRef, ...]] = {}
+        self.least: dict[tuple[Any, TypeRef], TypeRef] = {}
         # The witnesses of the auto values being written, innermost last, which
         # param nodes refer to
         self.witnesses: list[TypeRef] = []
@@ -102,6 +129,76 @@ class _Writer:
         if payload_ref is None or not any(_is_var_label(label) for label in self.graph.nodes[payload_ref][0][1]):
             return None
         return ("option", id(unwrap_refs(val.payload)))
+
+    def _key(self, val: QValue, ref: TypeRef) -> Any:
+        """The key of val, written at the concrete type ref, among the objects
+        met, or None if it is not one that may be shared."""
+        if self._has_identity(val):
+            return id(val)
+        return self._entered(val, ref)
+
+    def _sub(self, a: TypeRef, b: TypeRef) -> bool:
+        """Whether the type a is a subtype of the type b, as a reader asks of
+        the type an object was read at and the type of an @ref to it."""
+        if a == b:
+            return True
+        if isinstance(a, str) or isinstance(b, str):
+            return False
+        return is_subtype(self.graph.type_at(a), self.graph.type_at(b))
+
+    def _open(self, ref: TypeRef) -> bool:
+        """Whether the type reaches a parameter of an auto type, and so means
+        what the witnesses around it make it mean."""
+        seen: set[int] = set()
+        pending = [ref]
+        while pending:
+            r = pending.pop()
+            if isinstance(r, str) or r in seen:
+                continue
+            seen.add(r)
+            shape, children = self.graph.nodes[r]
+            if shape[0] == "param":
+                return True
+            pending.extend(children)
+        return False
+
+    def _var_in_both(self, a: TypeRef, b: TypeRef) -> bool:
+        """Whether a store through an object at the type a can be seen through
+        the same object at the type b: a component of both that is a var of
+        either. An array's elements always are."""
+        if isinstance(a, str) or isinstance(b, str):
+            return False
+        (shape_a, children_a), (shape_b, children_b) = self.graph.nodes[a], self.graph.nodes[b]
+        kind = shape_a[0]
+        if kind != shape_b[0]:
+            return False
+        if kind == "array":
+            return True
+        if kind == "record":
+            names_b = {_field_name(label): _is_var_label(label) for label in shape_b[1]}
+            return any(_field_name(label) in names_b and (_is_var_label(label) or names_b[_field_name(label)])
+                       for label in shape_a[1])
+        if kind in ("tuple", "auto"):
+            return any(_is_var_label(x) or _is_var_label(y) for x, y in zip(shape_a[1], shape_b[1]))
+        if kind == "option":
+            payloads_b = dict(self._payloads(shape_b, children_b))
+            return any(name in payloads_b and self._var_in_both(payload, payloads_b[name])
+                       for name, payload in self._payloads(shape_a, children_a))
+        return False
+
+    @staticmethod
+    def _payloads(shape: tuple[Any, ...], children: tuple[TypeRef, ...]) -> list[tuple[str, TypeRef]]:
+        """An option type's cases that have components, each with its tuple."""
+        remaining = iter(children)
+        return [(_field_name(label), next(remaining)) for label, has in zip(shape[1], shape[2]) if has]
+
+    def _group(self, key: Any, ref: TypeRef) -> tuple[Any, TypeRef]:
+        """What an object reached at the concrete type ref is known by among
+        seen, shared and ids, and the type it is written at."""
+        if not self.mixed:
+            return key, ref
+        least = self.least.get((key, ref), ref)
+        return (key, least), least
 
     def _concrete(self, ref: TypeRef) -> TypeRef:
         """The type a value of type ref is written at: an abstract type's value
@@ -197,29 +294,97 @@ class _Writer:
 
     def scan(self, val: QValue, ref: TypeRef) -> None:
         """Finds the records, tuples, and arrays reached more than once, and
-        the entered option and auto values."""
+        the entered option and auto values; and whether one is reached at a
+        type that the type it was first reached at is no subtype of."""
         val = unwrap_refs(val)
-        if self._has_identity(val):
-            if id(val) in self.seen:
-                self.shared.add(id(val))
-                return
-            self.seen.add(id(val))
         concrete = self._concrete(ref)
-        key = self._entered(val, concrete)
+        key = self._key(val, concrete)
         if key is not None:
             if key in self.seen:
                 self.shared.add(key)
+                if not self._sub(self.first[key], concrete):
+                    self.mixed = True
                 return
             self.seen.add(key)
+            self.first[key] = concrete
+        self._parts(val, ref, concrete, self.scan)
+
+    def _parts(self, val: QValue, ref: TypeRef, concrete: TypeRef, visit: Any) -> None:
+        """Visits the components of val, of the type ref, with their types."""
         if not isinstance(concrete, str) and self.graph.nodes[concrete][0][0] == "auto":
             witness, components = self._auto(val, concrete)
             self.witnesses.append(witness)
             for child, child_ref in components:
-                self.scan(child, child_ref)
+                visit(child, child_ref)
             self.witnesses.pop()
             return
         for child, child_ref in self._children(val, ref):
-            self.scan(child, child_ref)
+            visit(child, child_ref)
+
+    def regroup(self, val: QValue, ref: TypeRef) -> None:
+        """Does scan's work again for a value in which an object is reached at
+        types of which the first is not the least (mixed)."""
+        self._collect(val, ref)
+        for key, types in self.reached.items():
+            if len(types) > 1:
+                self._choose(key, types)
+        self.seen.clear()
+        self.shared.clear()
+        self._rescan(val, ref)
+
+    def _collect(self, val: QValue, ref: TypeRef) -> None:
+        """Every type each object is reached at, the object walked at each."""
+        val = unwrap_refs(val)
+        concrete = self._concrete(ref)
+        key = self._key(val, concrete)
+        if key is not None:
+            types = self.reached.setdefault(key, [])
+            if concrete in types:
+                return
+            types.append(concrete)
+            self.stacks[(key, concrete)] = tuple(self.witnesses)
+        self._parts(val, ref, concrete, self._collect)
+
+    def _choose(self, key: Any, types: list[TypeRef]) -> None:
+        """The type an object is written at for each of the types it is
+        reached at: the first of the least types that is a subtype of it. A
+        type is least if no other is under it; of types that are each
+        other's subtypes, the one met first."""
+        def under(i: int, j: int) -> bool:
+            if not self._sub(types[i], types[j]):
+                return False
+            return i < j or not self._sub(types[j], types[i])
+
+        least = [types[j] for j in range(len(types)) if not any(under(i, j) for i in range(len(types)) if i != j)]
+        for i, a in enumerate(least):
+            if any(self._var_in_both(a, b) for b in least[i + 1:]):
+                raise _fail()  # written twice, a store through one would not be seen through the other
+        for t in types:
+            self.least[(key, t)] = next(a for a in least if self._sub(a, t))
+
+    def _rescan(self, val: QValue, ref: TypeRef) -> None:
+        """As scan, each object walked at the type it is written at, and known
+        by its key and that type."""
+        val = unwrap_refs(val)
+        concrete = self._concrete(ref)
+        key = self._key(val, concrete)
+        if key is not None:
+            group, least = self._group(key, concrete)
+            if group in self.seen:
+                self.shared.add(group)
+                return
+            self.seen.add(group)
+            if not self._sub(concrete, least):
+                # Written here with "@as", and so with an "@id". The type's
+                # parameters must mean here what they did where it was met
+                self.shared.add(group)
+                here = tuple(self.witnesses)
+                there = self.stacks[(key, least)]
+                if self._open(least) and not (len(here) == len(there) and all(
+                        self._sub(a, b) and self._sub(b, a) for a, b in zip(here, there))):
+                    raise _fail()
+                ref = concrete = least
+        self._parts(val, ref, concrete, self._rescan)
 
     def encode(self, val: QValue, ref: TypeRef) -> Any:
         """The JSON (a Python value for json.dumps) of val written at the type
@@ -239,6 +404,9 @@ class _Writer:
           The witness is a root of the type table.
         - An entered option or auto value that is shared has an "@id" before
           its case or its "@type", and is {"@ref": n} after.
+        - A shared object first written at a place whose type is not the
+          least it is reached at is written at that least type, which "@as"
+          names, after the "@id".
         - An external type's value is its word, and a built-in type's value as
           _encode_builtin writes it (a Real's infinities as strings)."""
         val = unwrap_refs(val)
@@ -250,49 +418,57 @@ class _Writer:
             if not isinstance(val, QWord):
                 raise _fail()
             return val.value
-        entered_id: Optional[int] = None
-        key = self._entered(val, ref)
-        if key is not None and key in self.shared:
-            if key in self.ids:
-                return {"@ref": self.ids[key]}
-            entered_id = len(self.ids) + 1
-            self.ids[key] = entered_id
+        obj_id: Optional[int] = None
+        named: dict[str, Any] = {}
+        key = self._key(val, ref)
+        if key is not None:
+            group, least = self._group(key, ref)
+            if group in self.shared:
+                if group in self.ids:
+                    return {"@ref": self.ids[group]}
+                obj_id = len(self.ids) + 1
+                self.ids[group] = obj_id
+                named["@id"] = obj_id
+                if not self._sub(ref, least):
+                    # Written at the least of its types, which is not this
+                    # place's
+                    named["@as"] = None
+                    self.roots.append(least)
+                    self.nested.append((named, "@as", least))
+                    ref = least
+                    kind = self.graph.nodes[ref][0][0]
         if kind == "auto":
             # As a dynamic value is: its witness, then its components at their
             # types, which refer to the witness
             witness, components = self._auto(val, ref)
-            out_auto: dict[str, Any] = {} if entered_id is None else {"@id": entered_id}
+            out_auto = named
             out_auto.update({"@type": witness, "@value": None})
             self.roots.append(witness)
-            self.nested.append((out_auto, witness))
+            self.nested.append((out_auto, "@type", witness))
             self.witnesses.append(witness)
             out_auto["@value"] = [self.encode(child, child_ref) for child, child_ref in components]
             self.witnesses.pop()
             return out_auto
-        obj_id: Optional[int] = None
-        if self._has_identity(val) and id(val) in self.shared:
-            if id(val) in self.ids:
-                return {"@ref": self.ids[id(val)]}
-            obj_id = len(self.ids) + 1
-            self.ids[id(val)] = obj_id
         if kind == "record":
-            out: dict[str, Any] = {} if obj_id is None else {"@id": obj_id}
+            out = named
             shape = self.graph.nodes[ref][0]
             for label, (child, child_ref) in zip(shape[1], self._children(val, ref)):
                 out[_field_name(label)] = self.encode(child, child_ref)
             return out
         if kind in ("tuple", "array"):
             items = [self.encode(child, child_ref) for child, child_ref in self._children(val, ref)]
-            return items if obj_id is None else {"@id": obj_id, "@items": items}
+            if obj_id is None:
+                return items
+            named["@items"] = items
+            return named
         if kind in ("variant", "option"):
             shape, children = self.graph.nodes[ref]
             payload_ref = self._case_payload(val, shape, children)
             if payload_ref is None:
                 return val.tag
             if kind == "option":
-                out_option: dict[str, Any] = {} if entered_id is None else {"@id": entered_id}
-                out_option[val.tag] = [self.encode(child, child_ref) for child, child_ref in self._children(val, ref)]
-                return out_option
+                named[val.tag] = [self.encode(child, child_ref) for child, child_ref in self._children(val, ref)]
+                return named
             return {val.tag: self.encode(val.payload, payload_ref)}
         raise _fail()
 
@@ -318,7 +494,7 @@ class _Writer:
             ((component, witness),) = self._children(val, ref)
             out = {"@type": witness, "@value": None}
             self.roots.append(witness)
-            self.nested.append((out, witness))
+            self.nested.append((out, "@type", witness))
             out["@value"] = self.encode(component, witness)
             return out
         raise _fail()
@@ -329,6 +505,8 @@ def jsog_encode(dyn: QAutoVal) -> str:
     """Serializes a dynamic value as a version 1 document."""
     w = _Writer()
     w.scan(dyn, "Dynamic")
+    if w.mixed:
+        w.regroup(dyn, "Dynamic")
     if not isinstance(dyn, QAutoVal) or len(dyn.value.elements) != 1:
         raise _fail()
     root = w.graph.ref(dyn.type_val)
@@ -339,8 +517,8 @@ def jsog_encode(dyn: QAutoVal) -> str:
     def mapped(ref: TypeRef) -> TypeRef:
         return ref if isinstance(ref, str) else index[ref]
 
-    for out, witness in w.nested:
-        out["@type"] = mapped(witness)
+    for out, name, ref in w.nested:
+        out[name] = mapped(ref)
     document = {"quest": FORMAT_VERSION, "types": table, "type": mapped(root), "value": value}
     # ASCII, with a \u escape for each byte above 127, as C writes it
     return json.dumps(document, separators=(",", ":"), allow_nan=False)

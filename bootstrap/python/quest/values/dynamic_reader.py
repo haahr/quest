@@ -99,7 +99,8 @@ class _Reader:
     reverse of _Writer.encode: an object with an @id is recorded in objects
     as it is made, so that a later {"@ref": n} returns that same object,
     shared as it was when written, if the type it was read at is a subtype of
-    the type the reference is read at."""
+    the type the reference is read at. An object with an "@as" beside its
+    "@id" is read at the type that names, a subtype of its place's."""
 
     def __init__(self, table: Any) -> None:
         if not isinstance(table, list):
@@ -410,6 +411,18 @@ class _Reader:
         ref = self.concrete(ref)
         if isinstance(ref, str):
             return self._builtin_value(data, ref)
+        if isinstance(data, dict) and "@as" in data:
+            # An object written at a type of its own, which must be a
+            # subtype of this place's and not the same: read at that type,
+            # at which its "@id" is recorded
+            written_at = data["@as"]
+            self._check_ref(written_at)
+            if "@id" not in data or isinstance(written_at, str) or self.concrete(written_at) != written_at:
+                raise _fail()
+            here, there = self.type_of(ref), self.type_of(written_at)
+            if not is_subtype(there, here) or is_subtype(here, there):
+                raise _fail()
+            return self.value({k: v for k, v in data.items() if k != "@as"}, written_at)
         kind, body = self.node(ref)
         if kind == "external":
             if not isinstance(data, int) or isinstance(data, bool) or not 0 <= data < _WORD_LIMIT:

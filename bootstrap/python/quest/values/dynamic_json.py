@@ -285,6 +285,10 @@ class _TypeGraph:
         ))
         return self._add(key, s, s)
 
+    def type_at(self, index: int) -> QType:
+        """The type a node was made for."""
+        return self._keep[index]
+
     def _add(self, key: Any, s: QType, structure: Optional[QType]) -> int:
         index = self._index.get(key)
         if index is not None:

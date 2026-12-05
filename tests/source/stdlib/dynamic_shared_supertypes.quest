@@ -1,0 +1,173 @@
+(* A shared object is written at the least of the types it is reached at,
+ * which is named ("@as") where the place it is first reached has another, so
+ * an object reached first at a supertype and then at its own type keeps its
+ * identity through dynamic.extern and dynamic.intern (docs/dynamic.md
+ * section 2.5). Where the types it is reached at have no least, it is written
+ * once for each of the least among them if no var component is in two of
+ * those, and is not written if one is. Each value is written to a file, read
+ * back, and written again, which must give the same text. *)
+import conv : Conv
+import dynamic : Dynamic
+import reader : Reader
+import stringOp = string : StringOp
+import writer : Writer
+
+import os/files : os/Files
+
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let dir = files.makeTempDirectory("dynamic-shared-supertypes")
+let slurp(path: String): String =
+    begin
+        let r = reader.file(path)
+        let var text = ""
+        while reader.more(r) do text := text <> reader.getString(r 65536) end
+        reader.close(r)
+        text
+    end
+let spit(path: String text: String): Ok =
+    begin
+        let w = writer.file(path)
+        writer.putString(w text)
+        writer.close(w)
+    end
+let written(d: dynamic.T): String =
+    begin
+        let w = writer.file(dir <> "/out.json")
+        let outcome =
+            try
+                begin
+                    dynamic.extern(w d)
+                    true
+                end
+            when dynamic.error then false
+            end
+        writer.close(w)
+        if outcome then slurp(dir <> "/out.json") else "dynamic.error on extern" end
+    end
+let read(text: String): dynamic.T =
+    begin
+        spit(dir <> "/in.json" text)
+        let r = reader.file(dir <> "/in.json")
+        let d = try dynamic.intern(r) when dynamic.error then dynamic.new("dynamic.error on intern") end
+        reader.close(r)
+        d
+    end
+(* A value's document, and whether the value read from it writes the same *)
+let roundTrip(label: String d: dynamic.T): dynamic.T =
+    begin
+        let text = written(d)
+        say(label <> ": " <> text)
+        if stringOp.equal(text "dynamic.error on extern") then
+            d
+        else
+            let back = read(text)
+            let again = written(back)
+            if not(stringOp.equal(again text)) then say("  written again: " <> again) end
+            back
+        end
+    end
+let reads(label: String text: String): Ok =
+    begin
+        let again = written(read(text))
+        say(label <> ": " <> if stringOp.equal(again text) then "read, and written the same" else again end)
+    end
+
+(* 1. A record at a type with fewer fields, and at its own *)
+Def Point = Record var x: Int var y: Int end
+Def Colored = Record var x: Int var y: Int color: String end
+Def OwnFirst = Tuple a: Colored b: Point end
+Def SuperFirst = Tuple a: Point b: Colored end
+let colored: Colored = record var x = 1 var y = 2 color = "red" end
+roundTrip("a record at its own type, then a supertype" dynamic.new(:OwnFirst tuple colored colored end))
+let back = roundTrip("a record at a supertype, then its own type" dynamic.new(:SuperFirst tuple colored colored end))
+(* A store through one reference is seen through the other *)
+try
+    begin
+        let pair = dynamic.be(:SuperFirst back)
+        pair.a.x := 10
+        say("  after a store through the supertype: " <> conv.int(pair.b.x) <> " " <> pair.b.color)
+    end
+when dynamic.error then say("  not read")
+end
+
+(* 2. Three places: the supertype, the type, the supertype *)
+Def Three = Tuple a: Point b: Colored c: Point end
+roundTrip("a record at a supertype, its own type, the supertype"
+        dynamic.new(:Three tuple colored colored colored end))
+
+(* 3. A tuple at a prefix, and at its own type *)
+Def Short = Tuple var n: Int end
+Def Long = Tuple var n: Int s: String end
+Def ShortFirst = Tuple a: Short b: Long end
+let long: Long = tuple let var n = 3 let s = "three" end
+let backTuple = roundTrip("a tuple at a prefix, then its own type" dynamic.new(:ShortFirst tuple long long end))
+try
+    begin
+        let pair = dynamic.be(:ShortFirst backTuple)
+        pair.a.n := 30
+        say("  after a store through the prefix: " <> conv.int(pair.b.n) <> " " <> pair.b.s)
+    end
+when dynamic.error then say("  not read")
+end
+
+(* 4. An option value with a var at a type with more cases, and at its own *)
+Def Rec L = Option nil cons with var head: Int var tail: L end end
+Def Wide = Option nil cons with var head: Int var tail: L end other end
+Def WideFirst = Tuple a: Wide b: L end
+let cell: L = option cons of L with let var head = 4 let var tail = option nil of L end end
+let backOption = roundTrip("an option at a supertype, then its own type" dynamic.new(:WideFirst tuple cell cell end))
+try
+    begin
+        let pair = dynamic.be(:WideFirst backOption)
+        case pair.a when cons with c then c.head := 40 else ok end
+        say("  after a store through the supertype: "
+                <> case pair.b when cons with c then conv.int(c.head) else "nil" end)
+    end
+when dynamic.error then say("  not read")
+end
+
+(* 5. A record that holds itself, reached first at a supertype *)
+Def Rec Node = Record var next: Next name: String end
+and Next = Option none some with n: Node end end
+Def Named = Record name: String end
+Def Ring = Tuple a: Named b: Node end
+let node: Node = record var next = option none of Next end name = "n" end
+node.next := option some of Next with let n = node end
+roundTrip("a record that holds itself, at a supertype first" dynamic.new(:Ring tuple node node end))
+
+(* 6. No least type, and no var in both: written once for each *)
+Def Whole = Record a: Int var b: Int c: Int end
+Def Left = Record a: Int end
+Def Right = Record c: Int end
+Def Apart = Tuple l: Left r: Right l2: Left end
+let whole: Whole = record a = 1 var b = 2 c = 3 end
+roundTrip("a record at two types with no least, and no var in both"
+        dynamic.new(:Apart tuple whole whole whole end))
+
+(* 7. No least type, and a var in both: not written *)
+Def LeftVar = Record a: Int var b: Int end
+Def RightVar = Record var b: Int c: Int end
+Def Torn = Tuple l: LeftVar r: RightVar end
+roundTrip("a record at two types with no least, and a var in both" dynamic.new(:Torn tuple whole whole end))
+
+(* 8. The least type is reached, after two with none between them *)
+Def Joined = Tuple l: LeftVar r: RightVar w: Whole end
+roundTrip("a record at two types, then at one under both" dynamic.new(:Joined tuple whole whole whole end))
+
+(* 9. Documents no writer makes *)
+let types = "{\"tuple\":[[\"a\",1],[\"b\",2]]},{\"record\":{\"var x\":\"Int\",\"var y\":\"Int\"}},"
+    <> "{\"record\":{\"color\":\"String\",\"var x\":\"Int\",\"var y\":\"Int\"}}"
+let doc(value: String): String = "{\"quest\":1,\"types\":[" <> types <> "],\"type\":0,\"value\":" <> value <> "}"
+reads("an @as with its @id"
+        doc("[{\"@id\":1,\"@as\":2,\"color\":\"red\",\"x\":1,\"y\":2},{\"@ref\":1}]"))
+reads("an @as after the fields"
+        doc("[{\"color\":\"red\",\"x\":1,\"y\":2,\"@as\":2,\"@id\":1},{\"@ref\":1}]"))
+reads("an @as and no @id" doc("[{\"@as\":2,\"color\":\"red\",\"x\":1,\"y\":2},{\"color\":\"blue\",\"x\":1,\"y\":2}]"))
+reads("an @as that is the place's type"
+        doc("[{\"@id\":1,\"@as\":1,\"x\":1,\"y\":2},{\"color\":\"red\",\"x\":1,\"y\":2}]"))
+reads("an @as that is a supertype of the place's"
+        doc("[{\"x\":1,\"y\":2},{\"@id\":1,\"@as\":1,\"x\":1,\"y\":2}]"))
+reads("an @as that no @ref needs" doc("[{\"@id\":1,\"@as\":2,\"color\":\"red\",\"x\":1,\"y\":2},{\"color\":\"blue\",\"x\":1,\"y\":2}]"))
+files.remove(dir <> "/in.json")
+files.remove(dir <> "/out.json")
+files.removeDirectory(dir)

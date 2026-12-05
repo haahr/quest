@@ -1,0 +1,1830 @@
+(Program
+  :phrases (
+    (ImportPhrase
+      :items (
+        (ImportItem ('conv') 'Conv')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('dynamic') 'Dynamic')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('reader') 'Reader')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('stringOp') 'StringOp' ('string'))
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('writer') 'Writer')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('files') 'Files' ('os/files') 'os/Files')
+      )
+    )
+    (LetValueBinding
+      :name 'say'
+      :value (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'writer')
+          :field 'putString'
+        )
+        :args (
+          (ExprSelect
+            :target (ExprId 'writer')
+            :field 'output'
+          )
+          (ExprInfix
+            :left (ExprId 's')
+            :op '<>'
+            :right (ExprString '\n' '"\\n"')
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 's'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Ok'))
+    )
+    (LetValueBinding
+      :name 'dir'
+      :value (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'files')
+          :field 'makeTempDirectory'
+        )
+        :args (
+          (ExprString 'dynamic-shared-supertypes' '"dynamic-shared-supertypes"')
+        )
+      )
+    )
+    (LetValueBinding
+      :name 'slurp'
+      :value (ExprBlock
+        :bindings (
+          (LetValueBinding
+            :name 'r'
+            :value (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'reader')
+                :field 'file'
+              )
+              :args (
+                (ExprId 'path')
+              )
+            )
+          )
+          (LetValueBinding
+            :name 'text'
+            :value (ExprString '' '""')
+            :is_var True
+          )
+          (ExprStmt
+            :expr (ExprWhile
+              :cond (ExprApp
+                :func (ExprSelect
+                  :target (ExprId 'reader')
+                  :field 'more'
+                )
+                :args (
+                  (ExprId 'r')
+                )
+              )
+              :body (ExprInfix
+                :left (ExprId 'text')
+                :op ':='
+                :right (ExprInfix
+                  :left (ExprId 'text')
+                  :op '<>'
+                  :right (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'reader')
+                      :field 'getString'
+                    )
+                    :args (
+                      (ExprId 'r')
+                      (ExprInt 65536 '65536')
+                    )
+                  )
+                )
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'reader')
+                :field 'close'
+              )
+              :args (
+                (ExprId 'r')
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprId 'text')
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'path'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('String'))
+    )
+    (LetValueBinding
+      :name 'spit'
+      :value (ExprBlock
+        :bindings (
+          (LetValueBinding
+            :name 'w'
+            :value (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'writer')
+                :field 'file'
+              )
+              :args (
+                (ExprId 'path')
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'writer')
+                :field 'putString'
+              )
+              :args (
+                (ExprId 'w')
+                (ExprId 'text')
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'writer')
+                :field 'close'
+              )
+              :args (
+                (ExprId 'w')
+              )
+            )
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'path'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+        (FormalParam
+          :name 'text'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Ok'))
+    )
+    (LetValueBinding
+      :name 'written'
+      :value (ExprBlock
+        :bindings (
+          (LetValueBinding
+            :name 'w'
+            :value (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'writer')
+                :field 'file'
+              )
+              :args (
+                (ExprInfix
+                  :left (ExprId 'dir')
+                  :op '<>'
+                  :right (ExprString '/out.json' '"/out.json"')
+                )
+              )
+            )
+          )
+          (LetValueBinding
+            :name 'outcome'
+            :value (ExprTry
+              :body (ExprBlock
+                :bindings (
+                  (ExprStmt
+                    :expr (ExprApp
+                      :func (ExprSelect
+                        :target (ExprId 'dynamic')
+                        :field 'extern'
+                      )
+                      :args (
+                        (ExprId 'w')
+                        (ExprId 'd')
+                      )
+                    )
+                  )
+                  (ExprStmt
+                    :expr (ExprBool True)
+                  )
+                )
+              )
+              :branches (
+                (TryBranch
+                  :exc_pattern (ExprSelect
+                    :target (ExprId 'dynamic')
+                    :field 'error'
+                  )
+                  :body (ExprBool False)
+                )
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'writer')
+                :field 'close'
+              )
+              :args (
+                (ExprId 'w')
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprIf
+              :cond (ExprId 'outcome')
+              :then_branch (ExprApp
+                :func (ExprId 'slurp')
+                :args (
+                  (ExprInfix
+                    :left (ExprId 'dir')
+                    :op '<>'
+                    :right (ExprString '/out.json' '"/out.json"')
+                  )
+                )
+              )
+              :else_branch (ExprString 'dynamic.error on extern' '"dynamic.error on extern"')
+            )
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'd'
+          :type_annot (TypePath ('dynamic' 'T'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('String'))
+    )
+    (LetValueBinding
+      :name 'read'
+      :value (ExprBlock
+        :bindings (
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprId 'spit')
+              :args (
+                (ExprInfix
+                  :left (ExprId 'dir')
+                  :op '<>'
+                  :right (ExprString '/in.json' '"/in.json"')
+                )
+                (ExprId 'text')
+              )
+            )
+          )
+          (LetValueBinding
+            :name 'r'
+            :value (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'reader')
+                :field 'file'
+              )
+              :args (
+                (ExprInfix
+                  :left (ExprId 'dir')
+                  :op '<>'
+                  :right (ExprString '/in.json' '"/in.json"')
+                )
+              )
+            )
+          )
+          (LetValueBinding
+            :name 'd'
+            :value (ExprTry
+              :body (ExprApp
+                :func (ExprSelect
+                  :target (ExprId 'dynamic')
+                  :field 'intern'
+                )
+                :args (
+                  (ExprId 'r')
+                )
+              )
+              :branches (
+                (TryBranch
+                  :exc_pattern (ExprSelect
+                    :target (ExprId 'dynamic')
+                    :field 'error'
+                  )
+                  :body (ExprApp
+                    :func (ExprSelect
+                      :target (ExprId 'dynamic')
+                      :field 'new'
+                    )
+                    :args (
+                      (ExprString 'dynamic.error on intern' '"dynamic.error on intern"')
+                    )
+                  )
+                )
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'reader')
+                :field 'close'
+              )
+              :args (
+                (ExprId 'r')
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprId 'd')
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'text'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('dynamic' 'T'))
+    )
+    (LetValueBinding
+      :name 'roundTrip'
+      :value (ExprBlock
+        :bindings (
+          (LetValueBinding
+            :name 'text'
+            :value (ExprApp
+              :func (ExprId 'written')
+              :args (
+                (ExprId 'd')
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprId 'say')
+              :args (
+                (ExprInfix
+                  :left (ExprId 'label')
+                  :op '<>'
+                  :right (ExprInfix
+                    :left (ExprString ': ' '": "')
+                    :op '<>'
+                    :right (ExprId 'text')
+                  )
+                )
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprIf
+              :cond (ExprApp
+                :func (ExprSelect
+                  :target (ExprId 'stringOp')
+                  :field 'equal'
+                )
+                :args (
+                  (ExprId 'text')
+                  (ExprString 'dynamic.error on extern' '"dynamic.error on extern"')
+                )
+              )
+              :then_branch (ExprId 'd')
+              :else_branch (ExprBlock
+                :bindings (
+                  (LetValueBinding
+                    :name 'back'
+                    :value (ExprApp
+                      :func (ExprId 'read')
+                      :args (
+                        (ExprId 'text')
+                      )
+                    )
+                  )
+                  (LetValueBinding
+                    :name 'again'
+                    :value (ExprApp
+                      :func (ExprId 'written')
+                      :args (
+                        (ExprId 'back')
+                      )
+                    )
+                  )
+                  (ExprStmt
+                    :expr (ExprIf
+                      :cond (ExprApp
+                        :func (ExprId 'not')
+                        :args (
+                          (ExprApp
+                            :func (ExprSelect
+                              :target (ExprId 'stringOp')
+                              :field 'equal'
+                            )
+                            :args (
+                              (ExprId 'again')
+                              (ExprId 'text')
+                            )
+                          )
+                        )
+                      )
+                      :then_branch (ExprApp
+                        :func (ExprId 'say')
+                        :args (
+                          (ExprInfix
+                            :left (ExprString '  written again: ' '"  written again: "')
+                            :op '<>'
+                            :right (ExprId 'again')
+                          )
+                        )
+                      )
+                    )
+                  )
+                  (ExprStmt
+                    :expr (ExprId 'back')
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'label'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+        (FormalParam
+          :name 'd'
+          :type_annot (TypePath ('dynamic' 'T'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('dynamic' 'T'))
+    )
+    (LetValueBinding
+      :name 'reads'
+      :value (ExprBlock
+        :bindings (
+          (LetValueBinding
+            :name 'again'
+            :value (ExprApp
+              :func (ExprId 'written')
+              :args (
+                (ExprApp
+                  :func (ExprId 'read')
+                  :args (
+                    (ExprId 'text')
+                  )
+                )
+              )
+            )
+          )
+          (ExprStmt
+            :expr (ExprApp
+              :func (ExprId 'say')
+              :args (
+                (ExprInfix
+                  :left (ExprId 'label')
+                  :op '<>'
+                  :right (ExprInfix
+                    :left (ExprString ': ' '": "')
+                    :op '<>'
+                    :right (ExprIf
+                      :cond (ExprApp
+                        :func (ExprSelect
+                          :target (ExprId 'stringOp')
+                          :field 'equal'
+                        )
+                        :args (
+                          (ExprId 'again')
+                          (ExprId 'text')
+                        )
+                      )
+                      :then_branch (ExprString 'read, and written the same' '"read, and written the same"')
+                      :else_branch (ExprId 'again')
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'label'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+        (FormalParam
+          :name 'text'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Ok'))
+    )
+    (TypeBinding
+      :name 'Point'
+      :type_val (TypeRecord
+        :fields (
+          (RecordFieldSig
+            :name 'x'
+            :type_sig (TypePath ('Int'))
+            :is_var True
+          )
+          (RecordFieldSig
+            :name 'y'
+            :type_sig (TypePath ('Int'))
+            :is_var True
+          )
+        )
+      )
+      :is_def True
+    )
+    (TypeBinding
+      :name 'Colored'
+      :type_val (TypeRecord
+        :fields (
+          (RecordFieldSig
+            :name 'x'
+            :type_sig (TypePath ('Int'))
+            :is_var True
+          )
+          (RecordFieldSig
+            :name 'y'
+            :type_sig (TypePath ('Int'))
+            :is_var True
+          )
+          (RecordFieldSig
+            :name 'color'
+            :type_sig (TypePath ('String'))
+          )
+        )
+      )
+      :is_def True
+    )
+    (TypeBinding
+      :name 'OwnFirst'
+      :type_val (TypeTuple
+        :fields (
+          (FieldSig
+            :name 'a'
+            :type_sig (TypePath ('Colored'))
+            :mode VALUE
+          )
+          (FieldSig
+            :name 'b'
+            :type_sig (TypePath ('Point'))
+            :mode VALUE
+          )
+        )
+      )
+      :is_def True
+    )
+    (TypeBinding
+      :name 'SuperFirst'
+      :type_val (TypeTuple
+        :fields (
+          (FieldSig
+            :name 'a'
+            :type_sig (TypePath ('Point'))
+            :mode VALUE
+          )
+          (FieldSig
+            :name 'b'
+            :type_sig (TypePath ('Colored'))
+            :mode VALUE
+          )
+        )
+      )
+      :is_def True
+    )
+    (LetValueBinding
+      :name 'colored'
+      :value (ExprRecord
+        :fields (
+          (RecordBinding
+            :name 'x'
+            :value (ExprInt 1 '1')
+            :is_var True
+          )
+          (RecordBinding
+            :name 'y'
+            :value (ExprInt 2 '2')
+            :is_var True
+          )
+          (RecordBinding
+            :name 'color'
+            :value (ExprString 'red' '"red"')
+          )
+        )
+      )
+      :type_annot (TypePath ('Colored'))
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'roundTrip')
+        :args (
+          (ExprString 'a record at its own type, then a supertype' '"a record at its own type, then a supertype"')
+          (ExprApp
+            :func (ExprSelect
+              :target (ExprId 'dynamic')
+              :field 'new'
+            )
+            :args (
+              (TypeArgument
+                :type_val (TypePath ('OwnFirst'))
+              )
+              (ExprTuple
+                :fields (
+                  (TupleBinding
+                    :value (ExprId 'colored')
+                  )
+                  (TupleBinding
+                    :value (ExprId 'colored')
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (LetValueBinding
+      :name 'back'
+      :value (ExprApp
+        :func (ExprId 'roundTrip')
+        :args (
+          (ExprString 'a record at a supertype, then its own type' '"a record at a supertype, then its own type"')
+          (ExprApp
+            :func (ExprSelect
+              :target (ExprId 'dynamic')
+              :field 'new'
+            )
+            :args (
+              (TypeArgument
+                :type_val (TypePath ('SuperFirst'))
+              )
+              (ExprTuple
+                :fields (
+                  (TupleBinding
+                    :value (ExprId 'colored')
+                  )
+                  (TupleBinding
+                    :value (ExprId 'colored')
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprTry
+        :body (ExprBlock
+          :bindings (
+            (LetValueBinding
+              :name 'pair'
+              :value (ExprApp
+                :func (ExprSelect
+                  :target (ExprId 'dynamic')
+                  :field 'be'
+                )
+                :args (
+                  (TypeArgument
+                    :type_val (TypePath ('SuperFirst'))
+                  )
+                  (ExprId 'back')
+                )
+              )
+            )
+            (ExprStmt
+              :expr (ExprInfix
+                :left (ExprSelect
+                  :target (ExprSelect
+                    :target (ExprId 'pair')
+                    :field 'a'
+                  )
+                  :field 'x'
+                )
+                :op ':='
+                :right (ExprInt 10 '10')
+              )
+            )
+            (ExprStmt
+              :expr (ExprApp
+                :func (ExprId 'say')
+                :args (
+                  (ExprInfix
+                    :left (ExprString '  after a store through the supertype: ' '"  after a store through the supertype: "')
+                    :op '<>'
+                    :right (ExprInfix
+                      :left (ExprApp
+                        :func (ExprSelect
+                          :target (ExprId 'conv')
+                          :field 'int'
+                        )
+                        :args (
+                          (ExprSelect
+                            :target (ExprSelect
+                              :target (ExprId 'pair')
+                              :field 'b'
+                            )
+                            :field 'x'
+                          )
+                        )
+                      )
+                      :op '<>'
+                      :right (ExprInfix
+                        :left (ExprString ' ' '" "')
+                        :op '<>'
+                        :right (ExprSelect
+                          :target (ExprSelect
+                            :target (ExprId 'pair')
+                            :field 'b'
+                          )
+                          :field 'color'
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+        :branches (
+          (TryBranch
+            :exc_pattern (ExprSelect
+              :target (ExprId 'dynamic')
+              :field 'error'
+            )
+            :body (ExprApp
+              :func (ExprId 'say')
+              :args (
+                (ExprString '  not read' '"  not read"')
+              )
+            )
+          )
+        )
+      )
+    )
+    (TypeBinding
+      :name 'Three'
+      :type_val (TypeTuple
+        :fields (
+          (FieldSig
+            :name 'a'
+            :type_sig (TypePath ('Point'))
+            :mode VALUE
+          )
+          (FieldSig
+            :name 'b'
+            :type_sig (TypePath ('Colored'))
+            :mode VALUE
+          )
+          (FieldSig
+            :name 'c'
+            :type_sig (TypePath ('Point'))
+            :mode VALUE
+          )
+        )
+      )
+      :is_def True
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'roundTrip')
+        :args (
+          (ExprString 'a record at a supertype, its own type, the supertype' '"a record at a supertype, its own type, the supertype"')
+          (ExprApp
+            :func (ExprSelect
+              :target (ExprId 'dynamic')
+              :field 'new'
+            )
+            :args (
+              (TypeArgument
+                :type_val (TypePath ('Three'))
+              )
+              (ExprTuple
+                :fields (
+                  (TupleBinding
+                    :value (ExprId 'colored')
+                  )
+                  (TupleBinding
+                    :value (ExprId 'colored')
+                  )
+                  (TupleBinding
+                    :value (ExprId 'colored')
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (TypeBinding
+      :name 'Short'
+      :type_val (TypeTuple
+        :fields (
+          (FieldSig
+            :name 'n'
+            :type_sig (TypePath ('Int'))
+            :mode VAR
+          )
+        )
+      )
+      :is_def True
+    )
+    (TypeBinding
+      :name 'Long'
+      :type_val (TypeTuple
+        :fields (
+          (FieldSig
+            :name 'n'
+            :type_sig (TypePath ('Int'))
+            :mode VAR
+          )
+          (FieldSig
+            :name 's'
+            :type_sig (TypePath ('String'))
+            :mode VALUE
+          )
+        )
+      )
+      :is_def True
+    )
+    (TypeBinding
+      :name 'ShortFirst'
+      :type_val (TypeTuple
+        :fields (
+          (FieldSig
+            :name 'a'
+            :type_sig (TypePath ('Short'))
+            :mode VALUE
+          )
+          (FieldSig
+            :name 'b'
+            :type_sig (TypePath ('Long'))
+            :mode VALUE
+          )
+        )
+      )
+      :is_def True
+    )
+    (LetValueBinding
+      :name 'long'
+      :value (ExprTuple
+        :fields (
+          (TupleBinding
+            :name 'n'
+            :value (ExprInt 3 '3')
+            :is_var True
+          )
+          (TupleBinding
+            :name 's'
+            :value (ExprString 'three' '"three"')
+          )
+        )
+      )
+      :type_annot (TypePath ('Long'))
+    )
+    (LetValueBinding
+      :name 'backTuple'
+      :value (ExprApp
+        :func (ExprId 'roundTrip')
+        :args (
+          (ExprString 'a tuple at a prefix, then its own type' '"a tuple at a prefix, then its own type"')
+          (ExprApp
+            :func (ExprSelect
+              :target (ExprId 'dynamic')
+              :field 'new'
+            )
+            :args (
+              (TypeArgument
+                :type_val (TypePath ('ShortFirst'))
+              )
+              (ExprTuple
+                :fields (
+                  (TupleBinding
+                    :value (ExprId 'long')
+                  )
+                  (TupleBinding
+                    :value (ExprId 'long')
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprTry
+        :body (ExprBlock
+          :bindings (
+            (LetValueBinding
+              :name 'pair'
+              :value (ExprApp
+                :func (ExprSelect
+                  :target (ExprId 'dynamic')
+                  :field 'be'
+                )
+                :args (
+                  (TypeArgument
+                    :type_val (TypePath ('ShortFirst'))
+                  )
+                  (ExprId 'backTuple')
+                )
+              )
+            )
+            (ExprStmt
+              :expr (ExprInfix
+                :left (ExprSelect
+                  :target (ExprSelect
+                    :target (ExprId 'pair')
+                    :field 'a'
+                  )
+                  :field 'n'
+                )
+                :op ':='
+                :right (ExprInt 30 '30')
+              )
+            )
+            (ExprStmt
+              :expr (ExprApp
+                :func (ExprId 'say')
+                :args (
+                  (ExprInfix
+                    :left (ExprString '  after a store through the prefix: ' '"  after a store through the prefix: "')
+                    :op '<>'
+                    :right (ExprInfix
+                      :left (ExprApp
+                        :func (ExprSelect
+                          :target (ExprId 'conv')
+                          :field 'int'
+                        )
+                        :args (
+                          (ExprSelect
+                            :target (ExprSelect
+                              :target (ExprId 'pair')
+                              :field 'b'
+                            )
+                            :field 'n'
+                          )
+                        )
+                      )
+                      :op '<>'
+                      :right (ExprInfix
+                        :left (ExprString ' ' '" "')
+                        :op '<>'
+                        :right (ExprSelect
+                          :target (ExprSelect
+                            :target (ExprId 'pair')
+                            :field 'b'
+                          )
+                          :field 's'
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+        :branches (
+          (TryBranch
+            :exc_pattern (ExprSelect
+              :target (ExprId 'dynamic')
+              :field 'error'
+            )
+            :body (ExprApp
+              :func (ExprId 'say')
+              :args (
+                (ExprString '  not read' '"  not read"')
+              )
+            )
+          )
+        )
+      )
+    )
+    (TypeBinding
+      :name 'L'
+      :type_val (TypeOption
+        :variants (
+          (OptionFieldSig 'nil' ())
+          (OptionFieldSig
+            :tag 'cons'
+            :payload_sig (
+              (FieldSig
+                :name 'head'
+                :type_sig (TypePath ('Int'))
+                :mode VAR
+              )
+              (FieldSig
+                :name 'tail'
+                :type_sig (TypePath ('L'))
+                :mode VAR
+              )
+            )
+          )
+        )
+      )
+      :is_rec True
+      :is_def True
+    )
+    (TypeBinding
+      :name 'Wide'
+      :type_val (TypeOption
+        :variants (
+          (OptionFieldSig 'nil' ())
+          (OptionFieldSig
+            :tag 'cons'
+            :payload_sig (
+              (FieldSig
+                :name 'head'
+                :type_sig (TypePath ('Int'))
+                :mode VAR
+              )
+              (FieldSig
+                :name 'tail'
+                :type_sig (TypePath ('L'))
+                :mode VAR
+              )
+            )
+          )
+          (OptionFieldSig 'other' ())
+        )
+      )
+      :is_def True
+    )
+    (TypeBinding
+      :name 'WideFirst'
+      :type_val (TypeTuple
+        :fields (
+          (FieldSig
+            :name 'a'
+            :type_sig (TypePath ('Wide'))
+            :mode VALUE
+          )
+          (FieldSig
+            :name 'b'
+            :type_sig (TypePath ('L'))
+            :mode VALUE
+          )
+        )
+      )
+      :is_def True
+    )
+    (LetValueBinding
+      :name 'cell'
+      :value (ExprOption
+        :tag 'cons'
+        :option_type (TypePath ('L'))
+        :payload (ExprTuple
+          :fields (
+            (TupleBinding
+              :name 'head'
+              :value (ExprInt 4 '4')
+              :is_var True
+            )
+            (TupleBinding
+              :name 'tail'
+              :value (ExprOption
+                :tag 'nil'
+                :option_type (TypePath ('L'))
+              )
+              :is_var True
+            )
+          )
+        )
+      )
+      :type_annot (TypePath ('L'))
+    )
+    (LetValueBinding
+      :name 'backOption'
+      :value (ExprApp
+        :func (ExprId 'roundTrip')
+        :args (
+          (ExprString 'an option at a supertype, then its own type' '"an option at a supertype, then its own type"')
+          (ExprApp
+            :func (ExprSelect
+              :target (ExprId 'dynamic')
+              :field 'new'
+            )
+            :args (
+              (TypeArgument
+                :type_val (TypePath ('WideFirst'))
+              )
+              (ExprTuple
+                :fields (
+                  (TupleBinding
+                    :value (ExprId 'cell')
+                  )
+                  (TupleBinding
+                    :value (ExprId 'cell')
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprTry
+        :body (ExprBlock
+          :bindings (
+            (LetValueBinding
+              :name 'pair'
+              :value (ExprApp
+                :func (ExprSelect
+                  :target (ExprId 'dynamic')
+                  :field 'be'
+                )
+                :args (
+                  (TypeArgument
+                    :type_val (TypePath ('WideFirst'))
+                  )
+                  (ExprId 'backOption')
+                )
+              )
+            )
+            (ExprStmt
+              :expr (ExprCase
+                :target (ExprSelect
+                  :target (ExprId 'pair')
+                  :field 'a'
+                )
+                :branches (
+                  (CaseBranch
+                    :tags ('cons')
+                    :binder 'c'
+                    :body (ExprInfix
+                      :left (ExprSelect
+                        :target (ExprId 'c')
+                        :field 'head'
+                      )
+                      :op ':='
+                      :right (ExprInt 40 '40')
+                    )
+                  )
+                )
+                :else_branch (ExprOk)
+              )
+            )
+            (ExprStmt
+              :expr (ExprApp
+                :func (ExprId 'say')
+                :args (
+                  (ExprInfix
+                    :left (ExprString '  after a store through the supertype: ' '"  after a store through the supertype: "')
+                    :op '<>'
+                    :right (ExprCase
+                      :target (ExprSelect
+                        :target (ExprId 'pair')
+                        :field 'b'
+                      )
+                      :branches (
+                        (CaseBranch
+                          :tags ('cons')
+                          :binder 'c'
+                          :body (ExprApp
+                            :func (ExprSelect
+                              :target (ExprId 'conv')
+                              :field 'int'
+                            )
+                            :args (
+                              (ExprSelect
+                                :target (ExprId 'c')
+                                :field 'head'
+                              )
+                            )
+                          )
+                        )
+                      )
+                      :else_branch (ExprString 'nil' '"nil"')
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+        :branches (
+          (TryBranch
+            :exc_pattern (ExprSelect
+              :target (ExprId 'dynamic')
+              :field 'error'
+            )
+            :body (ExprApp
+              :func (ExprId 'say')
+              :args (
+                (ExprString '  not read' '"  not read"')
+              )
+            )
+          )
+        )
+      )
+    )
+    (TypeBindingGroup
+      :bindings (
+        (TypeBinding
+          :name 'Node'
+          :type_val (TypeRecord
+            :fields (
+              (RecordFieldSig
+                :name 'next'
+                :type_sig (TypePath ('Next'))
+                :is_var True
+              )
+              (RecordFieldSig
+                :name 'name'
+                :type_sig (TypePath ('String'))
+              )
+            )
+          )
+          :is_rec True
+          :is_def True
+        )
+        (TypeBinding
+          :name 'Next'
+          :type_val (TypeOption
+            :variants (
+              (OptionFieldSig 'none' ())
+              (OptionFieldSig
+                :tag 'some'
+                :payload_sig (
+                  (FieldSig
+                    :name 'n'
+                    :type_sig (TypePath ('Node'))
+                    :mode VALUE
+                  )
+                )
+              )
+            )
+          )
+          :is_rec True
+          :is_def True
+        )
+      )
+    )
+    (TypeBinding
+      :name 'Named'
+      :type_val (TypeRecord
+        :fields (
+          (RecordFieldSig
+            :name 'name'
+            :type_sig (TypePath ('String'))
+          )
+        )
+      )
+      :is_def True
+    )
+    (TypeBinding
+      :name 'Ring'
+      :type_val (TypeTuple
+        :fields (
+          (FieldSig
+            :name 'a'
+            :type_sig (TypePath ('Named'))
+            :mode VALUE
+          )
+          (FieldSig
+            :name 'b'
+            :type_sig (TypePath ('Node'))
+            :mode VALUE
+          )
+        )
+      )
+      :is_def True
+    )
+    (LetValueBinding
+      :name 'node'
+      :value (ExprRecord
+        :fields (
+          (RecordBinding
+            :name 'next'
+            :value (ExprOption
+              :tag 'none'
+              :option_type (TypePath ('Next'))
+            )
+            :is_var True
+          )
+          (RecordBinding
+            :name 'name'
+            :value (ExprString 'n' '"n"')
+          )
+        )
+      )
+      :type_annot (TypePath ('Node'))
+    )
+    (ExprStmt
+      :expr (ExprInfix
+        :left (ExprSelect
+          :target (ExprId 'node')
+          :field 'next'
+        )
+        :op ':='
+        :right (ExprOption
+          :tag 'some'
+          :option_type (TypePath ('Next'))
+          :payload (ExprTuple
+            :fields (
+              (TupleBinding
+                :name 'n'
+                :value (ExprId 'node')
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'roundTrip')
+        :args (
+          (ExprString 'a record that holds itself, at a supertype first' '"a record that holds itself, at a supertype first"')
+          (ExprApp
+            :func (ExprSelect
+              :target (ExprId 'dynamic')
+              :field 'new'
+            )
+            :args (
+              (TypeArgument
+                :type_val (TypePath ('Ring'))
+              )
+              (ExprTuple
+                :fields (
+                  (TupleBinding
+                    :value (ExprId 'node')
+                  )
+                  (TupleBinding
+                    :value (ExprId 'node')
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (TypeBinding
+      :name 'Whole'
+      :type_val (TypeRecord
+        :fields (
+          (RecordFieldSig
+            :name 'a'
+            :type_sig (TypePath ('Int'))
+          )
+          (RecordFieldSig
+            :name 'b'
+            :type_sig (TypePath ('Int'))
+            :is_var True
+          )
+          (RecordFieldSig
+            :name 'c'
+            :type_sig (TypePath ('Int'))
+          )
+        )
+      )
+      :is_def True
+    )
+    (TypeBinding
+      :name 'Left'
+      :type_val (TypeRecord
+        :fields (
+          (RecordFieldSig
+            :name 'a'
+            :type_sig (TypePath ('Int'))
+          )
+        )
+      )
+      :is_def True
+    )
+    (TypeBinding
+      :name 'Right'
+      :type_val (TypeRecord
+        :fields (
+          (RecordFieldSig
+            :name 'c'
+            :type_sig (TypePath ('Int'))
+          )
+        )
+      )
+      :is_def True
+    )
+    (TypeBinding
+      :name 'Apart'
+      :type_val (TypeTuple
+        :fields (
+          (FieldSig
+            :name 'l'
+            :type_sig (TypePath ('Left'))
+            :mode VALUE
+          )
+          (FieldSig
+            :name 'r'
+            :type_sig (TypePath ('Right'))
+            :mode VALUE
+          )
+          (FieldSig
+            :name 'l2'
+            :type_sig (TypePath ('Left'))
+            :mode VALUE
+          )
+        )
+      )
+      :is_def True
+    )
+    (LetValueBinding
+      :name 'whole'
+      :value (ExprRecord
+        :fields (
+          (RecordBinding
+            :name 'a'
+            :value (ExprInt 1 '1')
+          )
+          (RecordBinding
+            :name 'b'
+            :value (ExprInt 2 '2')
+            :is_var True
+          )
+          (RecordBinding
+            :name 'c'
+            :value (ExprInt 3 '3')
+          )
+        )
+      )
+      :type_annot (TypePath ('Whole'))
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'roundTrip')
+        :args (
+          (ExprString 'a record at two types with no least, and no var in both' '"a record at two types with no least, and no var in both"')
+          (ExprApp
+            :func (ExprSelect
+              :target (ExprId 'dynamic')
+              :field 'new'
+            )
+            :args (
+              (TypeArgument
+                :type_val (TypePath ('Apart'))
+              )
+              (ExprTuple
+                :fields (
+                  (TupleBinding
+                    :value (ExprId 'whole')
+                  )
+                  (TupleBinding
+                    :value (ExprId 'whole')
+                  )
+                  (TupleBinding
+                    :value (ExprId 'whole')
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (TypeBinding
+      :name 'LeftVar'
+      :type_val (TypeRecord
+        :fields (
+          (RecordFieldSig
+            :name 'a'
+            :type_sig (TypePath ('Int'))
+          )
+          (RecordFieldSig
+            :name 'b'
+            :type_sig (TypePath ('Int'))
+            :is_var True
+          )
+        )
+      )
+      :is_def True
+    )
+    (TypeBinding
+      :name 'RightVar'
+      :type_val (TypeRecord
+        :fields (
+          (RecordFieldSig
+            :name 'b'
+            :type_sig (TypePath ('Int'))
+            :is_var True
+          )
+          (RecordFieldSig
+            :name 'c'
+            :type_sig (TypePath ('Int'))
+          )
+        )
+      )
+      :is_def True
+    )
+    (TypeBinding
+      :name 'Torn'
+      :type_val (TypeTuple
+        :fields (
+          (FieldSig
+            :name 'l'
+            :type_sig (TypePath ('LeftVar'))
+            :mode VALUE
+          )
+          (FieldSig
+            :name 'r'
+            :type_sig (TypePath ('RightVar'))
+            :mode VALUE
+          )
+        )
+      )
+      :is_def True
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'roundTrip')
+        :args (
+          (ExprString 'a record at two types with no least, and a var in both' '"a record at two types with no least, and a var in both"')
+          (ExprApp
+            :func (ExprSelect
+              :target (ExprId 'dynamic')
+              :field 'new'
+            )
+            :args (
+              (TypeArgument
+                :type_val (TypePath ('Torn'))
+              )
+              (ExprTuple
+                :fields (
+                  (TupleBinding
+                    :value (ExprId 'whole')
+                  )
+                  (TupleBinding
+                    :value (ExprId 'whole')
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (TypeBinding
+      :name 'Joined'
+      :type_val (TypeTuple
+        :fields (
+          (FieldSig
+            :name 'l'
+            :type_sig (TypePath ('LeftVar'))
+            :mode VALUE
+          )
+          (FieldSig
+            :name 'r'
+            :type_sig (TypePath ('RightVar'))
+            :mode VALUE
+          )
+          (FieldSig
+            :name 'w'
+            :type_sig (TypePath ('Whole'))
+            :mode VALUE
+          )
+        )
+      )
+      :is_def True
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'roundTrip')
+        :args (
+          (ExprString 'a record at two types, then at one under both' '"a record at two types, then at one under both"')
+          (ExprApp
+            :func (ExprSelect
+              :target (ExprId 'dynamic')
+              :field 'new'
+            )
+            :args (
+              (TypeArgument
+                :type_val (TypePath ('Joined'))
+              )
+              (ExprTuple
+                :fields (
+                  (TupleBinding
+                    :value (ExprId 'whole')
+                  )
+                  (TupleBinding
+                    :value (ExprId 'whole')
+                  )
+                  (TupleBinding
+                    :value (ExprId 'whole')
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (LetValueBinding
+      :name 'types'
+      :value (ExprInfix
+        :left (ExprString '{"tuple":[["a",1],["b",2]]},{"record":{"var x":"Int","var y":"Int"}},' '"{\\"tuple\\":[[\\"a\\",1],[\\"b\\",2]]},{\\"record\\":{\\"var x\\":\\"Int\\",\\"var y\\":\\"Int\\"}},"')
+        :op '<>'
+        :right (ExprString '{"record":{"color":"String","var x":"Int","var y":"Int"}}' '"{\\"record\\":{\\"color\\":\\"String\\",\\"var x\\":\\"Int\\",\\"var y\\":\\"Int\\"}}"')
+      )
+    )
+    (LetValueBinding
+      :name 'doc'
+      :value (ExprInfix
+        :left (ExprString '{"quest":1,"types":[' '"{\\"quest\\":1,\\"types\\":["')
+        :op '<>'
+        :right (ExprInfix
+          :left (ExprId 'types')
+          :op '<>'
+          :right (ExprInfix
+            :left (ExprString '],"type":0,"value":' '"],\\"type\\":0,\\"value\\":"')
+            :op '<>'
+            :right (ExprInfix
+              :left (ExprId 'value')
+              :op '<>'
+              :right (ExprString '}' '"}"')
+            )
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'value'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('String'))
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'reads')
+        :args (
+          (ExprString 'an @as with its @id' '"an @as with its @id"')
+          (ExprApp
+            :func (ExprId 'doc')
+            :args (
+              (ExprString '[{"@id":1,"@as":2,"color":"red","x":1,"y":2},{"@ref":1}]' '"[{\\"@id\\":1,\\"@as\\":2,\\"color\\":\\"red\\",\\"x\\":1,\\"y\\":2},{\\"@ref\\":1}]"')
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'reads')
+        :args (
+          (ExprString 'an @as after the fields' '"an @as after the fields"')
+          (ExprApp
+            :func (ExprId 'doc')
+            :args (
+              (ExprString '[{"color":"red","x":1,"y":2,"@as":2,"@id":1},{"@ref":1}]' '"[{\\"color\\":\\"red\\",\\"x\\":1,\\"y\\":2,\\"@as\\":2,\\"@id\\":1},{\\"@ref\\":1}]"')
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'reads')
+        :args (
+          (ExprString 'an @as and no @id' '"an @as and no @id"')
+          (ExprApp
+            :func (ExprId 'doc')
+            :args (
+              (ExprString '[{"@as":2,"color":"red","x":1,"y":2},{"color":"blue","x":1,"y":2}]' '"[{\\"@as\\":2,\\"color\\":\\"red\\",\\"x\\":1,\\"y\\":2},{\\"color\\":\\"blue\\",\\"x\\":1,\\"y\\":2}]"')
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'reads')
+        :args (
+          (ExprString "an @as that is the place's type" '"an @as that is the place\'s type"')
+          (ExprApp
+            :func (ExprId 'doc')
+            :args (
+              (ExprString '[{"@id":1,"@as":1,"x":1,"y":2},{"color":"red","x":1,"y":2}]' '"[{\\"@id\\":1,\\"@as\\":1,\\"x\\":1,\\"y\\":2},{\\"color\\":\\"red\\",\\"x\\":1,\\"y\\":2}]"')
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'reads')
+        :args (
+          (ExprString "an @as that is a supertype of the place's" '"an @as that is a supertype of the place\'s"')
+          (ExprApp
+            :func (ExprId 'doc')
+            :args (
+              (ExprString '[{"x":1,"y":2},{"@id":1,"@as":1,"x":1,"y":2}]' '"[{\\"x\\":1,\\"y\\":2},{\\"@id\\":1,\\"@as\\":1,\\"x\\":1,\\"y\\":2}]"')
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'reads')
+        :args (
+          (ExprString 'an @as that no @ref needs' '"an @as that no @ref needs"')
+          (ExprApp
+            :func (ExprId 'doc')
+            :args (
+              (ExprString '[{"@id":1,"@as":2,"color":"red","x":1,"y":2},{"color":"blue","x":1,"y":2}]' '"[{\\"@id\\":1,\\"@as\\":2,\\"color\\":\\"red\\",\\"x\\":1,\\"y\\":2},{\\"color\\":\\"blue\\",\\"x\\":1,\\"y\\":2}]"')
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'files')
+          :field 'remove'
+        )
+        :args (
+          (ExprInfix
+            :left (ExprId 'dir')
+            :op '<>'
+            :right (ExprString '/in.json' '"/in.json"')
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'files')
+          :field 'remove'
+        )
+        :args (
+          (ExprInfix
+            :left (ExprId 'dir')
+            :op '<>'
+            :right (ExprString '/out.json' '"/out.json"')
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'files')
+          :field 'removeDirectory'
+        )
+        :args (
+          (ExprId 'dir')
+        )
+      )
+    )
+  )
+)
