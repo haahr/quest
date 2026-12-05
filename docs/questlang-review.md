@@ -384,7 +384,13 @@ the compiler has no place for yet.
   would make the cycle and the long list failures a program can catch. It
   does not give back the sharing.
 
-  *Living with it*: a cyclic structure written through records or arrays,
+  *Decided* (user, 2026-12-04): both, the limit first. docs/depth-guard-plan.md
+  has the limit, set from the stack that is left, and
+  docs/shared-payloads-plan.md the format change, entering only what holds a
+  `var`. A variant is left out there: nothing was found that stores to a
+  variant's `var` case.
+
+  *Living with it*, until then: a cyclic structure written through records or arrays,
   as the libraries' collections are, is written once, and an immutable
   payload shared without a cycle is written correctly, only larger. What
   fails is a circular list or tree made of options or variants alone, which

@@ -1,6 +1,7 @@
 # A Guard on Depth
 
-A plan, not yet started (2026-12-04). It makes a dynamic document or value nested too deep raise `dynamic.error`, where
+A plan, not yet started (2026-12-04), the first of two: [shared-payloads-plan.md](shared-payloads-plan.md) follows
+it. It makes a dynamic document or value nested too deep raise `dynamic.error`, where
 today it ends the process, and sets the limit from the stack that is left and not from a count of levels.
 
 ## 1. Today
@@ -113,8 +114,8 @@ recurse over types. These sites are not listed yet; step 0's test is what finds 
     are. Step 4 decides, with what the parse's frames cost measured.
   - `json.parse` in a program of its own is as it is.
 - **Sharing stays lost** for a payload with a `var` ([dynamic.md](dynamic.md) §2.5). A value that holds itself so
-  raises `dynamic.error` and is still not written. That wants the format change of
-  [questlang-review.md](questlang-review.md) §3.
+  raises `dynamic.error` and is still not written. [shared-payloads-plan.md](shared-payloads-plan.md) is for that,
+  and step 0's test of such a value changes there from the error to the document.
 - **The interpreters' limit on calls** (1,000, a count) stays. It is one number in both so that their output agrees.
 - **Other recursion in compiled code** still ends the process. Making the overflow itself an exception means a check
   at every function's entry, or unwinding out of a signal handler from any point.
