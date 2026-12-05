@@ -2,9 +2,9 @@
 
 A list of future improvements, from two independent reviews of the self-hosted
 compiler (`questlang/`, 113,000 lines) and the library (`lib/`, 21,000 lines)
-at `0b3dd6f74`, combined into one report. What has been done since is said
-where it was listed, and a section left with nothing in it is gone: the
-missed optimizations, whose three were made in `fa4edb7b`. §1 says how the
+at `0b3dd6f74`, combined into one report. What has been done since is gone,
+with any section left with nothing in it; the numbers of the rest are kept.
+§1 says how the
 reviews were made and what they covered, §2 has the bugs found, and §3 code
 that is right today but fragile. §4 to §7 are about how the code reads:
 repeated patterns and what would replace them, what we would change in the
@@ -224,19 +224,8 @@ doesn't).
 
 ### 2.24. What every reader of a dynamic document does alike, and may not be wanted
 
-**Severity: low.** The compiled reader's faults that were here (a prefix of
-`1-2`, `012` and `1.5.2` read as a number, a table whose abstract type is
-its own representation, a parameter as its own witness) are fixed, with
-its reals' digits (once §2.25), and
-`tests/source/stdlib/dynamic_malformed.quest` and
-`tests/differential/dynamic_malformed.quest` hold every mode to one answer.
-Three things all the readers agreed on were found while writing those tests,
-and decided (user, 2026-12-02):
+**Severity: low.** Decided (user, 2026-12-02), and to be asked again:
 
-- **An integer past an `Int`'s range** was the nearest `Int`, and is now
-  refused by every reader (docs/dynamic.md section 2.6).
-- **A tuple type that names a component twice** was read, and is now
-  refused by every reader, as an auto type that does so is.
 - **Depth** stays as it is: the compiled reader recurses once for each `[`,
   so a document nested deep enough ends with `runtime.stackOverflow`, and not
   `dynamic.error`. This said that a program can catch it, which is wrong:
@@ -281,18 +270,9 @@ gone wrong.
 
 ## 3. Fragile code
 
-Right today, by a condition somewhere else that nothing checks. The items in
-`codegen/`, `ssa/` and `ir/` were done in `c3546f01`, and those in `types/`,
-`repr/` and the runtime in `c57459a0`, checked or said where they are
-relied on. Of those left, five were made robust on 2026-12-04: the arm64
-encoder refuses every field out of range; `wasm/codegen` passes the
-statement after a body as a parameter, which each construct must choose; the
-compiled echo cuts a cycle through an auto value, and its table grows; the
-collector's checking modes check that an array's count is stored before the
-next allocation; and `ssa/build/unit`'s initialized flag is safe at the REPL
-too, which rolls back an input whose initializer raises
-(`tests/repl/module_init_raises`). `ssa/runtimeFunctions`' effects are
-checked by a test, and the entries it found wrong are §2.26.
+Right today, by a condition somewhere else that nothing checks.
+`ssa/runtimeFunctions`' effects are checked by a test, and the entries it
+found wrong are §2.26.
 
 The four below stay, each with what a fix would cost against what living
 with it risks: they want a change of representation or format, or a design
@@ -398,9 +378,7 @@ the compiler has no place for yet.
   two.
 - **The runtime's handles.** Nothing is finalized: a reader or writer not
   closed keeps its `FILE`, and a process never waited for keeps two
-  descriptors and its place on `quest_process_live`. (A path or an argument
-  with a NUL in it raises, and `writer.close` raises when `fclose` fails,
-  since `c57459a0`.)
+  descriptors and its place on `quest_process_live`.
 
   *Fixing it* means finalization: the collector learning to run code for
   an object it finds dead (a registration, a queue run after a
@@ -442,21 +420,16 @@ if maybe.isSome(defs[v]) andif ssa.isOp(maybe.unwrap(defs[v]) ssa.opNull) then .
 ```
 
 The test and the unwrap are apart, so nothing ties the unwrap to the test,
-and the value is named again each time. Three changes, in order of reach:
+and the value is named again each time. Two changes, in order of reach:
 
 - **Make `maybe.T` manifest** (`Def T = Fun(A::TYPE) Option none some with
   val: A end end`), so that `case m when some with x then ... when none ...`
   works. The option's layout is unchanged, and `util/maybe` is this
   project's, so this needs no change to the language.
-- **Add combinators** for what a `case` is heavy for: `maybe.map`,
-  `maybe.bind`, `maybe.exists(m p)`, `maybe.each(m f)`, `maybe.orElse`. The
-  line above becomes `maybe.exists(defs[v] fun(i) ssa.isOp(i ssa.opNull))`.
-  The inliner already makes such calls free.
 - **A binding form in the language** would serve best, but it is a change
-  to the language (§5); the two above do the work without one.
+  to the language (§5); the one above does the work without one.
 
-Done in part: `util/maybe` has `map`, `bind`, `exists`, `each` and
-`orElse`, `T` still abstract. The compiler uses `orElse` where the fallback
+`util/maybe` has `map`, `bind`, `exists`, `each` and `orElse`. The compiler uses `orElse` where the fallback
 is a plain value; one whose fallback is a call stays an `if`, since
 `orElse` would make it every time. `exists` and `map` are not used for the
 one-line tests (157 and 5): in Quest each needs a lambda with its
@@ -464,74 +437,6 @@ parameter's type (`maybe.exists(pt fun(s: Shape): Bool s.kind?shapeTuple)`),
 which says no less than the test and unwrap, and makes a closure in the
 selector's and the type checker's hot code. Making `T` manifest waits for
 a decision.
-
-### 4.2. Loops that compute a flag or search
-
-283 loops set a flag; 1,805 `for` loops run over an array's extent and 958
-over a vector's length.
-
-```
-let var found = false
-for i = 0 upto {extent xs - 1} do if p(xs[i]) then found := true end end
-found
-```
-
-It doesn't stop when it finds one, and it takes four lines to say `any`.
-`util/iter` has `any`, `all`, `find`, `count` and `fold`, and `vector` has
-`map`, `filter` and `fold`; the compiler uses `iter` twenty times in all.
-`arrayOp` has only `new`, `size`, `get` and `set`, and arrays are what the
-compiler loops over most.
-
-- A new module of functions over arrays, beside `util/iter` (`util/arrays`,
-  say): `any`, `all`, `find`, `findIndex`, `count`, `map`, `forEach` and
-  `fold` over an `Array(A)`, and the same for `vector` where missing, used
-  in place of the loops. `arrayOp` is Cardelli's, and keeps its four.
-- `iter.ofArray` already gives `util/iter`'s `any`, `all`, `find`, `count`
-  and `fold` over an array, at the cost of an iterator the inliner may not
-  remove; the module above would be the direct form.
-- A `for x in xs do ... end` over anything with an iterator would be a change
-  to the language (§5).
-
-For vectors this is done: `a0ff9d55` added `vector.any`, `all`, `find`,
-`findIndex` and `count`, and `f1891cae` uses them for 63 loops. The loops
-left transform the match, keep the last one, search part of a vector or from
-its end, need the index, or do other work as they go. Arrays are as above.
-
-Arrays are done too: `util/arrays` has `any`, `all`, `find`, `findIndex`,
-`count`, `map`, `forEach` and `fold`, and the compiler uses them for 115
-loops: 95 flag loops (`any` and `all`, many as the one-line body of a
-module's own `contains` or `mentions`), 10 searches for an element, 6 for
-an index and 4 counts. The loops left keep the last match, compare
-parallel arrays by index, have other effects, may raise before they would
-stop, or set a flag assigned elsewhere.
-
-### 4.3. Filtering a vector in place
-
-50 uses of `vector.clear` and 22 of `let kept = vector.new`. Every pass that drops instructions builds `kept`, clears the block's
-vector, and appends `kept` back (valueNumbers twice, constants, escape,
-promote, hoisting's `removeMoved`). `vector.retain(v keep)`, and over it
-`ssa.keepInstructions(blk keep)`, would be one line at each.
-
-Done: `a0ff9d55` added `vector.retain`, and `358c2b76` uses it for six
-filters; `ssa.keepInstructions` would only have renamed it. The loops left
-replace instructions as they filter (escape, promote, scalars), number what
-they keep (cfg, promote's slots), need each index (constants, wasm), or set
-variables a closure can't capture (valueNumbers).
-
-### 4.4. Results that must be thrown away
-
-61 uses of `let ignored =` and 53 of `begin hashMap.insert(...) ok end`.
-`hashMap.insert` and `hashSet.insert` return whether the key was new, and a
-statement must be `Ok`. Nine modules define their own `put` to get round it.
-A `hashMap.put` and `hashSet.add` returning `Ok` belong in
-`collections/hashMap` and `hashSet`, which are this project's. Letting a block
-discard a value would be a change to the language, and isn't needed.
-
-Done: `a0ff9d55` added `hashMap.put`, `hashSet.add` and `vector.removeLast`,
-and `583af961` uses them for 111 inserts and 12 pops and deletes nine local
-wrappers. `bitset.insert`'s discards remain.
-
-`bitset.add` now takes the discarded `bitset.insert`s.
 
 ### 4.5. Helpers defined again in each module
 
@@ -547,31 +452,6 @@ one would save no lines and put a module boundary in front of the
 compiler's commonest comparison. The three `alignUp`s are the same. The
 nine `put`s went with 4.4; the `put`s and `copied`s left are unrelated local
 names.
-
-### 4.6. Sentinels where a `maybe` or an option would say more
-
-`~1` for "none" in arrays of ints throughout the passes and the selector
-(`indexOf`, `carryOf`, `slotAt`, `ptr`, `exact`), and two sentinels with two
-meanings in places: promote's `kind` is `~2` before any access and `~1` once
-two types meet; escape's `bound` is `~1` for none and `~2` for many. The
-arrays are plain ints for speed, which is a fair reason; named constants
-(`none`, `unaccessed`, `conflicting`) and one `isNone` would keep the speed
-and say what is meant.
-
-Done where a sentinel had two meanings: promote's `kind` names
-`unaccessed` and `conflicting`, and escape's `bound` `unbound` and `many`,
-as local constants, so the arrays stay ints. A lone `~1` for "no index" in
-an int array is the idiom they are read by, and stays.
-
-### 4.7. Parallel arrays for what is one record
-
-`escape.State` holds `allocValue`, `allocBytes`, `alive` and `reasons`,
-four arrays indexed alike; `scalars.State` has six such vectors for an
-origin. An `Array(Candidate)` of tuples with `var` components would name
-the thing and let a function take one.
-
-Done in `ef2f1227`: escape holds an `Array(Candidate)` and scalars a
-`vector.T(Origin)`.
 
 ### 4.8. Text as a hash key
 
@@ -592,61 +472,7 @@ where the text had said what it was, about 115 lines more, and the rule of
 equality stayed spread through each key's building, as with the strings.
 The text keys stay.
 
-### 4.9. A case listing every opcode to say `false` (22 places)
-
-`ssa/nodes` has `OpInfo` "so that the passes and the backends read rather
-than list opcodes". Several predicates aren't in it and list all fifty
-opcodes: hoisting's `reinterprets`, tailCalls' derived-address case, the
-selector's `condition`, `fuses` and `bitOf`'s `source`, peephole's
-`conditional`. Each is a fact about an opcode. Either add them to `OpInfo`
-(`reinterprets`, `derivesAddress`, the backend's own in a table of its own),
-or let these use `else`: the exhaustive list protects nothing when the
-answer for a new opcode would be `false` anyway.
-
-Done in `7242a0eb`: `OpInfo` gains `reinterprets` and `addressFrom`, which
-hoisting, tailCalls and `bitOf` read, and the backend's own cases
-(`condition`, `fuses`, `conditional`, minst's `withLabel`) use `else`.
-
-### 4.10. A tuple copied to change one field
-
-`runtimeFunctions.fresh` and `registration` each rebuild a six-field tuple
-to set one field, and `ssa.copyInst` exists so that a field added to `Inst`
-is copied everywhere. A functional update (`t with fresh = true`) is what
-these want, and it would be a change to the language (§5). Without one, a
-function beside each such type that copies it with one field changed
-(`withFresh(t b)`), as `copyInst` does for `Inst`, keeps the listing of its
-fields in one place.
-
-Done for `runtimeFunctions`: `fresh` and `registration` go through
-`withFlags`, which lists the six fields once.
-
-### 4.11. State in module-level variables and the environment
-
-- `selects.converted` is a module-level vector that `selectUnit` fills and
-  `straightenUnit` reads later; `represent` has `planning`, `adapting` and
-  `alikeness` the same way. Each is a hidden argument between two calls, and
-  one reason the units can't be compiled in one process at once.
-- `passNames.skipped` splits `QUEST_SKIP_PASSES` each time it is called;
-  `simplify.setting` reads `QUEST_INLINE` when the module starts. One record
-  of settings, read once by the driver and passed down, would make both
-  explicit and testable.
-
-Done: `straightenUnit` finds the functions `selectUnit` converted
-from their code (a block ending in selects and a jump, which only that pass
-makes), and `represent`'s three are a `Planner` made for each unit and held
-in its `Representer`. `QUEST_SKIP_PASSES` is read once, when `passNames`
-starts; with `QUEST_INLINE` already read once, neither needed a settings
-record.
-
-### 4.12. Linear searches where a map is at hand
-
-`runtimeFunctions.callWrites`, `function` and cells' `calm` scan the table by
-name for each call instruction, beside `byName`, a map of the same table.
-
-Done in `70a118ad`: `runtimeFunctions.lookup` reads `byName`, and these use
-it.
-
-### 4.13. Curried vs uncurried polymorphism and minor dead code
+### 4.13. Curried vs uncurried polymorphism
 
 - `lib/` uses 320 curried `All(A::TYPE) All(...)` signatures and 0 uncurried
   ones, while `questlang/` uses uncurried `All(A::TYPE x: ...)`. Inside `lib/`
@@ -654,56 +480,21 @@ it.
   nearly every internal call. Standardizing on uncurried type parameters where
   type arguments are inferred from value arguments (keeping curried for
   constructors like `new(A::TYPE)`) would remove the noise.
-- `types/subtyping.mod.quest` (`isNamed`, line 155) is dead code after
-  `powerBoundOf` was extended to `typeApp`.
-
-`isNamed` is not dead: the reflexivity rule uses it
-(`subtyping.mod.quest`). Uncurrying `lib/`'s signatures would change every
+Uncurrying `lib/`'s signatures would change every
 caller's type arguments, the compiler's after a release; it waits for a
 decision.
 
 ### 4.14. From the third reading
 
-- **`ir/lower` makes a module's record three times:** `addModuleRecord`,
-  and the same loop written out in `lowerPhrases`; `lowerModuleFile` adds a
-  third walk for exports. One function taking the members would do.
-- **`ir/thunks`' `Thunker` has thirteen fields for four separate jobs** (the
-  thunk cache; known functions; closures made only to be converted; hoisted
-  conversions of globals). Four records, each with the functions that use
-  it, would let a reader take one at a time. `adapter`, `lambdaAdapter`,
-  `typeAppThunk` and `externalThunk` each build their descriptor parameters
-  with the same loop, and each sets a call's descriptors by
-  `case called when opCall with c then c.descriptors := ...`, since
-  `nodes.call` doesn't take them.
-- **`repr/shapes` exports twenty-four constants** (`shapeInt` ...
-  `shapePending`) so that callers can write `shapes.kindIs(s shapes.shapeX)`,
-  which appears several hundred times. `s.kind?shapeX` says the same without
-  the constants.
 - **The writer's and reader's types are known by name** in `repr/layout`
   (`"Writer.T" "writer.T"`, three places) and `Word.T` in `repr/shapes`. An
   external type (docs/extensions.md) declared in their modules would carry
   its C type itself; their interfaces, Cardelli's, would not change.
-- **`ir/describe` ends with 200 lines that collect the C backend's
-  aggregate types** (`unitTypes`), in an order kept "matching the bootstrap
-  compiler". It belongs with `codegen/c/declarations`.
-- **`ir/describe`'s `arm.converted` is an array of optional strings**
-  (`"component"`, `"mentions"`) compared with `eq`: an option of two cases.
 - **`ir/clone`'s `copyOp` and `copyStmt` are 380 lines of field-by-field
   copying,** beside `ir/walk`'s `visitOp`, `mapInOp` and the printer, which
   each list every field of every node again. The type checker makes sure
   none is forgotten, which is the good of it; a single description of each
   node's children would still replace four listings.
-
-Done from this list: `shapes.kindIs` went for `s.kind?shapeX`, at
-192 places (the constants stay, since they are what builds a shape);
-`arm.converted` is an `Array(nodes.Conversion)` of `copied`, `component`
-and `mentions`; `ir/lower` makes a module's record with one `memberRecord`
-(the third walk computes the exports, another job); and `Thunker` is
-`unit` and four records, `ThunkCache`, `KnownVariables`, `Lambdas` and
-`Hoisted`, with the descriptor-parameter loops two helpers and `passing`
-setting a call's descriptors. `unitTypes` stays in `ir/describe`, whose
-pass calls it to fill `staticData.types`. The external types and the
-clone and walk listings are as above.
 
 ## 5. Things that we would change in the language
 
@@ -714,15 +505,15 @@ that is what the code should use.
 
 - **Binding when testing.** `if let x = m then ...` would remove §4.1 at the
   root. Instead: make `maybe.T` manifest, so that a `case` binds its
-  payload (`case m when some with x then ...`), and give `util/maybe` the
-  combinators §4.1 lists. Neither changes the language.
-- **Functional update of a tuple or record:** `t with a = 1 end` (§4.10).
+  payload (`case m when some with x then ...`), which doesn't change the
+  language; `util/maybe`'s combinators help where a lambda is light.
+- **Functional update of a tuple or record:** `t with a = 1 end`.
   Instead: a function beside each type that copies it with one field
   changed, as `ssa.copyInst` copies an `Inst`; where there are many, a tool
   could write them from the type.
-- **Iteration over a collection:** `for x in xs` (§4.2). Instead: functions
-  that take the loop's body as a function, in a new module of functions over
-  arrays and in `vector` and `util/iter`; the inliner makes the calls and
+- **Iteration over a collection:** `for x in xs`. Instead: functions
+  that take the loop's body as a function, in `util/arrays`, `vector` and
+  `util/iter`; the inliner makes the calls and
   the closures free where it matters.
 - **An early exit from a function.** Without one, a function that can finish
   early keeps a `let var early = maybe.none(...)` and tests it at the end
@@ -795,12 +586,7 @@ specification states; the last two are ones it could say more about.
 
 ## 6. Size and shape
 
-The longest definitions were divided where their parts are separable
-(`runtimeModule`, `unflushedBuildModules`, `options`, `newGraph`,
-`funTypeAdapters` and `emitFunTypeAdapters` as mirror images,
-`numberFunction`, `promoteFunction`, `checkFunction`, `structural` per
-constructor, `externalCall`'s long cases), with the compiler's output byte for
-byte the same. Two stay long on purpose: `wasm/codegen.intrinsic` (340 lines)
+Two stay long on purpose: `wasm/codegen.intrinsic` (340 lines)
 is a flat case mirroring `wasm/externals`' table row for row, and
 `interpreter/treewalk.evalIn` keeps its dispatch and its tail-position cases
 inline, as the interpreter's hot loop, with its cold cases moved out. The
@@ -861,54 +647,12 @@ enough that this review could check the code against them.
 - **`int.abs` and `util/format`:** `lib/int.mod.quest` (line 12) and
   `lib/util/format.mod.quest` (line 300) compute `0 - x` without guarding
   `intOp.minInt`.
-- **Functions over arrays** belong in a new module of this project's
-  (§4.2): `arrayOp` is Cardelli's, and stays as he gave it.
-- **`util/maybe`** needs to be manifest and to have combinators (§4.1).
-- **Collections that return a flag** need forms that return `Ok` (§4.4).
+- **`util/maybe`** needs to be manifest (§4.1).
 - Not read: `realmath`, `bignum`, `json`, `regexp`, `realconv`, `strutil`,
   `format`, `text`, `datetime`, `btree`, `files`, and the rest. `btree`'s
   delete and `realconv`'s rounding are where a reading would start.
 
 ## 8. Tests to add
-
-The tests this section listed were written in one change, and every mode
-passes them:
-
-- **Run tests** of §2.1's table, in a function and at top level
-  (`language/operand_order`); exported function `var`s, a polymorphic one
-  too, called before and after an assignment, from top level and from a
-  function (`modules/exported_vars`); and the programs of §2.4, §2.9,
-  §2.10, §2.11, §2.16 (with a record, a variant and a tuple beside the
-  option), §2.17, §2.18 and §2.19 (`language/closure_shadowing`,
-  `inspect_equal_types`, `operator_identity`, `generic_adapter_conversion`,
-  `tag_collision`, `ok_locations`; `modules/emptysig_import`,
-  `oview_import`, `genadapt_import`).
-- **Top-level code and module initialization:** `language/toplevel_globals`
-  and `modules/initglob_import`, whose loops, tries and calls are at top
-  level and in a module's initializers.
-- **A library test of the range limits** of §2.22 and §2.23
-  (`stdlib/substring_range_limits`).
-- **Error tests:** `recursive_values/` (§2.5), `duplicate_names/` for each
-  construct of §2.6 (and `tests/differential/duplicate_names.quest` gone),
-  four escapes in `existentials/` beside those there were (§2.8), and
-  `kinds/`, twenty-two phrases of kinds and operators that the error suite
-  had none of. Five of those are reported at line 1, column 1 (§2.21).
-- **A REPL transcript** of a package bound again
-  (`tests/repl/redefined_package`).
-- **The runtime functions' effects** (`tests/python/test_runtime_effects.py`,
-  §2.26) and **the encoder's immediates** at their limits against clang's
-  bytes (`tests/self-hosted/encoder_limits.py`, §3).
-
-Writing them found the bootstrap behind the self-hosted compiler in two
-places, now fixed in it too: §2.17's adapters, and the address of a
-top-level `Ok` var in its C backend (§2.19). WebAssembly ended out of
-memory for an array whose size in bytes would wrap natively, where native
-code raises `arrayOp.error`; now it raises too. It also found §2.7's module
-half open, since fixed: a module declared again at the REPL has abstract
-types of its own (`tests/repl/redeclared_module_types`); and the effects
-and encoder findings above.
-
-Left to do:
 
 - **The differential harness** (`tools/differential`, docs/testing.md
   §2.11) is not among `tools/check`'s suites. Its list of programs that
