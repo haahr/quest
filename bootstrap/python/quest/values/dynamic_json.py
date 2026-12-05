@@ -22,6 +22,7 @@ itself in util/json (docs/libraries.md section 1.12).
 
 from __future__ import annotations
 
+import functools
 from typing import Any, Optional, Union
 from quest.values.model import (
     DYNAMIC_ERROR_EXC,
@@ -76,6 +77,22 @@ TypeRef = Union[str, int]
 
 def _fail() -> QuestException:
     return QuestException(DYNAMIC_ERROR_EXC)
+
+
+def _shallow(walk):
+    """Makes walk, a writer's or a reader's entry, raise dynamic.error where
+    Python's stack ends: the walks recurse a level of the value or of the
+    document, and either may be nested to any depth (docs/dynamic.md section
+    3.6). Compiled code asks how much of its stack is left (lib/dynamic/depth);
+    here the interpreter's own limit says, and every frame under walk is gone
+    by the time the error is caught."""
+    @functools.wraps(walk)
+    def guarded(*args):
+        try:
+            return walk(*args)
+        except RecursionError:
+            raise _fail() from None
+    return guarded
 
 
 def parse_type_string(type_str: str) -> QType:

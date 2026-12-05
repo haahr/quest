@@ -60,7 +60,7 @@ from quest.types import (
     is_subtype,
     is_type_equal,
 )
-from quest.values.dynamic_json import FORMAT_VERSION, TypeRef, _fail, _EXTERNAL_TYPES, _WORD_LIMIT, _BUILTIN_TYPES, _is_unbounded, _representation, _field_name, _is_var_label
+from quest.values.dynamic_json import FORMAT_VERSION, TypeRef, _fail, _shallow, _EXTERNAL_TYPES, _WORD_LIMIT, _BUILTIN_TYPES, _is_unbounded, _representation, _field_name, _is_var_label
 
 
 # ============================================================================
@@ -526,6 +526,7 @@ def _is_bytes(text: str) -> bool:
     return max(text, default="\0") <= "\xff"
 
 
+@_shallow
 def jsog_decode(raw_json: str) -> QAutoVal:
     """Deserializes a version 1 document into a dynamic value."""
     try:

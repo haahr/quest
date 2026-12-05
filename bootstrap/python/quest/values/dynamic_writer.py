@@ -27,7 +27,7 @@ from quest.values.model import (
     QWord,
     unwrap_refs,
 )
-from quest.values.dynamic_json import FORMAT_VERSION, TypeRef, _fail, _TypeGraph, _canonical_table, _field_name
+from quest.values.dynamic_json import FORMAT_VERSION, TypeRef, _fail, _shallow, _TypeGraph, _canonical_table, _field_name
 
 
 class _Writer:
@@ -270,6 +270,7 @@ class _Writer:
         raise _fail()
 
 
+@_shallow
 def jsog_encode(dyn: QAutoVal) -> str:
     """Serializes a dynamic value as a version 1 document."""
     w = _Writer()
