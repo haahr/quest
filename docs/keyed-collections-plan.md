@@ -86,9 +86,20 @@ row-major, as Dylan's and C's are; and every index checked against its own dimen
 `(0, cols)` read `(1, 0)`. None of them is inlined into the compiler's callers as `vector` is (`modules/inlined`), so
 each access is a call until the inliner takes it, which matters for B and D's speed and is the same for each.
 
-The recommendation is D, with E left possible: Dylan's one type of any rank, `dimensions`, `rank` and
-`rowMajorIndex`, and the general `get(a indices)`, with `get2`/`set2` (and 1 and 3) for the ranks programs use, which
-cost what B's would. Its strides kept inside the abstract type from the start make views a later addition rather
-than a change. B is the smaller first step if two dimensions are all that is wanted; its module could later be D's
-rank-2 case under the same names. Its name: `collections/ndArray` (`ndArray.T(Real)`), since `array` and `Array` are
-taken and "matrix" suggests arithmetic it lacks.
+**Decided (the user, 2026-12-04): both B and D.** `collections/ndArray` is D: Dylan's one type of any rank,
+`dimensions`, `rank`, `size` and `rowMajorIndex`, the general `get(a indices)` and `set`, and `get1`/`set1`,
+`get2`/`set2` and `get3`/`set3`, its strides kept inside the abstract type so that views (E) can come later without a
+change. `collections/matrix` is B, the two-dimensional type, where operations that only a matrix has belong:
+`rows`, `cols`, `row`, `column`, `transpose`, `identity`, and arithmetic over `matrix.T(Real)` alone (`add`,
+`subtract`, `scale`, `multiply`, and a matrix times a vector), as plain functions of that type, since an operation
+need not be generic over the element.
+
+How the two meet: `matrix.T(A)` is abstract, and its representation is a rank-2 `ndArray.T(A)`, so that
+`matrix.toNdArray(m)` and `matrix.fromNdArray(a)` (which fails unless `a` has rank 2) share the elements rather than
+copy them, and one module's code serves both: `matrix.get` is `ndArray.get2`. The cost is a call through two modules
+per access until the inliner takes both; if that shows in a benchmark, `matrix` holds its own rows, cols and flat
+array instead, and the conversions copy.
+
+Each gets a test in every mode and an entry in libraries.md §2; the arithmetic is checked against results computed
+apart (a 3x3 product and an identity). Which arithmetic goes in this release, beyond `multiply` and `transpose`, is
+open; a determinant or a solver is later, if wanted.
