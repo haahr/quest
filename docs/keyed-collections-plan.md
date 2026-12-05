@@ -1,4 +1,4 @@
-# Int and String maps and sets in collections
+# Int and String maps and sets in collections, and the release's other library additions
 
 A plan to move `questlang/common/maps`' four types and their constructors into the library, reversing the decision
 that kept them in the compiler, and to drop that module. It is deleted when it is done.
@@ -58,3 +58,37 @@ release's `lib/` (compiler-organization.md §8).
 
 Steps 2 and 3 are one push; nothing outside `questlang/` and the docs changes in them, so the bootstrap is untouched
 (it has no `common/maps`, and compiles `lib/` as it is).
+
+## 4. Also in the release
+
+**`hashMap.mapValues`.** `mapValues: All(K::TYPE V::TYPE W::TYPE) All(m: T(K V) f: All(v: V) W) T(K W)`: `map`'s
+result, `f` given each value alone, as `vector.map` gives an element, so that a function of the value can be passed
+as it is (`hashMap.mapValues(m conv.int)`). It goes beside `map` in `hashMap`'s interface, with its test in step 1's
+and an entry in libraries.md §2.2. (`linkedHashMap` and `sortedMap` have a `map` too; whether they get one is for the
+user.)
+
+**A multidimensional array.** Quest has `Array(A)` alone, one dimension, built in (Cardelli's); a grid today is an
+array of arrays, or a tuple of a flat array and its sizes, which `benchmarks/mlton/matrix-multiply` writes for
+itself. Since the language and the flat `lib/*.quest` stay as Cardelli has them, any of these is a library module.
+The alternatives:
+
+| | What it is | For | Against |
+|---|---|---|---|
+| A. Arrays of arrays, with helpers | `util/arrays` gains `make2(rows cols init)` and the like over `Array(Array(A))` | No new type; `a[i][j]` reads as it does | Rows may be jagged or shared; two loads and two bounds checks per element; no whole-grid operations; a row is a separate object |
+| B. `Matrix(A)`, two dimensions alone | `collections/matrix`: an abstract `T(A)` of rows, cols, and a flat row-major `Array(A)`; `get(m i j)`, `set(m i j x)`, `rows`, `cols`, `fill`, `map`, `fromRows`, `row`, `transpose` | Simple, and fast: one allocation, one load and an index computation per element, each index checked against its own dimension; what matrix-multiply writes by hand | Stops at two; a third dimension is another module or back to arrays of arrays; "matrix" promises arithmetic it would not have |
+| C. Dylan's array: any rank | `collections/array`-like module (named apart from `Array`): an abstract `T(A)` of its dimensions and a flat row-major `Array(A)`, rank 0 and up; `dimensions`, `rank`, `size`, `rowMajorIndex`, and `get(a indices)` | One type for every rank, rank 0 included, as Dylan has; whole-array operations once | Quest has no variable arguments, so `aref(a i j)` becomes `get(a array of i j end)`, an allocation per access unless escape analysis removes it; a rank checked at run time, not by the type |
+| D. C with fixed-rank access | C's type, plus `get2(a i j)`/`set2`, `get3`/`set3` (and `get1`) that take the indices as arguments and fail if the rank differs | Dylan's generality, and access at B's cost for the ranks programs use | Two ways to index; a rank mismatch is a run-time error, not a type error |
+| E. Strided views | C or D with strides and an offset, so a row, a column, a transpose or a slice shares its storage, as NumPy's do | Views without copying | A view aliases its base, which every mutating operation must document; more to get right than a first version needs |
+| F. In the language | `Array2(A)` built in, `a[i, j]` | The best syntax and code | Not Cardelli's Quest: ruled out (stay-true-to-Cardelli) |
+
+The type itself, in B, C and D, should be abstract, so that its representation (and E's strides, later) can change;
+row-major, as Dylan's and C's are; and every index checked against its own dimension, since a flat check alone lets
+`(0, cols)` read `(1, 0)`. None of them is inlined into the compiler's callers as `vector` is (`modules/inlined`), so
+each access is a call until the inliner takes it, which matters for B and D's speed and is the same for each.
+
+The recommendation is D, with E left possible: Dylan's one type of any rank, `dimensions`, `rank` and
+`rowMajorIndex`, and the general `get(a indices)`, with `get2`/`set2` (and 1 and 3) for the ranks programs use, which
+cost what B's would. Its strides kept inside the abstract type from the start make views a later addition rather
+than a change. B is the smaller first step if two dimensions are all that is wanted; its module could later be D's
+rank-2 case under the same names. Its name: `collections/ndArray` (`ndArray.T(Real)`), since `array` and `Array` are
+taken and "matrix" suggests arithmetic it lacks.
