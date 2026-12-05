@@ -858,8 +858,9 @@ export
         end
 
     (* The value at the scanner's position at the type of plan p, as its
-     * word, built of new objects. A record, a tuple, or an array with an
-     * "@id" is entered before its parts are read. Raises error where the
+     * word, built of new objects. A record, a tuple, an array, an option
+     * value or an auto value with an "@id" is entered before its parts are
+     * read. Raises error where the
      * text does not fit the type, and json.error where it is not JSON. *)
     (* A level deeper, or dynamic.error, and back with what was read there.
      * The common case of depth.enter is done here, since a call to another
@@ -875,6 +876,9 @@ export
             d.level := d.level - 1
             v
         end
+    (* Whether an auto type's values are entered among the objects with an
+     * "@id": those with a var component *)
+    let isEntered(p: Plan): Bool = {p.kind is plans.kAuto} andif p.entered[0]
     let rec read(r: Read p: Plan): value.T =
         begin
             let s = r.s
@@ -960,16 +964,41 @@ export
             space(s)
             let var matched = false
             let var result = noValue
-            if matches(s typeKey) then
-                let witness = witnessAt(r)
+            (* An entered auto value may be an "@ref", or have an "@id",
+             * which writers put first *)
+            let var hasId = false
+            let var id = 0
+            if r.careful andif hashMap.contains(r.late start) then
+                ok
+            elsif matches(s refKey) then
                 space(s)
-                if {at(s) is ','} then
+                let n = int(s)
+                space(s)
+                if at(s) is '}' then
+                    if not(isEntered(p)) then fail(:Ok) end
                     s.pos := s.pos + 1
+                    result := shared(r n p.desc)
+                    matched := true
+                end
+            else
+                if matches(s idKey) then
                     space(s)
-                    if matches(s valueKey) then
-                        result := components(r p witness)
-                        expect(s '}')
-                        matched := true
+                    id := int(s)
+                    hasId := true
+                    expect(s ',')
+                    space(s)
+                end
+                if matches(s typeKey) then
+                    let witness = witnessAt(r)
+                    space(s)
+                    if {at(s) is ','} then
+                        s.pos := s.pos + 1
+                        space(s)
+                        if matches(s valueKey) then
+                            result := components(r p witness hasId id)
+                            expect(s '}')
+                            matched := true
+                        end
                     end
                 end
             end
@@ -980,24 +1009,39 @@ export
                 s.pos := start
                 let ms = members(s)
                 let after = s.pos
-                let t = find(ms "@type")
-                let v = find(ms "@value")
-                if {vector.length(ms.keys) isnot 2} orif {t < 0} orif {v < 0} then fail(:Ok) end
-                s.pos := vector.get(ms.starts t)
-                let witness = witnessAt(r)
-                if s.pos isnot vector.get(ms.ends t) then fail(:Ok) end
-                s.pos := vector.get(ms.starts v)
-                let w = components(r p witness)
-                if s.pos isnot vector.get(ms.ends v) then fail(:Ok) end
+                let count = vector.length(ms.keys)
+                let again = find(ms "@ref")
+                let w =
+                    if again >= 0 then
+                        if {count isnot 1} orif not(isEntered(p)) then fail(:Ok) end
+                        shared(r intAt(s vector.get(ms.starts again) vector.get(ms.ends again)) p.desc)
+                    else
+                        let t = find(ms "@type")
+                        let v = find(ms "@value")
+                        let i = find(ms "@id")
+                        if {count isnot {2 + if i >= 0 then 1 else 0 end}} orif {t < 0} orif {v < 0} then
+                            fail(:Ok)
+                        end
+                        let n = if i >= 0 then intAt(s vector.get(ms.starts i) vector.get(ms.ends i)) else 0 end
+                        s.pos := vector.get(ms.starts t)
+                        let witness = witnessAt(r)
+                        if s.pos isnot vector.get(ms.ends t) then fail(:Ok) end
+                        s.pos := vector.get(ms.starts v)
+                        let made = components(r p witness i >= 0 n)
+                        if s.pos isnot vector.get(ms.ends v) then fail(:Ok) end
+                        made
+                    end
                 s.pos := after
                 w
             end
         end
 
     (* An auto value of the witness, its "@value" at the scanner's
-     * position *)
-    and components(r: Read p: Plan witness: descriptor.T): value.T =
+     * position, entered under id if it has one: before its components are
+     * read, since one may refer to it *)
+    and components(r: Read p: Plan witness: descriptor.T hasId: Bool id: Int): value.T =
         if p.kind is plans.kDynamic then
+            if hasId then fail(:Ok) end
             let component = descriptor.newObject(value.length)
             let inside = plans.planOf(witness)
             store(component 0 inside read(r inside))
@@ -1008,6 +1052,12 @@ export
             if not(descriptor.isNull(bound)) andif not(descriptor.isSubtype(witness bound)) then fail(:Ok) end
             let n = extent p.parts
             let payload = descriptor.newObject(p.size)
+            let made = descriptor.newAuto(witness payload)
+            if hasId then
+                (* Only an auto value with a var component is entered *)
+                if not(isEntered(p)) then fail(:Ok) end
+                enter(r id made p.desc)
+            end
             expect(s '[')
             vector.append(r.witnesses witness)
             for i = 0 upto {n - 1} do
@@ -1016,7 +1066,7 @@ export
             end
             vector.pop(r.witnesses)
             expect(s ']')
-            descriptor.newAuto(witness payload)
+            made
         end
 
     (* A record: {"@ref": n}, or its fields, after an "@id" if it has one.
@@ -1299,35 +1349,101 @@ export
         begin
             let s = r.s
             let bare = at(s) is '"'
-            if not(bare) then
-                if at(s) isnot '{' then fail(:Ok) end
-                s.pos := s.pos + 1
-                space(s)
-            end
-            let i = caseAt(r p)
-            if {p.bare[i] andif not(bare)} orif {bare andif not(p.bare[i])} then fail(:Ok) end
-            if not(bare) then expect(s ':') end
-            let w =
-                if p.kind is plans.kVariant then
-                    descriptor.newVariant(p.offsets[i] if bare then value.new(:Ok ok) else read(r p.parts[i]) end)
-                else
-                    (* The tag, then the case's components in place, in an
-                     * object large enough for any case *)
-                    let opt = descriptor.newObject(p.size)
-                    value.putScalar(opt 0 value.new(:Int p.offsets[i]))
-                    if not(bare) then
-                        let c = p.parts[i]
-                        if c.kind isnot plans.kTuple then fail(:Ok) end
-                        expect(s '[')
-                        for j = 0 upto {extent c.parts - 1} do
-                            if j > 0 then expect(s ',') end
-                            store(opt value.length + c.offsets[j] c.parts[j] read(r c.parts[j]))
-                        end
-                        expect(s ']')
+            if not(bare) andif {at(s) isnot '{'} then fail(:Ok) end
+            if not(bare) andif r.careful andif hashMap.contains(r.late s.pos) then
+                lateCase(r p)
+            else
+                (* An entered option value may be an "@ref", or have an
+                 * "@id", which writers put first *)
+                let var hasId = false
+                let var id = 0
+                let var isRef = false
+                if not(bare) then
+                    s.pos := s.pos + 1
+                    space(s)
+                    if matches(s refKey) then
+                        isRef := true
+                    elsif matches(s idKey) then
+                        space(s)
+                        id := int(s)
+                        hasId := true
+                        expect(s ',')
+                        space(s)
                     end
-                    opt
                 end
-            if not(bare) then expect(s '}') end
+                if isRef then
+                    if p.kind isnot plans.kOption then fail(:Ok) end
+                    space(s)
+                    let n = int(s)
+                    expect(s '}')
+                    shared(r n p.desc)
+                else
+                    let i = caseAt(r p)
+                    if {p.bare[i] andif not(bare)} orif {bare andif not(p.bare[i])} then fail(:Ok) end
+                    if not(bare) then expect(s ':') end
+                    let w =
+                        if p.kind is plans.kVariant then
+                            if hasId then fail(:Ok) end
+                            descriptor.newVariant(p.offsets[i]
+                                    if bare then value.new(:Ok ok) else read(r p.parts[i]) end)
+                        else
+                            optionOf(r p i bare hasId id)
+                        end
+                    if not(bare) then expect(s '}') end
+                    w
+                end
+            end
+        end
+
+    (* An option value of case i: the tag, then the case's components in
+     * place, in an object large enough for any case. The components, if the
+     * case is not bare, are at the scanner's position. It is entered under
+     * id if it has one, before they are read, since one may refer to it. *)
+    and optionOf(r: Read p: Plan i: Int bare: Bool hasId: Bool id: Int): value.T =
+        begin
+            let s = r.s
+            let opt = descriptor.newObject(p.size)
+            value.putScalar(opt 0 value.new(:Int p.offsets[i]))
+            if hasId then
+                (* Only a case with a var component is entered *)
+                if not(p.entered[i]) then fail(:Ok) end
+                enter(r id opt p.desc)
+            end
+            if not(bare) then
+                let c = p.parts[i]
+                if c.kind isnot plans.kTuple then fail(:Ok) end
+                space(s)
+                expect(s '[')
+                for j = 0 upto {extent c.parts - 1} do
+                    if j > 0 then expect(s ',') end
+                    store(opt value.length + c.offsets[j] c.parts[j] read(r c.parts[j]))
+                end
+                expect(s ']')
+            end
+            opt
+        end
+
+    (* An option value whose "@id" is not its first member, read by its
+     * members *)
+    and lateCase(r: Read p: Plan): value.T =
+        begin
+            let s = r.s
+            let ms = members(s)
+            let after = s.pos
+            let id = find(ms "@id")
+            if {p.kind isnot plans.kOption} orif {vector.length(ms.keys) isnot 2} orif {id < 0} then fail(:Ok) end
+            let other = 1 - id
+            let name = vector.get(ms.keys other)
+            let var i = ~1
+            for j = 0 upto {extent p.labels - 1} do
+                if stringOp.equal(descriptor.partName(p.desc j) name) then i := j end
+            end
+            if {i < 0} orif p.bare[i] then fail(:Ok) end
+            let n = intAt(s vector.get(ms.starts id) vector.get(ms.ends id))
+            s.pos := vector.get(ms.starts other)
+            let w = optionOf(r p i false true n)
+            if s.pos isnot vector.get(ms.ends other) then fail(:Ok) end
+            s.pos := after
             w
         end
 

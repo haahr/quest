@@ -28,17 +28,20 @@ export
      * its mark is 1 for an object met once, 2 for one met again and not yet
      * written, and its "@id" plus 2 once it is. The heap does not move
      * (docs/collector.md), and every object in the table is reached from the
-     * value, so an address is one object's for the length of the walk.
+     * value, so an address is one object's for the length of the walk. An
+     * option value that is entered (a plan's entered) is there by its own
+     * address, which is no tuple's: its case's binder, a tuple, is a word
+     * further on. An auto value that is entered is there by the address of
+     * its components' object plus one, since an inspect's binder is that
+     * object as a tuple, and the two are written apart.
      *
      * roots are the plans of the types the table must hold, in the order
      * they are met: the document's type, then each auto value's witness.
      * witnesses are the plans of the auto values the walk is inside,
      * innermost last, by which a value of a type parameter is walked.
      *
-     * depth is how deep the walk is, in the value or in a type: a value may
-     * hold itself through an option, which is not among the objects met, and
-     * a list may be as long as it likes, and each walk here recurses a
-     * level. *)
+     * depth is how deep the walk is, in the value or in a type: a list may
+     * be as long as it likes, and each walk here recurses a level. *)
     Let Walk = Tuple
         b: sb.T
         depth: depth.T
@@ -228,10 +231,13 @@ export
                     if not(p.bare[tag]) then
                         let t = payloadOf(p tag)
                         if descriptor.isProxy(v) then
-                            for i = 0 upto extent t.parts - 1 do
-                                scan(w t.parts[i] descriptor.optionElement(v p.desc i))
+                            (* A proxy is shared as the object it views *)
+                            if not(p.entered[tag]) orif not(met(w int(descriptor.unproxy(v)))) then
+                                for i = 0 upto extent t.parts - 1 do
+                                    scan(w t.parts[i] descriptor.optionElement(v p.desc i))
+                                end
                             end
-                        else
+                        elsif not(p.entered[tag]) orif not(met(w int(v))) then
                             for i = 0 upto extent t.parts - 1 do scan(w t.parts[i] value.load(v 8 + t.offsets[i])) end
                         end
                     end
@@ -245,10 +251,12 @@ export
                     let inside = witnessOf(w v)
                     let payload = value.load(v 8)
                     vector.append(w.roots inside)
-                    vector.append(w.witnesses inside)
-                    for i = 0 upto extent p.parts - 1 do scan(w p.parts[i] value.load(payload p.offsets[i])) end
-                    vector.pop(w.witnesses)
-                    ok
+                    if not(p.entered[0]) orif not(met(w int(payload) + 1)) then
+                        vector.append(w.witnesses inside)
+                        for i = 0 upto extent p.parts - 1 do scan(w p.parts[i] value.load(payload p.offsets[i])) end
+                        vector.pop(w.witnesses)
+                        ok
+                    end
                 end
                 w.depth.level := w.depth.level - 1
             end
@@ -422,40 +430,58 @@ export
                     else
                         let t = payloadOf(p tag)
                         let proxy = descriptor.isProxy(v)
-                        sb.char(b '{')
-                        sb.str(b p.labels[tag])
-                        sb.str(b ":[")
-                        for i = 0 upto extent t.parts - 1 do
-                            if i > 0 then sb.char(b ',') end
-                            emit(w t.parts[i]
-                                    if proxy then
-                                        descriptor.optionElement(v p.desc i)
-                                    else
-                                        value.load(v 8 + t.offsets[i])
-                                    end)
+                        let var id = 0
+                        if not(p.entered[tag])
+                                orif not(again(w int(if proxy then descriptor.unproxy(v) else v end) @id)) then
+                            sb.char(b '{')
+                            if id > 0 then
+                                sb.str(b "\"@id\":")
+                                sb.int(b id)
+                                sb.char(b ',')
+                            end
+                            sb.str(b p.labels[tag])
+                            sb.str(b ":[")
+                            for i = 0 upto extent t.parts - 1 do
+                                if i > 0 then sb.char(b ',') end
+                                emit(w t.parts[i]
+                                        if proxy then
+                                            descriptor.optionElement(v p.desc i)
+                                        else
+                                            value.load(v 8 + t.offsets[i])
+                                        end)
+                            end
+                            sb.str(b "]}")
                         end
-                        sb.str(b "]}")
                     end
                 else
                     let inside = witnessOf(w v)
                     let payload = value.load(v 8)
-                    sb.str(b "{\"@type\":")
-                    typeRef(w b inside)
-                    sb.str(b ",\"@value\":")
-                    if k is plans.kDynamic then
-                        emit(w inside value.load(payload 0))
-                    else
-                        vector.append(w.witnesses inside)
-                        sb.char(b '[')
-                        for i = 0 upto extent p.parts - 1 do
-                            if i > 0 then sb.char(b ',') end
-                            emit(w p.parts[i] value.load(payload p.offsets[i]))
+                    let var id = 0
+                    if {k is plans.kDynamic} orif not(p.entered[0]) orif not(again(w int(payload) + 1 @id)) then
+                        sb.char(b '{')
+                        if id > 0 then
+                            sb.str(b "\"@id\":")
+                            sb.int(b id)
+                            sb.char(b ',')
                         end
-                        sb.char(b ']')
-                        vector.pop(w.witnesses)
-                        ok
+                        sb.str(b "\"@type\":")
+                        typeRef(w b inside)
+                        sb.str(b ",\"@value\":")
+                        if k is plans.kDynamic then
+                            emit(w inside value.load(payload 0))
+                        else
+                            vector.append(w.witnesses inside)
+                            sb.char(b '[')
+                            for i = 0 upto extent p.parts - 1 do
+                                if i > 0 then sb.char(b ',') end
+                                emit(w p.parts[i] value.load(payload p.offsets[i]))
+                            end
+                            sb.char(b ']')
+                            vector.pop(w.witnesses)
+                            ok
+                        end
+                        sb.char(b '}')
                     end
-                    sb.char(b '}')
                 end
                 w.depth.level := w.depth.level - 1
             end

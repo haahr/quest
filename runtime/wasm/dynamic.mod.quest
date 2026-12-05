@@ -484,25 +484,36 @@ export
 
     (* The objects reached, each with how many times and its "@id" once it
      * has been written (QPtrTable). Objects are compared by identity, with a
-     * linear search where C hashes *)
-    Def Shared = Tuple obj: Any var count: Int var id: Int end
+     * linear search where C hashes. form is what the object is written as:
+     * a record, a tuple or an array (formObject), an option value
+     * (formOption), or an auto value, by its components' object (formAuto).
+     * The last two are entered only where a program can store to them
+     * (isEntered), and one object in two forms is two entries, since a
+     * case's or an inspect's binder is a tuple of the same components, and
+     * the two are written apart *)
+    Def Shared = Tuple obj: Any form: Int var count: Int var id: Int end
     Def Table = Tuple var items: Array(Shared) var count: Int end
+    let formObject = 0
+    let formOption = 1
+    let formAuto = 2
     let newTable(): Table = tuple let var items = array of :Shared end let var count = 0 end
-    let findShared(t: Table obj: Any): Int =
+    let findShared(t: Table obj: Any form: Int): Int =
         begin
             let var found = ~1
-            for i = 0 upto t.count - 1 do if {found < 0} andif same(t.items[i].obj obj) then found := i end end
+            for i = 0 upto t.count - 1 do
+                if {found < 0} andif {t.items[i].form is form} andif same(t.items[i].obj obj) then found := i end
+            end
             found
         end
     (* Counts obj reached once more: how many times it has been *)
-    let reach(t: Table obj: Any): Int =
+    let reach(t: Table obj: Any form: Int): Int =
         begin
-            let i = findShared(t obj)
+            let i = findShared(t obj form)
             if i >= 0 then
                 t.items[i].count := t.items[i].count + 1
                 t.items[i].count
             else
-                let e = tuple let obj = obj let var count = 1 let var id = 0 end
+                let e = tuple let obj = obj let form = form let var count = 1 let var id = 0 end
                 if t.count >= extent t.items then
                     let more = array of({2 * t.count} + 16 e)
                     for j = 0 upto t.count - 1 do more[j] := t.items[j] end
@@ -544,6 +555,21 @@ export
             p.parts
         end
 
+    (* Whether a value with these components is entered among the objects
+     * reached: an option's case's, or an auto value's, the first n of d's
+     * parts, one of which is var (docs/dynamic.md section 2.5) *)
+    let isEntered(d: Desc n: Int): Bool =
+        begin
+            let var found = false
+            for i = 0 upto n - 1 do found := found orif isVarPart(d i) end
+            found
+        end
+    let caseEntered(d: Desc tag: Int): Bool =
+        begin
+            let p = core.storedType(d.parts[tag])
+            {p.kind is core.kindTuple} andif isEntered(p extent p.parts)
+        end
+
     (* The first pass of writing: counts in t the records,
      * tuples, and arrays reached in v0, of type d0, so that emit knows which
      * are shared, and adds to g as roots the types of the auto values inside.
@@ -572,21 +598,21 @@ export
                 let payload = autoPayload(v)
                 if isDynamic(d) then
                     scan(w core.elementAt(payload 0) t g)
-                else
+                elsif not(isEntered(d core.autoComponents(d))) orif {reach(t payload formAuto) is 1} then
                     pushWitness(w)
                     for i = 0 upto core.autoComponents(d) - 1 do scan(d.parts[i] core.elementAt(payload i) t g) end
                     popWitness()
                 end
             elsif k is core.kindRecord then
-                if reach(t recPayload(v)) is 1 then
+                if reach(t recPayload(v) formObject) is 1 then
                     for i = 0 upto extent d.parts - 1 do scan(d.parts[i] field(v i d) t g) end
                 end
             elsif k is core.kindArray then
-                if reach(t v) is 1 then
+                if reach(t v formObject) is 1 then
                     for i = 0 upto arrayCount(v) - 1 do scan(d.parts[0] arraySlot(v i) t g) end
                 end
             elsif k is core.kindTuple then
-                if {extent d.parts > 0} andif {reach(t core.unproxy(v)) is 1} then
+                if {extent d.parts > 0} andif {reach(t core.unproxy(v) formObject) is 1} then
                     for i = 0 upto extent d.parts - 1 do scan(d.parts[i] core.elementAt(v i) t g) end
                 end
             elsif {k is core.kindVariant} orif {k is core.kindOption} then
@@ -594,7 +620,7 @@ export
                 if not(isBare(d.parts[tag])) then
                     if k is core.kindVariant then
                         scan(d.parts[tag] variantPayload(v) t g)
-                    else
+                    elsif not(caseEntered(d tag)) orif {reach(t core.unproxy(v) formOption) is 1} then
                         let ps = payloadParts(d tag)
                         for i = 0 upto extent ps - 1 do scan(ps[i] core.optionElementAt(v i) t g) end
                     end
@@ -607,14 +633,16 @@ export
     (* The next "@id" to give, from 1 *)
     Def Ids = Tuple var next: Int end
 
-    (* Starts writing obj, a record's payload, a tuple, or an array.
+    (* Starts writing obj, a record's payload, a tuple, or an array, or an
+     * entered option value or auto value's components.
      * If it was written before, writes {"@ref":n} for it
      * and gives written true; else gives the "@id" it gets now if it is
      * reached more than once, or 0 *)
     Def Start = Tuple written: Bool id: Int end
-    let startShared(o: Text t: Table ids: Ids obj: Any): Start =
+    let notShared: Start = tuple let written = false let id = 0 end
+    let startShared(o: Text t: Table ids: Ids obj: Any form: Int): Start =
         begin
-            let i = findShared(t obj)
+            let i = findShared(t obj form)
             if {i < 0} orif {t.items[i].count <= 1} then tuple let written = false let id = 0 end
             elsif t.items[i].id > 0 then
                 put(o "{\"@ref\":" <> {decimal(t.items[i].id) <> "}"})
@@ -653,25 +681,35 @@ export
             elsif k is core.kindOk then put(o "null")
             elsif k is core.kindAuto then
                 let w = core.autoWitness(v)
-                put(o "{\"@type\":")
-                writeRef(o g ref(g w))
-                put(o ",\"@value\":")
                 let payload = autoPayload(v)
-                if isDynamic(d) then
-                    emit(o w core.elementAt(payload 0) t g ids)
-                else
-                    pushWitness(w)
-                    put(o "[")
-                    for i = 0 upto core.autoComponents(d) - 1 do
-                        if i > 0 then put(o ",") end
-                        emit(o d.parts[i] core.elementAt(payload i) t g ids)
+                let s =
+                    if not(isDynamic(d)) andif isEntered(d core.autoComponents(d)) then
+                        startShared(o t ids payload formAuto)
+                    else
+                        notShared
                     end
-                    put(o "]")
-                    popWitness()
+                if not(s.written) then
+                    put(o "{")
+                    if s.id > 0 then put(o "\"@id\":" <> {decimal(s.id) <> ","}) end
+                    put(o "\"@type\":")
+                    writeRef(o g ref(g w))
+                    put(o ",\"@value\":")
+                    if isDynamic(d) then
+                        emit(o w core.elementAt(payload 0) t g ids)
+                    else
+                        pushWitness(w)
+                        put(o "[")
+                        for i = 0 upto core.autoComponents(d) - 1 do
+                            if i > 0 then put(o ",") end
+                            emit(o d.parts[i] core.elementAt(payload i) t g ids)
+                        end
+                        put(o "]")
+                        popWitness()
+                    end
+                    put(o "}")
                 end
-                put(o "}")
             elsif k is core.kindRecord then
-                let s = startShared(o t ids recPayload(v))
+                let s = startShared(o t ids recPayload(v) formObject)
                 if not(s.written) then
                     put(o "{")
                     let var first = true
@@ -692,7 +730,7 @@ export
                 if {k is core.kindTuple} andif {extent d.parts is 0} then
                     put(o "[]")
                 else
-                    let s = startShared(o t ids if k is core.kindTuple then core.unproxy(v) else v end)
+                    let s = startShared(o t ids if k is core.kindTuple then core.unproxy(v) else v end formObject)
                     if not(s.written) then
                         if s.id > 0 then put(o "{\"@id\":" <> {decimal(s.id) <> ",\"@items\":"}) end
                         put(o "[")
@@ -716,21 +754,30 @@ export
                 if isBare(d.parts[tag]) then
                     jsonString(o d.labels[tag])
                 else
-                    put(o "{")
-                    jsonString(o d.labels[tag])
-                    put(o ":")
-                    if k is core.kindVariant then
-                        emit(o d.parts[tag] variantPayload(v) t g ids)
-                    else
-                        let ps = payloadParts(d tag)
-                        put(o "[")
-                        for i = 0 upto extent ps - 1 do
-                            if i > 0 then put(o ",") end
-                            emit(o ps[i] core.optionElementAt(v i) t g ids)
+                    let s =
+                        if {k is core.kindOption} andif caseEntered(d tag) then
+                            startShared(o t ids core.unproxy(v) formOption)
+                        else
+                            notShared
                         end
-                        put(o "]")
+                    if not(s.written) then
+                        put(o "{")
+                        if s.id > 0 then put(o "\"@id\":" <> {decimal(s.id) <> ","}) end
+                        jsonString(o d.labels[tag])
+                        put(o ":")
+                        if k is core.kindVariant then
+                            emit(o d.parts[tag] variantPayload(v) t g ids)
+                        else
+                            let ps = payloadParts(d tag)
+                            put(o "[")
+                            for i = 0 upto extent ps - 1 do
+                                if i > 0 then put(o ",") end
+                                emit(o ps[i] core.optionElementAt(v i) t g ids)
+                            end
+                            put(o "]")
+                        end
+                        put(o "}")
                     end
-                    put(o "}")
                 end
             else fail()
             end
@@ -1230,23 +1277,36 @@ export
                         fail()
                         fromOk(ok)
                 end
-            elsif k is core.kindAuto then
+            elsif {k is core.kindAuto} andif isDynamic(d) then
                 if size(node) isnot 2 then fail() end
-                let typeNode = must(get(node "@type"))
-                let valueNode = must(get(node "@value"))
-                let w = typeAt(cx.types typeNode)
-                if isDynamic(d) then
-                    newAuto(descAny(w) newTuple(array of readValue(cx valueNode w) end))
+                let w = typeAt(cx.types must(get(node "@type")))
+                newAuto(descAny(w) newTuple(array of readValue(cx must(get(node "@value")) w) end))
+            elsif k is core.kindAuto then
+                (* One with a var component may be an "@ref", or have an
+                 * "@id", under which it is entered before its components are
+                 * read *)
+                let entered = isEntered(d core.autoComponents(d))
+                let shared = if entered then readRef(cx node d) else maybe.none(:Any) end
+                if maybe.isSome(:Any shared) then
+                    maybe.unwrap(:Any shared)
                 else
+                    let idNode = get(node "@id")
+                    if maybe.isSome(:J idNode) andif not(entered) then fail() end
+                    if size(node) isnot {2 + if maybe.isSome(:J idNode) then 1 else 0 end} then fail() end
+                    let typeNode = must(get(node "@type"))
+                    let valueNode = must(get(node "@value"))
+                    let w = typeAt(cx.types typeNode)
                     let vs = items(valueNode)
                     if extent vs isnot core.autoComponents(d) then fail() end
                     let b = core.autoBound(d)
                     if {b.kind isnot core.kindNone} andif not(core.isSubtype(w b)) then fail() end
-                    pushWitness(w)
                     let slots = array of(extent vs fromOk(ok))
+                    let made = newAuto(descAny(w) newTuple(slots))
+                    if maybe.isSome(:J idNode) then insertId(cx maybe.unwrap(:J idNode) made d) end
+                    pushWitness(w)
                     for i = 0 upto extent vs - 1 do slots[i] := readValue(cx vs[i] d.parts[i]) end
                     popWitness()
-                    newAuto(descAny(w) newTuple(slots))
+                    made
                 end
             elsif k is core.kindRecord then
                 let shared = case node when jObject then readRef(cx node d) else maybe.none(:Any) end
@@ -1287,14 +1347,23 @@ export
                     end
                     made
                 end
+            elsif {k is core.kindOption} andif maybe.isSome(:J get(node "@ref")) then
+                maybe.unwrap(:Any readRef(cx node d))
             elsif {k is core.kindVariant} orif {k is core.kindOption} then
                 let var tag = ""
                 let var payload = maybe.none(:J)
+                (* An option's value of a case with a var component may have
+                 * an "@id", under which it is entered before its components
+                 * are read *)
+                let var idNode = maybe.none(:J)
                 case node
                     when jString with x then tag := x.s
                     when jObject with x then
-                        if json.size(x.o) isnot 1 then fail() end
-                        tag := json.names(x.o)[0]
+                        if k is core.kindOption then idNode := json.get(x.o "@id") end
+                        let names = json.names(x.o)
+                        if extent names isnot {1 + if maybe.isSome(:J idNode) then 1 else 0 end} then fail() end
+                        tag := names[0]
+                        if maybe.isSome(:J idNode) andif stringOp.equal(tag "@id") then tag := names[1] end
                         payload := json.get(x.o tag)
                     else fail()
                 end
@@ -1312,8 +1381,13 @@ export
                     let xs = items(maybe.unwrap(:J payload))
                     if extent xs isnot extent ps then fail() end
                     let slots = array of(extent ps fromOk(ok))
+                    let made = newOption(c slots)
+                    if maybe.isSome(:J idNode) then
+                        if not(caseEntered(d c)) then fail() end
+                        insertId(cx maybe.unwrap(:J idNode) made d)
+                    end
                     for i = 0 upto extent ps - 1 do slots[i] := readValue(cx xs[i] ps[i]) end
-                    newOption(c slots)
+                    made
                 end
             else
                 fail()

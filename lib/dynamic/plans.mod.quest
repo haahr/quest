@@ -48,6 +48,7 @@ export
             let var labels = noStrings
             let var offsets = noInts
             let var bare = noBools
+            let var entered = noBools
             let var parts = noPlans
             let var types = noTypes
             let var from = d
@@ -103,6 +104,14 @@ export
             andif stringOp.equal(descriptor.partName(d 0) "a") andif not(descriptor.partIsVar(d 0))
             andif {descriptor.kind(descriptor.partType(d 0)) is descriptor.kindBoundVar}
             andif {descriptor.boundIndex(descriptor.partType(d 0)) is 0}
+
+    (* Whether a tuple's or an auto type's descriptor has a var part *)
+    let hasVar(d: descriptor.T): Bool =
+        begin
+            let var found = false
+            for i = 0 upto descriptor.count(d) - 1 do found := found orif descriptor.partIsVar(d i) end
+            found
+        end
 
     let rec find(d: descriptor.T): Plan =
         begin
@@ -198,6 +207,7 @@ export
                     let labels = array of(n "")
                     let written = array of(n "")
                     let bare = array of(n true)
+                    let entered = array of(n false)
                     let has = array of(n false)
                     let parts = array of(n nothing)
                     let var payloads = 0
@@ -212,9 +222,9 @@ export
                             payloads := payloads + 1
                             parts[i] := find(t)
                             bare[i] := descriptor.kind(t) is descriptor.kindOk
-                            if not(isVariant) andif {descriptor.kind(t) is descriptor.kindTuple}
-                                    andif {descriptor.size(t) > largest} then
-                                largest := descriptor.size(t)
+                            if not(isVariant) andif {descriptor.kind(t) is descriptor.kindTuple} then
+                                entered[i] := hasVar(t)
+                                if descriptor.size(t) > largest then largest := descriptor.size(t) end
                             end
                         end
                     end
@@ -230,6 +240,7 @@ export
                     p.offsets := partOffsets()
                     p.size := value.length + largest
                     p.bare := bare
+                    p.entered := entered
                     p.parts := parts
                     p.children := children
                     p.shape := dt.shape(if isVariant then "variant" else "option" end labels has "" 0)
@@ -311,6 +322,7 @@ export
                     for i = 0 upto n - 1 do children[b + i] := parts[i] end
                     p.offsets := partOffsets()
                     p.size := n * value.length
+                    p.entered := array of hasVar(d) end
                     p.parts := parts
                     p.children := children
                     p.shape := dt.shape("auto" names() array of b is 1 end "" 0)
