@@ -1,0 +1,319 @@
+import conv = "conv" : Conv
+import dynamic = "dynamic" : Dynamic
+import reader = "reader" : Reader
+import stringOp = "string" : StringOp
+import writer = "writer" : Writer
+import files = "os/files" : os/Files
+main {
+  funs {
+    fun say(s: String): Ok {
+      let %1: writer.T = member writer.output @17:43
+      let %2: String = prim <>(s, "\n") @17:57
+      let %3: Ok = call writer.putString(%1, %2) @17:26
+      return %3
+    }
+  }
+  let dir: String = call files.makeTempDirectory("dynamic-shared-supertypes") @18:11
+  funs {
+    fun slurp(path: String): String {
+      let r: reader.T = call reader.file(path) @21:17
+      var text: String = "" @22:9
+      loop L1 {
+        let %4: Bool = call reader.more(r) @23:15
+        if %4 { @23:9
+          let %5: String = text @23:41
+          let %6: String = call reader.getString(r, 65536) @23:49
+          let %7: String = prim <>(%5, %6) @23:41
+          text := %7 @23:33
+        } else {
+          break L1 @23:9
+        }
+      }
+      do call reader.close(r) @24:9
+      let %8: String = text @25:9
+      return %8
+    }
+  }
+  funs {
+    fun spit(path.1: String, text.1: String): Ok {
+      let w: writer.T = call writer.file(path.1) @29:17
+      do call writer.putString(w, text.1) @30:9
+      let %9: Ok = call writer.close(w) @31:9
+      return %9
+    }
+  }
+  funs {
+    fun written(d: dynamic.T): String {
+      let %10: String = prim <>(dir, "/out.json") @35:29
+      let w.1: writer.T = call writer.file(%10) @35:17
+      join k1(outcome: Bool) {
+        do call writer.close(w.1) @44:9
+        join k2(r.1: String) {
+          return r.1
+        } in {
+          if outcome { @45:9
+            let %11: String = prim <>(dir, "/out.json") @45:31
+            let %12: String = call slurp(%11) @45:25
+            jump k2(%12) @45:9
+          } else {
+            jump k2("dynamic.error on extern") @45:9
+          }
+        }
+      } in {
+        let %13: Exception = member dynamic.error @42:18
+        try catching (%13) {
+          do call dynamic.extern(w.1, d) @39:21
+          jump k1(true) @37:13
+        } handle (e: Exception) {
+          let %14: Bool = prim is(e, %13) @37:13
+          if %14 { @37:13
+            jump k1(false) @37:13
+          } else {
+            reraise e @37:13
+          }
+        }
+      }
+    }
+  }
+  funs {
+    fun read(text.2: String): dynamic.T {
+      let %15: String = prim <>(dir, "/in.json") @49:14
+      do call spit(%15, text.2) @49:9
+      let %16: String = prim <>(dir, "/in.json") @50:29
+      let r.2: reader.T = call reader.file(%16) @50:17
+      join k3(d.1: T) {
+        do call reader.close(r.2) @52:9
+        return d.1
+      } in {
+        let %17: Exception = member dynamic.error @51:44
+        try catching (%17) {
+          let %18: T = call dynamic.intern(r.2) @51:21
+          jump k3(%18) @51:17
+        } handle (e.1: Exception) {
+          let %19: Bool = prim is(e.1, %17) @51:17
+          if %19 { @51:17
+            let %20: T = call dynamic.new [String]("dynamic.error on intern") @51:63
+            jump k3(%20) @51:17
+          } else {
+            reraise e.1 @51:17
+          }
+        }
+      }
+    }
+  }
+  funs {
+    fun roundTrip(label: String, d.2: dynamic.T): dynamic.T {
+      let text.3: String = call written(d.2) @58:20
+      let %21: String = prim <>(": ", text.3) @59:22
+      let %22: String = prim <>(label, %21) @59:13
+      do call say(%22) @59:9
+      join k4(r.3: dynamic.T) {
+        return r.3
+      } in {
+        let %23: Bool = call stringOp.equal(text.3, "dynamic.error on extern") @60:12
+        if %23 { @60:9
+          jump k4(d.2) @60:9
+        } else {
+          let back: dynamic.T = call read(text.3) @63:24
+          let again: String = call written(back) @64:25
+          let %24: Bool = call stringOp.equal(again, text.3) @65:20
+          let %25: Bool = prim not(%24) @65:16
+          if %25 { @65:13
+            let %26: String = prim <>("  written again: ", again) @65:57
+            do call say(%26) @65:53
+          }
+          jump k4(back) @60:9
+        }
+      }
+    }
+  }
+  funs {
+    fun reads(label.1: String, text.4: String): Ok {
+      let %27: dynamic.T = call read(text.4) @71:29
+      let again.1: String = call written(%27) @71:21
+      join k5(r.4: String) {
+        let %28: String = prim <>(": ", r.4) @72:22
+        let %29: String = prim <>(label.1, %28) @72:13
+        let %30: Ok = call say(%29) @72:9
+        return %30
+      } in {
+        let %31: Bool = call stringOp.equal(again.1, text.4) @72:33
+        if %31 { @72:30
+          jump k5("read, and written the same") @72:30
+        } else {
+          jump k5(again.1) @72:30
+        }
+      }
+    }
+  }
+  let colored: Colored = record(var x = 1, var y = 2, color = "red") @80:24
+  let a: Colored = colored @81:84
+  let b: Colored = colored @81:92
+  let %32: Tuple a: Colored b: Point end = tuple(a, b) @81:78
+  let %33: T = call dynamic.new [OwnFirst](%32) @81:56
+  let %34: dynamic.T = call roundTrip("a record at its own type, then a supertype", %33) @81:1
+  let a.1: Colored = colored @82:97
+  let b.1: Colored = colored @82:105
+  let %35: Tuple a: Point b: Colored end = tuple(a.1, b.1) @82:91
+  let %36: T = call dynamic.new [SuperFirst](%35) @82:67
+  let back.1: dynamic.T = call roundTrip("a record at a supertype, then its own type", %36) @82:12
+  let %37: Exception = member dynamic.error @90:6
+  try catching (%37) {
+    let pair: SuperFirst = call dynamic.be [SuperFirst](back.1) @86:20
+    let %38: Point = tuple_field(pair, 0) @87:9
+    store %38.x := 10 @87:9
+    let %39: Colored = tuple_field(pair, 1) @88:67
+    let %40: Int = record_field(%39, x) @88:67
+    let %41: String = call conv.int(%40) @88:58
+    let %42: Colored = tuple_field(pair, 1) @88:87
+    let %43: String = record_field(%42, color) @88:87
+    let %44: String = prim <>(" ", %43) @88:80
+    let %45: String = prim <>(%41, %44) @88:58
+    let %46: String = prim <>("  after a store through the supertype: ", %45) @88:13
+    do call say(%46) @88:9
+  } handle (e.2: Exception) {
+    let %47: Bool = prim is(e.2, %37) @84:1
+    if %47 { @84:1
+      do call say("  not read") @90:25
+    } else {
+      reraise e.2 @84:1
+    }
+  }
+  let a.2: Colored = colored @96:34
+  let b.2: Colored = colored @96:42
+  let c: Colored = colored @96:50
+  let %48: Tuple a: Point b: Colored c: Point end = tuple(a.2, b.2, c) @96:28
+  let %49: T = call dynamic.new [Three](%48) @96:9
+  let %50: dynamic.T = call roundTrip("a record at a supertype, its own type, the supertype", %49) @95:1
+  let n: Int = 3 @102:36
+  let s.1: String = "three" @102:46
+  let long: Long = tuple(n, s.1) @102:18
+  let a.3: Long = long @103:98
+  let b.3: Long = long @103:103
+  let %51: Tuple a: Short b: Long end = tuple(a.3, b.3) @103:92
+  let %52: T = call dynamic.new [ShortFirst](%51) @103:68
+  let backTuple: dynamic.T = call roundTrip("a tuple at a prefix, then its own type", %52) @103:17
+  let %53: Exception = member dynamic.error @110:6
+  try catching (%53) {
+    let pair.1: ShortFirst = call dynamic.be [ShortFirst](backTuple) @106:20
+    let %54: Short = tuple_field(pair.1, 0) @107:9
+    store %54.#0 := 30 @107:9
+    let %55: Long = tuple_field(pair.1, 1) @108:64
+    let %56: Int = tuple_field(%55, 0) @108:64
+    let %57: String = call conv.int(%56) @108:55
+    let %58: Long = tuple_field(pair.1, 1) @108:84
+    let %59: String = tuple_field(%58, 1) @108:84
+    let %60: String = prim <>(" ", %59) @108:77
+    let %61: String = prim <>(%57, %60) @108:55
+    let %62: String = prim <>("  after a store through the prefix: ", %61) @108:13
+    do call say(%62) @108:9
+  } handle (e.3: Exception) {
+    let %63: Bool = prim is(e.3, %53) @104:1
+    if %63 { @104:1
+      do call say("  not read") @110:25
+    } else {
+      reraise e.3 @104:1
+    }
+  }
+  let head: Int = 4 @117:52
+  let tail: L = option(nil) @117:69
+  let %64: Tuple var head: Int var tail: L end = tuple(head, tail) @117:15
+  let cell: L = option(cons, %64) @117:15
+  let a.4: L = cell @118:103
+  let b.4: L = cell @118:108
+  let %65: Tuple a: Wide b: L end = tuple(a.4, b.4) @118:97
+  let %66: T = call dynamic.new [WideFirst](%65) @118:74
+  let backOption: dynamic.T = call roundTrip("an option at a supertype, then its own type", %66) @118:18
+  let %67: Exception = member dynamic.error @126:6
+  try catching (%67) {
+    let pair.2: WideFirst = call dynamic.be [WideFirst](backOption) @121:20
+    let %68: Wide = tuple_field(pair.2, 0) @122:14
+    switch tag(%68) { @122:9
+      case cons (c.1: Tuple var head: Int var tail: L end): {
+        store c.1.#0 := 40 @122:43
+      }
+      else: {
+      }
+    }
+    join k6(r.5: String) {
+      let %69: String = prim <>("  after a store through the supertype: ", r.5) @123:13
+      do call say(%69) @123:9
+    } in {
+      let %70: L = tuple_field(pair.2, 1) @124:25
+      switch tag(%70) { @124:20
+        case cons (c.2: Tuple var head: Int var tail: L end): {
+          let %71: Int = tuple_field(c.2, 0) @124:63
+          let %72: String = call conv.int(%71) @124:54
+          jump k6(%72) @124:20
+        }
+        else: {
+          jump k6("nil") @124:20
+        }
+      }
+    }
+  } handle (e.4: Exception) {
+    let %73: Bool = prim is(e.4, %67) @119:1
+    if %73 { @119:1
+      do call say("  not read") @126:25
+    } else {
+      reraise e.4 @119:1
+    }
+  }
+  let %74: Next = option(none) @134:36
+  let node: Node = record(var next = %74, name = "n") @134:18
+  let n.1: Node = node @135:47
+  let %75: Tuple n: Node end = tuple(n.1) @135:14
+  let %76: Next = option(some, %75) @135:14
+  store node.next := %76 @135:1
+  let a.5: Node = node @136:86
+  let b.5: Node = node @136:91
+  let %77: Tuple a: Named b: Node end = tuple(a.5, b.5) @136:80
+  let %78: T = call dynamic.new [Ring](%77) @136:62
+  let %79: dynamic.T = call roundTrip("a record that holds itself, at a supertype first", %78) @136:1
+  let whole: Whole = record(a = 1, var b = 2, c = 3) @143:20
+  let l: Whole = whole @145:34
+  let r.6: Whole = whole @145:40
+  let l2: Whole = whole @145:46
+  let %80: Tuple l: Left r: Right l2: Left end = tuple(l, r.6, l2) @145:28
+  let %81: T = call dynamic.new [Apart](%80) @145:9
+  let %82: dynamic.T = call roundTrip("a record at two types with no least, and no var in both", %81) @144:1
+  let l.1: Whole = whole @151:92
+  let r.7: Whole = whole @151:98
+  let %83: Tuple l: LeftVar r: RightVar end = tuple(l.1, r.7) @151:86
+  let %84: T = call dynamic.new [Torn](%83) @151:68
+  let %85: dynamic.T = call roundTrip("a record at two types with no least, and a var in both", %84) @151:1
+  let l.2: Whole = whole @155:85
+  let r.8: Whole = whole @155:91
+  let w.2: Whole = whole @155:97
+  let %86: Tuple l: LeftVar r: RightVar w: Whole end = tuple(l.2, r.8, w.2) @155:79
+  let %87: T = call dynamic.new [Joined](%86) @155:59
+  let %88: dynamic.T = call roundTrip("a record at two types, then at one under both", %87) @155:1
+  let types: String = prim <>("{\"tuple\":[[\"a\",1],[\"b\",2]]},{\"record\":{\"var x\":\"Int\",\"var y\":\"Int\"}},", "{\"record\":{\"color\":\"String\",\"var x\":\"Int\",\"var y\":\"Int\"}}") @158:13
+  funs {
+    fun doc(value: String): String {
+      let %89: String = prim <>(value, "}") @160:102
+      let %90: String = prim <>("],\"type\":0,\"value\":", %89) @160:73
+      let %91: String = prim <>(types, %90) @160:64
+      let %92: String = prim <>("{\"quest\":1,\"types\":[", %91) @160:34
+      return %92
+    }
+  }
+  let %93: String = call doc("[{\"@id\":1,\"@as\":2,\"color\":\"red\",\"x\":1,\"y\":2},{\"@ref\":1}]") @162:9
+  do call reads("an @as with its @id", %93) @161:1
+  let %94: String = call doc("[{\"color\":\"red\",\"x\":1,\"y\":2,\"@as\":2,\"@id\":1},{\"@ref\":1}]") @164:9
+  do call reads("an @as after the fields", %94) @163:1
+  let %95: String = call doc("[{\"@as\":2,\"color\":\"red\",\"x\":1,\"y\":2},{\"color\":\"blue\",\"x\":1,\"y\":2}]") @165:27
+  do call reads("an @as and no @id", %95) @165:1
+  let %96: String = call doc("[{\"@id\":1,\"@as\":1,\"x\":1,\"y\":2},{\"color\":\"red\",\"x\":1,\"y\":2}]") @167:9
+  do call reads("an @as that is the place's type", %96) @166:1
+  let %97: String = call doc("[{\"x\":1,\"y\":2},{\"@id\":1,\"@as\":1,\"x\":1,\"y\":2}]") @169:9
+  do call reads("an @as that is a supertype of the place's", %97) @168:1
+  let %98: String = call doc("[{\"@id\":1,\"@as\":2,\"color\":\"red\",\"x\":1,\"y\":2},{\"color\":\"blue\",\"x\":1,\"y\":2}]") @170:35
+  do call reads("an @as that no @ref needs", %98) @170:1
+  let %99: String = prim <>(dir, "/in.json") @171:14
+  do call files.remove(%99) @171:1
+  let %100: String = prim <>(dir, "/out.json") @172:14
+  do call files.remove(%100) @172:1
+  do call files.removeDirectory(dir) @173:1
+}
+
