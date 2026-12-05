@@ -23,8 +23,8 @@ and `ir/printer`. compiler-organization.md §8 makes the types the rule for tabl
 Into the modules whose types they are: `hashMap` gains `IntMap(V)`, `StringMap(V)`, `newIntMap(:V)` and
 `newStringMap(:V)`, and `hashSet` gains `IntSet`, `StringSet`, `newIntSet()` and `newStringSet()`. The types stay
 transparent, so every operation of `hashMap` and `hashSet` applies to them as it is, and a program's uses read
-`hashMap.IntMap(String)` and `hashSet.newIntSet()`. 102 of the 130 files that import `common/maps` already import `hashMap` or `hashSet` for
-their operations, so most lose an import rather than change one.
+`hashMap.IntMap(String)` and `hashSet.newIntSet()`. 102 of the 130 files that import `common/maps` already import
+`hashMap` or `hashSet` for their operations, so most lose an import rather than change one.
 
 Chosen over a module of their own (`collections/keyed`), which would have kept `hashMap`'s and `hashSet`'s
 interfaces as they are at the cost of a third import wherever a table is made (the user's decision, 2026-12-04).
@@ -64,8 +64,7 @@ Steps 2 and 3 are one push; nothing outside `questlang/` and the docs changes in
 **`hashMap.mapValues`.** `mapValues: All(K::TYPE V::TYPE W::TYPE) All(m: T(K V) f: All(v: V) W) T(K W)`: `map`'s
 result, `f` given each value alone, as `vector.map` gives an element, so that a function of the value can be passed
 as it is (`hashMap.mapValues(m conv.int)`). It goes beside `map` in `hashMap`'s interface, with its test in step 1's
-and an entry in libraries.md §2.2. (`sortedMap` has a `map` too, which could get a `mapValues` alike; `linkedHashMap` has
-none.)
+and an entry in libraries.md §2.2. `sortedMap` gets one alike (§5.7); `linkedHashMap` has no `map`.
 
 **A multidimensional array.** Quest has `Array(A)` alone, one dimension, built in (Cardelli's); a grid today is an
 array of arrays, or a tuple of a flat array and its sizes, which `benchmarks/mlton/matrix-multiply` writes for
@@ -105,8 +104,8 @@ imports nothing of `ndArray`. Conversions between them, if wanted, copy (`ndArra
 on its own).
 
 Each gets a test in every mode and an entry in libraries.md §2; the arithmetic is checked against results computed
-apart (a 3x3 product and an identity). Which arithmetic goes in this release, beyond `multiply` and `transpose`, is
-open; a determinant or a solver is later, if wanted.
+apart (a 3x3 product and an identity). The release's arithmetic is §5.5's; a determinant or a solver is later, if
+wanted.
 
 ## 5. Design decisions for the release (the user, 2026-12-04)
 
