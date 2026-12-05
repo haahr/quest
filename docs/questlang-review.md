@@ -455,6 +455,16 @@ and the value is named again each time. Three changes, in order of reach:
 - **A binding form in the language** would serve best, but it is a change
   to the language (§5); the two above do the work without one.
 
+Done in part: `util/maybe` has `map`, `bind`, `exists`, `each` and
+`orElse`, `T` still abstract. The compiler uses `orElse` where the fallback
+is a plain value; one whose fallback is a call stays an `if`, since
+`orElse` would make it every time. `exists` and `map` are not used for the
+one-line tests (157 and 5): in Quest each needs a lambda with its
+parameter's type (`maybe.exists(pt fun(s: Shape): Bool s.kind?shapeTuple)`),
+which says no less than the test and unwrap, and makes a closure in the
+selector's and the type checker's hot code. Making `T` manifest waits for
+a decision.
+
 ### 4.2. Loops that compute a flag or search
 
 283 loops set a flag; 1,805 `for` loops run over an array's extent and 958
@@ -487,6 +497,14 @@ For vectors this is done: `a0ff9d55` added `vector.any`, `all`, `find`,
 left transform the match, keep the last one, search part of a vector or from
 its end, need the index, or do other work as they go. Arrays are as above.
 
+Arrays are done too: `util/arrays` has `any`, `all`, `find`, `findIndex`,
+`count`, `map`, `forEach` and `fold`, and the compiler uses them for 115
+loops: 95 flag loops (`any` and `all`, many as the one-line body of a
+module's own `contains` or `mentions`), 10 searches for an element, 6 for
+an index and 4 counts. The loops left keep the last match, compare
+parallel arrays by index, have other effects, may raise before they would
+stop, or set a flag assigned elsewhere.
+
 ### 4.3. Filtering a vector in place
 
 50 uses of `vector.clear` and 22 of `let kept = vector.new`. Every pass that drops instructions builds `kept`, clears the block's
@@ -513,6 +531,8 @@ Done: `a0ff9d55` added `hashMap.put`, `hashSet.add` and `vector.removeLast`,
 and `583af961` uses them for 111 inserts and 12 pops and deletes nine local
 wrappers. `bitset.insert`'s discards remain.
 
+`bitset.add` now takes the discarded `bitset.insert`s.
+
 ### 4.5. Helpers defined again in each module
 
 - `let eq(a: String b: String): Bool = stringOp.equal(a b)` in 31 modules.
@@ -520,6 +540,13 @@ wrappers. `bitset.insert`'s discards remain.
   do; `stringOp` is Cardelli's, and gains no operator for it.
 - `alignUp` in three modules, `put` in nine, `copied` (an array's copy) in
   several.
+
+Not done, on reflection: each `eq` is a one-line local name for
+`stringOp.equal`, like the `Let Type = model.Type` lines beside it; a shared
+one would save no lines and put a module boundary in front of the
+compiler's commonest comparison. The three `alignUp`s are the same. The
+nine `put`s went with 4.4; the `put`s and `copied`s left are unrelated local
+names.
 
 ### 4.6. Sentinels where a `maybe` or an option would say more
 
@@ -530,6 +557,11 @@ two types meet; escape's `bound` is `~1` for none and `~2` for many. The
 arrays are plain ints for speed, which is a fair reason; named constants
 (`none`, `unaccessed`, `conflicting`) and one `isNone` would keep the speed
 and say what is meant.
+
+Done where a sentinel had two meanings: promote's `kind` names
+`unaccessed` and `conflicting`, and escape's `bound` `unbound` and `many`,
+as local constants, so the arrays stay ints. A lone `~1` for "no index" in
+an int array is the idiom they are read by, and stays.
 
 ### 4.7. Parallel arrays for what is one record
 
@@ -550,6 +582,12 @@ it can be printed, but it allocates a string for each instruction, and what
 makes two keys equal is spread through the code that builds them. A key
 type with its own `equal` and `hash`, or a pair-of-ints map in
 `common/maps`, would be faster and would put the rule in one place.
+
+Done: the five keys are interned through `common/keys`, whose
+sequences of ints, bools and strings give each key's rule in one place.
+The compiler builds itself no faster for it (30.7 s against 31.0 s, 134.6 s
+of user time against 135.2 s, three runs each on a quiet machine), so the
+strings were not a measurable cost; what remains is the rule in one place.
 
 ### 4.9. A case listing every opcode to say `false` (22 places)
 
@@ -576,6 +614,9 @@ function beside each such type that copies it with one field changed
 (`withFresh(t b)`), as `copyInst` does for `Inst`, keeps the listing of its
 fields in one place.
 
+Done for `runtimeFunctions`: `fresh` and `registration` go through
+`withFlags`, which lists the six fields once.
+
 ### 4.11. State in module-level variables and the environment
 
 - `selects.converted` is a module-level vector that `selectUnit` fills and
@@ -586,6 +627,13 @@ fields in one place.
   `simplify.setting` reads `QUEST_INLINE` when the module starts. One record
   of settings, read once by the driver and passed down, would make both
   explicit and testable.
+
+Done: `straightenUnit` finds the functions `selectUnit` converted
+from their code (a block ending in selects and a jump, which only that pass
+makes), and `represent`'s three are a `Planner` made for each unit and held
+in its `Representer`. `QUEST_SKIP_PASSES` is read once, when `passNames`
+starts; with `QUEST_INLINE` already read once, neither needed a settings
+record.
 
 ### 4.12. Linear searches where a map is at hand
 
@@ -605,6 +653,11 @@ it.
   constructors like `new(A::TYPE)`) would remove the noise.
 - `types/subtyping.mod.quest` (`isNamed`, line 155) is dead code after
   `powerBoundOf` was extended to `typeApp`.
+
+`isNamed` is not dead: the reflexivity rule uses it
+(`subtyping.mod.quest`). Uncurrying `lib/`'s signatures would change every
+caller's type arguments, the compiler's after a release; it waits for a
+decision.
 
 ### 4.14. From the third reading
 
@@ -637,6 +690,17 @@ it.
   each list every field of every node again. The type checker makes sure
   none is forgotten, which is the good of it; a single description of each
   node's children would still replace four listings.
+
+Done from this list: `shapes.kindIs` went for `s.kind?shapeX`, at
+192 places (the constants stay, since they are what builds a shape);
+`arm.converted` is an `Array(nodes.Conversion)` of `copied`, `component`
+and `mentions`; `ir/lower` makes a module's record with one `memberRecord`
+(the third walk computes the exports, another job); and `Thunker` is
+`unit` and four records, `ThunkCache`, `KnownVariables`, `Lambdas` and
+`Hoisted`, with the descriptor-parameter loops two helpers and `passing`
+setting a call's descriptors. `unitTypes` stays in `ir/describe`, whose
+pass calls it to fill `staticData.types`. The external types and the
+clone and walk listings are as above.
 
 ## 5. Things that we would change in the language
 
