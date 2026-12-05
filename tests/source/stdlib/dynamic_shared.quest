@@ -1,0 +1,156 @@
+(* Sharing of what a program can store to: an option value of a case with a
+ * var component, and an auto value with one, keep their identity through
+ * dynamic.extern and dynamic.intern, so one that holds itself is written
+ * (docs/dynamic.md section 2.5). Each value is written to a file, read back,
+ * and written again, which must give the same text. *)
+(* @skip-phase: run_c_compiled *)
+import conv : Conv
+import dynamic : Dynamic
+import reader : Reader
+import stringOp = string : StringOp
+import writer : Writer
+
+import os/files : os/Files
+
+let say(s: String): Ok = writer.putString(writer.output s <> "\n")
+let dir = files.makeTempDirectory("dynamic-shared")
+let slurp(path: String): String =
+    begin
+        let r = reader.file(path)
+        let var text = ""
+        while reader.more(r) do text := text <> reader.getString(r 65536) end
+        reader.close(r)
+        text
+    end
+let spit(path: String text: String): Ok =
+    begin
+        let w = writer.file(path)
+        writer.putString(w text)
+        writer.close(w)
+    end
+let written(d: dynamic.T): String =
+    begin
+        let w = writer.file(dir <> "/out.json")
+        let outcome =
+            try
+                begin
+                    dynamic.extern(w d)
+                    true
+                end
+            when dynamic.error then false
+            end
+        writer.close(w)
+        if outcome then slurp(dir <> "/out.json") else "dynamic.error on extern" end
+    end
+let read(text: String): dynamic.T =
+    begin
+        spit(dir <> "/in.json" text)
+        let r = reader.file(dir <> "/in.json")
+        let d = try dynamic.intern(r) when dynamic.error then dynamic.new("dynamic.error on intern") end
+        reader.close(r)
+        d
+    end
+(* A value's document, and whether the value read from it writes the same *)
+let roundTrip(label: String d: dynamic.T): dynamic.T =
+    begin
+        let text = written(d)
+        say(label <> ": " <> text)
+        let back = read(text)
+        let again = written(back)
+        if not(stringOp.equal(again text)) then say("  written again: " <> again) end
+        back
+    end
+(* What reading a document gives, written *)
+let reads(label: String text: String): Ok = say(label <> ": " <> written(read(text)))
+
+Def Rec L = Option nil cons with var head: Int var tail: L end end
+let nil = option nil of L end
+let cons(h: Int t: L): L = option cons of L with let var head = h let var tail = t end
+let head(l: L): Int = case l when nil then ~1 when cons with c then c.head end
+let setHead(l: L h: Int): Ok = case l when nil then ok when cons with c then c.head := h end
+let setTail(l: L t: L): Ok = case l when nil then ok when cons with c then c.tail := t end
+
+(* 1. A cell held twice: a store through one reference is seen through the
+ * other, before the value is written and after it is read *)
+Def Two = Tuple a: L b: L end
+let cell = cons(1 nil)
+let two = dynamic.be(:Two roundTrip("a cell held twice" dynamic.new(:Two tuple cell cell end)))
+setHead(two.a 7)
+say("  stored 7 through one, the other holds " <> conv.int(head(two.b)))
+
+(* Two cells that are equal and not the same stay two *)
+let apart = dynamic.be(:Two roundTrip("two equal cells" dynamic.new(:Two tuple cons(1 nil) cons(1 nil) end)))
+setHead(apart.a 7)
+say("  stored 7 through one, the other holds " <> conv.int(head(apart.b)))
+
+(* 2. A cell that holds itself, and a ring of three *)
+let self = cons(1 nil)
+setTail(self self)
+roundTrip("a cell that holds itself" dynamic.new(:L self))
+let c3 = cons(3 nil)
+let c1 = cons(1 cons(2 c3))
+setTail(c3 c1)
+roundTrip("a ring of three" dynamic.new(:L c1))
+
+(* 3. A case with no var is not entered: held twice, it is written twice *)
+Def Rec P = Option nil cons with head: Int tail: P end end
+Def TwoP = Tuple a: P b: P end
+let p = option cons of P with let head = 1 let tail = option nil of P end end
+roundTrip("an immutable cell held twice" dynamic.new(:TwoP tuple p p end))
+
+(* 4. An auto value with a var component, held twice *)
+Def Box = Auto A::TYPE with var held: A count: Int end
+Def TwoBoxes = Tuple a: Box b: Box end
+let box: Box = auto :Int with let var held = 5 let count = 1 end
+roundTrip("an auto value held twice" dynamic.new(:TwoBoxes tuple box box end))
+(* One with no var is not entered *)
+Def Plain = Auto A::TYPE with held: A count: Int end
+Def TwoPlain = Tuple a: Plain b: Plain end
+let plain: Plain = auto :Int with let held = 5 let count = 1 end
+roundTrip("an immutable auto value held twice" dynamic.new(:TwoPlain tuple plain plain end))
+(* An auto value that holds itself through its var *)
+Def Rec Knot = Auto A::TYPE with var next: Option none some with k: Knot end end tag: A end
+let knot: Knot = auto :Int with let var next = option none of Option none some with k: Knot end end end let tag = 9 end
+inspect knot
+    when Int with k then k.next := option some of Option none some with k: Knot end end with let k = knot end
+    else ok
+end
+roundTrip("an auto value that holds itself" dynamic.new(:Knot knot))
+
+(* 5. A cell reached first at its own type and then at a supertype, and in
+ * the other order *)
+Def Wide = Option nil cons with var head: Int var tail: L end other end
+Def NarrowFirst = Tuple a: L b: Wide end
+Def WideFirst = Tuple a: Wide b: L end
+let shared = cons(4 nil)
+roundTrip("its own type, then a supertype" dynamic.new(:NarrowFirst tuple shared shared end))
+roundTrip("a supertype, then its own type" dynamic.new(:WideFirst tuple shared shared end))
+
+(* 6. Documents no writer makes: an "@id" where none may be *)
+let lType = "{\"option\":{\"nil\":null,\"cons\":1}},{\"tuple\":[[\"var head\",\"Int\"],[\"var tail\",0]]}"
+let pType = "{\"option\":{\"nil\":null,\"cons\":1}},{\"tuple\":[[\"head\",\"Int\"],[\"tail\",0]]}"
+let doc(types: String value: String): String =
+    "{\"quest\":1,\"types\":[" <> types <> "],\"type\":0,\"value\":" <> value <> "}"
+reads("an @id on a var case, used once" doc(lType "{\"@id\":1,\"cons\":[1,\"nil\"]}"))
+reads("an @id after the case" doc(lType "{\"cons\":[1,{\"@ref\":1}],\"@id\":1}"))
+reads("an @id on a case with no var" doc(pType "{\"@id\":1,\"cons\":[1,\"nil\"]}"))
+reads("an @ref to a case with no var" doc(pType "{\"cons\":[1,{\"@ref\":1}]}"))
+reads("an @id twice" doc(lType "{\"@id\":1,\"cons\":[1,{\"@id\":1,\"cons\":[2,\"nil\"]}]}"))
+reads("an @ref to nothing" doc(lType "{\"cons\":[1,{\"@ref\":2}]}"))
+reads("an @id alone" doc(lType "{\"@id\":1}"))
+reads("an @id and two cases" doc(lType "{\"@id\":1,\"cons\":[1,\"nil\"],\"nil\":null}"))
+let variantType = "{\"variant\":{\"a\":1}},{\"tuple\":[[\"var x\",\"Int\"]]}"
+reads("an @id on a variant" doc(variantType "{\"@id\":1,\"a\":[1]}"))
+let plainType = "{\"auto\":{\"bound\":null,\"components\":[[\"held\",1],[\"count\",\"Int\"]]}},{\"param\":0}"
+reads("an @id on an auto value with no var" doc(plainType "{\"@id\":1,\"@type\":\"Int\",\"@value\":[5,1]}"))
+
+(* 7. Documents written before, which are read as they were *)
+reads("a list from before" doc(lType "{\"cons\":[1,{\"cons\":[2,\"nil\"]}]}"))
+let twoType =
+    "{\"tuple\":[[\"a\",1],[\"b\",1]]},"
+        <> "{\"option\":{\"nil\":null,\"cons\":2}},{\"tuple\":[[\"var head\",\"Int\"],[\"var tail\",1]]}"
+reads("two cells from before" doc(twoType "[{\"cons\":[1,\"nil\"]},{\"cons\":[1,\"nil\"]}]"))
+
+files.remove(dir <> "/in.json")
+files.remove(dir <> "/out.json")
+files.removeDirectory(dir)

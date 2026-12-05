@@ -78,6 +78,14 @@ export
         seen: hashMap.T(Value Bool)
         shared: hashMap.T(Value Bool)
         ids: hashMap.T(Value Int)
+        (* The same of the entered option and auto values (entered), each by
+         * the tuple of its components. They are kept apart from the objects:
+         * a case's binder is that tuple, which a program may hold as a tuple
+         * too, and the two are written apart. The @ids are numbered
+         * together *)
+        enteredSeen: hashMap.T(Value Bool)
+        enteredShared: hashMap.T(Value Bool)
+        enteredIds: hashMap.T(Value Int)
         (* The witnesses of the auto values being written, innermost last, which
          * param nodes refer to *)
         witnesses: vector.T(Ref)
@@ -160,6 +168,42 @@ export
             end
             if not(found) then fail(:Ok) end
             result
+        end
+    let hasVar(labels: Array(String)): Bool =
+        begin
+            let var found = false
+            for i = 0 upto {extent labels - 1} do found := found orif dynamicJson.isVarLabel(labels[i]) end
+            found
+        end
+    (* The tuple of v's components, by which it is entered among the values
+     * met, if v, written at the type r (concrete, and no built-in type), is
+     * an option value of a case with a var component or an auto value with
+     * one: what a program can store to, and so can see to be shared, and
+     * what can hold itself (docs/dynamic.md section 2.5) *)
+    let entered(w: Writer v: Value r: Ref): maybe.T(Value) =
+        begin
+            let node = nodeOf(w.graph r)
+            if stringOp.equal(node.shape.kind "auto") then
+                case v
+                    when vAuto with x then
+                        if hasVar(node.shape.labels) then maybe.some(x.a.value) else maybe.none() end
+                    else maybe.none()
+                end
+            elsif stringOp.equal(node.shape.kind "option") then
+                case v
+                    when vOption with x then
+                        let payloadRef = casePayload(w v node)
+                        if maybe.isSome(payloadRef)
+                                andif hasVar(nodeOf(w.graph maybe.unwrap(payloadRef)).shape.labels) then
+                            maybe.some(model.unwrapRefs(maybe.unwrapOr(x.v.payload model.okValue)))
+                        else
+                            maybe.none()
+                        end
+                    else maybe.none()
+                end
+            else
+                maybe.none()
+            end
         end
     (* The component values of v with their type refs, in the order they are
      * written *)
@@ -244,7 +288,8 @@ export
             end
             target
         end
-    (* Finds the records, tuples, and arrays reached more than once *)
+    (* Finds the records, tuples, and arrays reached more than once, and the
+     * entered option and auto values *)
     let rec scan(w: Writer v0: Value r: Ref): Ok =
         begin
             if not(depth.enter(w.depth)) then fail(:Ok) end
@@ -264,8 +309,20 @@ export
                     ok
                 end
             end
+            let c = if done then r else concrete(w r) end
+            if not(done) andif not(isBuiltin(c)) then
+                let key = entered(w v c)
+                if maybe.isSome(key) then
+                    if hashMap.contains(w.enteredSeen maybe.unwrap(key)) then
+                        hashMap.insert(w.enteredShared maybe.unwrap(key) true)
+                        done := true
+                    else
+                        hashMap.insert(w.enteredSeen maybe.unwrap(key) true)
+                        ok
+                    end
+                end
+            end
             if not(done) then
-                let c = concrete(w r)
                 if not(isBuiltin(c)) andif stringOp.equal(kindOf(w.graph c) "auto") then
                     let parts = autoParts(w v c)
                     vector.append(w.witnesses parts.witness)
@@ -301,7 +358,25 @@ export
             else
                 let node = nodeOf(w.graph r)
                 let kind = node.shape.kind
-                if stringOp.equal(kind "external") then
+                (* An entered value that is shared: its @id where it is first
+                 * written, before its case or its @type, and an @ref after *)
+                let var enteredId = ~1
+                let var enteredRef = maybe.none(:json.Value)
+                let key = entered(w v r)
+                if maybe.isSome(key) andif hashMap.contains(w.enteredShared maybe.unwrap(key)) then
+                    if hashMap.contains(w.enteredIds maybe.unwrap(key)) then
+                        let o = json.newObject()
+                        json.put(o "@ref" json.int(hashMap.find(w.enteredIds maybe.unwrap(key))))
+                        enteredRef := maybe.some(json.object(o))
+                    else
+                        enteredId := {hashMap.size(w.ids) + hashMap.size(w.enteredIds)} + 1
+                        hashMap.insert(w.enteredIds maybe.unwrap(key) enteredId)
+                        ok
+                    end
+                end
+                if maybe.isSome(enteredRef) then
+                    maybe.unwrap(enteredRef)
+                elsif stringOp.equal(kind "external") then
                     case v
                         when vWord with x then json.word(x.w)
                         else fail()
@@ -312,6 +387,7 @@ export
                      * refer to the witness via param) *)
                     let parts = autoParts(w v r)
                     let target = json.newObject()
+                    if enteredId > 0 then json.put(target "@id" json.int(enteredId)) end
                     json.put(target "@type" json.null)
                     json.put(target "@value" json.null)
                     vector.append(w.roots parts.witness)
@@ -334,7 +410,7 @@ export
                             json.put(o "@ref" json.int(hashMap.find(w.ids v)))
                             reference := maybe.some(json.object(o))
                         else
-                            objId := hashMap.size(w.ids) + 1
+                            objId := {hashMap.size(w.ids) + hashMap.size(w.enteredIds)} + 1
                             hashMap.insert(w.ids v objId)
                             ok
                         end
@@ -372,6 +448,7 @@ export
                             json.string(tag)
                         else
                             let target = json.newObject()
+                            if enteredId > 0 then json.put(target "@id" json.int(enteredId)) end
                             if stringOp.equal(kind "option") then
                                 let items = vector.new(:json.Value)
                                 let cs = children(w v r)
@@ -434,6 +511,9 @@ export
                 let seen = newIdentityMap()
                 let shared = newIdentityMap()
                 let ids = newIdentityMap()
+                let enteredSeen = newIdentityMap()
+                let enteredShared = newIdentityMap()
+                let enteredIds = newIdentityMap()
                 let witnesses = vector.new()
             end
             scan(w d builtin("Dynamic"))

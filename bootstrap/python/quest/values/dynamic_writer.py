@@ -27,14 +27,25 @@ from quest.values.model import (
     QWord,
     unwrap_refs,
 )
-from quest.values.dynamic_json import FORMAT_VERSION, TypeRef, _fail, _shallow, _TypeGraph, _canonical_table, _field_name
+from quest.values.dynamic_json import (
+    FORMAT_VERSION,
+    TypeRef,
+    _fail,
+    _shallow,
+    _TypeGraph,
+    _canonical_table,
+    _field_name,
+    _is_var_label,
+)
 
 
 class _Writer:
     """Writes a value as the document's value, by its type, in two passes.
 
     scan walks the value first and finds the objects reached more than once:
-    records, arrays, and nonempty tuples, which have identity. encode then
+    records, arrays, and nonempty tuples, which have identity, and the two
+    things a program can store to besides, an option value of a case with a
+    var component and an auto value with one (_entered). encode then
     writes it as JSON, following its type: a record as an object, a tuple as
     an array, an option as {case: payload} or the case's name alone, and a
     shared object with an @id where it is first written and as {"@ref": n}
@@ -55,9 +66,13 @@ class _Writer:
         self.graph = _TypeGraph()
         self.roots: list[TypeRef] = []
         self.nested: list[tuple[dict[str, Any], TypeRef]] = []
-        self.seen: set[int] = set()
-        self.shared: set[int] = set()
-        self.ids: dict[int, int] = {}
+        # Objects by id(), and an entered option or auto value by its
+        # components' tuple, with "option" or "auto": a case's binder is that
+        # tuple, which a program may hold as a tuple too, and the two are
+        # written apart
+        self.seen: set[Any] = set()
+        self.shared: set[Any] = set()
+        self.ids: dict[Any, int] = {}
         # The witnesses of the auto values being written, innermost last, which
         # param nodes refer to
         self.witnesses: list[TypeRef] = []
@@ -67,6 +82,26 @@ class _Writer:
         """Whether val may be shared: records, arrays, and nonempty tuples
         (compiled code has one empty tuple)."""
         return isinstance(val, (QRecord, QArray)) or (isinstance(val, QTuple) and len(val.elements) > 0)
+
+    def _entered(self, val: QValue, ref: TypeRef) -> Optional[tuple[str, int]]:
+        """The key by which val, written at the concrete type ref, is entered
+        among the objects met, if it is an option value of a case with a var
+        component or an auto value with one: what a program can store to, and
+        so what can be seen to be shared, and can hold itself (docs/dynamic.md
+        section 2.5). None for any other value."""
+        if isinstance(ref, str):
+            return None
+        shape, children = self.graph.nodes[ref]
+        if shape[0] == "auto":
+            if not any(_is_var_label(label) for label in shape[1]) or not isinstance(val, QAutoVal):
+                return None
+            return ("auto", id(val.value))
+        if shape[0] != "option" or not isinstance(val, QOption):
+            return None
+        payload_ref = self._case_payload(val, shape, children)
+        if payload_ref is None or not any(_is_var_label(label) for label in self.graph.nodes[payload_ref][0][1]):
+            return None
+        return ("option", id(unwrap_refs(val.payload)))
 
     def _concrete(self, ref: TypeRef) -> TypeRef:
         """The type a value of type ref is written at: an abstract type's value
@@ -161,7 +196,8 @@ class _Writer:
         raise _fail()
 
     def scan(self, val: QValue, ref: TypeRef) -> None:
-        """Finds the records, tuples, and arrays reached more than once."""
+        """Finds the records, tuples, and arrays reached more than once, and
+        the entered option and auto values."""
         val = unwrap_refs(val)
         if self._has_identity(val):
             if id(val) in self.seen:
@@ -169,6 +205,12 @@ class _Writer:
                 return
             self.seen.add(id(val))
         concrete = self._concrete(ref)
+        key = self._entered(val, concrete)
+        if key is not None:
+            if key in self.seen:
+                self.shared.add(key)
+                return
+            self.seen.add(key)
         if not isinstance(concrete, str) and self.graph.nodes[concrete][0][0] == "auto":
             witness, components = self._auto(val, concrete)
             self.witnesses.append(witness)
@@ -191,10 +233,12 @@ class _Writer:
           "@items": [...]} for a tuple or array) and is {"@ref": n} after.
         - A variant or option is its case's name when the case has no
           payload, and otherwise {case: payload}: an option's payload an
-          array of its components, written in place and never shared.
+          array of its components, written in place.
         - An auto value or a Dynamic is {"@type": witness, "@value": ...}, its
           components at their types with the witness for the type parameter.
           The witness is a root of the type table.
+        - An entered option or auto value that is shared has an "@id" before
+          its case or its "@type", and is {"@ref": n} after.
         - An external type's value is its word, and a built-in type's value as
           _encode_builtin writes it (a Real's infinities as strings)."""
         val = unwrap_refs(val)
@@ -206,11 +250,19 @@ class _Writer:
             if not isinstance(val, QWord):
                 raise _fail()
             return val.value
+        entered_id: Optional[int] = None
+        key = self._entered(val, ref)
+        if key is not None and key in self.shared:
+            if key in self.ids:
+                return {"@ref": self.ids[key]}
+            entered_id = len(self.ids) + 1
+            self.ids[key] = entered_id
         if kind == "auto":
             # As a dynamic value is: its witness, then its components at their
             # types, which refer to the witness
             witness, components = self._auto(val, ref)
-            out_auto: dict[str, Any] = {"@type": witness, "@value": None}
+            out_auto: dict[str, Any] = {} if entered_id is None else {"@id": entered_id}
+            out_auto.update({"@type": witness, "@value": None})
             self.roots.append(witness)
             self.nested.append((out_auto, witness))
             self.witnesses.append(witness)
@@ -238,7 +290,9 @@ class _Writer:
             if payload_ref is None:
                 return val.tag
             if kind == "option":
-                return {val.tag: [self.encode(child, child_ref) for child, child_ref in self._children(val, ref)]}
+                out_option: dict[str, Any] = {} if entered_id is None else {"@id": entered_id}
+                out_option[val.tag] = [self.encode(child, child_ref) for child, child_ref in self._children(val, ref)]
+                return out_option
             return {val.tag: self.encode(val.payload, payload_ref)}
         raise _fail()
 

@@ -1,0 +1,317 @@
+import conv = "conv" : Conv
+import dynamic = "dynamic" : Dynamic
+import reader = "reader" : Reader
+import stringOp = "string" : StringOp
+import writer = "writer" : Writer
+import files = "os/files" : os/Files
+main {
+  funs {
+    fun say(s: String): Ok {
+      let %1: writer.T = member writer.output @15:43
+      let %2: String = prim <>(s, "\n") @15:57
+      let %3: Ok = call writer.putString(%1, %2) @15:26
+      return %3
+    }
+  }
+  let dir: String = call files.makeTempDirectory("dynamic-shared") @16:11
+  funs {
+    fun slurp(path: String): String {
+      let r: reader.T = call reader.file(path) @19:17
+      var text: String = "" @20:9
+      loop L1 {
+        let %4: Bool = call reader.more(r) @21:15
+        if %4 { @21:9
+          let %5: String = text @21:41
+          let %6: String = call reader.getString(r, 65536) @21:49
+          let %7: String = prim <>(%5, %6) @21:41
+          text := %7 @21:33
+        } else {
+          break L1 @21:9
+        }
+      }
+      do call reader.close(r) @22:9
+      let %8: String = text @23:9
+      return %8
+    }
+  }
+  funs {
+    fun spit(path.1: String, text.1: String): Ok {
+      let w: writer.T = call writer.file(path.1) @27:17
+      do call writer.putString(w, text.1) @28:9
+      let %9: Ok = call writer.close(w) @29:9
+      return %9
+    }
+  }
+  funs {
+    fun written(d: dynamic.T): String {
+      let %10: String = prim <>(dir, "/out.json") @33:29
+      let w.1: writer.T = call writer.file(%10) @33:17
+      join k1(outcome: Bool) {
+        do call writer.close(w.1) @42:9
+        join k2(r.1: String) {
+          return r.1
+        } in {
+          if outcome { @43:9
+            let %11: String = prim <>(dir, "/out.json") @43:31
+            let %12: String = call slurp(%11) @43:25
+            jump k2(%12) @43:9
+          } else {
+            jump k2("dynamic.error on extern") @43:9
+          }
+        }
+      } in {
+        let %13: Exception = member dynamic.error @40:18
+        try catching (%13) {
+          do call dynamic.extern(w.1, d) @37:21
+          jump k1(true) @35:13
+        } handle (e: Exception) {
+          let %14: Bool = prim is(e, %13) @35:13
+          if %14 { @35:13
+            jump k1(false) @35:13
+          } else {
+            reraise e @35:13
+          }
+        }
+      }
+    }
+  }
+  funs {
+    fun read(text.2: String): dynamic.T {
+      let %15: String = prim <>(dir, "/in.json") @47:14
+      do call spit(%15, text.2) @47:9
+      let %16: String = prim <>(dir, "/in.json") @48:29
+      let r.2: reader.T = call reader.file(%16) @48:17
+      join k3(d.1: T) {
+        do call reader.close(r.2) @50:9
+        return d.1
+      } in {
+        let %17: Exception = member dynamic.error @49:44
+        try catching (%17) {
+          let %18: T = call dynamic.intern(r.2) @49:21
+          jump k3(%18) @49:17
+        } handle (e.1: Exception) {
+          let %19: Bool = prim is(e.1, %17) @49:17
+          if %19 { @49:17
+            let %20: T = call dynamic.new [String]("dynamic.error on intern") @49:63
+            jump k3(%20) @49:17
+          } else {
+            reraise e.1 @49:17
+          }
+        }
+      }
+    }
+  }
+  funs {
+    fun roundTrip(label: String, d.2: dynamic.T): dynamic.T {
+      let text.3: String = call written(d.2) @56:20
+      let %21: String = prim <>(": ", text.3) @57:22
+      let %22: String = prim <>(label, %21) @57:13
+      do call say(%22) @57:9
+      let back: dynamic.T = call read(text.3) @58:20
+      let again: String = call written(back) @59:21
+      let %23: Bool = call stringOp.equal(again, text.3) @60:16
+      let %24: Bool = prim not(%23) @60:12
+      if %24 { @60:9
+        let %25: String = prim <>("  written again: ", again) @60:53
+        do call say(%25) @60:49
+      }
+      return back
+    }
+  }
+  funs {
+    fun reads(label.1: String, text.4: String): Ok {
+      let %26: dynamic.T = call read(text.4) @64:74
+      let %27: String = call written(%26) @64:66
+      let %28: String = prim <>(": ", %27) @64:58
+      let %29: String = prim <>(label.1, %28) @64:49
+      let %30: Ok = call say(%29) @64:45
+      return %30
+    }
+  }
+  let nil: L = option(nil) @67:11
+  funs {
+    fun cons(h: Int, t: L): L {
+      let head: Int = h @68:65
+      let tail: L = t @68:82
+      let %31: Tuple var head: Int var tail: L end = tuple(head, tail) @68:28
+      let %32: L = option(cons, %31) @68:28
+      return %32
+    }
+  }
+  funs {
+    fun head.1(l: L): Int {
+      join k4(r.3: Int) {
+        return r.3
+      } in {
+        switch tag(l) { @69:23
+          case nil: {
+            jump k4(-1) @69:23
+          }
+          case cons (c: Tuple var head: Int var tail: L end): {
+            let %33: Int = tuple_field(c, 0) @69:69
+            jump k4(%33) @69:23
+          }
+        }
+      }
+    }
+  }
+  funs {
+    fun setHead(l.1: L, h.1: Int): Ok {
+      switch tag(l.1) { @70:32
+        case nil: {
+        }
+        case cons (c.1: Tuple var head: Int var tail: L end): {
+          store c.1.#0 := h.1 @70:78
+        }
+      }
+      return ok
+    }
+  }
+  funs {
+    fun setTail(l.2: L, t.1: L): Ok {
+      switch tag(l.2) { @71:30
+        case nil: {
+        }
+        case cons (c.2: Tuple var head: Int var tail: L end): {
+          store c.2.#1 := t.1 @71:76
+        }
+      }
+      return ok
+    }
+  }
+  let cell: L = call cons(1, nil) @76:12
+  let a: L = cell @77:80
+  let b: L = cell @77:85
+  let %34: Tuple a: L b: L end = tuple(a, b) @77:74
+  let %35: T = call dynamic.new [Two](%34) @77:57
+  let %36: dynamic.T = call roundTrip("a cell held twice", %35) @77:27
+  let two: Two = call dynamic.be [Two](%36) @77:11
+  let %37: L = tuple_field(two, 0) @78:9
+  do call setHead(%37, 7) @78:1
+  let %38: L = tuple_field(two, 1) @79:65
+  let %39: Int = call head.1(%38) @79:60
+  let %40: String = call conv.int(%39) @79:51
+  let %41: String = prim <>("  stored 7 through one, the other holds ", %40) @79:5
+  do call say(%41) @79:1
+  let a.1: L = call cons(1, nil) @82:80
+  let b.1: L = call cons(1, nil) @82:92
+  let %42: Tuple a: L b: L end = tuple(a.1, b.1) @82:74
+  let %43: T = call dynamic.new [Two](%42) @82:57
+  let %44: dynamic.T = call roundTrip("two equal cells", %43) @82:29
+  let apart: Two = call dynamic.be [Two](%44) @82:13
+  let %45: L = tuple_field(apart, 0) @83:9
+  do call setHead(%45, 7) @83:1
+  let %46: L = tuple_field(apart, 1) @84:65
+  let %47: Int = call head.1(%46) @84:60
+  let %48: String = call conv.int(%47) @84:51
+  let %49: String = prim <>("  stored 7 through one, the other holds ", %48) @84:5
+  do call say(%49) @84:1
+  let self: L = call cons(1, nil) @87:12
+  do call setTail(self, self) @88:1
+  let %50: T = call dynamic.new [L](self) @89:38
+  let %51: dynamic.T = call roundTrip("a cell that holds itself", %50) @89:1
+  let c3: L = call cons(3, nil) @90:10
+  let %52: L = call cons(2, c3) @91:17
+  let c1: L = call cons(1, %52) @91:10
+  do call setTail(c3, c1) @92:1
+  let %53: T = call dynamic.new [L](c1) @93:29
+  let %54: dynamic.T = call roundTrip("a ring of three", %53) @93:1
+  let head.2: Int = 1 @98:42
+  let tail.1: P = option(nil) @98:55
+  let %55: Tuple head: Int tail: P end = tuple(head.2, tail.1) @98:9
+  let p: P = option(cons, %55) @98:9
+  let a.2: P = p @99:66
+  let b.2: P = p @99:68
+  let %56: Tuple a: P b: P end = tuple(a.2, b.2) @99:60
+  let %57: T = call dynamic.new [TwoP](%56) @99:42
+  let %58: dynamic.T = call roundTrip("an immutable cell held twice", %57) @99:1
+  let held: Int = 5 @104:46
+  let count: Int = 1 @104:60
+  let %59: Tuple var held: Int count: Int end = tuple(held, count) @104:26
+  let box: Box = auto[Int](%59) @104:16
+  let a.3: Box = box @105:66
+  let b.3: Box = box @105:70
+  let %60: Tuple a: Box b: Box end = tuple(a.3, b.3) @105:60
+  let %61: T = call dynamic.new [TwoBoxes](%60) @105:38
+  let %62: dynamic.T = call roundTrip("an auto value held twice", %61) @105:1
+  let held.1: Int = 5 @109:46
+  let count.1: Int = 1 @109:60
+  let %63: Tuple held: Int count: Int end = tuple(held.1, count.1) @109:30
+  let plain: Plain = auto[Int](%63) @109:20
+  let a.4: Plain = plain @110:76
+  let b.4: Plain = plain @110:82
+  let %64: Tuple a: Plain b: Plain end = tuple(a.4, b.4) @110:70
+  let %65: T = call dynamic.new [TwoPlain](%64) @110:48
+  let %66: dynamic.T = call roundTrip("an immutable auto value held twice", %65) @110:1
+  let next: Option none some with Tuple k: Knot end end = option(none) @113:48
+  let tag: Int = 9 @113:115
+  let %67: Tuple var next: Option none some with Tuple k: Knot end end tag: Int end = tuple(next, tag) @113:28
+  let knot: Knot = auto[Int](%67) @113:18
+  inspect knot { @114:1
+    case Int exact (k: Tuple var next: Option none some with Tuple k: Knot end end tag: Int end): {
+      let k.1: Knot = knot @115:102
+      let %68: Tuple k: Knot end = tuple(k.1) @115:36
+      let %69: Option none some with Tuple k: Knot end end = option(some, %68) @115:36
+      store k.#0 := %69 @115:26
+    }
+    else: {
+    }
+  }
+  let %70: T = call dynamic.new [Knot](knot) @118:45
+  let %71: dynamic.T = call roundTrip("an auto value that holds itself", %70) @118:1
+  let shared: L = call cons(4, nil) @125:14
+  let a.5: L = shared @126:75
+  let b.5: L = shared @126:82
+  let %72: Tuple a: L b: Wide end = tuple(a.5, b.5) @126:69
+  let %73: T = call dynamic.new [NarrowFirst](%72) @126:44
+  let %74: dynamic.T = call roundTrip("its own type, then a supertype", %73) @126:1
+  let a.6: L = shared @127:73
+  let b.6: L = shared @127:80
+  let %75: Tuple a: Wide b: L end = tuple(a.6, b.6) @127:67
+  let %76: T = call dynamic.new [WideFirst](%75) @127:44
+  let %77: dynamic.T = call roundTrip("a supertype, then its own type", %76) @127:1
+  let lType: String = "{\"option\":{\"nil\":null,\"cons\":1}},{\"tuple\":[[\"var head\",\"Int\"],[\"var tail\",0]]}" @130:13
+  let pType: String = "{\"option\":{\"nil\":null,\"cons\":1}},{\"tuple\":[[\"head\",\"Int\"],[\"tail\",0]]}" @131:13
+  funs {
+    fun doc(types: String, value: String): String {
+      let %78: String = prim <>(value, "}") @133:73
+      let %79: String = prim <>("],\"type\":0,\"value\":", %78) @133:44
+      let %80: String = prim <>(types, %79) @133:35
+      let %81: String = prim <>("{\"quest\":1,\"types\":[", %80) @133:5
+      return %81
+    }
+  }
+  let %82: String = call doc(lType, "{\"@id\":1,\"cons\":[1,\"nil\"]}") @134:41
+  do call reads("an @id on a var case, used once", %82) @134:1
+  let %83: String = call doc(lType, "{\"cons\":[1,{\"@ref\":1}],\"@id\":1}") @135:31
+  do call reads("an @id after the case", %83) @135:1
+  let %84: String = call doc(pType, "{\"@id\":1,\"cons\":[1,\"nil\"]}") @136:38
+  do call reads("an @id on a case with no var", %84) @136:1
+  let %85: String = call doc(pType, "{\"cons\":[1,{\"@ref\":1}]}") @137:39
+  do call reads("an @ref to a case with no var", %85) @137:1
+  let %86: String = call doc(lType, "{\"@id\":1,\"cons\":[1,{\"@id\":1,\"cons\":[2,\"nil\"]}]}") @138:22
+  do call reads("an @id twice", %86) @138:1
+  let %87: String = call doc(lType, "{\"cons\":[1,{\"@ref\":2}]}") @139:28
+  do call reads("an @ref to nothing", %87) @139:1
+  let %88: String = call doc(lType, "{\"@id\":1}") @140:22
+  do call reads("an @id alone", %88) @140:1
+  let %89: String = call doc(lType, "{\"@id\":1,\"cons\":[1,\"nil\"],\"nil\":null}") @141:30
+  do call reads("an @id and two cases", %89) @141:1
+  let variantType: String = "{\"variant\":{\"a\":1}},{\"tuple\":[[\"var x\",\"Int\"]]}" @142:19
+  let %90: String = call doc(variantType, "{\"@id\":1,\"a\":[1]}") @143:29
+  do call reads("an @id on a variant", %90) @143:1
+  let plainType: String = "{\"auto\":{\"bound\":null,\"components\":[[\"held\",1],[\"count\",\"Int\"]]}},{\"param\":0}" @144:17
+  let %91: String = call doc(plainType, "{\"@id\":1,\"@type\":\"Int\",\"@value\":[5,1]}") @145:45
+  do call reads("an @id on an auto value with no var", %91) @145:1
+  let %92: String = call doc(lType, "{\"cons\":[1,{\"cons\":[2,\"nil\"]}]}") @148:28
+  do call reads("a list from before", %92) @148:1
+  let twoType: String = prim <>("{\"tuple\":[[\"a\",1],[\"b\",1]]},", "{\"option\":{\"nil\":null,\"cons\":2}},{\"tuple\":[[\"var head\",\"Int\"],[\"var tail\",1]]}") @150:5
+  let %93: String = call doc(twoType, "[{\"cons\":[1,\"nil\"]},{\"cons\":[1,\"nil\"]}]") @152:31
+  do call reads("two cells from before", %93) @152:1
+  let %94: String = prim <>(dir, "/in.json") @154:14
+  do call files.remove(%94) @154:1
+  let %95: String = prim <>(dir, "/out.json") @155:14
+  do call files.remove(%95) @155:1
+  do call files.removeDirectory(dir) @156:1
+}
+

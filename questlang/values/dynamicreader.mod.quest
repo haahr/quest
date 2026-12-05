@@ -440,6 +440,13 @@ export
             end
             maybe.some(labels)
         end
+    let hasVar(labels: Array(String)): Bool =
+        begin
+            let var found = false
+            for i = 0 upto {extent labels - 1} do found := found orif isVarLabel(labels[i]) end
+            found
+        end
+    let isReference(data: json.Value): Bool = case data when jObject with x then hasMember(x.o "@ref") else false end
     let rec value(rd: Reader data: json.Value r0: Ref): Value =
         begin
             if not(depth.enter(rd.depth)) then fail(:Ok) end
@@ -457,8 +464,14 @@ export
                 let labels = e.shape.labels
                 if isKind(e "external") then
                     option vWord of Value with let w = wordOf(data) end
+                elsif isKind(e "auto") andif isReference(data) then
+                    (* Only an auto value with a var component is entered *)
+                    if not(hasVar(labels)) then fail(:Ok) end
+                    maybe.unwrap(sharedOf(rd data "record" r).existing)
                 elsif isKind(e "auto") then
-                    let o = members(data)
+                    let s = sharedOf(rd data "record" r)
+                    if maybe.isSome(s.objId) andif not(hasVar(labels)) then fail(:Ok) end
+                    let o = members(s.contents)
                     if {memberCount(o) isnot 2} orif not(hasMember(o "@type")) orif not(hasMember(o "@value")) then
                         fail(:Ok)
                     end
@@ -470,22 +483,28 @@ export
                     end
                     let values = items(member(o "@value"))
                     if vector.length(values) isnot extent labels then fail(:Ok) end
-                    vector.append(rd.witnesses witness)
                     let vs = array of(vector.length(values) model.okValue)
-                    for i = 0 upto {extent vs - 1} do
-                        vs[i] := value(rd vector.get(values i) e.children[first + i])
-                    end
-                    vector.pop(rd.witnesses)
                     let names = array of(extent vs maybe.none(:String))
                     for i = 0 upto {extent vs - 1} do
                         names[i] := maybe.some(dynamicJson.fieldName(labels[i]))
                     end
-                    option vAuto of Value with
+                    (* Made before its components are read, so that an @ref to
+                     * it inside them finds it *)
+                    let result = option vAuto of Value with
                         let a = tuple
                             let value = model.tupleValue(vs maybe.some(names))
                             let type = typeOf(rd witness)
                         end
                     end
+                    if maybe.isSome(s.objId) then
+                        hashMap.insert(rd.objects maybe.unwrap(s.objId) tuple let value = result let readAt = r end)
+                    end
+                    vector.append(rd.witnesses witness)
+                    for i = 0 upto {extent vs - 1} do
+                        vs[i] := value(rd vector.get(values i) e.children[first + i])
+                    end
+                    vector.pop(rd.witnesses)
+                    result
                 elsif isKind(e "record") then
                     let s = sharedOf(rd data "record" r)
                     if maybe.isSome(s.existing) then
@@ -562,32 +581,51 @@ export
                         if isVariant then model.variantValue(tag maybe.some(payload))
                         else model.optionValue(tag maybe.some(payload))
                         end
-                    case data
-                        when jString with x then
-                            let c = caseOf(x.s)
-                            if {c < 0} orif not(isBare(c)) then fail(:Ok) end
-                            make(x.s model.okValue)
-                        when jObject with x then
-                            if memberCount(x.o) isnot 1 then fail(:Ok) end
-                            let tag = json.names(x.o)[0]
-                            let payload = member(x.o tag)
-                            let c = caseOf(tag)
-                            if {c < 0} orif isBare(c) then fail(:Ok) end
-                            let payloadRef = payloadOf(e c)
-                            if isVariant then
-                                make(tag value(rd payload payloadRef))
-                            else
-                                (* The case's components, written in place *)
-                                let components = nodeOf(rd payloadRef)
-                                let its = items(payload)
-                                if vector.length(its) isnot extent components.children then fail(:Ok) end
-                                let elements = array of(extent components.children model.okValue)
-                                for i = 0 upto {extent elements - 1} do
-                                    elements[i] := value(rd vector.get(its i) components.children[i])
+                    (* An option's value may have an @id, or be an @ref: which
+                     * case an @id is on is known only once it is taken off *)
+                    let s: Shared =
+                        if isVariant then
+                            tuple let existing = maybe.none() let objId = maybe.none() let contents = data end
+                        else
+                            sharedOf(rd data "record" r)
+                        end
+                    if maybe.isSome(s.existing) then
+                        maybe.unwrap(s.existing)
+                    else
+                        case s.contents
+                            when jString with x then
+                                let c = caseOf(x.s)
+                                if {c < 0} orif not(isBare(c)) then fail(:Ok) end
+                                make(x.s model.okValue)
+                            when jObject with x then
+                                if memberCount(x.o) isnot 1 then fail(:Ok) end
+                                let tag = json.names(x.o)[0]
+                                let payload = member(x.o tag)
+                                let c = caseOf(tag)
+                                if {c < 0} orif isBare(c) then fail(:Ok) end
+                                let payloadRef = payloadOf(e c)
+                                if isVariant then
+                                    make(tag value(rd payload payloadRef))
+                                else
+                                    (* The case's components, written in place *)
+                                    let components = nodeOf(rd payloadRef)
+                                    let its = items(payload)
+                                    if vector.length(its) isnot extent components.children then fail(:Ok) end
+                                    let elements = array of(extent components.children model.okValue)
+                                    let result = make(tag model.tupleValue(elements labelsOf(components)))
+                                    if maybe.isSome(s.objId) then
+                                        (* Only a case with a var is entered *)
+                                        if not(hasVar(components.shape.labels)) then fail(:Ok) end
+                                        hashMap.insert(rd.objects maybe.unwrap(s.objId)
+                                                tuple let value = result let readAt = r end)
+                                    end
+                                    for i = 0 upto {extent elements - 1} do
+                                        elements[i] := value(rd vector.get(its i) components.children[i])
+                                    end
+                                    result
                                 end
-                                make(tag model.tupleValue(elements labelsOf(components)))
-                            end
-                        else fail()
+                            else fail()
+                        end
                     end
                 else
                     fail()

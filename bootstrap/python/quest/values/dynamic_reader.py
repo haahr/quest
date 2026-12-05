@@ -376,6 +376,27 @@ class _Reader:
             return None, obj_id, data["@items"]
         return None, None, data
 
+    def _entered(self, data: Any, may: bool, ref: TypeRef) -> tuple[Optional[QValue], Optional[int], Any]:
+        """As _shared, for an option or an auto value read at the type ref,
+        which is entered where a case or the type has a var component (may):
+        the object a {"@ref": n} names, or the "@id" of the one data is, if
+        it has one, and data without it. An "@id" or an "@ref" where no value
+        is entered is no document."""
+        if isinstance(data, dict) and "@ref" in data:
+            if not may:
+                raise _fail()
+            return self._shared(data, "entered", ref)
+        if isinstance(data, dict) and "@id" in data:
+            if not may:
+                raise _fail()
+            obj_id = data["@id"]
+            if not isinstance(obj_id, int) or isinstance(obj_id, bool) or obj_id in self.objects:
+                raise _fail()
+            if not -(1 << 63) <= obj_id < (1 << 63):
+                raise _fail()  # an id is an Int
+            return None, obj_id, {k: v for k, v in data.items() if k != "@id"}
+        return None, None, data
+
     def value(self, data: Any, ref: TypeRef) -> QValue:
         """The value the JSON data denotes at the type ref, the reverse of
         _Writer.encode; raises dynamic.error (_fail) when data does not have
@@ -395,6 +416,10 @@ class _Reader:
                 raise _fail()
             return QWord(data)
         if kind == "auto":
+            entered = any(_is_var_label(label) for label, _ in body["components"])
+            existing, obj_id, data = self._entered(data, entered, ref)
+            if existing is not None:
+                return existing
             if not isinstance(data, dict) or set(data) != {"@type", "@value"}:
                 raise _fail()
             witness = data["@type"]
@@ -405,13 +430,16 @@ class _Reader:
             components = body["components"]
             if not isinstance(items, list) or len(items) != len(components):
                 raise _fail()
+            labels = tuple(_field_name(label) for label, _ in components)
+            auto = QAutoVal(QTuple(tuple(OK_VALUE for _ in components), labels=labels), self.type_of(witness))
+            if obj_id is not None:
+                self.objects[obj_id] = (auto, ref)
             self.witnesses.append(witness)
             try:
-                values = tuple(self.value(item, r) for item, (_, r) in zip(items, components))
+                auto.value.elements = tuple(self.value(item, r) for item, (_, r) in zip(items, components))
             finally:
                 self.witnesses.pop()
-            labels = tuple(_field_name(label) for label, _ in components)
-            return QAutoVal(QTuple(values, labels=labels), self.type_of(witness))
+            return auto
         if kind == "record":
             existing, obj_id, fields = self._shared(data, kind, ref)
             if existing is not None:
@@ -452,6 +480,12 @@ class _Reader:
                 if data not in cases or cases[data] not in (None, "Ok"):
                     raise _fail()
                 return make(data, OK_VALUE)
+            obj_id = None
+            if kind == "option" and isinstance(data, dict) and ("@ref" in data or "@id" in data):
+                # Which case an "@id" is on is known only once it is taken off
+                existing, obj_id, data = self._entered(data, True, ref)
+                if existing is not None:
+                    return existing
             if not isinstance(data, dict) or len(data) != 1:
                 raise _fail()
             ((tag, payload),) = data.items()
@@ -463,8 +497,13 @@ class _Reader:
                 if not isinstance(payload, list) or len(payload) != len(components):
                     raise _fail()
                 labels = tuple(_field_name(label) or None for label, _ in components)
-                values = tuple(self.value(item, r) for item, (_, r) in zip(payload, components))
-                return make(tag, QTuple(values, labels=labels))
+                opt = make(tag, QTuple(tuple(OK_VALUE for _ in components), labels=labels))
+                if obj_id is not None:
+                    if not any(_is_var_label(label) for label, _ in components):
+                        raise _fail()  # only a case with a var is entered
+                    self.objects[obj_id] = (opt, ref)
+                opt.payload.elements = tuple(self.value(item, r) for item, (_, r) in zip(payload, components))
+                return opt
             return make(tag, self.value(payload, cases[tag]))
         raise _fail()
 
