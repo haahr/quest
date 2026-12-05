@@ -238,8 +238,14 @@ and decided (user, 2026-12-02):
 - **A tuple type that names a component twice** was read, and is now
   refused by every reader, as an auto type that does so is.
 - **Depth** stays as it is: the compiled reader recurses once for each `[`,
-  so a document nested deep enough ends with `runtime.stackOverflow`, which
-  a program can catch, and not `dynamic.error`.
+  so a document nested deep enough ends with `runtime.stackOverflow`, and not
+  `dynamic.error`. This said that a program can catch it, which is wrong:
+  in compiled code the stack guard ends the process
+  (docs/exceptions.md section 6), so a document nested deep enough, which
+  may come from anywhere, ends the program that reads it. The decision to
+  leave depth as it is was made with the wrong statement before it, and is
+  to be asked again (section 3, "Serialization, values that hold
+  themselves", has a limit on depth as one answer).
 
 ### 2.26. Four entries of the runtime's effects table are wrong
 
@@ -320,11 +326,30 @@ the compiler has no place for yet.
       Let Rec L = Option nil cons with var next: L end end
 
   an `l` made a `cons` and then given `next := l` holds itself through its
-  payload, and `dynamic.extern` of it raises `runtime.stackOverflow`, in
+  payload, and `dynamic.extern` of it runs out of stack, in
   `lib/dynamic/valuewriter` (compiled code), in
   `questlang/values/dynamicwriter` (the self-hosted interpreter) and in the
   bootstrap's. A variant's `var` case and an auto value's `var` component
-  make the same. (Echo cuts such a cycle in every mode.)
+  make the same, by the same code (not tried). (Echo cuts such a cycle in
+  every mode.)
+
+  Two things make this more than fragile (tried 2026-12-04, in the JIT, a
+  compiled program and both interpreters):
+
+  - *Sharing is lost with no cycle, and no failure.* One `cons` cell with a
+    `var head`, held twice by a tuple, is written in full twice and read as
+    two cells: before, a store through one is seen through the other; after
+    `extern` and `intern`, it is not. The same with a tuple for the cell is
+    read shared. So docs/dynamic.md section 2.5's "preserve sharing" does
+    not hold for a payload with a `var`, and this is a wrong value, read
+    without complaint.
+  - *The overflow cannot be caught but in the bootstrap.* Compiled code's
+    stack guard prints `runtime.stackOverflow` and ends the process
+    (docs/exceptions.md section 6); a `try` around the `extern` does not see
+    it. The self-hosted interpreter's writer is compiled code, so an
+    interpreted program's `try` does not either, though it catches its own
+    deep recursion. In a session it would end the session (not tried). A
+    list long enough and not cyclic ends the process the same way.
 
   *Fixing it* means a format change: an option's payload, a variant's and
   an auto value given an `"@id"` and entered in the table of objects met,
@@ -335,14 +360,36 @@ the compiler has no place for yet.
   a value that shares an option's payload without a cycle, written in full
   twice today, would be written once and referred to, so documents that
   existing programs write change; and a document with the new references
-  cannot be read by an old reader. (Entering only payloads that hold a
-  `var`, the only way to close such a cycle without `let rec`, would keep
-  most documents as they are, at the cost of a rule that depends on the
-  type.) *Living with it*: the failure is loud, a stack overflow and not a
-  wrong document; a value that shares without a cycle is written
-  correctly, only larger; and a cyclic structure written through records
-  or arrays, as the libraries' collections are, is written once. What
-  fails is a circular list or tree made of options or variants alone.
+  cannot be read by an old reader.
+
+  *Entering only payloads that hold a `var`* answers most of that. A cycle
+  must pass through a slot that can be stored to (whether `let rec` can
+  close one without is not checked), so the rule is enough for cycles, and
+  it is the payloads whose sharing a program can see. An immutable list's
+  cells are not entered, so lists do not slow; in compiled code a type's
+  plan says which payloads have a `var`, once. That the rule depends on the
+  type is not new: the type already says whether `{"@id", "@items"}` is a
+  tuple or an array. Only an object reached more than once gets an `"@id"`,
+  so the documents that change are the ones that lose sharing today, and
+  the ones that cannot be written. A new reader reads every old document;
+  an old reader refuses a new one only where such an `"@id"` is. What it
+  still costs: a form for each (`{"@id": n, "cons": [...]}` would do for an
+  option, since no label begins with `@`; a variant and an auto value want
+  their own); and proxies, since an option held at a supertype is a view
+  with its tags renumbered, so the writer must enter the original and a
+  reader must make a view for an `"@ref"` read at another type, as each
+  does for tuples, in four implementations.
+
+  *Without a format change*, a limit on depth that raises `dynamic.error`
+  would make the cycle and the long list failures a program can catch. It
+  does not give back the sharing.
+
+  *Living with it*: a cyclic structure written through records or arrays,
+  as the libraries' collections are, is written once, and an immutable
+  payload shared without a cycle is written correctly, only larger. What
+  fails is a circular list or tree made of options or variants alone, which
+  ends the process, and a mutable payload reached twice, which is read as
+  two.
 - **The runtime's handles.** Nothing is finalized: a reader or writer not
   closed keeps its `FILE`, and a process never waited for keeps two
   descriptors and its place on `quest_process_live`. (A path or an argument

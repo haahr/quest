@@ -245,8 +245,15 @@ first time, with an identifier, and as a reference afterwards:
 Identifiers are integers, numbered from 1 in the order the writer first reaches the shared objects. Only objects
 reached more than once get one. An object's `@id` always precedes its `@ref`s in the document, so a reader can
 allocate the object when it meets the `@id`, before reading its components. Empty tuples and the components of an
-option value are never shared: compiled code has one empty tuple, and stores an option's components in the option
-value itself.
+option value are never written as shared: compiled code has one empty tuple, and stores an option's components in the
+option value itself.
+
+**Sharing that is not kept.** An option value, a variant's payload, and an auto value are objects too, and are not
+entered: one reached twice is written in full twice and read as two. Where its components are immutable no program
+can tell. Where one is a `var`, a store through one reference was seen through the other before the value was
+written and is not after it is read; and such a value that holds itself (a `cons` cell whose `var next` is the
+cell) has nothing to end the walk, which runs out of stack (§3.6, Depth). [questlang-review.md](questlang-review.md)
+§3 has what entering them would take.
 
 ### 2.6. Non-Externable Values and Errors
 
@@ -447,7 +454,9 @@ from that moment, and then filled. The writer's table by address is sound becaus
 ([collector.md](collector.md)).
 
 **Depth.** Both walks recurse a level of the value, and a value nested deep enough ends with
-`runtime.stackOverflow`, which the stack guard raises and a program can catch.
+`runtime.stackOverflow`. In compiled code that is the stack guard's report as it ends the process, and no handler
+sees it ([exceptions.md](exceptions.md) §6); the self-hosted interpreter's writer and reader are compiled code, so
+the same holds there, and only the bootstrap raises an exception that a program can catch.
 
 [benchmarks.md](benchmarks.md) §53 to §57 measure these modules against the serializer in C they replaced
 (2,252 lines of `runtime/`, whose tables of objects and of ids did not grow, and which held the collector off for

@@ -483,8 +483,8 @@ dropped. It could be added beside `intern` later.
   cell. The design had the scan for sharing loop on the last part; `extern` keep the closing brackets it owes on a
   stack of bytes on the heap; and `intern` read into a place, an object and an offset, so that a last part's read was
   given its parent's slot and the parent was left only its closers to check. Not made: the walks recurse a level of
-  the value as the C did, and a value nested deep enough ends with `runtime.stackOverflow`, which a program can
-  catch (the user, 2026-12-02). The place and the stack are work at every value for the sake of the deep ones; they
+  the value as the C did, and a value nested deep enough ends with `runtime.stackOverflow` (the user,
+  2026-12-02), which in compiled code ends the process and is not caught (exceptions.md §6). The place and the stack are work at every value for the sake of the deep ones; they
   would be measured on the benchmark's small values first.
 - **A plan's word in each descriptor.** An earlier form put the plan of a descriptor made at run time in the
   descriptor. The compiler's descriptors are `static const`, so the word would have added 8 bytes to every one of
