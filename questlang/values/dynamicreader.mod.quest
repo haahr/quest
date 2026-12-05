@@ -446,6 +446,7 @@ export
             for i = 0 upto {extent labels - 1} do found := found orif isVarLabel(labels[i]) end
             found
         end
+    let hasAs(data: json.Value): Bool = case data when jObject with x then hasMember(x.o "@as") else false end
     let isReference(data: json.Value): Bool = case data when jObject with x then hasMember(x.o "@ref") else false end
     let rec value(rd: Reader data: json.Value r0: Ref): Value =
         begin
@@ -459,6 +460,27 @@ export
             let r = concreteRef(rd r0)
             if isBuiltin(r) then
                 builtinValue(rd data r.name)
+            elsif hasAs(data) then
+                (* An object written at a type of its own, which must be a
+                 * subtype of this place's and not the same: read at that
+                 * type, at which its "@id" is recorded *)
+                let o = members(data)
+                let at = checkRef(rd member(o "@as"))
+                if not(hasMember(o "@id")) orif isBuiltin(at) orif not(sameRef(concreteRef(rd at) at)) then
+                    fail(:Ok)
+                end
+                let here = typeOf(rd r)
+                let there = typeOf(rd at)
+                if not(subtyping.isSubtype(there here maybe.none()))
+                        orif subtyping.isSubtype(here there maybe.none()) then
+                    fail(:Ok)
+                end
+                let rest = json.newObject()
+                let ns = json.names(o)
+                for i = 0 upto {extent ns - 1} do
+                    if not(stringOp.equal(ns[i] "@as")) then json.put(rest ns[i] member(o ns[i])) end
+                end
+                valueIn(rd json.object(rest) at)
             else
                 let e = nodeOf(rd r)
                 let labels = e.shape.labels

@@ -14,6 +14,7 @@ import
     util/json : util/JSON
     util/maybe : util/Maybe
 
+    questlang/types/subtyping : questlang/types/Subtyping
     questlang/values/dynamicJson : questlang/values/DynamicJSON
     questlang/values/model : questlang/values/Model
 export
@@ -30,7 +31,30 @@ export
     let kindOf = dynamicJson.kindOf
 
     Let Pair = Tuple value: Value ref: Ref end
-    Let Nested = Tuple target: json.Object witness: Ref end
+    (* An object written with a type's reference under a key ("@type",
+     * "@as"), which is known once the table is canonical *)
+    Let Nested = Tuple target: json.Object name: String witness: Ref end
+    (* An object at one of the types it is written at: that type, the
+     * witnesses it was first met under at it, whether a walk has met it,
+     * and met it again, and its @id once it is written (0 before) *)
+    Let Slot = Tuple
+        least: Ref
+        stack: Array(Ref)
+        var seen: Bool
+        var shared: Bool
+        var id: Int
+    end
+    (* An object that may be shared: the types it is reached at, in the
+     * order they are met, with the witnesses each was first met under, and
+     * for each the object at the type it is written at. Until a value is
+     * walked again (regroup) there is the first type alone *)
+    Let Entry = Tuple
+        types: vector.T(Ref)
+        stacks: vector.T(Array(Ref))
+        slots: vector.T(Slot)
+    end
+    Let Entries = hashMap.T(Value Entry)
+    Let Key = Tuple map: Entries key: Value end
     (* The identity of a value that may be shared: what `is` compares *)
     let identityHash(v: Value): word.T =
         case v
@@ -56,7 +80,21 @@ export
      *
      *     [{"@id": 1, "x": 10, "y": 20}, {"@ref": 1}]
      *
-     * and a cycle of objects ends in a @ref. Writing adds the types it meets
+     * and a cycle of objects ends in a @ref.
+     *
+     * A shared object is written at one type, and a reader asks that it be
+     * a subtype of the type at each @ref. So where scan finds an object at
+     * a type that the type it was first reached at is no subtype of
+     * (mixed), the value is walked again (regroup): every type each object
+     * is reached at is collected, the least of them is the type it is
+     * written at, which "@as" names where the place it is first written
+     * has another, and the objects reached more than once are found again
+     * by a walk of each at that type. An object whose types have no least
+     * is written once for each of the least among them, which no program
+     * can tell from one where no var component is in two of those, and is
+     * not written where one is.
+     *
+     * Writing adds the types it meets
      * to the graph; an abstract type's value is written at its
      * representation's type (concrete), and an auto value's components at
      * their types with the auto value's witness, the type it hides, for its
@@ -73,19 +111,21 @@ export
         (* Those dynamic and auto values' objects, whose @type, a table
          * number, is filled in once the table is made *)
         nested: vector.T(Nested)
-        (* The objects scan has met, those it met more than once, and the @id
-         * of each shared object written so far *)
-        seen: hashMap.T(Value Bool)
-        shared: hashMap.T(Value Bool)
-        ids: hashMap.T(Value Int)
+        (* The objects a walk has met *)
+        var objects: Entries
         (* The same of the entered option and auto values (entered), each by
          * the tuple of its components. They are kept apart from the objects:
          * a case's binder is that tuple, which a program may hold as a tuple
          * too, and the two are written apart. The @ids are numbered
          * together *)
-        enteredSeen: hashMap.T(Value Bool)
-        enteredShared: hashMap.T(Value Bool)
-        enteredIds: hashMap.T(Value Int)
+        var entered: Entries
+        (* Both, in the order they were met *)
+        var entries: vector.T(Entry)
+        (* Whether an object was reached at a type that the type it was first
+         * reached at is no subtype of *)
+        var mixed: Bool
+        (* The last @id given *)
+        var lastId: Int
         (* The witnesses of the auto values being written, innermost last, which
          * param nodes refer to *)
         witnesses: vector.T(Ref)
@@ -288,58 +328,309 @@ export
             end
             target
         end
+    let sameRef(a: Ref b: Ref): Bool =
+        if isBuiltin(a) orif isBuiltin(b) then
+            isBuiltin(a) andif isBuiltin(b) andif stringOp.equal(a.name b.name)
+        else
+            a.index is b.index
+        end
+    (* Whether the type a is a subtype of the type b, as a reader asks of the
+     * type an object was read at and the type of an @ref to it *)
+    let sub(w: Writer a: Ref b: Ref): Bool =
+        sameRef(a b) orif {not(isBuiltin(a)) andif not(isBuiltin(b))
+            andif subtyping.isSubtype(dynamicJson.typeAt(w.graph a) dynamicJson.typeAt(w.graph b) maybe.none())}
+    (* Whether the type reaches a parameter of an auto type, and so means
+     * what the witnesses around it make it mean *)
+    let open(w: Writer r0: Ref): Bool =
+        begin
+            let visited = array of(vector.length(w.graph.nodes) false)
+            let pending = vector.new(:Ref)
+            vector.append(pending r0)
+            let var found = false
+            while not(found) andif {vector.length(pending) > 0} do
+                let r = vector.pop(pending)
+                if not(isBuiltin(r)) andif not(visited[r.index]) then
+                    visited[r.index] := true
+                    let node = nodeOf(w.graph r)
+                    if stringOp.equal(node.shape.kind "param") then found := true end
+                    for i = 0 upto {extent node.children - 1} do vector.append(pending node.children[i]) end
+                end
+            end
+            found
+        end
+    (* Whether a store through an object at the type a can be seen through
+     * the same object at the type b: a component of both that is a var of
+     * either. An array's elements always are *)
+    let rec varInBoth(w: Writer a: Ref b: Ref): Bool =
+        if isBuiltin(a) orif isBuiltin(b) then
+            false
+        else
+            let x = nodeOf(w.graph a)
+            let y = nodeOf(w.graph b)
+            let kind = x.shape.kind
+            if not(stringOp.equal(kind y.shape.kind)) then
+                false
+            elsif stringOp.equal(kind "array") then
+                true
+            elsif stringOp.equal(kind "record") then
+                let var found = false
+                for i = 0 upto {extent x.shape.labels - 1} do
+                    for j = 0 upto {extent y.shape.labels - 1} do
+                        if stringOp.equal(dynamicJson.fieldName(x.shape.labels[i])
+                                dynamicJson.fieldName(y.shape.labels[j]))
+                                andif {dynamicJson.isVarLabel(x.shape.labels[i])
+                                        orif dynamicJson.isVarLabel(y.shape.labels[j])} then
+                            found := true
+                        end
+                    end
+                end
+                found
+            elsif stringOp.equal(kind "tuple") orif stringOp.equal(kind "auto") then
+                let var found = false
+                for i = 0 upto {extent x.shape.labels - 1} do
+                    if {i < extent y.shape.labels}
+                            andif {dynamicJson.isVarLabel(x.shape.labels[i])
+                                    orif dynamicJson.isVarLabel(y.shape.labels[i])} then
+                        found := true
+                    end
+                end
+                found
+            elsif stringOp.equal(kind "option") then
+                (* A case of both whose components have one *)
+                let var found = false
+                let var nextX = 0
+                for i = 0 upto {extent x.shape.labels - 1} do
+                    if x.shape.flags[i] then
+                        let var nextY = 0
+                        for j = 0 upto {extent y.shape.labels - 1} do
+                            if y.shape.flags[j] then
+                                if stringOp.equal(dynamicJson.fieldName(x.shape.labels[i])
+                                        dynamicJson.fieldName(y.shape.labels[j]))
+                                        andif varInBoth(w x.children[nextX] y.children[nextY]) then
+                                    found := true
+                                end
+                                nextY := nextY + 1
+                            end
+                        end
+                        nextX := nextX + 1
+                    end
+                end
+                found
+            else
+                false
+            end
+        end
+    (* Where v, written at the concrete type c, is among the objects met, if
+     * it is one that may be shared *)
+    let keyOf(w: Writer v: Value c: Ref): maybe.T(Key) =
+        if hasIdentity(v) then
+            maybe.some(tuple let map = w.objects let key = v end)
+        elsif isBuiltin(c) then
+            maybe.none()
+        else
+            let k = entered(w v c)
+            if maybe.isSome(k) then
+                maybe.some(tuple let map = w.entered let key = maybe.unwrap(k) end)
+            else
+                maybe.none()
+            end
+        end
+    let stackNow(w: Writer): Array(Ref) =
+        begin
+            let n = vector.length(w.witnesses)
+            let stack = array of(n builtin("Ok"))
+            for i = 0 upto n - 1 do stack[i] := vector.get(w.witnesses i) end
+            stack
+        end
+    let newSlot(least: Ref stack: Array(Ref) seen: Bool): Slot =
+        tuple
+            let least = least
+            let stack = stack
+            let var seen = seen
+            let var shared = false
+            let var id = 0
+        end
+    (* An object first reached at the type c *)
+    let newEntry(w: Writer k: Key c: Ref): Entry =
+        begin
+            let e: Entry = tuple let types = vector.new() let stacks = vector.new() let slots = vector.new() end
+            vector.append(e.types c)
+            vector.append(e.stacks stackNow(w))
+            hashMap.insert(k.map k.key e)
+            vector.append(w.entries e)
+            e
+        end
+    (* An object reached at the concrete type c, at the type it is written
+     * at *)
+    let slotFor(w: Writer e: Entry c: Ref): Slot =
+        if not(w.mixed) then
+            vector.get(e.slots 0)
+        else
+            let var at = ~1
+            for i = 0 upto {vector.length(e.types) - 1} do
+                if {at < 0} andif sameRef(vector.get(e.types i) c) then at := i end
+            end
+            if at < 0 then fail(:Ok) end
+            vector.get(e.slots at)
+        end
+    (* Visits the components of v, of the type r, which is c made concrete,
+     * with their types *)
+    let parts(w: Writer v: Value r: Ref c: Ref visit: All(w: Writer v: Value r: Ref) Ok): Ok =
+        if not(isBuiltin(c)) andif stringOp.equal(kindOf(w.graph c) "auto") then
+            let parts = autoParts(w v c)
+            vector.append(w.witnesses parts.witness)
+            for i = 0 upto {vector.length(parts.components) - 1} do
+                let p = vector.get(parts.components i)
+                visit(w p.value p.ref)
+            end
+            vector.pop(w.witnesses)
+            ok
+        else
+            let cs = children(w v r)
+            for i = 0 upto {vector.length(cs) - 1} do
+                let p = vector.get(cs i)
+                visit(w p.value p.ref)
+            end
+        end
     (* Finds the records, tuples, and arrays reached more than once, and the
-     * entered option and auto values *)
+     * entered option and auto values; and whether one is reached at a type
+     * that the type it was first reached at is no subtype of *)
     let rec scan(w: Writer v0: Value r: Ref): Ok =
         begin
             if not(depth.enter(w.depth)) then fail(:Ok) end
-            scanIn(w v0 r)
-            depth.leave(w.depth)
-        end
-    and scanIn(w: Writer v0: Value r: Ref): Ok =
-        begin
             let v = model.unwrapRefs(v0)
+            let c = concrete(w r)
+            let key = keyOf(w v c)
             let var done = false
-            if hasIdentity(v) then
-                if hashMap.contains(w.seen v) then
-                    hashMap.insert(w.shared v true)
+            if maybe.isSome(key) then
+                let k = maybe.unwrap(key)
+                let found = hashMap.get(k.map k.key)
+                if maybe.isSome(found) then
+                    let s = vector.get(maybe.unwrap(found).slots 0)
+                    s.shared := true
+                    if not(sub(w s.least c)) then w.mixed := true end
                     done := true
                 else
-                    hashMap.insert(w.seen v true)
-                    ok
+                    let e = newEntry(w k c)
+                    vector.append(e.slots newSlot(c vector.get(e.stacks 0) true))
                 end
             end
-            let c = if done then r else concrete(w r) end
-            if not(done) andif not(isBuiltin(c)) then
-                let key = entered(w v c)
-                if maybe.isSome(key) then
-                    if hashMap.contains(w.enteredSeen maybe.unwrap(key)) then
-                        hashMap.insert(w.enteredShared maybe.unwrap(key) true)
-                        done := true
-                    else
-                        hashMap.insert(w.enteredSeen maybe.unwrap(key) true)
-                        ok
+            if not(done) then parts(w v r c scan) end
+            depth.leave(w.depth)
+        end
+    (* Every type each object is reached at, the object walked at each *)
+    let rec collect(w: Writer v0: Value r: Ref): Ok =
+        begin
+            if not(depth.enter(w.depth)) then fail(:Ok) end
+            let v = model.unwrapRefs(v0)
+            let c = concrete(w r)
+            let key = keyOf(w v c)
+            let var done = false
+            if maybe.isSome(key) then
+                let k = maybe.unwrap(key)
+                let found = hashMap.get(k.map k.key)
+                if maybe.isSome(found) then
+                    let e = maybe.unwrap(found)
+                    for i = 0 upto {vector.length(e.types) - 1} do
+                        if sameRef(vector.get(e.types i) c) then done := true end
                     end
-                end
-            end
-            if not(done) then
-                if not(isBuiltin(c)) andif stringOp.equal(kindOf(w.graph c) "auto") then
-                    let parts = autoParts(w v c)
-                    vector.append(w.witnesses parts.witness)
-                    for i = 0 upto {vector.length(parts.components) - 1} do
-                        let p = vector.get(parts.components i)
-                        scan(w p.value p.ref)
+                    if not(done) then
+                        vector.append(e.types c)
+                        vector.append(e.stacks stackNow(w))
                     end
-                    vector.pop(w.witnesses)
-                    ok
                 else
-                    let cs = children(w v r)
-                    for i = 0 upto {vector.length(cs) - 1} do
-                        let p = vector.get(cs i)
-                        scan(w p.value p.ref)
+                    newEntry(w k c)
+                    ok
+                end
+            end
+            if not(done) then parts(w v r c collect) end
+            depth.leave(w.depth)
+        end
+    (* The type an object is written at for each of the types it is reached
+     * at: the first of the least types that is a subtype of it. A type is
+     * least if no other is under it; of types that are each other's
+     * subtypes, the one met first *)
+    let choose(w: Writer e: Entry): Ok =
+        begin
+            let n = vector.length(e.types)
+            let at(i: Int): Ref = vector.get(e.types i)
+            let under(i: Int j: Int): Bool = sub(w at(i) at(j)) andif {{i < j} orif not(sub(w at(j) at(i)))}
+            let least = vector.new(:Slot)
+            for j = 0 upto n - 1 do
+                let var beaten = false
+                for i = 0 upto n - 1 do
+                    if {i isnot j} andif under(i j) then beaten := true end
+                end
+                if not(beaten) then vector.append(least newSlot(at(j) vector.get(e.stacks j) false)) end
+            end
+            (* Written twice, a store through one would not be seen through
+             * the other *)
+            for i = 0 upto {vector.length(least) - 1} do
+                for j = i + 1 upto {vector.length(least) - 1} do
+                    if varInBoth(w vector.get(least i).least vector.get(least j).least) then fail(:Ok) end
+                end
+            end
+            for i = 0 upto n - 1 do
+                let var chosen = false
+                for j = 0 upto {vector.length(least) - 1} do
+                    if not(chosen) andif sub(w vector.get(least j).least at(i)) then
+                        vector.append(e.slots vector.get(least j))
+                        chosen := true
                     end
                 end
             end
+        end
+    let sameStack(w: Writer a: Array(Ref) b: Array(Ref)): Bool =
+        begin
+            let var same = extent a is extent b
+            if same then
+                for i = 0 upto extent a - 1 do
+                    if not(sub(w a[i] b[i]) andif sub(w b[i] a[i])) then same := false end
+                end
+            end
+            same
+        end
+    (* As scan, each object walked at the type it is written at *)
+    let rec rescan(w: Writer v0: Value r0: Ref): Ok =
+        begin
+            if not(depth.enter(w.depth)) then fail(:Ok) end
+            let v = model.unwrapRefs(v0)
+            let var r = r0
+            let var c = concrete(w r)
+            let key = keyOf(w v c)
+            let var done = false
+            if maybe.isSome(key) then
+                let k = maybe.unwrap(key)
+                let s = slotFor(w hashMap.find(k.map k.key) c)
+                if s.seen then
+                    s.shared := true
+                    done := true
+                else
+                    s.seen := true
+                    if not(sub(w c s.least)) then
+                        (* Written here with "@as", and so with an "@id".
+                         * The type's parameters must mean here what they
+                         * did where it was met *)
+                        s.shared := true
+                        if open(w s.least) andif not(sameStack(w stackNow(w) s.stack)) then fail(:Ok) end
+                        r := s.least
+                        c := s.least
+                    end
+                end
+            end
+            if not(done) then parts(w v r c rescan) end
+            depth.leave(w.depth)
+        end
+    (* Does scan's work again for a value in which an object is reached at
+     * types of which the first is not the least (mixed) *)
+    let regroup(w: Writer v: Value r: Ref): Ok =
+        begin
+            w.objects := newIdentityMap()
+            w.entered := newIdentityMap()
+            w.entries := vector.new()
+            collect(w v r)
+            for i = 0 upto {vector.length(w.entries) - 1} do choose(w vector.get(w.entries i)) end
+            rescan(w v r)
         end
     let isInfinite(r: Real): Bool = {r >> realOp.maxReal} orif {r << {0.0 -- realOp.maxReal}}
     let rec encodeValue(w: Writer v0: Value r0: Ref): json.Value =
@@ -356,117 +647,123 @@ export
             if isBuiltin(r) then
                 encodeBuiltin(w v r.name)
             else
-                let node = nodeOf(w.graph r)
-                let kind = node.shape.kind
-                (* An entered value that is shared: its @id where it is first
-                 * written, before its case or its @type, and an @ref after *)
-                let var enteredId = ~1
-                let var enteredRef = maybe.none(:json.Value)
-                let key = entered(w v r)
-                if maybe.isSome(key) andif hashMap.contains(w.enteredShared maybe.unwrap(key)) then
-                    if hashMap.contains(w.enteredIds maybe.unwrap(key)) then
-                        let o = json.newObject()
-                        json.put(o "@ref" json.int(hashMap.find(w.enteredIds maybe.unwrap(key))))
-                        enteredRef := maybe.some(json.object(o))
-                    else
-                        enteredId := {hashMap.size(w.ids) + hashMap.size(w.enteredIds)} + 1
-                        hashMap.insert(w.enteredIds maybe.unwrap(key) enteredId)
-                        ok
-                    end
-                end
-                if maybe.isSome(enteredRef) then
-                    maybe.unwrap(enteredRef)
-                elsif stringOp.equal(kind "external") then
-                    case v
-                        when vWord with x then json.word(x.w)
-                        else fail()
-                    end
-                elsif stringOp.equal(kind "auto") then
-                    (* Encode an auto value like a dynamic value: emit its
-                     * witness type, then its components at their types (which
-                     * refer to the witness via param) *)
-                    let parts = autoParts(w v r)
-                    let target = json.newObject()
-                    if enteredId > 0 then json.put(target "@id" json.int(enteredId)) end
-                    json.put(target "@type" json.null)
-                    json.put(target "@value" json.null)
-                    vector.append(w.roots parts.witness)
-                    vector.append(w.nested tuple let target = target let witness = parts.witness end)
-                    vector.append(w.witnesses parts.witness)
-                    let items = vector.new(:json.Value)
-                    for i = 0 upto {vector.length(parts.components) - 1} do
-                        let p = vector.get(parts.components i)
-                        vector.append(items encodeValue(w p.value p.ref))
-                    end
-                    vector.pop(w.witnesses)
-                    json.put(target "@value" json.arrayValue(items))
-                    json.object(target)
-                else
-                    let var objId = ~1
-                    let var reference = maybe.none(:json.Value)
-                    if hasIdentity(v) andif hashMap.contains(w.shared v) then
-                        if hashMap.contains(w.ids v) then
+                (* A shared object: its @id where it is first written, and
+                 * an @ref after. One first written at a place whose type
+                 * is not the least it is reached at is written at that
+                 * type, which "@as" names after the "@id" *)
+                let var id = 0
+                let var reference = maybe.none(:json.Value)
+                let var written = maybe.none(:Ref)
+                let key = keyOf(w v r)
+                if maybe.isSome(key) then
+                    let k = maybe.unwrap(key)
+                    let s = slotFor(w hashMap.find(k.map k.key) r)
+                    if s.shared then
+                        if s.id > 0 then
                             let o = json.newObject()
-                            json.put(o "@ref" json.int(hashMap.find(w.ids v)))
+                            json.put(o "@ref" json.int(s.id))
                             reference := maybe.some(json.object(o))
                         else
-                            objId := {hashMap.size(w.ids) + hashMap.size(w.enteredIds)} + 1
-                            hashMap.insert(w.ids v objId)
-                            ok
+                            w.lastId := w.lastId + 1
+                            s.id := w.lastId
+                            id := s.id
+                            if not(sub(w r s.least)) then written := maybe.some(s.least) end
                         end
                     end
-                    if maybe.isSome(reference) then
-                        maybe.unwrap(reference)
-                    elsif stringOp.equal(kind "record") then
-                        let target = json.newObject()
-                        if objId > 0 then json.put(target "@id" json.int(objId)) end
-                        let cs = children(w v r)
-                        for i = 0 upto {vector.length(cs) - 1} do
-                            let p = vector.get(cs i)
-                            json.put(target dynamicJson.fieldName(node.shape.labels[i]) encodeValue(w p.value p.ref))
-                        end
-                        json.object(target)
-                    elsif stringOp.equal(kind "tuple") orif stringOp.equal(kind "array") then
+                end
+                if maybe.isSome(reference) then
+                    maybe.unwrap(reference)
+                else
+                    encodeAt(w v maybe.unwrapOr(written r) id maybe.isSome(written))
+                end
+            end
+        end
+    (* v at the concrete type r, which is no built-in type; with an @id if
+     * id is not 0, and then with r as its "@as" if named *)
+    and encodeAt(w: Writer v: Value r: Ref id: Int named: Bool): json.Value =
+        begin
+            let node = nodeOf(w.graph r)
+            let kind = node.shape.kind
+            let start(): json.Object =
+                begin
+                    let target = json.newObject()
+                    if id > 0 then json.put(target "@id" json.int(id)) end
+                    if named then
+                        json.put(target "@as" json.null)
+                        vector.append(w.roots r)
+                        vector.append(w.nested tuple let target = target let name = "@as" let witness = r end)
+                    end
+                    target
+                end
+            if stringOp.equal(kind "external") then
+                case v
+                    when vWord with x then json.word(x.w)
+                    else fail()
+                end
+            elsif stringOp.equal(kind "auto") then
+                (* Encode an auto value like a dynamic value: emit its
+                 * witness type, then its components at their types (which
+                 * refer to the witness via param) *)
+                let parts = autoParts(w v r)
+                let target = start()
+                json.put(target "@type" json.null)
+                json.put(target "@value" json.null)
+                vector.append(w.roots parts.witness)
+                vector.append(w.nested tuple let target = target let name = "@type" let witness = parts.witness end)
+                vector.append(w.witnesses parts.witness)
+                let items = vector.new(:json.Value)
+                for i = 0 upto {vector.length(parts.components) - 1} do
+                    let p = vector.get(parts.components i)
+                    vector.append(items encodeValue(w p.value p.ref))
+                end
+                vector.pop(w.witnesses)
+                json.put(target "@value" json.arrayValue(items))
+                json.object(target)
+            elsif stringOp.equal(kind "record") then
+                let target = start()
+                let cs = children(w v r)
+                for i = 0 upto {vector.length(cs) - 1} do
+                    let p = vector.get(cs i)
+                    json.put(target dynamicJson.fieldName(node.shape.labels[i]) encodeValue(w p.value p.ref))
+                end
+                json.object(target)
+            elsif stringOp.equal(kind "tuple") orif stringOp.equal(kind "array") then
+                let items = vector.new(:json.Value)
+                let target = start()
+                let cs = children(w v r)
+                for i = 0 upto {vector.length(cs) - 1} do
+                    let p = vector.get(cs i)
+                    vector.append(items encodeValue(w p.value p.ref))
+                end
+                if id > 0 then
+                    json.put(target "@items" json.arrayValue(items))
+                    json.object(target)
+                else
+                    json.arrayValue(items)
+                end
+            elsif stringOp.equal(kind "variant") orif stringOp.equal(kind "option") then
+                let payloadRef = casePayload(w v node)
+                let tag = tagged(v).tag
+                if maybe.isNone(payloadRef) then
+                    json.string(tag)
+                else
+                    let target = start()
+                    if stringOp.equal(kind "option") then
                         let items = vector.new(:json.Value)
                         let cs = children(w v r)
                         for i = 0 upto {vector.length(cs) - 1} do
                             let p = vector.get(cs i)
                             vector.append(items encodeValue(w p.value p.ref))
                         end
-                        if objId > 0 then
-                            let target = json.newObject()
-                            json.put(target "@id" json.int(objId))
-                            json.put(target "@items" json.arrayValue(items))
-                            json.object(target)
-                        else
-                            json.arrayValue(items)
-                        end
-                    elsif stringOp.equal(kind "variant") orif stringOp.equal(kind "option") then
-                        let payloadRef = casePayload(w v node)
-                        let tag = tagged(v).tag
-                        if maybe.isNone(payloadRef) then
-                            json.string(tag)
-                        else
-                            let target = json.newObject()
-                            if enteredId > 0 then json.put(target "@id" json.int(enteredId)) end
-                            if stringOp.equal(kind "option") then
-                                let items = vector.new(:json.Value)
-                                let cs = children(w v r)
-                                for i = 0 upto {vector.length(cs) - 1} do
-                                    let p = vector.get(cs i)
-                                    vector.append(items encodeValue(w p.value p.ref))
-                                end
-                                json.put(target tag json.arrayValue(items))
-                            else
-                                json.put(target tag encodeValue(w maybe.unwrapOr(tagged(v).payload model.okValue)
-                                        maybe.unwrap(payloadRef)))
-                            end
-                            json.object(target)
-                        end
+                        json.put(target tag json.arrayValue(items))
                     else
-                        fail()
+                        json.put(target tag encodeValue(w maybe.unwrapOr(tagged(v).payload model.okValue)
+                                maybe.unwrap(payloadRef)))
                     end
+                    json.object(target)
                 end
+            else
+                fail()
             end
         end
     and encodeBuiltin(w: Writer v: Value name: String): json.Value =
@@ -495,7 +792,7 @@ export
             json.put(target "@type" json.null)
             json.put(target "@value" json.null)
             vector.append(w.roots p.ref)
-            vector.append(w.nested tuple let target = target let witness = p.ref end)
+            vector.append(w.nested tuple let target = target let name = "@type" let witness = p.ref end)
             json.put(target "@value" encodeValue(w p.value p.ref))
             json.object(target)
         else
@@ -508,15 +805,15 @@ export
                 let depth = depth.new(dynamicJson.levels)
                 let roots = vector.new()
                 let nested = vector.new()
-                let seen = newIdentityMap()
-                let shared = newIdentityMap()
-                let ids = newIdentityMap()
-                let enteredSeen = newIdentityMap()
-                let enteredShared = newIdentityMap()
-                let enteredIds = newIdentityMap()
+                let var objects = newIdentityMap()
+                let var entered = newIdentityMap()
+                let var entries = vector.new()
+                let var mixed = false
+                let var lastId = 0
                 let witnesses = vector.new()
             end
             scan(w d builtin("Dynamic"))
+            if w.mixed then regroup(w d builtin("Dynamic")) end
             let a = case d when vAuto with x then x.a else fail(:model.AutoValue) end
             let element =
                 case a.value
@@ -529,7 +826,7 @@ export
             let table = dt.canonicalTable(w.graph.nodes w.roots)
             for i = 0 upto {vector.length(w.nested) - 1} do
                 let n = vector.get(w.nested i)
-                json.put(n.target "@type" dt.refJSON(n.witness table))
+                json.put(n.target n.name dt.refJSON(n.witness table))
             end
             let document = json.newObject()
             json.put(document "quest" json.int(formatVersion))
