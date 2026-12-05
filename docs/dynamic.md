@@ -529,6 +529,10 @@ recursion with `dynamic/depth`'s `enter` and `leave`, and raises `dynamic.error`
   keep the containers they are inside in vectors and call `util/json` for scalars alone: neither recurses, and no
   count of the text's nesting is needed. Compiled to WebAssembly, where it cannot ask, its walks count against
   2,000.
+- **An interpreted program that imports `dynamic/depth`** (the self-hosted interpreter's own writer and reader,
+  when an interpreter runs them, as a test does) has no stack to ask about but its interpreter's, and `os/value`
+  is not interpreted. Both interpreters supply the module themselves (`builtinModule`), counting levels against
+  the limit the walk gives, as WebAssembly's variant does.
 - **The bootstrap** turns Python's `RecursionError`, raised anywhere under its writer or its reader, into
   `dynamic.error`.
 - **Subtyping on descriptors** (`quest_is_subtype`, which `dynamic.be` calls) recurses a level of the two types in

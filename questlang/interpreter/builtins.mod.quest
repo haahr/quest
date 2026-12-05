@@ -492,6 +492,30 @@ export
             ok
         end
 
+    (* dynamic/depth's T for one walk: level, and next, which is the limit. A
+     * tuple's var components are its elements, stored to in place *)
+    let depthNew(limit: Int): Value =
+        model.tupleValue(array of vInt(0) vInt(limit) end
+                maybe.some(array of maybe.some("level") maybe.some("next") end))
+    let depthParts(d: Value): Array(Value) = case d when vTuple with x then x.t.elements else wrong("QTuple" d) end
+    (* One level deeper, or false at the limit *)
+    let depthEnter(d: Value): Value =
+        begin
+            let parts = depthParts(d)
+            if int(parts[0]) >= int(parts[1]) then
+                model.boolValue(false)
+            else
+                parts[0] := vInt(int(parts[0]) + 1)
+                model.boolValue(true)
+            end
+        end
+    let depthLeave(d: Value): Value =
+        begin
+            let parts = depthParts(d)
+            parts[0] := vInt(int(parts[0]) - 1)
+            unit
+        end
+
     (* A canonical name is its file's, which is in lower case *)
     let builtinModule(canon: String): maybe.T(Value) =
         begin
@@ -509,6 +533,12 @@ export
                 hashMap.insert(fields "error" vException(model.dynamicError))
                 hashMap.insert(fields "ofString" member("ofString" fun(a: Args): Value dynamicReader.decode(str(a[0]))))
                 hashMap.insert(fields "intern" member("intern" fun(a: Args): Value dynamicIntern(rd(a[0]))))
+                maybe.some(model.recordValue(fields))
+            elsif stringOp.equal(canon "dynamic/depth") then
+                let fields = model.newFields()
+                hashMap.insert(fields "new" member("new" fun(a: Args): Value depthNew(int(a[0]))))
+                hashMap.insert(fields "enter" member("enter" fun(a: Args): Value depthEnter(a[0])))
+                hashMap.insert(fields "leave" member("leave" fun(a: Args): Value depthLeave(a[0])))
                 maybe.some(model.recordValue(fields))
             else
                 maybe.none()

@@ -1423,6 +1423,27 @@ def resolve_external_symbol(symbol: str) -> QValue:
     raise QuestRuntimeError(f"Undefined external symbol '{symbol}' in interpreter")
 
 
+def _depth_new(limit: QInt) -> QTuple:
+    """dynamic/depth's T for one walk: level, and next, which is the limit."""
+    return QTuple((QInt(0), QInt(limit.value)), ("level", "next"))
+
+
+def _depth_enter(d: QTuple) -> QValue:
+    """One level deeper, or false at the limit."""
+    level, limit = d.elements
+    if level.value >= limit.value:
+        return FALSE_VALUE
+    d.elements = (QInt(level.value + 1), limit)
+    return TRUE_VALUE
+
+
+def _depth_leave(d: QTuple) -> QValue:
+    """Back out of a level."""
+    level, limit = d.elements
+    d.elements = (QInt(level.value - 1), limit)
+    return OK_VALUE
+
+
 def builtin_module(canonical_name: str) -> Optional[QRecord]:
     """The value of a library module the interpreters supply themselves, or
     None for any other.
@@ -1432,7 +1453,18 @@ def builtin_module(canonical_name: str) -> Optional[QRecord]:
     runtime's type descriptors, and an interpreted value has none: its type is
     with it. So the two modules' members are builtins over the interpreter's
     own writer and reader of the format (quest.values.dynamic_writer and
-    dynamic_reader). A canonical name is its file's, which is in lower case."""
+    dynamic_reader). A canonical name is its file's, which is in lower case.
+
+    dynamic/depth asks os/value how much of the stack is left, which an
+    interpreted program cannot: its stack is the interpreter's. So here it
+    counts levels against the limit a walk gives it, as WebAssembly's variant
+    does (lib/dynamic/depth.wasm.mod.quest)."""
+    if canonical_name.lower() == "dynamic/depth":
+        return QRecord({
+            "new": QBuiltinFun("dynamic/depth.new", _depth_new),
+            "enter": QBuiltinFun("dynamic/depth.enter", _depth_enter),
+            "leave": QBuiltinFun("dynamic/depth.leave", _depth_leave),
+        })
     if canonical_name.lower() == "dynamic/valuewriter":
         return QRecord({
             "error": DYNAMIC_ERROR_EXC,
