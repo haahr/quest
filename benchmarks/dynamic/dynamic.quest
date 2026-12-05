@@ -47,6 +47,25 @@ let rec treeSum(t: Tree): Int =
         when node with x then {x.value + treeSum(x.left)} + treeSum(x.right)
     end
 
+(* cells: the same tree, a node's value a var, so that each node is entered
+ * among the objects met (docs/dynamic.md section 2.5): what an entry costs *)
+Def Rec Cells = Option leaf node with left: Cells right: Cells var value: Int end end
+let rec cells(depth: Int base: Int): Cells =
+    if depth is 0 then
+        option leaf of Cells end
+    else
+        option node of Cells with
+            let left = cells(depth - 1 2 * base)
+            let right = cells(depth - 1 {2 * base} + 1)
+            let var value = base
+        end
+    end
+let rec cellsSum(t: Cells): Int =
+    case t
+        when leaf then 0
+        when node with x then {x.value + cellsSum(x.left)} + cellsSum(x.right)
+    end
+
 (* records: an array of records of four scalar fields *)
 Let Row = Record id: Int name: String x: Real flag: Bool end
 let row(i: Int): Row =
@@ -94,6 +113,7 @@ let single(): Ok =
     begin
         let t0 = time.ticks()
         let d = if named("tree") then dynamic.new(:Tree tree(depthFor(n) 1))
+            elsif named("cells") then dynamic.new(:Cells cells(depthFor(n) 1))
             elsif named("records") then dynamic.new(:Array(Row) rows(n))
             elsif named("plain") then dynamic.new(:Array(Plain) plains(n))
             else dynamic.new(:Array(Row) shared(n))
@@ -113,6 +133,7 @@ let single(): Ok =
             reader.close(r)
             timed("intern" t2)
             say("sum " <> conv.int(if named("tree") then treeSum(dynamic.be(:Tree back))
+                elsif named("cells") then cellsSum(dynamic.be(:Cells back))
                 elsif named("plain") then plainsSum(dynamic.be(:Array(Plain) back))
                 else rowsSum(dynamic.be(:Array(Row) back))
                 end))

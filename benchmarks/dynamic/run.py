@@ -26,6 +26,7 @@ WORK = ROOT / ".build" / "dynamic-bench"
 # name, the program, N at scale 1, what it is
 WORKLOADS = [
     ("tree", "dynamic", 1_000_000, "a full binary tree of options, about N nodes"),
+    ("cells", "dynamic", 1_000_000, "the same tree with a var in each node, so each is entered"),
     ("records", "dynamic", 1_000_000, "an array of N records of four scalar fields"),
     ("plain", "dynamic", 1_000_000, "an array of N records of an Int, a String, and a Bool"),
     ("shared", "dynamic", 100_000, "an array of 2N references to N records, each reached twice"),

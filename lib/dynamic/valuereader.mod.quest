@@ -1349,49 +1349,84 @@ export
         begin
             let s = r.s
             let bare = at(s) is '"'
-            if not(bare) andif {at(s) isnot '{'} then fail(:Ok) end
-            if not(bare) andif r.careful andif hashMap.contains(r.late s.pos) then
-                lateCase(r p)
+            let start = s.pos
+            if not(bare) then
+                if at(s) isnot '{' then fail(:Ok) end
+                s.pos := s.pos + 1
+                space(s)
+            end
+            if not(bare)
+                    andif {r.careful
+                            orif {{{s.pos + 1} < stringOp.length(s.text)}
+                                    andif {stringOp.getChar(s.text s.pos + 1) is '@'}}} then
+                (* No case's name begins with @: an "@ref", or an "@id"
+                 * before the case; or a second reading, in which the "@id"
+                 * may be after it *)
+                enteredCase(r p start)
             else
-                (* An entered option value may be an "@ref", or have an
-                 * "@id", which writers put first *)
+                let i = caseAt(r p)
+                if {p.bare[i] andif not(bare)} orif {bare andif not(p.bare[i])} then fail(:Ok) end
+                if not(bare) then expect(s ':') end
+                let w =
+                    if p.kind is plans.kVariant then
+                        descriptor.newVariant(p.offsets[i] if bare then value.new(:Ok ok) else read(r p.parts[i]) end)
+                    else
+                        (* The tag, then the case's components in place, in
+                         * an object large enough for any case *)
+                        let opt = descriptor.newObject(p.size)
+                        value.putScalar(opt 0 value.new(:Int p.offsets[i]))
+                        if not(bare) then
+                            let c = p.parts[i]
+                            if c.kind isnot plans.kTuple then fail(:Ok) end
+                            expect(s '[')
+                            for j = 0 upto {extent c.parts - 1} do
+                                if j > 0 then expect(s ',') end
+                                store(opt value.length + c.offsets[j] c.parts[j] read(r c.parts[j]))
+                            end
+                            expect(s ']')
+                        end
+                        opt
+                    end
+                if not(bare) then expect(s '}') end
+                w
+            end
+        end
+
+    (* An option value that is entered among the objects with an "@id", or
+     * may be: {"@ref": n}, or its case after an "@id", the scanner past the
+     * brace at start and any space; or, in a second reading, any object *)
+    and enteredCase(r: Read p: Plan start: Int): value.T =
+        begin
+            let s = r.s
+            if hashMap.contains(r.late start) then
+                s.pos := start
+                lateCase(r p)
+            elsif matches(s refKey) then
+                if p.kind isnot plans.kOption then fail(:Ok) end
+                space(s)
+                let n = int(s)
+                expect(s '}')
+                shared(r n p.desc)
+            else
                 let var hasId = false
                 let var id = 0
-                let var isRef = false
-                if not(bare) then
-                    s.pos := s.pos + 1
-                    space(s)
-                    if matches(s refKey) then
-                        isRef := true
-                    elsif matches(s idKey) then
-                        space(s)
-                        id := int(s)
-                        hasId := true
-                        expect(s ',')
-                        space(s)
-                    end
-                end
-                if isRef then
+                if matches(s idKey) then
                     if p.kind isnot plans.kOption then fail(:Ok) end
                     space(s)
-                    let n = int(s)
-                    expect(s '}')
-                    shared(r n p.desc)
-                else
-                    let i = caseAt(r p)
-                    if {p.bare[i] andif not(bare)} orif {bare andif not(p.bare[i])} then fail(:Ok) end
-                    if not(bare) then expect(s ':') end
-                    let w =
-                        if p.kind is plans.kVariant then
-                            if hasId then fail(:Ok) end
-                            descriptor.newVariant(p.offsets[i]
-                                    if bare then value.new(:Ok ok) else read(r p.parts[i]) end)
-                        else
-                            optionOf(r p i bare hasId id)
-                        end
-                    if not(bare) then expect(s '}') end
-                    w
+                    id := int(s)
+                    hasId := true
+                    expect(s ',')
+                    space(s)
                 end
+                let i = caseAt(r p)
+                if p.bare[i] then fail(:Ok) end
+                expect(s ':')
+                let w =
+                    if p.kind is plans.kVariant then descriptor.newVariant(p.offsets[i] read(r p.parts[i]))
+                    else optionOf(r p i false hasId id)
+                    end
+                expect(s '}')
+                w
             end
         end
 

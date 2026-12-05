@@ -20,6 +20,7 @@ stops after it, and load barely changes them; the seconds need a quiet machine (
 | Workload | N | What it is | What it shows |
 |---|---:|---|---|
 | `tree` | 1,000,000 | A full binary tree of options, about N nodes | The walk a value: a type's work done at every node |
+| `cells` | 1,000,000 | The same tree with a `var` in each node | What entering an option value among the objects met costs: a node of `tree` is not entered |
 | `records` | 1,000,000 | An array of N records of four scalar fields (`Int`, `String`, `Real`, `Bool`) | Labels, strings, and reals |
 | `plain` | 1,000,000 | The same without the `Real` | What `records` costs apart from writing reals, which is most of it |
 | `shared` | 100,000 | An array of 2N references to N records, each reached twice | The table of objects by address, and of `@id`s on reading |
