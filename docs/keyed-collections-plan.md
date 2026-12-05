@@ -64,8 +64,8 @@ Steps 2 and 3 are one push; nothing outside `questlang/` and the docs changes in
 **`hashMap.mapValues`.** `mapValues: All(K::TYPE V::TYPE W::TYPE) All(m: T(K V) f: All(v: V) W) T(K W)`: `map`'s
 result, `f` given each value alone, as `vector.map` gives an element, so that a function of the value can be passed
 as it is (`hashMap.mapValues(m conv.int)`). It goes beside `map` in `hashMap`'s interface, with its test in step 1's
-and an entry in libraries.md §2.2. (`linkedHashMap` and `sortedMap` have a `map` too; whether they get one is for the
-user.)
+and an entry in libraries.md §2.2. (`sortedMap` has a `map` too, which could get a `mapValues` alike; `linkedHashMap` has
+none.)
 
 **A multidimensional array.** Quest has `Array(A)` alone, one dimension, built in (Cardelli's); a grid today is an
 array of arrays, or a tuple of a flat array and its sizes, which `benchmarks/mlton/matrix-multiply` writes for
