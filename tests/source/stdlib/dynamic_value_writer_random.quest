@@ -2,7 +2,8 @@
    cannot be made at run time but by dynamic.intern, so the generator writes documents: a type table of random nodes,
    which may refer to each other in cycles, and a value of its first type, with objects shared ("@id", "@ref") at their
    own types and at supertypes (a record at one with fewer fields, which makes a view; a tuple at a prefix, which makes
-   a proxy), and so in cycles. A document the reader refuses is counted (the generator knows only roughly what is a
+   a proxy), and so in cycles. An option value of a case with a var component and an auto value with one are shared
+   too, at their own types. A document the reader refuses is counted (the generator knows only roughly what is a
    value of a type).
 
    Each document is read and what was read is written. The document written must be read as itself; dynamic.extern
@@ -280,6 +281,15 @@ let randomString(r: random.T): String =
         sb.toString(s)
     end
 
+(* How many entered values the generator gave an "@id", and how many "@ref"s to one *)
+let enteredCounts = tuple let var named = 0 let var referred = 0 end
+let anyVar(vars: Array(Bool)): Bool =
+    begin
+        let var found = false
+        for i = 0 upto extent vars - 1 do found := found orif vars[i] end
+        found
+    end
+
 (* A value of t, written to b. counter has the last "@id"; witnesses are the witnesses of the auto values the value is
    inside. *)
 let rec putValue(
@@ -313,6 +323,27 @@ let rec putValue(
         let n = extent node.refs
         let deep = depth > 4
         let part(j: Int): Ok = putValue(r b nodes counter witnesses node.refs[j] depth + 1)
+        (* An entered value written before, of this type, if there is one and the draw says so: its "@ref" *)
+        let again(): Bool =
+            if not(vector.empty(node.ids)) andif {random.below(r 3) is 0} then
+                sb.str(b "{\"@ref\":")
+                sb.int(b vector.get(node.ids random.below(r vector.length(node.ids))))
+                sb.char(b '}')
+                enteredCounts.referred := enteredCounts.referred + 1
+                true
+            else
+                false
+            end
+        (* An entered value's "@id", if the draw gives it one: it is known from here on, to its own components too *)
+        let name(): Ok =
+            if random.bool(r) then
+                enteredCounts.named := enteredCounts.named + 1
+                counter.last := counter.last + 1
+                vector.append(node.ids counter.last)
+                sb.str(b "\"@id\":")
+                sb.int(b counter.last)
+                sb.char(b ',')
+            end
         (* An object that may be shared: one written before, of this type or of one below it, or a new one *)
         let shared(open: String close: String): Ok =
             begin
@@ -363,10 +394,14 @@ let rec putValue(
                 for i = 0 upto n - 1 do if node.refs[i] is tNone then j := i end end
             end
             let c = node.refs[j]
+            let entered = {k is kOption} andif {c >= 0} andif anyVar(vector.get(nodes c).vars)
             if {c is tNone} orif {c is tOk} then
                 text.string(b node.labels[j])
+            elsif entered andif again() then
+                ok
             else
                 sb.char(b '{')
+                if entered then name() end
                 text.string(b node.labels[j])
                 sb.char(b ':')
                 if k is kVariant then
@@ -383,17 +418,22 @@ let rec putValue(
                 sb.char(b '}')
             end
         elsif k is kAuto then
-            let witness = if random.bool(r) then {0 - random.between(r 1 7)} else 0 end
-            sb.str(b "{\"@type\":")
-            putRef(b witness)
-            sb.str(b ",\"@value\":[")
-            vector.append(witnesses witness)
-            for j = 0 upto n - 1 do
-                if j > 0 then sb.char(b ',') end
-                part(j)
+            let entered = anyVar(node.vars)
+            if not(entered andif again()) then
+                let witness = if random.bool(r) then {0 - random.between(r 1 7)} else 0 end
+                sb.char(b '{')
+                if entered then name() end
+                sb.str(b "\"@type\":")
+                putRef(b witness)
+                sb.str(b ",\"@value\":[")
+                vector.append(witnesses witness)
+                for j = 0 upto n - 1 do
+                    if j > 0 then sb.char(b ',') end
+                    part(j)
+                end
+                vector.pop(witnesses)
+                sb.str(b "]}")
             end
-            vector.pop(witnesses)
-            sb.str(b "]}")
         elsif k is kParam then
             if vector.empty(witnesses) then raise giveUp end end
             putValue(r b nodes counter witnesses vector.last(witnesses) depth + 1)
@@ -566,6 +606,8 @@ print("documents made: " <> conv.int(counts.made))
 print("read: " <> conv.int(counts.read))
 print("refused: " <> conv.int(counts.refused))
 print("with shared objects: " <> conv.int(counts.shared))
+print("option and auto values given an @id, and referred to: " <> conv.int(enteredCounts.named) <> ", "
+    <> conv.int(enteredCounts.referred))
 print("written and read as themselves: " <> conv.int(counts.again))
 print("written the same to a writer: " <> conv.int(counts.externed))
 print("the same spaced and reversed: " <> conv.int(counts.respelled))
