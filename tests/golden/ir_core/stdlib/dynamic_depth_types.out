@@ -107,12 +107,45 @@ main {
       }
     }
   }
-  do call read("a chain of 1,000 types", 1000) @62:1
-  do call read("a chain of 1,000,000 types", 1000000) @63:1
-  let %35: String = call dir() @64:14
-  let %36: String = prim <>(%35, "/in.json") @64:14
-  do call files.remove(%36) @64:1
-  let %37: String = call dir() @65:23
-  do call files.removeDirectory(%37) @65:1
+  funs {
+    fun compare(label.1: String, n.2: Int): Ok {
+      let %35: String = call dir() @67:14
+      let %36: String = prim <>(%35, "/in.json") @67:14
+      let %37: String = call chain(n.2) @67:34
+      do call spit(%36, %37) @67:9
+      let %38: String = call dir() @68:29
+      let %39: String = prim <>(%38, "/in.json") @68:29
+      let r.3: reader.T = call reader.file(%39) @68:17
+      join k4(shown.1: String) {
+        do call reader.close(r.3) @77:9
+        let %40: String = prim <>(": ", shown.1) @78:22
+        let %41: String = prim <>(label.1, %40) @78:13
+        let %42: Ok = call say(%41) @78:9
+        return %42
+      } in {
+        let %43: Exception = member dynamic.error @75:18
+        try catching (%43) {
+          let %44: T = call dynamic.intern(r.3) @72:35
+          let %45: A = call dynamic.be [A](%44) @72:21
+          jump k4("an A") @70:13
+        } handle (e.1: Exception) {
+          let %46: Bool = prim is(e.1, %43) @70:13
+          if %46 { @70:13
+            jump k4("dynamic.error") @70:13
+          } else {
+            reraise e.1 @70:13
+          }
+        }
+      }
+    }
+  }
+  do call read("a chain of 1,000 types", 1000) @81:1
+  do call compare("a chain of 100,000 types, as an array of itself", 100000) @82:1
+  do call read("a chain of 1,000,000 types", 1000000) @83:1
+  let %47: String = call dir() @84:14
+  let %48: String = prim <>(%47, "/in.json") @84:14
+  do call files.remove(%48) @84:1
+  let %49: String = call dir() @85:23
+  do call files.removeDirectory(%49) @85:1
 }
 

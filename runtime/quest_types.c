@@ -251,6 +251,11 @@ static bool quest_subtype_in(const QTypeDescriptor *sub, const QSubtypeScope *ss
     super_type = quest_stored_type(super_type);
     if (sub == super_type && ss == ts) return true;
     if (sub == NULL || super_type == NULL) return false;
+    /* Types nested past what the stack holds are not compared: as with the
+     * fuel, the proof fails. dynamic.be then raises dynamic.error for a
+     * document's type that is a chain as long as its writer liked, where
+     * going on would end the program (docs/dynamic.md section 3.6) */
+    if (quest_value_stack_low()) return false;
 
     /* Cycle detection trail */
     for (size_t i = 0; i < quest_subtyping_trail_len; ++i) {

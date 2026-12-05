@@ -2,8 +2,8 @@
  * code's reader makes its plans by a walk as deep as the chain, and raises
  * dynamic.error where the stack would end (docs/dynamic.md section 3.6). The
  * interpreters take minutes over a chain this long, so the test is compiled
- * code's alone; tests/differential/dynamic_depth has the rest. Only the
- * read: writing a chain back takes time that grows as the square of its
+ * code's alone; tests/differential/dynamic_depth has the rest. No chain is
+ * written: writing a chain back takes time that grows as the square of its
  * length. *)
 (* @skip-phase: interpret, run_ir_core, run_ir_simplified, run_ir_specialized, run_ir_closed, run_ir_represented, run_ir_described *)
 (* @timeout: 120 *)
@@ -59,7 +59,27 @@ let read(label: String n: Int): Ok =
         say(label <> ": " <> shown)
     end
 
+(* A chain the native reader has stack for is then compared with a type, level
+ * by level, by the runtime in C, which has the same stack *)
+Def Rec A = Array(A)
+let compare(label: String n: Int): Ok =
+    begin
+        spit(dir() <> "/in.json" chain(n))
+        let r = reader.file(dir() <> "/in.json")
+        let shown =
+            try
+                begin
+                    dynamic.be(:A dynamic.intern(r))
+                    "an A"
+                end
+            when dynamic.error then "dynamic.error"
+            end
+        reader.close(r)
+        say(label <> ": " <> shown)
+    end
+
 read("a chain of 1,000 types" 1000)
+compare("a chain of 100,000 types, as an array of itself" 100000)
 read("a chain of 1,000,000 types" 1000000)
 files.remove(dir() <> "/in.json")
 files.removeDirectory(dir())
