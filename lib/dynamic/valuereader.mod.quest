@@ -11,12 +11,14 @@ import
     collections/vector : collections/Vector
     dynamic/depth : dynamic/Depth
     dynamic/plans : dynamic/Plans
+    text = dynamic/text : dynamic/Text
     os/descriptor : os/Descriptor
     os/value : os/Value
     dt = util/dynamicTypes : util/DynamicTypes
     util/json : util/JSON
     util/maybe : util/Maybe
     util/realconv : util/RealConv
+    sb = util/stringBuilder : util/StringBuilder
 export
     let error: Exception = plans.error
     let fail(A::TYPE): A = raise error end
@@ -52,7 +54,9 @@ export
      * id i + 1: the first dense slots do, and an id among them is found by
      * its number. Any other id is in sparse, with its slot. *)
     Let Read = Tuple
-        s: Scanner
+        (* The document's text, or for a while the text of one object of it
+         * (readAs) *)
+        var s: Scanner
         (* How deep the reading is, in the value or in a type: a document is
          * nested as deep as its writer liked *)
         depth: depth.T
@@ -157,6 +161,21 @@ export
             else
                 false
             end
+        end
+
+    (* Whether an object is next that has an "@id" and then an "@as", as a
+     * writer writes one that it writes at another type than its place's *)
+    let idThenAs(s: Scanner): Bool =
+        if not(hasAt(s.text s.pos "{\"@id\":")) then
+            false
+        else
+            let n = stringOp.length(s.text)
+            let var i = s.pos + 7
+            while {i < n} andif {ascii.val(stringOp.getChar(s.text i)) >= 48}
+                    andif {ascii.val(stringOp.getChar(s.text i)) <= 57} do
+                i := i + 1
+            end
+            hasAt(s.text i ",\"@as\":")
         end
 
     let refKey = "\"@ref\":"
@@ -889,6 +908,9 @@ export
             elsif k is plans.kString then
                 if at(s) isnot '"' then fail(:Ok) end
                 value.new(:String json.scanString(s))
+            elsif {k > plans.kWord} andif {k < plans.kParam} andif idThenAs(s) then
+                deeper(r)
+                back(r readAs(r p s.pos))
             elsif k is plans.kRecord then
                 deeper(r)
                 back(r readRecord(r p))
@@ -941,6 +963,77 @@ export
             else
                 fail()
             end
+        end
+
+    (* The object whose brace is at start, which has an "@as" among its
+     * members: it was written at the type that names, which must be a
+     * subtype of p's and not the same, with an "@id". It is read at that
+     * type, from a text of its own that has the "@id" first and no "@as",
+     * and is entered at it; the value is that object as p's type has it.
+     * The scanner is left after the object *)
+    and readAs(r: Read p: Plan start: Int): value.T =
+        begin
+            let outer = r.s
+            outer.pos := start
+            let ms = members(outer)
+            let after = outer.pos
+            let a = find(ms "@as")
+            let id = find(ms "@id")
+            if {a < 0} orif {id < 0} orif {p.kind is plans.kVariant} orif {p.kind is plans.kDynamic} then fail(:Ok) end
+            outer.pos := vector.get(ms.starts a)
+            let d = typeAt(r)
+            if outer.pos isnot vector.get(ms.ends a) then fail(:Ok) end
+            let q = plans.planOf(d)
+            if {q.kind isnot p.kind} orif not(descriptor.isSubtype(d p.desc)) orif descriptor.isSubtype(p.desc d) then
+                fail(:Ok)
+            end
+            let b = sb.new()
+            let member(i: Int): Ok =
+                sb.sub(b outer.text vector.get(ms.starts i) vector.get(ms.ends i) - vector.get(ms.starts i))
+            sb.str(b "{\"@id\":")
+            member(id)
+            for i = 0 upto {vector.length(ms.keys) - 1} do
+                if {i isnot a} andif {i isnot id} then
+                    sb.char(b ',')
+                    text.string(b vector.get(ms.keys i))
+                    sb.char(b ':')
+                    member(i)
+                end
+            end
+            sb.char(b '}')
+            let inner: Scanner =
+                tuple
+                    let text = sb.toString(b)
+                    let var pos = 0
+                    let unique = outer.unique
+                    let utf8 = outer.utf8
+                end
+            let late = r.late
+            r.s := inner
+            let w =
+                try
+                    begin
+                        if r.careful then
+                            r.late := newPlaces()
+                            lateIds(r 0 stringOp.length(inner.text))
+                            inner.pos := 0
+                        end
+                        read(r q)
+                    end
+                when error then
+                    (* The reading may be made again, from the document's
+                     * text *)
+                    begin
+                        r.s := outer
+                        r.late := late
+                        fail(:value.T)
+                    end
+                end
+            r.s := outer
+            r.late := late
+            if inner.pos isnot stringOp.length(inner.text) then fail(:Ok) end
+            outer.pos := after
+            descriptor.convert(w d p.desc)
         end
 
     (* The value that is the whole of member i *)
@@ -1012,7 +1105,9 @@ export
                 let count = vector.length(ms.keys)
                 let again = find(ms "@ref")
                 let w =
-                    if again >= 0 then
+                    if find(ms "@as") >= 0 then
+                        readAs(r p start)
+                    elsif again >= 0 then
                         if {count isnot 1} orif not(isEntered(p)) then fail(:Ok) end
                         shared(r intAt(s vector.get(ms.starts again) vector.get(ms.ends again)) p.desc)
                     else
@@ -1089,7 +1184,9 @@ export
                 let count = vector.length(ms.keys)
                 let again = find(ms "@ref")
                 let w =
-                    if again >= 0 then
+                    if find(ms "@as") >= 0 then
+                        readAs(r p start)
+                    elsif again >= 0 then
                         if count isnot 1 then fail(:Ok) end
                         shared(r intAt(s vector.get(ms.starts again) vector.get(ms.ends again)) p.desc)
                     else
@@ -1224,7 +1321,9 @@ export
                     let count = vector.length(ms.keys)
                     let again = find(ms "@ref")
                     let w =
-                        if again >= 0 then
+                        if find(ms "@as") >= 0 then
+                            readAs(r p start)
+                        elsif again >= 0 then
                             if count isnot 1 then fail(:Ok) end
                             shared(r intAt(s vector.get(ms.starts again) vector.get(ms.ends again)) p.desc)
                         else
@@ -1418,15 +1517,19 @@ export
                     expect(s ',')
                     space(s)
                 end
-                let i = caseAt(r p)
-                if p.bare[i] then fail(:Ok) end
-                expect(s ':')
-                let w =
-                    if p.kind is plans.kVariant then descriptor.newVariant(p.offsets[i] read(r p.parts[i]))
-                    else optionOf(r p i false hasId id)
-                    end
-                expect(s '}')
-                w
+                if hasAt(s.text s.pos "\"@as\"") then
+                    readAs(r p start)
+                else
+                    let i = caseAt(r p)
+                    if p.bare[i] then fail(:Ok) end
+                    expect(s ':')
+                    let w =
+                        if p.kind is plans.kVariant then descriptor.newVariant(p.offsets[i] read(r p.parts[i]))
+                        else optionOf(r p i false hasId id)
+                        end
+                    expect(s '}')
+                    w
+                end
             end
         end
 
@@ -1463,23 +1566,28 @@ export
     and lateCase(r: Read p: Plan): value.T =
         begin
             let s = r.s
+            let start = s.pos
             let ms = members(s)
             let after = s.pos
-            let id = find(ms "@id")
-            if {p.kind isnot plans.kOption} orif {vector.length(ms.keys) isnot 2} orif {id < 0} then fail(:Ok) end
-            let other = 1 - id
-            let name = vector.get(ms.keys other)
-            let var i = ~1
-            for j = 0 upto {extent p.labels - 1} do
-                if stringOp.equal(descriptor.partName(p.desc j) name) then i := j end
+            if find(ms "@as") >= 0 then
+                readAs(r p start)
+            else
+                let id = find(ms "@id")
+                if {p.kind isnot plans.kOption} orif {vector.length(ms.keys) isnot 2} orif {id < 0} then fail(:Ok) end
+                let other = 1 - id
+                let name = vector.get(ms.keys other)
+                let var i = ~1
+                for j = 0 upto {extent p.labels - 1} do
+                    if stringOp.equal(descriptor.partName(p.desc j) name) then i := j end
+                end
+                if {i < 0} orif p.bare[i] then fail(:Ok) end
+                let n = intAt(s vector.get(ms.starts id) vector.get(ms.ends id))
+                s.pos := vector.get(ms.starts other)
+                let w = optionOf(r p i false true n)
+                if s.pos isnot vector.get(ms.ends other) then fail(:Ok) end
+                s.pos := after
+                w
             end
-            if {i < 0} orif p.bare[i] then fail(:Ok) end
-            let n = intAt(s vector.get(ms.starts id) vector.get(ms.ends id))
-            s.pos := vector.get(ms.starts other)
-            let w = optionOf(r p i false true n)
-            if s.pos isnot vector.get(ms.ends other) then fail(:Ok) end
-            s.pos := after
-            w
         end
 
     (* ======================================================================
@@ -1499,7 +1607,7 @@ export
             let types = tableOf(s ms.types ms.typesEnd)
             let r: Read =
                 tuple
-                    let s = s
+                    let var s = s
                     let depth = depth.new(0)
                     let nodes = types.nodes
                     let descs = types.descs
