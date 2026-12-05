@@ -26,10 +26,8 @@ transparent, so every operation of `hashMap` and `hashSet` applies to them as it
 `hashMap.IntMap(String)` and `hashSet.newIntSet()`. 102 of the 130 files that import `common/maps` already import `hashMap` or `hashSet` for
 their operations, so most lose an import rather than change one.
 
-The alternative is a module of its own (`collections/keyed`, say, with the names as they are now:
-`keyed.IntMap(V)`). It keeps `hashMap`'s and `hashSet`'s interfaces as they are, at the cost of a third import
-wherever a table is made and used. Placing them in `hashMap` and `hashSet` is the recommendation; the choice changes
-only the names in steps 1 and 2.
+Chosen over a module of their own (`collections/keyed`), which would have kept `hashMap`'s and `hashSet`'s
+interfaces as they are at the cost of a third import wherever a table is made (the user's decision, 2026-12-04).
 
 `intIsOneOf` goes, its six calls becoming `arrays.any(xs fun(e: Int): Bool e is n)` from `util/arrays`, which the
 current release has (4dd2ce16). That allocates a closure per call where the loop did not; step 2 measures it, and if
