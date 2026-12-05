@@ -24,7 +24,8 @@ Three things reach it:
 - **A document from anywhere,** nested deep enough in its value, or in its type table.
 
 `util/json` has the same fault with no `dynamic` in the program: `scanValue` recurses once for each bracket with no
-limit, so `json.parse` of a text nested deep enough ends a compiled program.
+limit, so `json.parse` of a text nested deep enough ends a compiled program. This plan leaves that as it is (the
+user, 2026-12-04), and §2.4 has what follows from it.
 
 ## 2. The Design
 
@@ -56,8 +57,9 @@ margin of the main thread's stack is left.
 
 ### 2.2. The Guard
 
-A library module, `util/depth`, an unsound module with a sound interface, as `writer` and `conv` are in the library
-and `jit/target` in the compiler ([modules.md](modules.md) §4.4):
+A library module, `dynamic/depth`, one of `lib/dynamic`'s own as `dynamic/plans` is and not a module for programs
+(the user, 2026-12-04). It is an unsound module with a sound interface, as `writer` and `conv` are in the library and
+`jit/target` in the compiler ([modules.md](modules.md) §4.4):
 
     T::TYPE
     new(limit: Int): T          (* limit: the levels allowed where the stack cannot be asked *)
@@ -65,12 +67,12 @@ and `jit/target` in the compiler ([modules.md](modules.md) §4.4):
     leave(d: T): Ok
 
 `enter` answers and does not raise, so that the module imports no one's exception: a caller raises its own
-(`dynamic.error`, `json.error`). No figure about the stack is exported.
+(`dynamic.error`). No figure about the stack is exported.
 
 - **The native implementation** counts levels, and asks `value.stackLow()` at every 16th. The common path is an
   increment and a compare. The margin of §2.1 covers 16 frames of the largest guarded function many times over.
   `limit` is ignored.
-- **The WebAssembly variant** (`lib/util/depth.wasm.mod.quest`, as `lib/dynamic` has one) is the count alone against
+- **The WebAssembly variant** (`lib/dynamic/depth.wasm.mod.quest`, as `lib/dynamic` has one) is the count alone against
   `limit`, and does not import `os/value`. The limit a caller passes is chosen for WebAssembly, where nothing else
   uses it; what it should be is measured in step 5.
 
@@ -81,19 +83,17 @@ Every walk makes one `T` for a call and brackets each recursion with `enter` and
 - **Compiled code:** `lib/dynamic/valuewriter` (the scan and the emit) and `lib/dynamic/valuereader` (the value's
   read).
 - **The self-hosted interpreter:** `questlang/values/dynamicwriter` (`scan`, `encodeValue`) and `dynamicreader`
-  (`typeOf`, `value`). They stay sound modules, since `util/depth`'s interface is sound. The interpreter is compiled
+  (`typeOf`, `value`). They stay sound modules, since `dynamic/depth`'s interface is sound. The interpreter is compiled
   code, so it has the native implementation and its real stack; the compiler built for WebAssembly has the count.
 - **WebAssembly's runtime:** `runtime/wasm/dynamic`, through the variant.
 - **The bootstrap** keeps Python's limit, and raises `dynamic.error` where `extern` or `intern` meets a
   `RecursionError`, so that every mode raises the same exception.
-- **`util/json`:** `scanValue`, and `print` and `equal`, which recurse a level of a tree. A text nested too deep
-  raises `json.error`. The interpreter and WebAssembly parse a whole document with `scanValue`, and compiled code a
-  type table, so without this the guard on the value's read leaves the parse before it open.
 
-**Interpreted programs.** Neither interpreter loads a module that imports `os/value`, and `util/json` is interpreted
-from its source. So both interpreters supply `util/depth` as a built-in module, as they supply `dynamic/valueWriter`
-(`builtinModule`, `builtin_module`): the self-hosted one's calls the native functions, and the bootstrap's counts
-against `limit`.
+**Interpreted programs.** Neither interpreter loads a module that imports `os/value`. `lib/dynamic`'s modules are
+already supplied built in (`builtinModule`, `builtin_module`), so an interpreted program reaches `dynamic/depth` only
+if it imports `questlang/values` itself, as a test of the compiler's modules may. Whether one does is checked in step
+2; if so both interpreters supply `dynamic/depth` built in too, the self-hosted one's calling the native functions and
+the bootstrap's counting against `limit`.
 
 **The type side.** A type table can be a chain of a million nested array types, and making descriptors, making
 plans, the reachability walk, `util/dynamicTypes`' `canonicalTable` and `readTable`, and the interpreter's `typeOf`
@@ -101,6 +101,17 @@ recurse over types. These sites are not listed yet; step 0's test is what finds 
 
 ### 2.4. What It Does Not Do
 
+- **`util/json`'s parser is not guarded,** and three readers parse with it before they walk anything:
+  - *Compiled code* parses a document's type table with `scanValue`. A table's text is nested no deeper than the
+    format's grammar makes it (the list, a node, its components, a pair), so the reader counts the brackets of the
+    table's text before it parses, as `json.take` counts a document's, and refuses one nested past that: a rule of
+    the format, and not a limit on the stack.
+  - *The self-hosted interpreter and WebAssembly's runtime* parse the whole document to a tree, and a value may be
+    nested to any depth. The guard on their walks comes after the parse, so a document nested deep enough still ends
+    the process in the parse. What they can do without `util/json` changing is count the text's nesting first and
+    refuse past a number, which is the count this plan set out not to have, for these two alone; or stay as they
+    are. Step 4 decides, with what the parse's frames cost measured.
+  - `json.parse` in a program of its own is as it is.
 - **Sharing stays lost** for a payload with a `var` ([dynamic.md](dynamic.md) §2.5). A value that holds itself so
   raises `dynamic.error` and is still not written. That wants the format change of
   [questlang-review.md](questlang-review.md) §3.
@@ -117,28 +128,26 @@ Each step is committed with its tests passing.
 
 0. **Tests of today's behaviour,** pending where the process ends: a value that holds itself through an option, a
    list of ten million cells written, a document nested ten million deep in its value, one whose type table is a
-   chain as long, one whose table's text is nested as deep, and `json.parse` of such a text; each expecting
-   `dynamic.error` or `json.error`, in every mode `tools/differential` runs. And the same shapes a thousand deep,
+   chain as long, and one whose table's text is nested as deep; each expecting `dynamic.error`, in every mode
+   `tools/differential` runs. And the same shapes a thousand deep,
    which must go on being read.
 1. **The primitive:** `value.stackLow`, its external, the WebAssembly row, its effects, the ABI. A test in
    `os_value`'s: false at the top level, true inside a recursion deep enough, false again after it returns.
-2. **`util/depth`,** its WebAssembly variant, and the interpreters' built-in modules, with a test of its own in every
-   mode.
-3. **Compiled code's writer and reader.** `benchmarks/dynamic/run.py` before and after: the bar is 1% on every
+2. **`dynamic/depth`** and its WebAssembly variant, with a test of its own in every compiled mode, and the
+   interpreters' built-in modules if an interpreted program reaches it.
+3. **Compiled code's writer and reader,** and the count of a type table's brackets. `benchmarks/dynamic/run.py` before and after: the bar is 1% on every
    workload, and a guard that costs more is checked less often before anything else is tried.
-4. **The interpreters:** `questlang/values/`, and the bootstrap's `RecursionError`.
+4. **The interpreters:** `questlang/values/`, the bootstrap's `RecursionError`, and what is done about the parse
+   (§2.4).
 5. **WebAssembly's runtime,** with its limit measured in wasmtime and in node.
-6. **`util/json`.**
-7. **The type side:** whatever of step 0 still ends the process.
-8. **The documents:** `dynamic.md` §2.5, §2.6 and §3.6, `json.md`, `libraries.md` (`os/value`, `util/depth`),
+6. **The type side:** whatever of step 0 still ends the process.
+7. **The documents:** `dynamic.md` §2.5, §2.6 and §3.6, `libraries.md` (`os/value`, `dynamic/depth`),
    `exceptions.md` §6, and the review's two items. This plan is then deleted.
 
 ## 4. Open
 
-- **`util/depth` is public.** It is sound and says nothing of the stack but yes or no, yet it is a library module any
-  program may import. The alternative is `dynamic/depth`, an implementation module as `dynamic/plans` is, with
-  `util/json` left as it is.
-- **`util/json` guarded** changes `json.parse` for every program, from ending the process to `json.error`.
+- **The parse before the walk** in the self-hosted interpreter and on WebAssembly (§2.4): a count for those two, or
+  as they are.
 - **A check at every 16th level** is a guess, as is 1 MB. Step 3 measures the first; the second wants the largest
   guarded frame known, in each backend.
 - **Whether a collection deep in a walk** needs more stack than the margin leaves is not checked.
