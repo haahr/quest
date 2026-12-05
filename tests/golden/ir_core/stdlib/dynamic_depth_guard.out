@@ -1,0 +1,96 @@
+import conv = "conv" : Conv
+import writer = "writer" : Writer
+import depth = "dynamic/depth" : dynamic/Depth
+main {
+  funs {
+    fun print(s: String): Ok {
+      let %1: writer.T = member writer.output @11:45
+      let %2: String = prim <>(s, "\n") @11:59
+      let %3: Ok = call writer.putString(%1, %2) @11:28
+      return %3
+    }
+  }
+  funs {
+    fun bool(b: Bool): String {
+      join k1(r: String) {
+        return r
+      } in {
+        if b { @12:29
+          jump k1("true") @12:29
+        } else {
+          jump k1("false") @12:29
+        }
+      }
+    }
+  }
+  funs rec {
+    fun down(d: depth.T, n: Int, most: Int, reached: Array(Int)): Int {
+      join k2(r.1: Int) {
+        return r.1
+      } in {
+        let %4: Bool = prim >=(n, most) @17:8
+        if %4 { @17:5
+          jump k2(n) @17:5
+        } else {
+          join k3(r.2: Int) {
+            jump k2(r.2) @17:5
+          } in {
+            let %5: Bool = call depth.enter(d) @18:15
+            let %6: Bool = prim not(%5) @18:11
+            if %6 { @18:11
+              jump k3(n) @18:11
+            } else {
+              let %7: Int = prim +(n, 1) @20:30
+              let stopped: Int = call down(d, %7, most, reached) @20:23
+              store reached[0] := n @21:9
+              do call depth.leave(d) @22:9
+              jump k3(stopped) @18:11
+            }
+          }
+        }
+      }
+    }
+  }
+  let d.1: depth.T = call depth.new(10000) @26:9
+  let reached.1: Array(Int) = array(0) @27:15
+  let %8: Int = call down(d.1, 0, 1000, reached.1) @28:49
+  let %9: Bool = prim is(%8, 1000) @28:49
+  let %10: String = call bool(%9) @28:44
+  let %11: String = prim <>("a thousand levels are entered: ", %10) @28:7
+  do call print(%11) @28:1
+  let first: Int = call down(d.1, 0, 100000000, reached.1) @29:13
+  join k4(r.3: Bool) {
+    let %12: String = call bool(r.3) @30:44
+    let %13: String = prim <>("a walk without end is stopped: ", %12) @30:7
+    do call print(%13) @30:1
+    let %14: Int = index(reached.1, 0) @31:40
+    let %15: String = call conv.int(%14) @31:31
+    let %16: String = prim <>("and came back up: ", %15) @31:7
+    do call print(%16) @31:1
+    let second: Int = call down(d.1, 0, 100000000, reached.1) @32:14
+    join k5(r.4: Bool) {
+      let %17: String = call bool(r.4) @33:58
+      let %18: String = prim <>("and stops again within a few levels of that: ", %17) @33:7
+      do call print(%18) @33:1
+    } in {
+      let %19: Int = prim -(second, first) @33:65
+      let %20: Bool = prim <(%19, 64) @33:65
+      if %20 { @33:65
+        let %21: Int = prim -(first, second) @33:95
+        let %22: Bool = prim <(%21, 64) @33:95
+        jump k5(%22) @33:65
+      } else {
+        jump k5(false) @33:65
+      }
+    }
+  } in {
+    let %23: Bool = prim >=(first, 1000) @30:50
+    if %23 { @30:50
+      let %24: Bool = prim <(first, 100000000) @30:72
+      jump k4(%24) @30:50
+    } else {
+      jump k4(false) @30:50
+    }
+  }
+}
+

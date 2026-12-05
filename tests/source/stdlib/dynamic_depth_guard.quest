@@ -1,0 +1,33 @@
+(* dynamic/depth: a walk that recurses without end is stopped while it can still return, a thousand levels are always
+   allowed, and a walk that comes back up may go down as far again. Where it stops is each backend's own, so no depth is
+   printed. Neither interpreter runs a module that imports os/value (docs/jit.md section 3.11). *)
+(* @skip-phase: interpret, run_ir_core, run_ir_simplified, run_ir_specialized, run_ir_closed, run_ir_represented, run_ir_described *)
+
+import conv : Conv
+import writer : Writer
+
+import dynamic/depth : dynamic/Depth
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+let bool(b: Bool): String = if b then "true" else "false" end
+
+(* The level at which enter is first false, or at which most levels have
+ * been entered. The store after the call keeps the call from being a jump *)
+let rec down(d: depth.T n: Int most: Int reached: Array(Int)): Int =
+    if n >= most then n
+    elsif not(depth.enter(d)) then n
+    else
+        let stopped = down(d n + 1 most reached)
+        reached[0] := n
+        depth.leave(d)
+        stopped
+    end
+
+let d = depth.new(10000)
+let reached = array of 0 end
+print("a thousand levels are entered: " <> bool(down(d 0 1000 reached) is 1000))
+let first = down(d 0 100000000 reached)
+print("a walk without end is stopped: " <> bool({first >= 1000} andif {first < 100000000}))
+print("and came back up: " <> conv.int(reached[0]))
+let second = down(d 0 100000000 reached)
+print("and stops again within a few levels of that: " <> bool({{second - first} < 64} andif {{first - second} < 64}))

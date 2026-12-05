@@ -1,0 +1,29 @@
+unsound module depth : Depth
+import
+    os/value : os/Value
+export
+    (* next: the level at which the stack is asked about next. It stays where
+     * it is as the walk comes back up, so a walk that goes down again asks
+     * when it is as deep as it was *)
+    Let T = Tuple var level: Int var next: Int end
+
+    (* The levels between two askings. The runtime's margin (quest_value_
+     * stack_low) is for many times this many frames of any walk's *)
+    let every = 16
+
+    let new(limit: Int): T = tuple let var level = 0 let var next = every end
+
+    let enter(d: T): Bool =
+        if d.level < d.next then
+            d.level := d.level + 1
+            true
+        elsif value.stackLow() then
+            false
+        else
+            d.next := d.level + every
+            d.level := d.level + 1
+            true
+        end
+
+    let leave(d: T): Ok = d.level := d.level - 1
+end

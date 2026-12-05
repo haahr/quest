@@ -1,0 +1,325 @@
+(Program
+  :phrases (
+    (ImportPhrase
+      :items (
+        (ImportItem ('conv') 'Conv')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('writer') 'Writer')
+      )
+    )
+    (ImportPhrase
+      :items (
+        (ImportItem ('depth') 'Depth' ('dynamic/depth') 'dynamic/Depth')
+      )
+    )
+    (LetValueBinding
+      :name 'print'
+      :value (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'writer')
+          :field 'putString'
+        )
+        :args (
+          (ExprSelect
+            :target (ExprId 'writer')
+            :field 'output'
+          )
+          (ExprInfix
+            :left (ExprId 's')
+            :op '<>'
+            :right (ExprString '\n' '"\\n"')
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 's'
+          :type_annot (TypePath ('String'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Ok'))
+    )
+    (LetValueBinding
+      :name 'bool'
+      :value (ExprIf
+        :cond (ExprId 'b')
+        :then_branch (ExprString 'true' '"true"')
+        :else_branch (ExprString 'false' '"false"')
+      )
+      :params (
+        (FormalParam
+          :name 'b'
+          :type_annot (TypePath ('Bool'))
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('String'))
+    )
+    (LetValueBinding
+      :name 'down'
+      :value (ExprIf
+        :cond (ExprInfix
+          :left (ExprId 'n')
+          :op '>='
+          :right (ExprId 'most')
+        )
+        :then_branch (ExprId 'n')
+        :elsifs (
+          (
+            (ExprApp
+              :func (ExprId 'not')
+              :args (
+                (ExprApp
+                  :func (ExprSelect
+                    :target (ExprId 'depth')
+                    :field 'enter'
+                  )
+                  :args (
+                    (ExprId 'd')
+                  )
+                )
+              )
+            )
+            (ExprId 'n')
+          )
+        )
+        :else_branch (ExprBlock
+          :bindings (
+            (LetValueBinding
+              :name 'stopped'
+              :value (ExprApp
+                :func (ExprId 'down')
+                :args (
+                  (ExprId 'd')
+                  (ExprInfix
+                    :left (ExprId 'n')
+                    :op '+'
+                    :right (ExprInt 1 '1')
+                  )
+                  (ExprId 'most')
+                  (ExprId 'reached')
+                )
+              )
+            )
+            (ExprStmt
+              :expr (ExprInfix
+                :left (ExprIndex
+                  :target (ExprId 'reached')
+                  :index (ExprInt 0 '0')
+                )
+                :op ':='
+                :right (ExprId 'n')
+              )
+            )
+            (ExprStmt
+              :expr (ExprApp
+                :func (ExprSelect
+                  :target (ExprId 'depth')
+                  :field 'leave'
+                )
+                :args (
+                  (ExprId 'd')
+                )
+              )
+            )
+            (ExprStmt
+              :expr (ExprId 'stopped')
+            )
+          )
+        )
+      )
+      :params (
+        (FormalParam
+          :name 'd'
+          :type_annot (TypePath ('depth' 'T'))
+          :mode VALUE
+        )
+        (FormalParam
+          :name 'n'
+          :type_annot (TypePath ('Int'))
+          :mode VALUE
+        )
+        (FormalParam
+          :name 'most'
+          :type_annot (TypePath ('Int'))
+          :mode VALUE
+        )
+        (FormalParam
+          :name 'reached'
+          :type_annot (TypeArray
+            :element_type (TypePath ('Int'))
+          )
+          :mode VALUE
+        )
+      )
+      :type_annot (TypePath ('Int'))
+      :is_rec True
+    )
+    (LetValueBinding
+      :name 'd'
+      :value (ExprApp
+        :func (ExprSelect
+          :target (ExprId 'depth')
+          :field 'new'
+        )
+        :args (
+          (ExprInt 10000 '10000')
+        )
+      )
+    )
+    (LetValueBinding
+      :name 'reached'
+      :value (ExprArray
+        :elements (
+          (ExprInt 0 '0')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'print')
+        :args (
+          (ExprInfix
+            :left (ExprString 'a thousand levels are entered: ' '"a thousand levels are entered: "')
+            :op '<>'
+            :right (ExprApp
+              :func (ExprId 'bool')
+              :args (
+                (ExprInfix
+                  :left (ExprApp
+                    :func (ExprId 'down')
+                    :args (
+                      (ExprId 'd')
+                      (ExprInt 0 '0')
+                      (ExprInt 1000 '1000')
+                      (ExprId 'reached')
+                    )
+                  )
+                  :op 'is'
+                  :right (ExprInt 1000 '1000')
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (LetValueBinding
+      :name 'first'
+      :value (ExprApp
+        :func (ExprId 'down')
+        :args (
+          (ExprId 'd')
+          (ExprInt 0 '0')
+          (ExprInt 100000000 '100000000')
+          (ExprId 'reached')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'print')
+        :args (
+          (ExprInfix
+            :left (ExprString 'a walk without end is stopped: ' '"a walk without end is stopped: "')
+            :op '<>'
+            :right (ExprApp
+              :func (ExprId 'bool')
+              :args (
+                (ExprInfix
+                  :left (ExprInfix
+                    :left (ExprId 'first')
+                    :op '>='
+                    :right (ExprInt 1000 '1000')
+                  )
+                  :op 'andif'
+                  :right (ExprInfix
+                    :left (ExprId 'first')
+                    :op '<'
+                    :right (ExprInt 100000000 '100000000')
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'print')
+        :args (
+          (ExprInfix
+            :left (ExprString 'and came back up: ' '"and came back up: "')
+            :op '<>'
+            :right (ExprApp
+              :func (ExprSelect
+                :target (ExprId 'conv')
+                :field 'int'
+              )
+              :args (
+                (ExprIndex
+                  :target (ExprId 'reached')
+                  :index (ExprInt 0 '0')
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+    (LetValueBinding
+      :name 'second'
+      :value (ExprApp
+        :func (ExprId 'down')
+        :args (
+          (ExprId 'd')
+          (ExprInt 0 '0')
+          (ExprInt 100000000 '100000000')
+          (ExprId 'reached')
+        )
+      )
+    )
+    (ExprStmt
+      :expr (ExprApp
+        :func (ExprId 'print')
+        :args (
+          (ExprInfix
+            :left (ExprString 'and stops again within a few levels of that: ' '"and stops again within a few levels of that: "')
+            :op '<>'
+            :right (ExprApp
+              :func (ExprId 'bool')
+              :args (
+                (ExprInfix
+                  :left (ExprInfix
+                    :left (ExprInfix
+                      :left (ExprId 'second')
+                      :op '-'
+                      :right (ExprId 'first')
+                    )
+                    :op '<'
+                    :right (ExprInt 64 '64')
+                  )
+                  :op 'andif'
+                  :right (ExprInfix
+                    :left (ExprInfix
+                      :left (ExprId 'first')
+                      :op '-'
+                      :right (ExprId 'second')
+                    )
+                    :op '<'
+                    :right (ExprInt 64 '64')
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+)

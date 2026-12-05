@@ -1,0 +1,187 @@
+(TypedProgram
+  :phrases (
+    (TypedImport
+      :items (
+        (TypedImportItem ('conv') : 'Conv')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('writer') : 'Writer')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('depth') : 'Depth')
+      ))
+    (TypedLetValue 'print' :type Fun(s: String): Ok
+      :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+            :target (TypedVar 'writer' :type Module 'writer'))
+          :args (
+            (TypedSelect 'output' :type writer.T
+              :target (TypedVar 'writer' :type Module 'writer'))
+            (TypedInfix '<>' :type String
+              :left (TypedVar 's' :type String)
+              :right (TypedString '\n' :type String))
+          ))))
+    (TypedLetValue 'bool' :type Fun(b: Bool): String
+      :value (TypedFun :params (('b' : Bool)) :type Fun(b: Bool): String
+        :body (TypedIf :type String
+          :cond (TypedVar 'b' :type Bool)
+          :then (TypedString 'true' :type String)
+          :else (TypedString 'false' :type String))))
+    (TypedLetValue 'down' :rec :type Fun(d: depth.T n: Int most: Int reached: Array(Int)): Int
+      :value (TypedFun :params (('d' : depth.T) ('n' : Int) ('most' : Int) ('reached' : Array(Int))) :type Fun(d: depth.T n: Int most: Int reached: Array(Int)): Int
+        :body (TypedIf :type Int
+          :cond (TypedInfix '>=' :type Bool
+            :left (TypedVar 'n' :type Int)
+            :right (TypedVar 'most' :type Int))
+          :then (TypedVar 'n' :type Int)
+          :else (TypedIf :type Int
+            :cond (TypedApp :type Bool
+              :func (TypedVar 'not' :type Fun(b: Bool): Bool)
+              :args (
+                (TypedApp :type Bool
+                  :func (TypedSelect 'enter' :type Fun(d: depth.T): Bool
+                    :target (TypedVar 'depth' :type Module 'depth'))
+                  :args (
+                    (TypedVar 'd' :type depth.T)
+                  ))
+              ))
+            :then (TypedVar 'n' :type Int)
+            :else (TypedBlock :type Int
+              :bindings (
+                (TypedLetValue 'stopped' :type Int
+                  :value (TypedApp :type Int
+                    :func (TypedVar 'down' :type Fun(d: depth.T n: Int most: Int reached: Array(Int)): Int)
+                    :args (
+                      (TypedVar 'd' :type depth.T)
+                      (TypedInfix '+' :type Int
+                        :left (TypedVar 'n' :type Int)
+                        :right (TypedInt 1 :type Int))
+                      (TypedVar 'most' :type Int)
+                      (TypedVar 'reached' :type Array(Int))
+                    )))
+                (TypedExprStmt
+                  :expr (TypedIndexAssign
+                    :target (TypedVar 'reached' :type Array(Int))
+                    :index (TypedInt 0 :type Int)
+                    :value (TypedVar 'n' :type Int)))
+                (TypedExprStmt
+                  :expr (TypedApp :type Ok
+                    :func (TypedSelect 'leave' :type Fun(d: depth.T): Ok
+                      :target (TypedVar 'depth' :type Module 'depth'))
+                    :args (
+                      (TypedVar 'd' :type depth.T)
+                    )))
+              )
+              :result (TypedVar 'stopped' :type Int))))))
+    (TypedLetValue 'd' :type depth.T
+      :value (TypedApp :type depth.T
+        :func (TypedSelect 'new' :type Fun(limit: Int): depth.T
+          :target (TypedVar 'depth' :type Module 'depth'))
+        :args (
+          (TypedInt 10000 :type Int)
+        )))
+    (TypedLetValue 'reached' :type Array(Int)
+      :value (TypedArray :type Array(Int)
+        :elements (
+          (TypedInt 0 :type Int)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'a thousand levels are entered: ' :type String)
+            :right (TypedApp :type String
+              :func (TypedVar 'bool' :type Fun(b: Bool): String)
+              :args (
+                (TypedInfix 'is' :type Bool
+                  :left (TypedApp :type Int
+                    :func (TypedVar 'down' :type Fun(d: depth.T n: Int most: Int reached: Array(Int)): Int)
+                    :args (
+                      (TypedVar 'd' :type depth.T)
+                      (TypedInt 0 :type Int)
+                      (TypedInt 1000 :type Int)
+                      (TypedVar 'reached' :type Array(Int))
+                    ))
+                  :right (TypedInt 1000 :type Int))
+              )))
+        )))
+    (TypedLetValue 'first' :type Int
+      :value (TypedApp :type Int
+        :func (TypedVar 'down' :type Fun(d: depth.T n: Int most: Int reached: Array(Int)): Int)
+        :args (
+          (TypedVar 'd' :type depth.T)
+          (TypedInt 0 :type Int)
+          (TypedInt 100000000 :type Int)
+          (TypedVar 'reached' :type Array(Int))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'a walk without end is stopped: ' :type String)
+            :right (TypedApp :type String
+              :func (TypedVar 'bool' :type Fun(b: Bool): String)
+              :args (
+                (TypedIf :type Bool
+                  :cond (TypedInfix '>=' :type Bool
+                    :left (TypedVar 'first' :type Int)
+                    :right (TypedInt 1000 :type Int))
+                  :then (TypedInfix '<' :type Bool
+                    :left (TypedVar 'first' :type Int)
+                    :right (TypedInt 100000000 :type Int))
+                  :else (TypedBool false))
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'and came back up: ' :type String)
+            :right (TypedApp :type String
+              :func (TypedSelect 'int' :type Fun(n: Int): String
+                :target (TypedVar 'conv' :type Module 'conv'))
+              :args (
+                (TypedIndex :type Int
+                  :target (TypedVar 'reached' :type Array(Int))
+                  :index (TypedInt 0 :type Int))
+              )))
+        )))
+    (TypedLetValue 'second' :type Int
+      :value (TypedApp :type Int
+        :func (TypedVar 'down' :type Fun(d: depth.T n: Int most: Int reached: Array(Int)): Int)
+        :args (
+          (TypedVar 'd' :type depth.T)
+          (TypedInt 0 :type Int)
+          (TypedInt 100000000 :type Int)
+          (TypedVar 'reached' :type Array(Int))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'and stops again within a few levels of that: ' :type String)
+            :right (TypedApp :type String
+              :func (TypedVar 'bool' :type Fun(b: Bool): String)
+              :args (
+                (TypedIf :type Bool
+                  :cond (TypedInfix '<' :type Bool
+                    :left (TypedInfix '-' :type Int
+                      :left (TypedVar 'second' :type Int)
+                      :right (TypedVar 'first' :type Int))
+                    :right (TypedInt 64 :type Int))
+                  :then (TypedInfix '<' :type Bool
+                    :left (TypedInfix '-' :type Int
+                      :left (TypedVar 'first' :type Int)
+                      :right (TypedVar 'second' :type Int))
+                    :right (TypedInt 64 :type Int))
+                  :else (TypedBool false))
+              )))
+        )))
+  ))

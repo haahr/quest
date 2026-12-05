@@ -1,0 +1,30 @@
+(* Standard Library: How Deep a Walk May Go
+ *
+ * The writers and readers of dynamic values recurse a level of the value,
+ * and a value or a document may be nested deeper than the stack holds, which
+ * in compiled code ends the program (docs/exceptions.md section 6). Each
+ * walk makes a T for a call, brackets every recursion with enter and leave,
+ * and raises its own error where enter is false (docs/dynamic.md section
+ * 3.6).
+ *
+ * Compiled code asks how much of the stack is left (os/value's stackLow),
+ * every few levels, so the depth it stops at is what its own frames allow.
+ * WebAssembly cannot ask, and counts levels against the limit it was given.
+ * This is lib/dynamic's own module, and no program's. *)
+
+interface Depth
+export
+    (* The levels a walk is inside *)
+    T::TYPE
+
+    (* For one walk. limit: the levels allowed where the stack cannot be
+     * asked, and nothing elsewhere *)
+    new(limit: Int): T
+
+    (* One level deeper, or false, with the level not entered, if that is
+     * not safe *)
+    enter(d: T): Bool
+
+    (* Back out of a level that was entered *)
+    leave(d: T): Ok
+end
