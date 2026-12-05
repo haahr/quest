@@ -196,16 +196,36 @@ export
              * node of each class reached, in table order *)
             let classNumber = array of(count ~1)
             let order = vector.new(:Int)
-            let rec visit(r: Ref): Ok =
+            (* The walk is depth first, a node before its children and those
+             * in order. A table may be a chain of types as long as it likes,
+             * so the nodes the walk is inside are kept here and not on the
+             * stack: each with the child it goes to next *)
+            let inside = vector.new(:Int)
+            let nextChild = vector.new(:Int)
+            let reach(r: Ref): Ok =
                 if isBuiltin(r) orif {classNumber[classes[r.index]] >= 0} then
                     ok
                 else
                     classNumber[classes[r.index]] := vector.length(order)
                     vector.append(order r.index)
-                    let children = vector.get(nodes r.index).children
-                    for j = 0 upto {extent children - 1} do visit(children[j]) end
+                    vector.append(inside r.index)
+                    vector.append(nextChild 0)
                 end
-            for i = 0 upto {vector.length(roots) - 1} do visit(vector.get(roots i)) end
+            for i = 0 upto {vector.length(roots) - 1} do
+                reach(vector.get(roots i))
+                while vector.length(inside) > 0 do
+                    let top = vector.length(inside) - 1
+                    let children = vector.get(nodes vector.get(inside top)).children
+                    let j = vector.get(nextChild top)
+                    if j >= extent children then
+                        vector.removeLast(inside)
+                        vector.removeLast(nextChild)
+                    else
+                        vector.set(nextChild top j + 1)
+                        reach(children[j])
+                    end
+                end
+            end
             let number = array of(n ~1)
             for i = 0 upto {n - 1} do number[i] := classNumber[classes[i]] end
             let t: Table = tuple let types = json.null let number = number end

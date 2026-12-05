@@ -5,6 +5,7 @@ import
     stringOp = string : StringOp
 
     collections/hashMap : collections/HashMap
+    dynamic/depth : dynamic/Depth
     text = dynamic/text : dynamic/Text
     os/descriptor : os/Descriptor
     os/value : os/Value
@@ -74,7 +75,11 @@ export
     let cache = hashMap.newIntMap(:Plan)
     (* Whether a plan is being made, or one was given up when a type could
      * not be planned: the cache may then hold plans half filled *)
-    let state = tuple let var making = false end
+    (* guard: how deep make is in a type, which a document's may be to any
+     * depth. A make that raised left its levels entered, and planOf starts
+     * it again with the cache (0: no count of levels, since WebAssembly's
+     * runtime has its own serializer) *)
+    let state = tuple let var making = false let var guard = depth.new(0) end
 
     let keyOf(d: descriptor.T): Int = value.be(:Int descriptor.word(d))
     let enter(d: descriptor.T p: Plan): Plan =
@@ -108,6 +113,13 @@ export
     (* A plan is entered in the cache before its parts are planned, since a
      * part's type may be the type itself *)
     and make(d: descriptor.T): Plan =
+        begin
+            if not(depth.enter(state.guard)) then fail(:Ok) end
+            let p = makeOf(d)
+            depth.leave(state.guard)
+            p
+        end
+    and makeOf(d: descriptor.T): Plan =
         begin
             let k = descriptor.kind(d)
             let n = descriptor.count(d)
@@ -318,7 +330,10 @@ export
 
     let planOf(d: descriptor.T): Plan =
         begin
-            if state.making then hashMap.clear(cache) end
+            if state.making then
+                hashMap.clear(cache)
+                state.guard := depth.new(0)
+            end
             state.making := true
             let p = find(d)
             state.making := false

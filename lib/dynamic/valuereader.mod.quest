@@ -9,6 +9,7 @@ import
 
     collections/hashMap : collections/HashMap
     collections/vector : collections/Vector
+    dynamic/depth : dynamic/Depth
     dynamic/plans : dynamic/Plans
     os/descriptor : os/Descriptor
     os/value : os/Value
@@ -52,6 +53,9 @@ export
      * its number. Any other id is in sparse, with its slot. *)
     Let Read = Tuple
         s: Scanner
+        (* How deep the reading is, in the value or in a type: a document is
+         * nested as deep as its writer liked *)
+        depth: depth.T
         nodes: Array(dt.Node)
         descs: Array(descriptor.T)
         reached: Array(Bool)
@@ -683,6 +687,7 @@ export
     let rec visit(r: Read i: Int): Ok =
         if not(r.reached[i]) then
             r.reached[i] := true
+            if not(depth.enter(r.depth)) then fail(:Ok) end
             let node = r.nodes[i]
             if isKind(node "abstract") then
                 let var d = r.descs[i]
@@ -700,6 +705,7 @@ export
                 let x = node.children[c]
                 if not(dt.isBuiltin(x)) then visit(r x.index) end
             end
+            depth.leave(r.depth)
         end
 
     (* The tables read last, by their text, each with its nodes and the
@@ -726,6 +732,34 @@ export
     let turn = tuple let var last = 0 let var next = 0 end
 
     (* The table whose text is s's from from to to, with its descriptors *)
+    (* The brackets a type table's text may be inside at once. The format's
+     * own tables go a third as deep (docs/dynamic.md section 2.3) *)
+    let tableLevels = 16
+
+    (* Refuses the text from from to to if it nests deeper than a table does.
+     * util/json's parser recurses a level of the text and has no guard of
+     * its own, so a table is given to it only once this has passed *)
+    let checkLevels(text: String from: Int to: Int): Ok =
+        begin
+            let var level = 0
+            let var inString = false
+            let var i = from
+            while i < to do
+                let c = stringOp.getChar(text i)
+                if inString then
+                    if c is '"' then inString := false elsif c is '\\' then i := i + 1 end
+                elsif c is '"' then
+                    inString := true
+                elsif {c is '['} orif {c is '{'} then
+                    level := level + 1
+                    if level > tableLevels then fail(:Ok) end
+                elsif {c is ']'} orif {c is '}'} then
+                    level := level - 1
+                end
+                i := i + 1
+            end
+        end
+
     let tableOf(s: Scanner from: Int to: Int): Table =
         begin
             let here(t: Table): Bool = {stringOp.length(t.text) is to - from} andif hasAt(s.text from t.text)
@@ -746,6 +780,7 @@ export
                 end
             else
                 let text = stringOp.getSub(s.text from to - from)
+                checkLevels(s.text from to)
                 s.pos := from
                 let listed = json.scanValue(s)
                 if s.pos isnot to then fail(:Ok) end
@@ -826,6 +861,12 @@ export
      * word, built of new objects. A record, a tuple, or an array with an
      * "@id" is entered before its parts are read. Raises error where the
      * text does not fit the type, and json.error where it is not JSON. *)
+    let deeper(r: Read): Ok = if not(depth.enter(r.depth)) then fail(:Ok) end
+    let back(r: Read v: value.T): value.T =
+        begin
+            depth.leave(r.depth)
+            v
+        end
     let rec read(r: Read p: Plan): value.T =
         begin
             let s = r.s
@@ -837,13 +878,14 @@ export
                 if at(s) isnot '"' then fail(:Ok) end
                 value.new(:String json.scanString(s))
             elsif k is plans.kRecord then
-                readRecord(r p)
-            elsif k is plans.kArray then
-                readSequence(r p)
-            elsif k is plans.kTuple then
-                readSequence(r p)
+                deeper(r)
+                back(r readRecord(r p))
+            elsif {k is plans.kArray} orif {k is plans.kTuple} then
+                deeper(r)
+                back(r readSequence(r p))
             elsif {k is plans.kVariant} orif {k is plans.kOption} then
-                readCase(r p)
+                deeper(r)
+                back(r readCase(r p))
             elsif k is plans.kReal then
                 if at(s) is '"' then
                     let t = json.scanString(s)
@@ -874,7 +916,8 @@ export
                 if at(s) is '-' then fail(:Ok) end
                 value.new(:wordLib.T json.toWord(json.scanNumber(s)))
             elsif {k is plans.kDynamic} orif {k is plans.kAuto} then
-                readAuto(r p)
+                deeper(r)
+                back(r readAuto(r p))
             elsif k is plans.kParam then
                 let n = vector.length(r.witnesses)
                 if p.depth >= n then fail(:Ok) end
@@ -1298,6 +1341,7 @@ export
             let r: Read =
                 tuple
                     let s = s
+                    let depth = depth.new(0)
                     let nodes = types.nodes
                     let descs = types.descs
                     let reached = array of(if types.abstract then extent types.nodes else 0 end false)

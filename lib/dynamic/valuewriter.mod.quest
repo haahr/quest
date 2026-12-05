@@ -7,6 +7,7 @@ import
     writerLib = writer : Writer
 
     collections/vector : collections/Vector
+    dynamic/depth : dynamic/Depth
     dynamic/plans : dynamic/Plans
     text = dynamic/text : dynamic/Text
     os/descriptor : os/Descriptor
@@ -32,9 +33,15 @@ export
      * roots are the plans of the types the table must hold, in the order
      * they are met: the document's type, then each auto value's witness.
      * witnesses are the plans of the auto values the walk is inside,
-     * innermost last, by which a value of a type parameter is walked. *)
+     * innermost last, by which a value of a type parameter is walked.
+     *
+     * depth is how deep the walk is, in the value or in a type: a value may
+     * hold itself through an option, which is not among the objects met, and
+     * a list may be as long as it likes, and each walk here recurses a
+     * level. *)
     Let Walk = Tuple
         b: sb.T
+        depth: depth.T
         var keys: Array(Int)
         var marks: Array(Int)
         var used: Int
@@ -175,7 +182,16 @@ export
             let k = p.kind
             if k <= plans.kWord then
                 ok
-            elsif k is plans.kRecord then
+            else
+                if not(depth.enter(w.depth)) then fail(:Ok) end
+                scanParts(w p k v)
+                depth.leave(w.depth)
+            end
+        end
+    (* The parts of v, which is no scalar, of kind k *)
+    and scanParts(w: Walk p: Plan k: Int v: value.T): Ok =
+        begin
+            if k is plans.kRecord then
                 if null(v) orif null(value.load(v 0)) then fail(:Ok) end
                 let payload = value.load(v 0)
                 if not(met(w int(payload))) then
@@ -257,7 +273,9 @@ export
                 p.seen := w.serial
                 p.index := vector.length(w.nodes)
                 vector.append(w.nodes tuple let shape = p.shape let children = children end)
+                if not(depth.enter(w.depth)) then fail(:Ok) end
                 for i = 0 upto extent children - 1 do children[i] := refOf(w p.children[i]) end
+                depth.leave(w.depth)
                 dt.nodeRef(p.index)
             end
         end
@@ -332,7 +350,17 @@ export
                 sb.str(b "null")
             elsif k is plans.kWord then
                 sb.word(b value.be(:wordLib.T v))
-            elsif k is plans.kRecord then
+            else
+                if not(depth.enter(w.depth)) then fail(:Ok) end
+                emitParts(w p k v)
+                depth.leave(w.depth)
+            end
+        end
+    (* The parts of v, which is no scalar, of kind k *)
+    and emitParts(w: Walk p: Plan k: Int v: value.T): Ok =
+        begin
+            let b = w.b
+            if k is plans.kRecord then
                 let payload = value.load(v 0)
                 let var id = 0
                 if not(again(w int(payload) @id)) then
@@ -446,6 +474,7 @@ export
             let w: Walk =
                 tuple
                     let b = sb.new()
+                    let depth = depth.new(0)
                     let var keys = array of(64 0)
                     let var marks = array of(64 0)
                     let var used = 0
