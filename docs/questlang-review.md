@@ -583,11 +583,14 @@ makes two keys equal is spread through the code that builds them. A key
 type with its own `equal` and `hash`, or a pair-of-ints map in
 `common/maps`, would be faster and would put the rule in one place.
 
-Done: the five keys are interned through `common/keys`, whose
-sequences of ints, bools and strings give each key's rule in one place.
-The compiler builds itself no faster for it (30.7 s against 31.0 s, 134.6 s
-of user time against 135.2 s, three runs each on a quiet machine), so the
-strings were not a measurable cost; what remains is the rule in one place.
+Tried and not kept: interning the five keys through `common/keys` made the
+compiler build itself no faster (30.7 s against 31.0 s, 134.6 s of user
+time against 135.2 s, three runs each on a quiet machine), so the strings
+were not a measurable cost. And it read worse: each one-expression key
+became a sequence of `keys.int` and `keys.str` statements with numeric tags
+where the text had said what it was, about 115 lines more, and the rule of
+equality stayed spread through each key's building, as with the strings.
+The text keys stay.
 
 ### 4.9. A case listing every opcode to say `false` (22 places)
 
