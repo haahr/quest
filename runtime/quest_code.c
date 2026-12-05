@@ -545,11 +545,12 @@ void *quest_descriptor_new_object(int64_t bytes) {
     return quest_alloc_sized(bytes > 0 ? (size_t)bytes : sizeof(QVal), &quest_layout_words);
 }
 
-/* An array of n elements, each zero */
+/* An array of n elements, each zero, allocated at exactly the bytes its count
+ * gives, as quest_runtime.c's arrays are: the collector sizes an array by its
+ * count (the checking modes compare the two) */
 void *quest_descriptor_new_array(int64_t n) {
     if (n < 0) quest_value_fail();
-    QArray *arr = (QArray *)quest_alloc(sizeof(int64_t) + sizeof(QVal) * (size_t)(n > 0 ? n : 1),
-                                        &quest_layout_array_ambiguous);
+    QArray *arr = (QArray *)quest_alloc(sizeof(int64_t) + sizeof(QVal) * (size_t)n, &quest_layout_array_ambiguous);
     arr->length = n;
     return arr;
 }
