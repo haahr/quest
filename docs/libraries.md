@@ -1624,6 +1624,7 @@ export
     map: All(A::TYPE B::TYPE) All(xs: Array(A) f: All(elem: A) B) Array(B)
     forEach: All(A::TYPE) All(xs: Array(A) action: All(elem: A) Ok) Ok
     fold: All(A::TYPE Acc::TYPE) All(xs: Array(A) init: Acc f: All(acc: Acc elem: A) Acc) Acc
+    toString: All(A::TYPE) All(xs: Array(A) elem: All(a: A) String) String
 end
 ```
 
@@ -1631,6 +1632,14 @@ end
 a search stops among them.
 
 ## 2. Collections (`lib/collections/`)
+
+Every collection a program imports has a `toString` function, as `util/arrays` does for an `Array(A)`. Quest has no
+type classes, so each takes a function to write each element, or each key and value: `vector.toString(v conv.int)`
+gives `[1, 2, 3]`, and `hashMap.toString(m conv.int quote)` gives `[1="a", 2="b"]`, in the collection's own order. The
+text is meant to be read, not to be echo's. `hashMap`, `hashSet`, `sortedMap` and `sortedSet` have types for the
+tables most programs make, keyed by an `Int` or a `String` (`hashMap.IntMap(V)`, `sortedSet.StringSet`), with
+constructors that supply the key's equality and hash, or its order. `tests/source/stdlib/keyed_collections.quest`
+tests them and every `toString`.
 
 ### 2.1. `collections/vector : collections/Vector`
 
@@ -1725,6 +1734,10 @@ export
     iterReversed: All(A::TYPE) All(v: T(A)) iterLib.T(A)
     fromIter: All(A::TYPE) All(it: iterLib.T(A)) T(A)
     appendIter: All(A::TYPE) All(v: T(A) it: iterLib.T(A)) Ok
+
+    (* The elements as text, each written by elem: [1, 2, 3], and [] when
+     * empty *)
+    toString: All(A::TYPE) All(v: T(A) elem: All(a: A) String) String
 end
 ```
 
@@ -1787,6 +1800,14 @@ export
     (* Create a new hash map using object identity with preallocated initial capacity *)
     newIdentityMapWithCapacity: All(K::TYPE V::TYPE) All(capacity: Int) T(K V)
 
+    (* Maps keyed by an Int and by a String: transparent, so every operation
+     * here applies to them; the constructors supply the key's equality and
+     * hash (a is b and hash.int; stringOp.equal and hash.string) *)
+    Def IntMap = Fun(V::TYPE) T(Int V)
+    Def StringMap = Fun(V::TYPE) T(String V)
+    newIntMap(V::TYPE): IntMap(V)
+    newStringMap(V::TYPE): StringMap(V)
+
     (* Return the number of active key-value pairs stored in the map *)
     size: All(K::TYPE V::TYPE) All(m: T(K V)) Int
 
@@ -1834,6 +1855,9 @@ export
         T(K W)
 
     (* Retain entries where predicate holds *)
+    (* map with f given each value alone *)
+    mapValues: All(K::TYPE V::TYPE W::TYPE) All(m: T(K V) f: All(v: V) W) T(K W)
+
     filter: All(K::TYPE V::TYPE)
         All(m: T(K V) pred: All(k: K v: V) Bool)
         T(K V)
@@ -1855,6 +1879,10 @@ export
     fromEntries: All(K::TYPE V::TYPE)
         All(it: iterLib.T(Entry(K V)) equal: All(k1: K k2: K) Bool hash: All(k: K) word.T)
         T(K V)
+
+    (* The entries as text, each key and value written by key and value:
+     * [1="a", 2="b"], and [] when m is empty *)
+    toString: All(K::TYPE V::TYPE) All(m: T(K V) key: All(k: K) String value: All(v: V) String) String
 end
 ```
 
@@ -1908,6 +1936,12 @@ export
 
     (* Create a new hash set using object identity with preallocated initial capacity *)
     newIdentitySetWithCapacity: All(A::TYPE) All(capacity: Int) T(A)
+
+    (* Sets of Ints and of Strings, transparent as hashMap's IntMap is *)
+    Def IntSet = T(Int)
+    Def StringSet = T(String)
+    newIntSet(): IntSet
+    newStringSet(): StringSet
 
     (* Return the number of elements in the set *)
     size: All(A::TYPE) All(s: T(A)) Int
@@ -1985,6 +2019,10 @@ export
     (* An iterator (§1.14), in insertion order, and building from one *)
     iter: All(A::TYPE) All(s: T(A)) iterLib.T(A)
     fromIter: All(A::TYPE) All(it: iterLib.T(A) equal: All(a1: A a2: A) Bool hash: All(a: A) word.T) T(A)
+
+    (* The elements as text, each written by elem: [1, 2, 3], and [] when
+     * empty *)
+    toString: All(A::TYPE) All(s: T(A) elem: All(a: A) String) String
 end
 ```
 
@@ -2029,6 +2067,9 @@ export
     (* An iterator (§1.14), in increasing order, and building from one *)
     iter(s: T): iterLib.T(Int)
     fromIter(size: Int it: iterLib.T(Int)): T
+
+    (* The members as text, least first: [1, 5, 9] *)
+    toString(s: T): String
 end
 ```
 
@@ -2072,6 +2113,12 @@ export
     Def Entry = Fun(K::TYPE V::TYPE) Tuple key: K value: V end
     error: Exception
     new: All(K::TYPE V::TYPE) All(compare: All(a: K b: K) Int) T(K V)
+    (* Maps keyed by an Int and by a String, in their own order
+     * (sort.intCompare, sort.stringCompare), transparent as hashMap's are *)
+    Def IntMap = Fun(V::TYPE) T(Int V)
+    Def StringMap = Fun(V::TYPE) T(String V)
+    newIntMap(V::TYPE): IntMap(V)
+    newStringMap(V::TYPE): StringMap(V)
     size: All(K::TYPE V::TYPE) All(m: T(K V)) Int
     empty: All(K::TYPE V::TYPE) All(m: T(K V)) Bool
     get: All(K::TYPE V::TYPE) All(m: T(K V) key: K) maybe.T(V)
@@ -2097,6 +2144,7 @@ export
     entriesInRange: All(K::TYPE V::TYPE) All(m: T(K V) lo: K hi: K) vector.T(Entry(K V))
     rank: All(K::TYPE V::TYPE) All(m: T(K V) key: K) Int
     map: All(K::TYPE V::TYPE W::TYPE) All(m: T(K V) f: All(k: K v: V) W) T(K W)
+    mapValues: All(K::TYPE V::TYPE W::TYPE) All(m: T(K V) f: All(v: V) W) T(K W)
     filter: All(K::TYPE V::TYPE) All(m: T(K V) pred: All(k: K v: V) Bool) T(K V)
 
     (* Iterators (§1.14), in key order, raising error if the map changes
@@ -2107,6 +2155,10 @@ export
     keyIter: All(K::TYPE V::TYPE) All(m: T(K V)) iterLib.T(K)
     valueIter: All(K::TYPE V::TYPE) All(m: T(K V)) iterLib.T(V)
     fromEntries: All(K::TYPE V::TYPE) All(it: iterLib.T(Entry(K V)) compare: All(a: K b: K) Int) T(K V)
+
+    (* The entries as text, each key and value written by key and value:
+     * [1="a", 2="b"], and [] when m is empty *)
+    toString: All(K::TYPE V::TYPE) All(m: T(K V) key: All(k: K) String value: All(v: V) String) String
 end
 ```
 
@@ -2132,6 +2184,11 @@ export
     T::ALL(A::TYPE) TYPE
     error: Exception
     new: All(A::TYPE) All(compare: All(a: A b: A) Int) T(A)
+    (* Sets of Ints and of Strings, in their own order *)
+    Def IntSet = T(Int)
+    Def StringSet = T(String)
+    newIntSet(): IntSet
+    newStringSet(): StringSet
     size: All(A::TYPE) All(s: T(A)) Int
     empty: All(A::TYPE) All(s: T(A)) Bool
     contains: All(A::TYPE) All(s: T(A) elem: A) Bool
@@ -2165,6 +2222,10 @@ export
     iterFrom: All(A::TYPE) All(s: T(A) lo: A) iterLib.T(A)
     iterInRange: All(A::TYPE) All(s: T(A) lo: A hi: A) iterLib.T(A)
     fromIter: All(A::TYPE) All(it: iterLib.T(A) compare: All(a: A b: A) Int) T(A)
+
+    (* The elements as text, each written by elem: [1, 2, 3], and [] when
+     * empty *)
+    toString: All(A::TYPE) All(s: T(A) elem: All(a: A) String) String
 end
 ```
 
@@ -2207,6 +2268,9 @@ export
     iter: All(A::TYPE) All(h: T(A)) iterLib.T(A)
     drain: All(A::TYPE) All(h: T(A)) iterLib.T(A)
     fromIter: All(A::TYPE) All(it: iterLib.T(A) compare: All(a: A b: A) Int) T(A)
+
+    (* The elements as text, in the heap's array order, least first *)
+    toString: All(A::TYPE) All(h: T(A) elem: All(a: A) String) String
 end
 ```
 
@@ -2253,6 +2317,10 @@ export
     (* An iterator (§1.14), front to back, and building from one *)
     iter: All(A::TYPE) All(d: T(A)) iterLib.T(A)
     fromIter: All(A::TYPE) All(it: iterLib.T(A)) T(A)
+
+    (* The elements as text, each written by elem: [1, 2, 3], and [] when
+     * empty *)
+    toString: All(A::TYPE) All(d: T(A) elem: All(a: A) String) String
 end
 ```
 
@@ -2313,8 +2381,205 @@ export
     entryIter: All(K::TYPE V::TYPE) All(m: T(K V)) iterLib.T(Entry(K V))
     keyIter: All(K::TYPE V::TYPE) All(m: T(K V)) iterLib.T(K)
     valueIter: All(K::TYPE V::TYPE) All(m: T(K V)) iterLib.T(V)
+
+    (* The entries as text, each key and value written by key and value:
+     * [1="a", 2="b"], and [] when m is empty *)
+    toString: All(K::TYPE V::TYPE) All(m: T(K V) key: All(k: K) String value: All(v: V) String) String
 end
 ```
+
+### 2.10. `collections/matrix : collections/Matrix`
+
+A two-dimensional array: rows by cols elements, either of which may be 0, in one array in row-major order. Each index
+is checked against its own dimension, so that `(0, cols)` does not read `(1, 0)`, and one out of range raises
+`arrayOp.error`, as an array's does; shapes that do not agree (a product of 2x3 and 2x3, a vector of the wrong length,
+rows of different lengths) raise `matrix.shapeError`, whose text names them. The arithmetic is over `matrix.T(Real)`
+alone: `add`, `subtract`, `scale`, `multiply`, `transpose`, `identity`, and a matrix times a vector held either way,
+as an `Array(Real)` (`timesArray`) or a `vector.T(Real)` (`timesVector`). `toString` writes the rows,
+`[[1, 2], [3, 4]]`; `format` writes them as lines, the columns right-aligned. `map` and `forEach` give the function
+each element's indices too; `mapValues` gives it the element alone.
+
+`matrix` is apart from `collections/ndArray` (§2.11), so that a program wanting a grid or linear algebra takes no more
+than it needs; `ndArray.fromMatrix` and `ndArray.toMatrix` copy between them.
+
+#### Interface Summary
+
+```quest
+interface Matrix
+import
+    collections/vector : collections/Vector
+    iterLib = util/iter : util/Iter
+export
+    T::ALL(A::TYPE) TYPE
+
+    (* Raised by shapes that do not agree, with text that names them *)
+    shapeError: Exception(String)
+
+    (* ---- Making one *)
+
+    (* A rows by cols matrix, each element init *)
+    new: All(A::TYPE) All(rows: Int cols: Int init: A) T(A)
+    (* A rows by cols matrix of data's elements, in row-major order *)
+    fromArray: All(A::TYPE) All(rows: Int cols: Int data: Array(A)) T(A)
+    (* A matrix of the arrays as its rows, each as long as the first; no rows
+     * gives 0 by 0 *)
+    fromRows: All(A::TYPE) All(rows: Array(Array(A))) T(A)
+    (* The n by n identity *)
+    identity(n: Int): T(Real)
+
+    (* ---- Its elements *)
+
+    rows: All(A::TYPE) All(m: T(A)) Int
+    cols: All(A::TYPE) All(m: T(A)) Int
+    get: All(A::TYPE) All(m: T(A) i: Int j: Int) A
+    set: All(A::TYPE) All(m: T(A) i: Int j: Int x: A) Ok
+    row: All(A::TYPE) All(m: T(A) i: Int) Array(A)
+    column: All(A::TYPE) All(m: T(A) j: Int) Array(A)
+    (* The elements in row-major order; the rows *)
+    toArray: All(A::TYPE) All(m: T(A)) Array(A)
+    toRows: All(A::TYPE) All(m: T(A)) Array(Array(A))
+
+    (* ---- The whole matrix *)
+
+    (* Sets every element to x *)
+    fill: All(A::TYPE) All(m: T(A) x: A) Ok
+    copy: All(A::TYPE) All(m: T(A)) T(A)
+    (* Whether a and b have the same shape and eq holds of each pair of
+     * elements *)
+    equal: All(A::TYPE) All(a: T(A) b: T(A) eq: All(x: A y: A) Bool) Bool
+    (* An iterator of the elements in row-major order *)
+    iter: All(A::TYPE) All(m: T(A)) iterLib.T(A)
+    (* Calls f with each element's indices and the element, in row-major
+     * order *)
+    forEach: All(A::TYPE) All(m: T(A) f: All(i: Int j: Int x: A) Ok) Ok
+    (* A new matrix of m's shape, of f of each element's indices and the
+     * element; and of f of the element alone *)
+    map: All(A::TYPE B::TYPE) All(m: T(A) f: All(i: Int j: Int x: A) B) T(B)
+    mapValues: All(A::TYPE B::TYPE) All(m: T(A) f: All(x: A) B) T(B)
+    transpose: All(A::TYPE) All(m: T(A)) T(A)
+
+    (* ---- Arithmetic, each a new matrix or vector *)
+
+    add(a: T(Real) b: T(Real)): T(Real)
+    subtract(a: T(Real) b: T(Real)): T(Real)
+    scale(m: T(Real) k: Real): T(Real)
+    (* The product of a rows by n matrix and an n by cols one *)
+    multiply(a: T(Real) b: T(Real)): T(Real)
+    (* The product of m and a column vector of m's cols elements: one of m's
+     * rows elements *)
+    timesArray(m: T(Real) x: Array(Real)): Array(Real)
+    timesVector(m: T(Real) x: vector.T(Real)): vector.T(Real)
+
+    (* ---- Text *)
+
+    (* The rows as text, each element written by elem: [[1, 2], [3, 4]] *)
+    toString: All(A::TYPE) All(m: T(A) elem: All(x: A) String) String
+    (* The rows as lines, each ending in a newline, each element written by
+     * elem and right-aligned in its column, two spaces between columns *)
+    format: All(A::TYPE) All(m: T(A) elem: All(x: A) String) String
+end
+```
+
+#### Notes
+
+- **Copies, not views.** `row`, `column`, `toRows`, `transpose` and `fromRows` copy; nothing shares a matrix's
+  storage. Views that share it (a row, a column, a transpose, a submatrix) could come later, as NumPy's do; each
+  would alias its base, which every function that changes a matrix would then have to document.
+- **Later, if wanted:** a determinant, a solver, and other arithmetic; arithmetic over other element types.
+- `tests/source/stdlib/matrix_operations.quest` tests it, its errors, and the arithmetic against products worked by
+  hand.
+
+### 2.11. `collections/ndArray : collections/NdArray`
+
+An array of zero or more dimensions, as Dylan's `<array>` is: `dimensions`, `rank`, `size` and `rowMajorIndex`, with
+rank 0 (one element) and dimensions of 0 (no elements) allowed. Quest has no variable arguments, so the general
+`get(a indices)` and `set(a indices x)` take the indices as an array, and `get1`/`set1` to `get3`/`set3` take them as
+arguments, for the ranks programs use most, without allocating; each raises `ndArray.shapeError` unless the array has
+its rank. An index out of range raises `arrayOp.error`. `toString` nests the elements by dimension, `[[1, 2], [3, 4]]`,
+and writes a rank 0 array's element alone.
+
+#### Interface Summary
+
+```quest
+interface NdArray
+import
+    collections/matrix : collections/Matrix
+    iterLib = util/iter : util/Iter
+export
+    T::ALL(A::TYPE) TYPE
+
+    (* Raised by shapes that do not agree, with text that names them *)
+    shapeError: Exception(String)
+
+    (* ---- Making one *)
+
+    (* An array of the dimensions dims, each element init *)
+    new: All(A::TYPE) All(dims: Array(Int) init: A) T(A)
+    (* An array of the dimensions dims of data's elements, in row-major
+     * order *)
+    fromArray: All(A::TYPE) All(dims: Array(Int) data: Array(A)) T(A)
+    fromMatrix: All(A::TYPE) All(m: matrix.T(A)) T(A)
+    (* A matrix of a rank 2 array *)
+    toMatrix: All(A::TYPE) All(a: T(A)) matrix.T(A)
+
+    (* ---- Its shape *)
+
+    rank: All(A::TYPE) All(a: T(A)) Int
+    dimensions: All(A::TYPE) All(a: T(A)) Array(Int)
+    (* Dimension k, 0 the first *)
+    dimension: All(A::TYPE) All(a: T(A) k: Int) Int
+    (* The number of elements: the product of the dimensions, 1 at rank 0 *)
+    size: All(A::TYPE) All(a: T(A)) Int
+    (* The element's place in row-major order, 0 to size - 1 *)
+    rowMajorIndex: All(A::TYPE) All(a: T(A) indices: Array(Int)) Int
+
+    (* ---- Its elements *)
+
+    get: All(A::TYPE) All(a: T(A) indices: Array(Int)) A
+    set: All(A::TYPE) All(a: T(A) indices: Array(Int) x: A) Ok
+    get1: All(A::TYPE) All(a: T(A) i: Int) A
+    set1: All(A::TYPE) All(a: T(A) i: Int x: A) Ok
+    get2: All(A::TYPE) All(a: T(A) i: Int j: Int) A
+    set2: All(A::TYPE) All(a: T(A) i: Int j: Int x: A) Ok
+    get3: All(A::TYPE) All(a: T(A) i: Int j: Int k: Int) A
+    set3: All(A::TYPE) All(a: T(A) i: Int j: Int k: Int x: A) Ok
+    (* The elements in row-major order *)
+    toArray: All(A::TYPE) All(a: T(A)) Array(A)
+
+    (* ---- The whole array *)
+
+    (* Sets every element to x *)
+    fill: All(A::TYPE) All(a: T(A) x: A) Ok
+    copy: All(A::TYPE) All(a: T(A)) T(A)
+    (* Whether a and b have the same dimensions and eq holds of each pair of
+     * elements *)
+    equal: All(A::TYPE) All(a: T(A) b: T(A) eq: All(x: A y: A) Bool) Bool
+    (* An iterator of the elements in row-major order; it reads a as it is
+     * at each step *)
+    iter: All(A::TYPE) All(a: T(A)) iterLib.T(A)
+    (* Calls f with each element's indices, a new array each call, and the
+     * element, in row-major order *)
+    forEach: All(A::TYPE) All(a: T(A) f: All(indices: Array(Int) x: A) Ok) Ok
+    (* A new array of a's dimensions, of f of each element's indices and the
+     * element; and of f of the element alone *)
+    map: All(A::TYPE B::TYPE) All(a: T(A) f: All(indices: Array(Int) x: A) B) T(B)
+    mapValues: All(A::TYPE B::TYPE) All(a: T(A) f: All(x: A) B) T(B)
+
+    (* ---- Text *)
+
+    (* The elements as text, nested by dimension, each written by elem:
+     * [[1, 2], [3, 4]] at rank 2, the element alone at rank 0 *)
+    toString: All(A::TYPE) All(a: T(A) elem: All(x: A) String) String
+end
+```
+
+#### Notes
+
+- **Strides.** An array is its dimensions, a stride for each, an offset, and its elements; every array made now is
+  contiguous and row-major, and every function walks the strides, so that views sharing storage (a slice, a
+  transpose, a reshape) can come later without a change to the type. Until then every function copies.
+- `tests/source/stdlib/ndarray_operations.quest` tests ranks 0 to 3, empty dimensions, the errors, and the conversions
+  with `matrix`.
 
 ---
 
