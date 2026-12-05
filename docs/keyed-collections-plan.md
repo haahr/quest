@@ -107,3 +107,31 @@ on its own).
 Each gets a test in every mode and an entry in libraries.md §2; the arithmetic is checked against results computed
 apart (a 3x3 product and an identity). Which arithmetic goes in this release, beyond `multiply` and `transpose`, is
 open; a determinant or a solver is later, if wanted.
+
+## 5. Design decisions for the release (the user, 2026-12-04)
+
+1. **Text.** Echo stays as it is: an abstract `matrix.T` or `ndArray.T` echoes as `<hidden>`. Each gets a `toString`
+   function, and `matrix` a `format` function that writes its rows with aligned columns. Every collection gets a
+   `toString` function too (`vector`, `deque`, `hashMap`, `hashSet`, `linkedHashMap`, `sortedMap`, `sortedSet`,
+   `heap`, `btree`, `bitset`), each taking a function for each type parameter, since Quest has no type classes and
+   nothing formats a value by its type: `vector.toString(v conv.int)`, `hashMap.toString(m conv.int f)`. The text
+   mirrors echo's spelling of an array, `vector of 1 2 3 end`, `hashMap of 1="a" 2="b" end`, `matrix of 2 3: 1 2 3 4
+   5 6 end`, in each collection's own order (insertion for the hash ones, sorted for the sorted ones); the
+   conventional `[1, 2, 3]` and `{1: "a"}` is the alternative, if the user prefers it.
+2. **Errors.** An index out of range raises `arrayOp.error`, as an array's does; shapes that do not agree (a product
+   of 2x3 and 2x3, a vector of the wrong length, `fromNdArray`-like conversions) raise each module's own
+   `shapeError: Exception(String)`, whose text says which dimensions disagreed.
+3. **Copies.** `matrix.row`, `column` and `fromRows`, and `ndArray.fromArray(dims data)`, copy. libraries.md notes for
+   each module that views sharing storage (a row, a column, a transpose, a slice) could come later, which `ndArray`'s
+   strides, kept inside its abstract type, leave room for.
+4. **Rank 0 and empty dimensions.** `ndArray` allows rank 0 (one element) and dimensions of 0 (no elements); `matrix`
+   allows 0xn and nx0.
+5. **Arithmetic.** `add`, `subtract`, `scale`, `multiply`, `transpose`, `identity`, `timesArray` and `timesVector`,
+   over `matrix.T(Real)`, and nothing more in this release.
+6. **Whole-array operations.** Both modules have `fill`, `copy`, `equal(a b eq)`, an `iter.T` of the elements in
+   row-major order, and `forEach` and `map`, which give the function the element's indices (`matrix.map(m f(i j x))`,
+   `ndArray.map(a f(indices x))`), with `mapValues`, which gives it the element alone, as `hashMap` has both.
+7. **`sortedMap.mapValues`,** as `hashMap`'s.
+8. **Keyed types beyond the hash collections.** `sortedMap` gains `IntMap(V)`, `StringMap(V)`, `newIntMap(:V)` and
+   `newStringMap(:V)`, ordered by the Int's and the String's own comparison. (`sortedSet` would take `IntSet` and
+   `StringSet` alike, if the user wants them.)
