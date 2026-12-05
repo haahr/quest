@@ -94,11 +94,10 @@ change. `collections/matrix` is B, the two-dimensional type, where operations th
 `subtract`, `scale`, `multiply`, and a matrix times a vector), as plain functions of that type, since an operation
 need not be generic over the element.
 
-How the two meet: `matrix.T(A)` is abstract, and its representation is a rank-2 `ndArray.T(A)`, so that
-`matrix.toNdArray(m)` and `matrix.fromNdArray(a)` (which fails unless `a` has rank 2) share the elements rather than
-copy them, and one module's code serves both: `matrix.get` is `ndArray.get2`. The cost is a call through two modules
-per access until the inliner takes both; if that shows in a benchmark, `matrix` holds its own rows, cols and flat
-array instead, and the conversions copy.
+The two are independent (the user, 2026-12-04): `matrix.T(A)` is abstract over its own rows, cols and flat
+row-major `Array(A)`, with its own `get(m i j)` and `set(m i j x)`, each index checked against its own dimension, and
+imports nothing of `ndArray`. Conversions between them, if wanted, copy (`ndArray`'s side, so that `matrix` stays
+on its own).
 
 Each gets a test in every mode and an entry in libraries.md §2; the arithmetic is checked against results computed
 apart (a 3x3 product and an identity). Which arithmetic goes in this release, beyond `multiply` and `transpose`, is
