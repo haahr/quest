@@ -135,8 +135,8 @@ Each step is committed with its tests passing.
    `os_value`'s: false at the top level, true inside a recursion deep enough, false again after it returns.
 2. **`dynamic/depth`** and its WebAssembly variant, with a test of its own in every compiled mode, and the
    interpreters' built-in modules if an interpreted program reaches it.
-3. **Compiled code's writer and reader,** and the count of a type table's brackets. `benchmarks/dynamic/run.py` before and after: the bar is 1% on every
-   workload, and a guard that costs more is checked less often before anything else is tried.
+3. **Compiled code's writer and reader,** and the count of a type table's brackets.
+   `benchmarks/dynamic/run.py` before and after: the bar is 1% on every workload, and a guard that costs more is checked less often before anything else is tried.
 4. **The interpreters:** `questlang/values/`, the bootstrap's `RecursionError`, and what is done about the parse
    (§2.4).
 5. **WebAssembly's runtime,** with its limit measured in wasmtime and in node.
