@@ -27,8 +27,10 @@ export
      *
      * keys and marks are the table of the objects met, by address, open
      * addressing: a key is an object's address (0 for an empty place), and
-     * its mark is 1 for an object met once, 2 for one met again and not yet
-     * written, and its "@id" plus 2 once it is. The heap does not move
+     * its mark is the address of the descriptor of the type it was first
+     * reached at, which is a multiple of 4, plus 1 for an object met once
+     * and 2 for one met again and not yet written; and its "@id", negated,
+     * once it is written. The heap does not move
      * (docs/collector.md), and every object in the table is reached from the
      * value, so an address is one object's for the length of the walk. An
      * option value that is entered (a plan's entered) is there by its own
@@ -85,15 +87,14 @@ export
         depth: depth.T
         var keys: Array(Int)
         var marks: Array(Int)
-        var types: Array(Int)
         var used: Int
         var mixed: Bool
         var phase: Int
-        entries: hashMap.IntMap(Entry)
-        order: vector.T(Entry)
+        var entries: hashMap.IntMap(Entry)
+        var order: vector.T(Entry)
         (* The type the object being begun is written at, if its "@as" is
          * still to write *)
-        named: vector.T(Plan)
+        var named: vector.T(Plan)
         roots: vector.T(Plan)
         witnesses: vector.T(Plan)
         nodes: vector.T(dt.Node)
@@ -103,6 +104,11 @@ export
     end
 
     let noInts = array of :Int end
+    (* What a walk has for these until an object is reached at types of
+     * which the first is not the least: nothing is put in them *)
+    let noEntries: hashMap.IntMap(Entry) = hashMap.newIntMap()
+    let noOrder: vector.T(Entry) = vector.new()
+    let noNamed: vector.T(Plan) = vector.new()
     let noRefs = array of :dt.Ref end
 
     let int(w: value.T): Int = value.be(:Int w)
@@ -127,18 +133,15 @@ export
         begin
             let keys = array of(2 * extent w.keys 0)
             let marks = array of(2 * extent w.keys 0)
-            let types = array of(2 * extent w.keys 0)
             for i = 0 upto extent w.keys - 1 do
                 if w.keys[i] isnot 0 then
                     let at = place(keys w.keys[i])
                     keys[at] := w.keys[i]
                     marks[at] := w.marks[i]
-                    types[at] := w.types[i]
                 end
             end
             w.keys := keys
             w.marks := marks
-            w.types := types
         end
 
     (* A plan's type, as a word to compare: its descriptor's address. A type
@@ -170,66 +173,6 @@ export
             end
             if at < 0 then fail(:Ok) end
             vector.get(e.slots at)
-        end
-
-    (* Notes that the object at a is reached, as the value v of p's type:
-     * true if it was before, when its parts need no second look. In phase 1
-     * that is before at this type, and in phase 2 at the type it is written
-     * at *)
-    let met(w: Walk a: Int p: Plan v: value.T): Bool =
-        if w.phase is 0 then
-            let i = place(w.keys a)
-            if w.keys[i] is a then
-                w.marks[i] := 2
-                if {w.types[i] isnot typeOf(p)}
-                        andif not(descriptor.isSubtype(descriptor.ofWord(value.new(:Int w.types[i])) p.desc)) then
-                    w.mixed := true
-                end
-                true
-            else
-                w.keys[i] := a
-                w.marks[i] := 1
-                w.types[i] := typeOf(p)
-                w.used := w.used + 1
-                if {2 * w.used} > extent w.keys then grow(w) end
-                false
-            end
-        elsif w.phase is 1 then
-            let found = hashMap.get(w.entries a)
-            let e: Entry =
-                if maybe.isSome(found) then
-                    maybe.unwrap(found)
-                else
-                    let made: Entry =
-                        tuple
-                            let types = vector.new()
-                            let values = vector.new()
-                            let stacks = vector.new()
-                            let slots = vector.new()
-                        end
-                    hashMap.insert(w.entries a made)
-                    vector.append(w.order made)
-                    made
-                end
-            let var before = false
-            for i = 0 upto vector.length(e.types) - 1 do
-                if typeOf(vector.get(e.types i)) is typeOf(p) then before := true end
-            end
-            if not(before) then
-                vector.append(e.types p)
-                vector.append(e.values v)
-                vector.append(e.stacks stackNow(w))
-            end
-            before
-        else
-            let s = slotFor(w a p)
-            if s.seen then
-                s.shared := true
-                true
-            else
-                s.seen := true
-                false
-            end
         end
 
     (* ======================================================================
@@ -341,42 +284,14 @@ export
      * once a value *)
     let deeper(d: depth.T): Ok =
         if d.level < d.next then d.level := d.level + 1 elsif not(depth.enter(d)) then fail(:Ok) end
-    (* The address by which the value v of p's type is among the objects
-     * met, or 0 if it is not one that may be shared *)
-    let addressOf(w: Walk p: Plan v: value.T): Int =
-        begin
-            let k = p.kind
-            if k is plans.kRecord then
-                if null(v) orif null(value.load(v 0)) then fail(:Ok) end
-                int(value.load(v 0))
-            elsif k is plans.kTuple then
-                if extent p.offsets is 0 then
-                    0
-                else
-                    if null(v) then fail(:Ok) end
-                    int(if descriptor.isProxy(v) then descriptor.unproxy(v) else v end)
-                end
-            elsif k is plans.kArray then
-                if null(v) then fail(:Ok) end
-                int(v)
-            elsif k is plans.kOption then
-                let tag = tagOf(p v)
-                if p.bare[tag] orif not(p.entered[tag]) then
-                    0
-                else
-                    int(if descriptor.isProxy(v) then descriptor.unproxy(v) else v end)
-                end
-            elsif k is plans.kAuto then
-                if not(p.entered[0]) then
-                    0
-                else
-                    witnessOf(w v)
-                    int(value.load(v 8)) + 1
-                end
-            else
-                0
-            end
+    (* scan and emit, for met and again, which they call, to walk an object
+     * at another type than its place's *)
+    let walks =
+        tuple
+            let var scan = fun(w: Walk p: Plan v: value.T): Ok ok
+            let var emit = fun(w: Walk p: Plan v: value.T): Ok ok
         end
+
     let sameStack(a: Array(Plan) b: Array(Plan)): Bool =
         begin
             let var same = extent a is extent b
@@ -388,14 +303,91 @@ export
             same
         end
 
+    (* met, where the value is walked again *)
+    let metAgain(w: Walk a: Int p: Plan v: value.T): Bool =
+        if w.phase is 1 then
+            let found = hashMap.get(w.entries a)
+            let e: Entry =
+                if maybe.isSome(found) then
+                    maybe.unwrap(found)
+                else
+                    let made: Entry =
+                        tuple
+                            let types = vector.new()
+                            let values = vector.new()
+                            let stacks = vector.new()
+                            let slots = vector.new()
+                        end
+                    hashMap.insert(w.entries a made)
+                    vector.append(w.order made)
+                    made
+                end
+            let var before = false
+            for i = 0 upto vector.length(e.types) - 1 do
+                if typeOf(vector.get(e.types i)) is typeOf(p) then before := true end
+            end
+            if not(before) then
+                vector.append(e.types p)
+                vector.append(e.values v)
+                vector.append(e.stacks stackNow(w))
+            end
+            before
+        else
+            let s = slotFor(w a p)
+            if s.seen then
+                s.shared := true
+                true
+            elsif not(sub(p s.least)) then
+                (* Met here first, and written at another type than p's: it
+                 * is walked at that type, and will be written here with
+                 * "@as", and so with an "@id". The type's parameters must
+                 * mean here what they did where it was met *)
+                s.shared := true
+                if dt.reachesParam(w.nodes refOf(w s.least)) andif not(sameStack(stackNow(w) s.stack)) then
+                    fail(:Ok)
+                end
+                vector.append(w.roots s.least)
+                walks.scan(w s.least s.v)
+                true
+            else
+                s.seen := true
+                false
+            end
+        end
+
+    (* Notes that the object at a is reached, as the value v of p's type:
+     * true if it was before, when its parts need no second look. In phase 1
+     * that is before at this type, and in phase 2 at the type it is written
+     * at, or here at another type than that one *)
+    let met(w: Walk a: Int p: Plan v: value.T): Bool =
+        if w.phase is 0 then
+            let i = place(w.keys a)
+            if w.keys[i] is a then
+                let mark = w.marks[i]
+                let first = mark - {mark % 4}
+                if mark isnot {first + 2} then w.marks[i] := first + 2 end
+                if {first isnot typeOf(p)}
+                        andif not(descriptor.isSubtype(descriptor.ofWord(value.new(:Int first)) p.desc)) then
+                    w.mixed := true
+                end
+                true
+            else
+                w.keys[i] := a
+                w.marks[i] := typeOf(p) + 1
+                w.used := w.used + 1
+                if {2 * w.used} > extent w.keys then grow(w) end
+                false
+            end
+        else
+            metAgain(w a p v)
+        end
+
     let rec scan(w: Walk p0: Plan v0: value.T): Ok =
         begin
             let var v = v0
             let p = resolved(w p0 @v)
             let k = p.kind
             if k <= plans.kWord then
-                ok
-            elsif {w.phase is 2} andif elsewhere(w p v) then
                 ok
             else
                 deeper(w.depth)
@@ -468,31 +460,6 @@ export
                 w.depth.level := w.depth.level - 1
             end
         end
-    (* In phase 2: whether the value v of p's type is an object met here
-     * first, and written at another type than p's. It is then walked at
-     * that type, and will be written here with "@as", and so with an "@id".
-     * The type's parameters must mean here what they did where it was met *)
-    and elsewhere(w: Walk p: Plan v: value.T): Bool =
-        begin
-            let a = addressOf(w p v)
-            if a is 0 then
-                false
-            else
-                let s = slotFor(w a p)
-                if s.seen orif sub(p s.least) then
-                    false
-                else
-                    s.shared := true
-                    if dt.reachesParam(w.nodes refOf(w s.least)) andif not(sameStack(stackNow(w) s.stack)) then
-                        fail(:Ok)
-                    end
-                    vector.append(w.roots s.least)
-                    scan(w s.least s.v)
-                    true
-                end
-            end
-        end
-
     (* The type an object is written at for each of the types it is reached
      * at: the first of the least types that is a subtype of it. A type is
      * least if no other is under it; of types that are each other's
@@ -544,11 +511,10 @@ export
      * The second walk: the value
      * ====================================================================== *)
 
-    (* Begins an object that may be shared. True if it was written before,
-     * when its "@ref" is all there is to write; else id is its "@id", or 0
-     * if it is reached once. *)
-    let again(w: Walk a: Int p: Plan out id: Int): Bool =
-        if w.mixed then
+    (* again, where the value was walked again: by the type the object is
+     * written at *)
+    let againAt(w: Walk a: Int p: Plan out id: Int): Bool =
+        begin
             let s = slotFor(w a p)
             id := 0
             if not(s.shared) then
@@ -558,24 +524,38 @@ export
                 sb.int(w.b s.id)
                 sb.char(w.b '}')
                 true
+            elsif not(sub(p s.least)) then
+                (* First written here, and at another type than p's, which
+                 * its "@as" names *)
+                vector.append(w.named s.least)
+                walks.emit(w s.least s.v)
+                true
             else
                 id := w.nextId
                 s.id := w.nextId
                 w.nextId := w.nextId + 1
                 false
             end
+        end
+
+    (* Begins an object that may be shared. True if it was written before,
+     * when its "@ref" is all there is to write; else id is its "@id", or 0
+     * if it is reached once. *)
+    let again(w: Walk a: Int p: Plan out id: Int): Bool =
+        if w.mixed then
+            againAt(w a p @id)
         else
             let i = place(w.keys a)
             let mark = if w.keys[i] is a then w.marks[i] else 1 end
             id := 0
-            if mark > 2 then
+            if mark < 0 then
                 sb.str(w.b "{\"@ref\":")
-                sb.int(w.b mark - 2)
+                sb.int(w.b 0 - mark)
                 sb.char(w.b '}')
                 true
-            elsif mark is 2 then
+            elsif {mark % 4} is 2 then
                 id := w.nextId
-                w.marks[i] := w.nextId + 2
+                w.marks[i] := 0 - w.nextId
                 w.nextId := w.nextId + 1
                 false
             else
@@ -617,9 +597,7 @@ export
             let p = resolved(w p0 @v)
             let k = p.kind
             let b = w.b
-            if w.mixed andif {k > plans.kWord} andif written(w p v) then
-                ok
-            elsif k is plans.kInt then
+            if k is plans.kInt then
                 text.int(b int(v))
             elsif k is plans.kString then
                 text.string(b value.be(:String v))
@@ -754,26 +732,6 @@ export
                 w.depth.level := w.depth.level - 1
             end
         end
-    (* Where the value is walked again: whether the value v of p's type is
-     * a shared object first written here, and at another type than p's. It
-     * is then written at that type, which its "@as" names *)
-    and written(w: Walk p: Plan v: value.T): Bool =
-        begin
-            let a = addressOf(w p v)
-            if a is 0 then
-                false
-            else
-                let s = slotFor(w a p)
-                if not(s.shared) orif {s.id > 0} orif sub(p s.least) then
-                    false
-                else
-                    vector.append(w.named s.least)
-                    emit(w s.least s.v)
-                    true
-                end
-            end
-        end
-
     (* ======================================================================
      * Documents
      * ====================================================================== *)
@@ -786,13 +744,12 @@ export
                     let depth = depth.new(0)
                     let var keys = array of(64 0)
                     let var marks = array of(64 0)
-                    let var types = array of(64 0)
                     let var used = 0
                     let var mixed = false
                     let var phase = 0
-                    let entries = hashMap.newIntMap()
-                    let order = vector.new()
-                    let named = vector.new()
+                    let var entries = noEntries
+                    let var order = noOrder
+                    let var named = noNamed
                     let roots = vector.new(:Plan)
                     let witnesses = vector.new(:Plan)
                     let nodes = vector.new(:dt.Node)
@@ -804,6 +761,8 @@ export
             let root = witnessOf(w a)
             let v = value.load(value.load(a 8) 0)
             vector.append(w.roots root)
+            walks.scan := scan
+            walks.emit := emit
             scan(w root v)
             if w.mixed then
                 (* Again, twice: every type each object is reached at, and
@@ -811,6 +770,9 @@ export
                  * it is written at *)
                 counter.walks := counter.walks + 1
                 w.serial := counter.walks
+                w.entries := hashMap.newIntMap()
+                w.order := vector.new()
+                w.named := vector.new()
                 for phase = 1 upto 2 do
                     while vector.length(w.roots) > 1 do
                         vector.pop(w.roots)

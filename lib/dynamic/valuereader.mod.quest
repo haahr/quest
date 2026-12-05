@@ -163,21 +163,6 @@ export
             end
         end
 
-    (* Whether an object is next that has an "@id" and then an "@as", as a
-     * writer writes one that it writes at another type than its place's *)
-    let idThenAs(s: Scanner): Bool =
-        if not(hasAt(s.text s.pos "{\"@id\":")) then
-            false
-        else
-            let n = stringOp.length(s.text)
-            let var i = s.pos + 7
-            while {i < n} andif {ascii.val(stringOp.getChar(s.text i)) >= 48}
-                    andif {ascii.val(stringOp.getChar(s.text i)) <= 57} do
-                i := i + 1
-            end
-            hasAt(s.text i ",\"@as\":")
-        end
-
     let refKey = "\"@ref\":"
     let idKey = "\"@id\":"
     let itemsKey = "\"@items\":"
@@ -908,9 +893,6 @@ export
             elsif k is plans.kString then
                 if at(s) isnot '"' then fail(:Ok) end
                 value.new(:String json.scanString(s))
-            elsif {k > plans.kWord} andif {k < plans.kParam} andif idThenAs(s) then
-                deeper(r)
-                back(r readAs(r p s.pos))
             elsif k is plans.kRecord then
                 deeper(r)
                 back(r readRecord(r p))
