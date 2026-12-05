@@ -175,6 +175,11 @@ export
     let storedTypes(p: Plan table: value.T): value.T =
         value.load(table 8 * if extent p.labels > 0 then extent p.labels else 1 end)
 
+    (* A level deeper, or dynamic.error. The common case of depth.enter is
+     * done here, since a call to another module is not inlined and this is
+     * once a value *)
+    let deeper(d: depth.T): Ok =
+        if d.level < d.next then d.level := d.level + 1 elsif not(depth.enter(d)) then fail(:Ok) end
     let rec scan(w: Walk p0: Plan v0: value.T): Ok =
         begin
             let var v = v0
@@ -183,72 +188,69 @@ export
             if k <= plans.kWord then
                 ok
             else
-                if not(depth.enter(w.depth)) then fail(:Ok) end
-                scanParts(w p k v)
-                depth.leave(w.depth)
-            end
-        end
-    (* The parts of v, which is no scalar, of kind k *)
-    and scanParts(w: Walk p: Plan k: Int v: value.T): Ok =
-        begin
-            if k is plans.kRecord then
-                if null(v) orif null(value.load(v 0)) then fail(:Ok) end
-                let payload = value.load(v 0)
-                if not(met(w int(payload))) then
-                    let table = value.load(v 8)
-                    let stored = storedTypes(p table)
-                    for i = 0 upto extent p.parts - 1 do scan(w p.parts[i] field(p payload table stored i)) end
-                end
-            elsif k is plans.kTuple then
-                if extent p.offsets > 0 then
-                    if null(v) then fail(:Ok) end
-                    if descriptor.isProxy(v) then
-                        (* A proxy is shared as the object it views *)
-                        if not(met(w int(descriptor.unproxy(v)))) then
-                            for i = 0 upto extent p.parts - 1 do
-                                scan(w p.parts[i] descriptor.tupleElement(v p.desc i))
+                deeper(w.depth)
+                if k is plans.kRecord then
+                    if null(v) orif null(value.load(v 0)) then fail(:Ok) end
+                    let payload = value.load(v 0)
+                    if not(met(w int(payload))) then
+                        let table = value.load(v 8)
+                        let stored = storedTypes(p table)
+                        for i = 0 upto extent p.parts - 1 do scan(w p.parts[i] field(p payload table stored i)) end
+                    end
+                elsif k is plans.kTuple then
+                    if extent p.offsets > 0 then
+                        if null(v) then fail(:Ok) end
+                        if descriptor.isProxy(v) then
+                            (* A proxy is shared as the object it views *)
+                            if not(met(w int(descriptor.unproxy(v)))) then
+                                for i = 0 upto extent p.parts - 1 do
+                                    scan(w p.parts[i] descriptor.tupleElement(v p.desc i))
+                                end
                             end
+                        elsif not(met(w int(v))) then
+                            for i = 0 upto extent p.parts - 1 do scan(w p.parts[i] value.load(v p.offsets[i])) end
                         end
-                    elsif not(met(w int(v))) then
-                        for i = 0 upto extent p.parts - 1 do scan(w p.parts[i] value.load(v p.offsets[i])) end
                     end
-                end
-            elsif k is plans.kArray then
-                if null(v) then fail(:Ok) end
-                if not(met(w int(v))) then
-                    let e = p.parts[0]
-                    (* Scalars share nothing *)
-                    if e.kind > plans.kWord then
-                        for i = 0 upto int(value.load(v 0)) - 1 do scan(w e value.load(v 8 + {8 * i})) end
+                elsif k is plans.kArray then
+                    if null(v) then fail(:Ok) end
+                    if not(met(w int(v))) then
+                        let e = p.parts[0]
+                        (* Scalars share nothing *)
+                        if e.kind > plans.kWord then
+                            for i = 0 upto int(value.load(v 0)) - 1 do scan(w e value.load(v 8 + {8 * i})) end
+                        end
                     end
-                end
-            elsif k is plans.kVariant then
-                let tag = tagOf(p v)
-                if not(p.bare[tag]) then scan(w p.parts[tag] value.load(v 8)) end
-            elsif k is plans.kOption then
-                let tag = tagOf(p v)
-                if not(p.bare[tag]) then
-                    let t = payloadOf(p tag)
-                    if descriptor.isProxy(v) then
-                        for i = 0 upto extent t.parts - 1 do scan(w t.parts[i] descriptor.optionElement(v p.desc i)) end
-                    else
-                        for i = 0 upto extent t.parts - 1 do scan(w t.parts[i] value.load(v 8 + t.offsets[i])) end
+                elsif k is plans.kVariant then
+                    let tag = tagOf(p v)
+                    if not(p.bare[tag]) then scan(w p.parts[tag] value.load(v 8)) end
+                elsif k is plans.kOption then
+                    let tag = tagOf(p v)
+                    if not(p.bare[tag]) then
+                        let t = payloadOf(p tag)
+                        if descriptor.isProxy(v) then
+                            for i = 0 upto extent t.parts - 1 do
+                                scan(w t.parts[i] descriptor.optionElement(v p.desc i))
+                            end
+                        else
+                            for i = 0 upto extent t.parts - 1 do scan(w t.parts[i] value.load(v 8 + t.offsets[i])) end
+                        end
                     end
+                elsif k is plans.kDynamic then
+                    let inside = witnessOf(w v)
+                    vector.append(w.roots inside)
+                    scan(w inside value.load(value.load(v 8) 0))
+                else
+                    (* An auto value: its components, at types that may be its
+                     * witness *)
+                    let inside = witnessOf(w v)
+                    let payload = value.load(v 8)
+                    vector.append(w.roots inside)
+                    vector.append(w.witnesses inside)
+                    for i = 0 upto extent p.parts - 1 do scan(w p.parts[i] value.load(payload p.offsets[i])) end
+                    vector.pop(w.witnesses)
+                    ok
                 end
-            elsif k is plans.kDynamic then
-                let inside = witnessOf(w v)
-                vector.append(w.roots inside)
-                scan(w inside value.load(value.load(v 8) 0))
-            else
-                (* An auto value: its components, at types that may be its
-                 * witness *)
-                let inside = witnessOf(w v)
-                let payload = value.load(v 8)
-                vector.append(w.roots inside)
-                vector.append(w.witnesses inside)
-                for i = 0 upto extent p.parts - 1 do scan(w p.parts[i] value.load(payload p.offsets[i])) end
-                vector.pop(w.witnesses)
-                ok
+                w.depth.level := w.depth.level - 1
             end
         end
 
@@ -351,117 +353,111 @@ export
             elsif k is plans.kWord then
                 sb.word(b value.be(:wordLib.T v))
             else
-                if not(depth.enter(w.depth)) then fail(:Ok) end
-                emitParts(w p k v)
-                depth.leave(w.depth)
-            end
-        end
-    (* The parts of v, which is no scalar, of kind k *)
-    and emitParts(w: Walk p: Plan k: Int v: value.T): Ok =
-        begin
-            let b = w.b
-            if k is plans.kRecord then
-                let payload = value.load(v 0)
-                let var id = 0
-                if not(again(w int(payload) @id)) then
-                    let table = value.load(v 8)
-                    let stored = storedTypes(p table)
-                    sb.char(b '{')
-                    if id > 0 then
-                        sb.str(b "\"@id\":")
-                        sb.int(b id)
+                deeper(w.depth)
+                if k is plans.kRecord then
+                    let payload = value.load(v 0)
+                    let var id = 0
+                    if not(again(w int(payload) @id)) then
+                        let table = value.load(v 8)
+                        let stored = storedTypes(p table)
+                        sb.char(b '{')
+                        if id > 0 then
+                            sb.str(b "\"@id\":")
+                            sb.int(b id)
+                        end
+                        for i = 0 upto extent p.parts - 1 do
+                            if {i > 0} orif {id > 0} then sb.char(b ',') end
+                            sb.str(b p.labels[i])
+                            emit(w p.parts[i] field(p payload table stored i))
+                        end
+                        sb.char(b '}')
                     end
-                    for i = 0 upto extent p.parts - 1 do
-                        if {i > 0} orif {id > 0} then sb.char(b ',') end
-                        sb.str(b p.labels[i])
-                        emit(w p.parts[i] field(p payload table stored i))
-                    end
-                    sb.char(b '}')
-                end
-            elsif k is plans.kTuple then
-                let var id = 0
-                if extent p.offsets is 0 then
-                    sb.str(b "[]")
-                elsif descriptor.isProxy(v) then
-                    if not(again(w int(descriptor.unproxy(v)) @id)) then
+                elsif k is plans.kTuple then
+                    let var id = 0
+                    if extent p.offsets is 0 then
+                        sb.str(b "[]")
+                    elsif descriptor.isProxy(v) then
+                        if not(again(w int(descriptor.unproxy(v)) @id)) then
+                            items(w id)
+                            for i = 0 upto extent p.parts - 1 do
+                                if i > 0 then sb.char(b ',') end
+                                emit(w p.parts[i] descriptor.tupleElement(v p.desc i))
+                            end
+                            endItems(w id)
+                        end
+                    elsif not(again(w int(v) @id)) then
                         items(w id)
                         for i = 0 upto extent p.parts - 1 do
                             if i > 0 then sb.char(b ',') end
-                            emit(w p.parts[i] descriptor.tupleElement(v p.desc i))
+                            emit(w p.parts[i] value.load(v p.offsets[i]))
                         end
                         endItems(w id)
                     end
-                elsif not(again(w int(v) @id)) then
-                    items(w id)
-                    for i = 0 upto extent p.parts - 1 do
-                        if i > 0 then sb.char(b ',') end
-                        emit(w p.parts[i] value.load(v p.offsets[i]))
+                elsif k is plans.kArray then
+                    let var id = 0
+                    if not(again(w int(v) @id)) then
+                        let e = p.parts[0]
+                        items(w id)
+                        for i = 0 upto int(value.load(v 0)) - 1 do
+                            if i > 0 then sb.char(b ',') end
+                            emit(w e value.load(v 8 + {8 * i}))
+                        end
+                        endItems(w id)
                     end
-                    endItems(w id)
-                end
-            elsif k is plans.kArray then
-                let var id = 0
-                if not(again(w int(v) @id)) then
-                    let e = p.parts[0]
-                    items(w id)
-                    for i = 0 upto int(value.load(v 0)) - 1 do
-                        if i > 0 then sb.char(b ',') end
-                        emit(w e value.load(v 8 + {8 * i}))
+                elsif k is plans.kVariant then
+                    let tag = tagOf(p v)
+                    if p.bare[tag] then
+                        sb.str(b p.labels[tag])
+                    else
+                        sb.char(b '{')
+                        sb.str(b p.labels[tag])
+                        sb.char(b ':')
+                        emit(w p.parts[tag] value.load(v 8))
+                        sb.char(b '}')
                     end
-                    endItems(w id)
-                end
-            elsif k is plans.kVariant then
-                let tag = tagOf(p v)
-                if p.bare[tag] then
-                    sb.str(b p.labels[tag])
+                elsif k is plans.kOption then
+                    let tag = tagOf(p v)
+                    if p.bare[tag] then
+                        sb.str(b p.labels[tag])
+                    else
+                        let t = payloadOf(p tag)
+                        let proxy = descriptor.isProxy(v)
+                        sb.char(b '{')
+                        sb.str(b p.labels[tag])
+                        sb.str(b ":[")
+                        for i = 0 upto extent t.parts - 1 do
+                            if i > 0 then sb.char(b ',') end
+                            emit(w t.parts[i]
+                                    if proxy then
+                                        descriptor.optionElement(v p.desc i)
+                                    else
+                                        value.load(v 8 + t.offsets[i])
+                                    end)
+                        end
+                        sb.str(b "]}")
+                    end
                 else
-                    sb.char(b '{')
-                    sb.str(b p.labels[tag])
-                    sb.char(b ':')
-                    emit(w p.parts[tag] value.load(v 8))
+                    let inside = witnessOf(w v)
+                    let payload = value.load(v 8)
+                    sb.str(b "{\"@type\":")
+                    typeRef(w b inside)
+                    sb.str(b ",\"@value\":")
+                    if k is plans.kDynamic then
+                        emit(w inside value.load(payload 0))
+                    else
+                        vector.append(w.witnesses inside)
+                        sb.char(b '[')
+                        for i = 0 upto extent p.parts - 1 do
+                            if i > 0 then sb.char(b ',') end
+                            emit(w p.parts[i] value.load(payload p.offsets[i]))
+                        end
+                        sb.char(b ']')
+                        vector.pop(w.witnesses)
+                        ok
+                    end
                     sb.char(b '}')
                 end
-            elsif k is plans.kOption then
-                let tag = tagOf(p v)
-                if p.bare[tag] then
-                    sb.str(b p.labels[tag])
-                else
-                    let t = payloadOf(p tag)
-                    let proxy = descriptor.isProxy(v)
-                    sb.char(b '{')
-                    sb.str(b p.labels[tag])
-                    sb.str(b ":[")
-                    for i = 0 upto extent t.parts - 1 do
-                        if i > 0 then sb.char(b ',') end
-                        emit(w t.parts[i]
-                                if proxy then
-                                    descriptor.optionElement(v p.desc i)
-                                else
-                                    value.load(v 8 + t.offsets[i])
-                                end)
-                    end
-                    sb.str(b "]}")
-                end
-            else
-                let inside = witnessOf(w v)
-                let payload = value.load(v 8)
-                sb.str(b "{\"@type\":")
-                typeRef(w b inside)
-                sb.str(b ",\"@value\":")
-                if k is plans.kDynamic then
-                    emit(w inside value.load(payload 0))
-                else
-                    vector.append(w.witnesses inside)
-                    sb.char(b '[')
-                    for i = 0 upto extent p.parts - 1 do
-                        if i > 0 then sb.char(b ',') end
-                        emit(w p.parts[i] value.load(payload p.offsets[i]))
-                    end
-                    sb.char(b ']')
-                    vector.pop(w.witnesses)
-                    ok
-                end
-                sb.char(b '}')
+                w.depth.level := w.depth.level - 1
             end
         end
 

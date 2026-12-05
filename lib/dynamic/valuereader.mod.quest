@@ -861,10 +861,18 @@ export
      * word, built of new objects. A record, a tuple, or an array with an
      * "@id" is entered before its parts are read. Raises error where the
      * text does not fit the type, and json.error where it is not JSON. *)
-    let deeper(r: Read): Ok = if not(depth.enter(r.depth)) then fail(:Ok) end
+    (* A level deeper, or dynamic.error, and back with what was read there.
+     * The common case of depth.enter is done here, since a call to another
+     * module is not inlined and this is once a value *)
+    let deeper(r: Read): Ok =
+        begin
+            let d = r.depth
+            if d.level < d.next then d.level := d.level + 1 elsif not(depth.enter(d)) then fail(:Ok) end
+        end
     let back(r: Read v: value.T): value.T =
         begin
-            depth.leave(r.depth)
+            let d = r.depth
+            d.level := d.level - 1
             v
         end
     let rec read(r: Read p: Plan): value.T =
