@@ -1,0 +1,316 @@
+(* Standard Library: matrices (docs/libraries.md section 2.11): rows, cols,
+ * and the elements in one array, row-major *)
+
+module matrix : Matrix
+import
+    arrayOp : ArrayOp
+    conv : Conv
+    stringOp = string : StringOp
+
+    collections/vector : collections/Vector
+    iterLib = util/iter : util/Iter
+    util/strutil : util/Strutil
+export
+    Let T = Fun(A::TYPE) Tuple rows: Int cols: Int data: Array(A) end
+
+    let shapeError: Exception(String) = exception shapeError: String end
+
+    (* "2x3", for shapeError's text *)
+    let shape(rows: Int cols: Int): String = conv.int(rows) <> "x" <> conv.int(cols)
+
+    let checkDimensions(rows: Int cols: Int): Ok =
+        if {rows < 0} orif {cols < 0} then
+            raise shapeError with "matrix: negative dimensions " <> shape(rows cols) end
+        end
+
+    let make(A::TYPE)(rows: Int cols: Int data: Array(A)): T(A) =
+        tuple let rows = rows let cols = cols let data = data end
+
+    (* A new array of xs's elements *)
+    let copied(A::TYPE)(xs: Array(A)): Array(A) =
+        if extent xs is 0 then
+            array of :A end
+        else
+            begin
+                let ys = array of(extent xs xs[0])
+                for k = 1 upto {extent xs - 1} do ys[k] := xs[k] end
+                ys
+            end
+        end
+
+    let new(A::TYPE)(rows: Int cols: Int init: A): T(A) =
+        begin
+            checkDimensions(rows cols)
+            make(:A rows cols array of(rows * cols init))
+        end
+
+    let fromArray(A::TYPE)(rows: Int cols: Int data: Array(A)): T(A) =
+        begin
+            checkDimensions(rows cols)
+            if extent data isnot {rows * cols} then
+                raise shapeError
+                        with "matrix.fromArray: " <> conv.int(extent data) <> " elements for " <> shape(rows cols) end
+            end
+            make(:A rows cols copied(:A data))
+        end
+
+    let fromRows(A::TYPE)(rows: Array(Array(A))): T(A) =
+        if extent rows is 0 then
+            make(:A 0 0 array of :A end)
+        else
+            begin
+                let cols = extent rows[0]
+                for i = 1 upto {extent rows - 1} do
+                    if extent rows[i] isnot cols then
+                        raise shapeError
+                                with "matrix.fromRows: row " <> conv.int(i) <> " has " <> conv.int(extent rows[i])
+                                <> " elements, row 0 " <> conv.int(cols) end
+                    end
+                end
+                if cols is 0 then
+                    make(:A extent rows 0 array of :A end)
+                else
+                    begin
+                        let data = array of({extent rows} * cols rows[0][0])
+                        for i = 0 upto {extent rows - 1} do
+                            for j = 0 upto {cols - 1} do data[{i * cols} + j] := rows[i][j] end
+                        end
+                        make(:A extent rows cols data)
+                    end
+                end
+            end
+        end
+
+    let identity(n: Int): T(Real) =
+        begin
+            let m = new(:Real n n 0.0)
+            for i = 0 upto {n - 1} do m.data[{i * n} + i] := 1.0 end
+            m
+        end
+
+    let rows(A::TYPE)(m: T(A)): Int = m.rows
+    let cols(A::TYPE)(m: T(A)): Int = m.cols
+
+    (* Raises arrayOp.error unless 0 <= i < n *)
+    let checkIndex(i: Int n: Int): Ok = if {i < 0} orif {i >= n} then raise arrayOp.error end end
+
+    (* The index in data of element (i, j), each checked *)
+    let index(A::TYPE)(m: T(A) i: Int j: Int): Int =
+        begin
+            checkIndex(i m.rows)
+            checkIndex(j m.cols)
+            {i * m.cols} + j
+        end
+
+    let get(A::TYPE)(m: T(A) i: Int j: Int): A = m.data[index(:A m i j)]
+    let set(A::TYPE)(m: T(A) i: Int j: Int x: A): Ok = m.data[index(:A m i j)] := x
+
+    let row(A::TYPE)(m: T(A) i: Int): Array(A) =
+        begin
+            checkIndex(i m.rows)
+            if m.cols is 0 then
+                array of :A end
+            else
+                begin
+                    let r = array of(m.cols m.data[i * m.cols])
+                    for j = 1 upto {m.cols - 1} do r[j] := m.data[{i * m.cols} + j] end
+                    r
+                end
+            end
+        end
+
+    let column(A::TYPE)(m: T(A) j: Int): Array(A) =
+        begin
+            checkIndex(j m.cols)
+            if m.rows is 0 then
+                array of :A end
+            else
+                begin
+                    let c = array of(m.rows m.data[j])
+                    for i = 1 upto {m.rows - 1} do c[i] := m.data[{i * m.cols} + j] end
+                    c
+                end
+            end
+        end
+
+    let toArray(A::TYPE)(m: T(A)): Array(A) = copied(:A m.data)
+
+    let toRows(A::TYPE)(m: T(A)): Array(Array(A)) =
+        if m.rows is 0 then
+            array of :Array(A) end
+        else
+            begin
+                let rs = array of(m.rows array of :A end)
+                for i = 0 upto {m.rows - 1} do rs[i] := row(:A m i) end
+                rs
+            end
+        end
+
+    let fill(A::TYPE)(m: T(A) x: A): Ok = for k = 0 upto {extent m.data - 1} do m.data[k] := x end
+
+    let copy(A::TYPE)(m: T(A)): T(A) = make(:A m.rows m.cols copied(:A m.data))
+
+    let equal(A::TYPE)(a: T(A) b: T(A) eq: All(x: A y: A) Bool): Bool =
+        if {a.rows isnot b.rows} orif {a.cols isnot b.cols} then
+            false
+        else
+            begin
+                let var same = true
+                let var k = 0
+                while same andif {k < extent a.data} do
+                    same := eq(a.data[k] b.data[k])
+                    k := k + 1
+                end
+                same
+            end
+        end
+
+    let iter(A::TYPE)(m: T(A)): iterLib.T(A) = iterLib.ofArray(:A m.data)
+
+    let forEach(A::TYPE)(m: T(A) f: All(i: Int j: Int x: A) Ok): Ok =
+        for i = 0 upto {m.rows - 1} do
+            for j = 0 upto {m.cols - 1} do f(i j m.data[{i * m.cols} + j]) end
+        end
+
+    let map(A::TYPE B::TYPE)(m: T(A) f: All(i: Int j: Int x: A) B): T(B) =
+        if extent m.data is 0 then
+            make(:B m.rows m.cols array of :B end)
+        else
+            begin
+                let data = array of(extent m.data f(0 0 m.data[0]))
+                for k = 1 upto {extent m.data - 1} do data[k] := f({k / m.cols} {k % m.cols} m.data[k]) end
+                make(:B m.rows m.cols data)
+            end
+        end
+
+    let mapValues(A::TYPE B::TYPE)(m: T(A) f: All(x: A) B): T(B) =
+        if extent m.data is 0 then
+            make(:B m.rows m.cols array of :B end)
+        else
+            begin
+                let data = array of(extent m.data f(m.data[0]))
+                for k = 1 upto {extent m.data - 1} do data[k] := f(m.data[k]) end
+                make(:B m.rows m.cols data)
+            end
+        end
+
+    let transpose(A::TYPE)(m: T(A)): T(A) =
+        if extent m.data is 0 then
+            make(:A m.cols m.rows array of :A end)
+        else
+            begin
+                let data = array of(extent m.data m.data[0])
+                for i = 0 upto {m.rows - 1} do
+                    for j = 0 upto {m.cols - 1} do data[{j * m.rows} + i] := m.data[{i * m.cols} + j] end
+                end
+                make(:A m.cols m.rows data)
+            end
+        end
+
+    (* ---- Arithmetic *)
+
+    let checkSameShape(what: String a: T(Real) b: T(Real)): Ok =
+        if {a.rows isnot b.rows} orif {a.cols isnot b.cols} then
+            raise shapeError with
+                "matrix." <> what <> ": " <> shape(a.rows a.cols) <> " and " <> shape(b.rows b.cols)
+            end
+        end
+
+    (* A new matrix of a's shape, of f of a's and b's elements at each place *)
+    let pointwise(a: T(Real) b: T(Real) f: All(x: Real y: Real) Real): T(Real) =
+        begin
+            let data = array of(extent a.data 0.0)
+            for k = 0 upto {extent a.data - 1} do data[k] := f(a.data[k] b.data[k]) end
+            make(:Real a.rows a.cols data)
+        end
+
+    let add(a: T(Real) b: T(Real)): T(Real) =
+        begin
+            checkSameShape("add" a b)
+            pointwise(a b fun(x: Real y: Real): Real x ++ y)
+        end
+
+    let subtract(a: T(Real) b: T(Real)): T(Real) =
+        begin
+            checkSameShape("subtract" a b)
+            pointwise(a b fun(x: Real y: Real): Real x -- y)
+        end
+
+    let scale(m: T(Real) k: Real): T(Real) = mapValues(:Real :Real m fun(x: Real): Real x ** k)
+
+    let multiply(a: T(Real) b: T(Real)): T(Real) =
+        begin
+            if a.cols isnot b.rows then
+                raise shapeError with
+                    "matrix.multiply: " <> shape(a.rows a.cols) <> " times " <> shape(b.rows b.cols)
+                end
+            end
+            let n = a.cols
+            let data = array of(a.rows * b.cols 0.0)
+            for i = 0 upto {a.rows - 1} do
+                for j = 0 upto {b.cols - 1} do
+                    let var sum = 0.0
+                    for k = 0 upto {n - 1} do sum := sum ++ {a.data[{i * n} + k] ** b.data[{k * b.cols} + j]} end
+                    data[{i * b.cols} + j] := sum
+                end
+            end
+            make(:Real a.rows b.cols data)
+        end
+
+    (* m times a column vector of m.cols elements, each given by element *)
+    let times(m: T(Real) length: Int element: All(k: Int) Real what: String): Array(Real) =
+        begin
+            if length isnot m.cols then
+                raise shapeError
+                        with "matrix." <> what <> ": " <> shape(m.rows m.cols) <> " times " <> conv.int(length)
+                        <> " elements" end
+            end
+            let y = array of(m.rows 0.0)
+            for i = 0 upto {m.rows - 1} do
+                let var sum = 0.0
+                for k = 0 upto {m.cols - 1} do sum := sum ++ {m.data[{i * m.cols} + k] ** element(k)} end
+                y[i] := sum
+            end
+            y
+        end
+
+    let timesArray(m: T(Real) x: Array(Real)): Array(Real) = times(m extent x fun(k: Int): Real x[k] "timesArray")
+
+    let timesVector(m: T(Real) x: vector.T(Real)): vector.T(Real) =
+        vector.fromArray(:Real times(m vector.length(:Real x) fun(k: Int): Real vector.get(:Real x k) "timesVector"))
+
+    (* ---- Text *)
+
+    (* The text of each element, in a matrix of m's shape *)
+    let texts(A::TYPE)(m: T(A) elem: All(x: A) String): T(String) = mapValues(:A :String m elem)
+
+    let toString(A::TYPE)(m: T(A) elem: All(x: A) String): String =
+        begin
+            let t = texts(:A m elem)
+            let lines = array of(m.rows "")
+            for i = 0 upto {m.rows - 1} do lines[i] := "[" <> strutil.joinArray(", " row(:String t i)) <> "]" end
+            "[" <> strutil.joinArray(", " lines) <> "]"
+        end
+
+    let format(A::TYPE)(m: T(A) elem: All(x: A) String): String =
+        begin
+            let t = texts(:A m elem)
+            let widths = array of(m.cols 0)
+            forEach(:String t fun(i: Int j: Int s: String): Ok
+                if stringOp.length(s) > widths[j] then widths[j] := stringOp.length(s) end)
+            let pieces = array of(m.rows * {{2 * m.cols} + 1} "")
+            let var p = 0
+            for i = 0 upto {m.rows - 1} do
+                for j = 0 upto {m.cols - 1} do
+                    let s = t.data[{i * m.cols} + j]
+                    let pad = {widths[j] - stringOp.length(s)} + if j > 0 then 2 else 0 end
+                    pieces[p] := stringOp.new(pad ' ')
+                    pieces[p + 1] := s
+                    p := p + 2
+                end
+                pieces[p] := "\n"
+                p := p + 1
+            end
+            stringOp.conc(pieces)
+        end
+end

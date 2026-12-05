@@ -1,0 +1,97 @@
+(* Standard library: collections/matrix (docs/libraries.md section 2.11):
+ * making one, indexing and its errors, whole-matrix operations, the
+ * arithmetic against results worked by hand, and text *)
+
+import arrayOp : ArrayOp
+import conv : Conv
+import stringOp = string : StringOp
+import writer : Writer
+
+import collections/matrix : collections/Matrix
+import collections/vector : collections/Vector
+import util/arrays : util/Arrays
+import util/iter : util/Iter
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+let real(x: Real): String = conv.real(x)
+let int(n: Int): String = conv.int(n)
+let realEqual(x: Real y: Real): Bool = not({x << y} orif {x >> y})
+
+(* 1. Making one, and its shape *)
+let m = matrix.fromRows(array of array of 1 2 3 end array of 4 5 6 end end)
+print("m " <> matrix.toString(m int) <> " is " <> int(matrix.rows(m)) <> "x" <> int(matrix.cols(m)))
+print("get(1 2) " <> int(matrix.get(m 1 2)) <> " row 1 " <> arrays.toString(matrix.row(m 1) int) <> " column 2 "
+    <> arrays.toString(matrix.column(m 2) int))
+matrix.set(m 0 0 10)
+print("after set " <> matrix.toString(m int) <> " toArray " <> arrays.toString(matrix.toArray(m) int))
+let z = matrix.new(2 2 'z')
+print("new " <> matrix.toString(z conv.char))
+print("fromArray " <> matrix.toString(matrix.fromArray(3 1 array of 7 8 9 end) int))
+print("empty " <> matrix.toString(matrix.fromRows(array of :Array(Int) end) int) <> " 2x0 "
+    <> matrix.toString(matrix.new(2 0 0) int) <> " 0x3 rows " <> int(matrix.rows(matrix.new(0 3 0))))
+
+(* 2. Errors: each index against its own dimension, and shapes *)
+let caught(what: String f: All() Ok): Ok =
+    print(what <> ": "
+        <> try
+            begin
+                f()
+                "no error"
+            end
+        when arrayOp.error then
+            "arrayOp.error"
+        when matrix.shapeError with message then
+            "shapeError " <> message
+        end)
+caught("get(0 3)" fun(): Ok begin let x = matrix.get(m 0 3) ok end)
+caught("get(2 0)" fun(): Ok begin let x = matrix.get(m 2 0) ok end)
+caught("set(~1 0)" fun(): Ok matrix.set(m ~1 0 0))
+caught("row 2" fun(): Ok begin let r = matrix.row(m 2) ok end)
+caught("ragged" fun(): Ok begin let r = matrix.fromRows(array of array of 1 end array of 1 2 end end) ok end)
+caught("fromArray" fun(): Ok begin let r = matrix.fromArray(2 2 array of 1 2 3 end) ok end)
+caught("negative" fun(): Ok begin let r = matrix.new(~1 2 0) ok end)
+
+(* 3. The whole matrix *)
+let c = matrix.copy(m)
+matrix.fill(c 0)
+print("copy filled " <> matrix.toString(c int) <> " original " <> matrix.toString(m int))
+let intEqual(x: Int y: Int): Bool = x is y
+print("equal " <> conv.bool(matrix.equal(m matrix.copy(m) intEqual)) <> " " <> conv.bool(matrix.equal(m c intEqual))
+    <> " " <> conv.bool(matrix.equal(m matrix.transpose(m) intEqual)))
+print("iter sum " <> int(iter.fold(matrix.iter(m) 0 fun(acc: Int x: Int): Int acc + x)))
+let cells = vector.new(:String)
+matrix.forEach(m fun(i: Int j: Int x: Int): Ok vector.append(cells int(i) <> int(j) <> "=" <> int(x)))
+print("forEach " <> vector.toString(cells fun(s: String): String s))
+print("map " <> matrix.toString(matrix.map(m fun(i: Int j: Int x: Int): Int {10 * i} + j) int))
+print("mapValues " <> matrix.toString(matrix.mapValues(m fun(x: Int): Bool x > 4) conv.bool))
+print("transpose " <> matrix.toString(matrix.transpose(m) int) <> " of 2x0 is "
+    <> int(matrix.rows(matrix.transpose(matrix.new(2 0 0)))) <> "x"
+    <> int(matrix.cols(matrix.transpose(matrix.new(2 0 0)))))
+
+(* 4. Arithmetic, checked against products worked by hand *)
+let a = matrix.fromRows(array of array of 1.0 2.0 3.0 end array of 4.0 5.0 6.0 end array of 7.0 8.0 10.0 end end)
+let b = matrix.fromRows(array of array of 2.0 0.0 1.0 end array of 1.0 3.0 0.0 end array of 0.0 1.0 4.0 end end)
+let product = matrix.multiply(a b)
+let expected =
+    matrix.fromRows(array of array of 4.0 9.0 13.0 end array of 13.0 21.0 28.0 end array of 22.0 34.0 47.0 end end)
+print("a b " <> matrix.toString(product real) <> " as worked " <> conv.bool(matrix.equal(product expected realEqual)))
+print("a I is a " <> conv.bool(matrix.equal(matrix.multiply(a matrix.identity(3)) a realEqual)) <> ", I a is a "
+    <> conv.bool(matrix.equal(matrix.multiply(matrix.identity(3) a) a realEqual)))
+print("a + b " <> matrix.toString(matrix.add(a b) real))
+print("a - b " <> matrix.toString(matrix.subtract(a b) real))
+print("a * 0.5 " <> matrix.toString(matrix.scale(a 0.5) real))
+let wide = matrix.fromRows(array of array of 1.0 2.0 3.0 end array of 4.0 5.0 6.0 end end)
+print("2x3 3x2 " <> matrix.toString(matrix.multiply(wide matrix.transpose(wide)) real))
+print("timesArray " <> arrays.toString(matrix.timesArray(wide array of 1.0 0.0 ~1.0 end) real))
+print("timesVector " <> vector.toString(matrix.timesVector(a vector.fromArray(array of 1.0 1.0 1.0 end)) real))
+print("0x0 product " <> matrix.toString(matrix.multiply(matrix.identity(0) matrix.identity(0)) real) <> ", 2x0 0x2 "
+    <> matrix.toString(matrix.multiply(matrix.new(2 0 0.0) matrix.new(0 2 0.0)) real))
+caught("multiply 2x3 2x3" fun(): Ok begin let p = matrix.multiply(wide wide) ok end)
+caught("add 3x3 2x3" fun(): Ok begin let p = matrix.add(a wide) ok end)
+caught("timesArray 2" fun(): Ok begin let p = matrix.timesArray(wide array of 1.0 2.0 end) ok end)
+caught("timesVector 2" fun(): Ok begin let p = matrix.timesVector(a vector.fromArray(array of 1.0 end)) ok end)
+
+(* 5. Text *)
+writer.putString(writer.output matrix.format(matrix.fromRows(array of array of 1 200 3 end array of ~40 5 60 end end)
+        int))
+print("format of 0x0 is empty " <> conv.bool(stringOp.length(matrix.format(matrix.new(0 0 0) int)) is 0))

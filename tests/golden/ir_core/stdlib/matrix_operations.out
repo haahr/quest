@@ -1,0 +1,413 @@
+import arrayOp = "arrayOp" : ArrayOp
+import conv = "conv" : Conv
+import stringOp = "string" : StringOp
+import writer = "writer" : Writer
+import matrix = "collections/matrix" : collections/Matrix
+import vector = "collections/vector" : collections/Vector
+import arrays = "util/arrays" : util/Arrays
+import iter = "util/iter" : util/Iter
+main {
+  funs {
+    fun print(s: String): Ok {
+      let %1: writer.T = member writer.output @15:45
+      let %2: String = prim <>(s, "\n") @15:59
+      let %3: Ok = call writer.putString(%1, %2) @15:28
+      return %3
+    }
+  }
+  funs {
+    fun real(x: Real): String {
+      let %4: String = call conv.real(x) @16:29
+      return %4
+    }
+  }
+  funs {
+    fun int(n: Int): String {
+      let %5: String = call conv.int(n) @17:27
+      return %5
+    }
+  }
+  funs {
+    fun realEqual(x.1: Real, y: Real): Bool {
+      join k1(r: Bool) {
+        let %6: Bool = prim not(r) @18:40
+        return %6
+      } in {
+        let %7: Bool = prim <<(x.1, y) @18:45
+        if %7 { @18:45
+          jump k1(true) @18:45
+        } else {
+          let %8: Bool = prim >>(x.1, y) @18:59
+          jump k1(%8) @18:45
+        }
+      }
+    }
+  }
+  let %9: Array(Int) = array(1, 2, 3) @21:34
+  let %10: Array(Int) = array(4, 5, 6) @21:53
+  let %11: Array(Array(Int)) = array(%9, %10) @21:25
+  let m: matrix.T(Int) = call matrix.fromRows [Int](%11) @21:9
+  let %12: String = call matrix.toString [Int](m, int) @22:15
+  let %13: Int = call matrix.rows [Int](m) @22:55
+  let %14: String = call int(%13) @22:51
+  let %15: Int = call matrix.cols [Int](m) @22:85
+  let %16: String = call int(%15) @22:81
+  let %17: String = prim <>("x", %16) @22:74
+  let %18: String = prim <>(%14, %17) @22:51
+  let %19: String = prim <>(" is ", %18) @22:41
+  let %20: String = prim <>(%12, %19) @22:15
+  let %21: String = prim <>("m ", %20) @22:7
+  do call print(%21) @22:1
+  let %22: Int = call matrix.get [Int](m, 1, 2) @23:26
+  let %23: String = call int(%22) @23:22
+  let %24: Array(Int) = call matrix.row [Int](m, 1) @23:77
+  let %25: String = call arrays.toString [Int](%24, int) @23:61
+  let %26: Array(Int) = call matrix.column [Int](m, 2) @24:24
+  let %27: String = call arrays.toString [Int](%26, int) @24:8
+  let %28: String = prim <>(" column 2 ", %27) @23:101
+  let %29: String = prim <>(%25, %28) @23:61
+  let %30: String = prim <>(" row 1 ", %29) @23:48
+  let %31: String = prim <>(%23, %30) @23:22
+  let %32: String = prim <>("get(1 2) ", %31) @23:7
+  do call print(%32) @23:1
+  do call matrix.set [Int](m, 0, 0, 10) @25:1
+  let %33: String = call matrix.toString [Int](m, int) @26:23
+  let %34: Array(Int) = call matrix.toArray [Int](m) @26:80
+  let %35: String = call arrays.toString [Int](%34, int) @26:64
+  let %36: String = prim <>(" toArray ", %35) @26:49
+  let %37: String = prim <>(%33, %36) @26:23
+  let %38: String = prim <>("after set ", %37) @26:7
+  do call print(%38) @26:1
+  let z: matrix.T(Char) = call matrix.new [Char](2, 2, 'z') @27:9
+  let %39: Fun(c: Char): String = member conv.char @28:35
+  let %40: String = call matrix.toString [Char](z, %39) @28:17
+  let %41: String = prim <>("new ", %40) @28:7
+  do call print(%41) @28:1
+  let %42: Array(Int) = array(7, 8, 9) @29:60
+  let %43: matrix.T(Int) = call matrix.fromArray [Int](3, 1, %42) @29:39
+  let %44: String = call matrix.toString [Int](%43, int) @29:23
+  let %45: String = prim <>("fromArray ", %44) @29:7
+  do call print(%45) @29:1
+  let %46: Array(Array(Int)) = array() @30:51
+  let %47: matrix.T(Int) = call matrix.fromRows [Int](%46) @30:35
+  let %48: String = call matrix.toString [Int](%47, int) @30:19
+  let %49: matrix.T(Int) = call matrix.new [Int](2, 0, 0) @31:24
+  let %50: String = call matrix.toString [Int](%49, int) @31:8
+  let %51: matrix.T(Int) = call matrix.new [Int](0, 3, 0) @31:82
+  let %52: Int = call matrix.rows [Int](%51) @31:70
+  let %53: String = call int(%52) @31:66
+  let %54: String = prim <>(" 0x3 rows ", %53) @31:50
+  let %55: String = prim <>(%50, %54) @31:8
+  let %56: String = prim <>(" 2x0 ", %55) @30:85
+  let %57: String = prim <>(%48, %56) @30:19
+  let %58: String = prim <>("empty ", %57) @30:7
+  do call print(%58) @30:1
+  funs {
+    fun caught(what: String, f: Fun(): Ok): Ok {
+      join k2(r.1: String) {
+        let %59: String = prim <>(": ", r.1) @35:19
+        let %60: String = prim <>(what, %59) @35:11
+        let %61: Ok = call print(%60) @35:5
+        return %61
+      } in {
+        let %62: Exception = member arrayOp.error @41:14
+        let %63: Exception(String) = member matrix.shapeError @43:14
+        try catching (%62, %63) {
+          do call f() @38:17
+          jump k2("no error") @36:12
+        } handle (e: Exception) {
+          let %64: Bool = prim is(e, %62) @36:12
+          if %64 { @36:12
+            jump k2("arrayOp.error") @36:12
+          } else {
+            let %65: Bool = prim is(e, %63) @36:12
+            if %65 { @36:12
+              let message: String = exception_payload(e) @36:12
+              let %66: String = prim <>("shapeError ", message) @44:13
+              jump k2(%66) @36:12
+            } else {
+              reraise e @36:12
+            }
+          }
+        }
+      }
+    }
+  }
+  funs {
+    fun f.1(): Ok {
+      let x.2: Int = call matrix.get [Int](m, 0, 3) @46:43
+      return ok
+    }
+  }
+  do call caught("get(0 3)", f.1) @46:1
+  funs {
+    fun f.2(): Ok {
+      let x.3: Int = call matrix.get [Int](m, 2, 0) @47:43
+      return ok
+    }
+  }
+  do call caught("get(2 0)", f.2) @47:1
+  funs {
+    fun f.3(): Ok {
+      let %67: Ok = call matrix.set [Int](m, -1, 0, 0) @48:30
+      return %67
+    }
+  }
+  do call caught("set(~1 0)", f.3) @48:1
+  funs {
+    fun f.4(): Ok {
+      let r.2: Array(Int) = call matrix.row [Int](m, 2) @49:40
+      return ok
+    }
+  }
+  do call caught("row 2", f.4) @49:1
+  funs {
+    fun f.5(): Ok {
+      let %68: Array(Int) = array(1) @50:66
+      let %69: Array(Int) = array(1, 2) @50:81
+      let %70: Array(Array(Int)) = array(%68, %69) @50:57
+      let r.3: matrix.T(Int) = call matrix.fromRows [Int](%70) @50:41
+      return ok
+    }
+  }
+  do call caught("ragged", f.5) @50:1
+  funs {
+    fun f.6(): Ok {
+      let %71: Array(Int) = array(1, 2, 3) @51:65
+      let r.4: matrix.T(Int) = call matrix.fromArray [Int](2, 2, %71) @51:44
+      return ok
+    }
+  }
+  do call caught("fromArray", f.6) @51:1
+  funs {
+    fun f.7(): Ok {
+      let r.5: matrix.T(Int) = call matrix.new [Int](-1, 2, 0) @52:43
+      return ok
+    }
+  }
+  do call caught("negative", f.7) @52:1
+  let c: matrix.T(Int) = call matrix.copy [Int](m) @55:9
+  do call matrix.fill [Int](c, 0) @56:1
+  let %72: String = call matrix.toString [Int](c, int) @57:25
+  let %73: String = call matrix.toString [Int](m, int) @57:67
+  let %74: String = prim <>(" original ", %73) @57:51
+  let %75: String = prim <>(%72, %74) @57:25
+  let %76: String = prim <>("copy filled ", %75) @57:7
+  do call print(%76) @57:1
+  funs {
+    fun intEqual(x.4: Int, y.1: Int): Bool {
+      let %77: Bool = prim is(x.4, y.1) @58:37
+      return %77
+    }
+  }
+  let %78: matrix.T(Int) = call matrix.copy [Int](m) @59:44
+  let %79: Bool = call matrix.equal [Int](m, %78, intEqual) @59:29
+  let %80: String = call conv.bool(%79) @59:19
+  let %81: Bool = call matrix.equal [Int](m, c, intEqual) @59:90
+  let %82: String = call conv.bool(%81) @59:80
+  let %83: matrix.T(Int) = call matrix.transpose [Int](m) @60:40
+  let %84: Bool = call matrix.equal [Int](m, %83, intEqual) @60:25
+  let %85: String = call conv.bool(%84) @60:15
+  let %86: String = prim <>(" ", %85) @60:8
+  let %87: String = prim <>(%82, %86) @59:80
+  let %88: String = prim <>(" ", %87) @59:73
+  let %89: String = prim <>(%80, %88) @59:19
+  let %90: String = prim <>("equal ", %89) @59:7
+  do call print(%90) @59:1
+  let %91: iter.T(Int) = call matrix.iter [Int](m) @61:36
+  funs {
+    fun f.8(acc: Int, x.5: Int): Int {
+      let %92: Int = prim +(acc, x.5) @61:79
+      return %92
+    }
+  }
+  let %93: Int = call iter.fold [Int Int](%91, 0, f.8) @61:26
+  let %94: String = call int(%93) @61:22
+  let %95: String = prim <>("iter sum ", %94) @61:7
+  do call print(%95) @61:1
+  let cells: vector.T(String) = type_app vector.new [String] @62:13
+  funs {
+    fun f.9(i: Int, j: Int, x.6: Int): Ok {
+      let %96: String = call int(i) @63:68
+      let %97: String = call int(j) @63:78
+      let %98: String = call int(x.6) @63:95
+      let %99: String = prim <>("=", %98) @63:88
+      let %100: String = prim <>(%97, %99) @63:78
+      let %101: String = prim <>(%96, %100) @63:68
+      let %102: Ok = call vector.append [String](cells, %101) @63:48
+      return %102
+    }
+  }
+  do call matrix.forEach [Int](m, f.9) @63:1
+  funs {
+    fun f.10(s.1: String): String {
+      return s.1
+    }
+  }
+  let %103: String = call vector.toString [String](cells, f.10) @64:21
+  let %104: String = prim <>("forEach ", %103) @64:7
+  do call print(%104) @64:1
+  funs {
+    fun f.11(i.1: Int, j.1: Int, x.7: Int): Int {
+      let %105: Int = prim *(10, i.1) @65:78
+      let %106: Int = prim +(%105, j.1) @65:78
+      return %106
+    }
+  }
+  let %107: matrix.T(Int) = call matrix.map [Int Int](m, f.11) @65:33
+  let %108: String = call matrix.toString [Int](%107, int) @65:17
+  let %109: String = prim <>("map ", %108) @65:7
+  do call print(%109) @65:1
+  funs {
+    fun f.12(x.8: Int): Bool {
+      let %110: Bool = prim >(x.8, 4) @66:76
+      return %110
+    }
+  }
+  let %111: matrix.T(Bool) = call matrix.mapValues [Int Bool](m, f.12) @66:39
+  let %112: Fun(b: Bool): String = member conv.bool @66:83
+  let %113: String = call matrix.toString [Bool](%111, %112) @66:23
+  let %114: String = prim <>("mapValues ", %113) @66:7
+  do call print(%114) @66:1
+  let %115: matrix.T(Int) = call matrix.transpose [Int](m) @67:39
+  let %116: String = call matrix.toString [Int](%115, int) @67:23
+  let %117: matrix.T(Int) = call matrix.new [Int](2, 0, 0) @68:41
+  let %118: matrix.T(Int) = call matrix.transpose [Int](%117) @68:24
+  let %119: Int = call matrix.rows [Int](%118) @68:12
+  let %120: String = call int(%119) @68:8
+  let %121: matrix.T(Int) = call matrix.new [Int](2, 0, 0) @69:41
+  let %122: matrix.T(Int) = call matrix.transpose [Int](%121) @69:24
+  let %123: Int = call matrix.cols [Int](%122) @69:12
+  let %124: String = call int(%123) @69:8
+  let %125: String = prim <>("x", %124) @68:65
+  let %126: String = prim <>(%120, %125) @68:8
+  let %127: String = prim <>(" of 2x0 is ", %126) @67:67
+  let %128: String = prim <>(%116, %127) @67:23
+  let %129: String = prim <>("transpose ", %128) @67:7
+  do call print(%129) @67:1
+  let %130: Array(Real) = array(1.0, 2.0, 3.0) @72:34
+  let %131: Array(Real) = array(4.0, 5.0, 6.0) @72:59
+  let %132: Array(Real) = array(7.0, 8.0, 10.0) @72:84
+  let %133: Array(Array(Real)) = array(%130, %131, %132) @72:25
+  let a: matrix.T(Real) = call matrix.fromRows [Real](%133) @72:9
+  let %134: Array(Real) = array(2.0, 0.0, 1.0) @73:34
+  let %135: Array(Real) = array(1.0, 3.0, 0.0) @73:59
+  let %136: Array(Real) = array(0.0, 1.0, 4.0) @73:84
+  let %137: Array(Array(Real)) = array(%134, %135, %136) @73:25
+  let b: matrix.T(Real) = call matrix.fromRows [Real](%137) @73:9
+  let product: matrix.T(Real) = call matrix.multiply(a, b) @74:15
+  let %138: Array(Real) = array(4.0, 9.0, 13.0) @76:30
+  let %139: Array(Real) = array(13.0, 21.0, 28.0) @76:56
+  let %140: Array(Real) = array(22.0, 34.0, 47.0) @76:84
+  let %141: Array(Array(Real)) = array(%138, %139, %140) @76:21
+  let expected: matrix.T(Real) = call matrix.fromRows [Real](%141) @76:5
+  let %142: String = call matrix.toString [Real](product, real) @77:17
+  let %143: Bool = call matrix.equal [Real](product, expected, realEqual) @77:77
+  let %144: String = call conv.bool(%143) @77:67
+  let %145: String = prim <>(" as worked ", %144) @77:50
+  let %146: String = prim <>(%142, %145) @77:17
+  let %147: String = prim <>("a b ", %146) @77:7
+  do call print(%147) @77:1
+  let %148: matrix.T(Real) = call matrix.identity(3) @78:63
+  let %149: matrix.T(Real) = call matrix.multiply(a, %148) @78:45
+  let %150: Bool = call matrix.equal [Real](%149, a, realEqual) @78:32
+  let %151: String = call conv.bool(%150) @78:22
+  let %152: matrix.T(Real) = call matrix.identity(3) @79:47
+  let %153: matrix.T(Real) = call matrix.multiply(%152, a) @79:31
+  let %154: Bool = call matrix.equal [Real](%153, a, realEqual) @79:18
+  let %155: String = call conv.bool(%154) @79:8
+  let %156: String = prim <>(", I a is a ", %155) @78:100
+  let %157: String = prim <>(%151, %156) @78:22
+  let %158: String = prim <>("a I is a ", %157) @78:7
+  do call print(%158) @78:1
+  let %159: matrix.T(Real) = call matrix.add(a, b) @80:35
+  let %160: String = call matrix.toString [Real](%159, real) @80:19
+  let %161: String = prim <>("a + b ", %160) @80:7
+  do call print(%161) @80:1
+  let %162: matrix.T(Real) = call matrix.subtract(a, b) @81:35
+  let %163: String = call matrix.toString [Real](%162, real) @81:19
+  let %164: String = prim <>("a - b ", %163) @81:7
+  do call print(%164) @81:1
+  let %165: matrix.T(Real) = call matrix.scale(a, 0.5) @82:37
+  let %166: String = call matrix.toString [Real](%165, real) @82:21
+  let %167: String = prim <>("a * 0.5 ", %166) @82:7
+  do call print(%167) @82:1
+  let %168: Array(Real) = array(1.0, 2.0, 3.0) @83:37
+  let %169: Array(Real) = array(4.0, 5.0, 6.0) @83:62
+  let %170: Array(Array(Real)) = array(%168, %169) @83:28
+  let wide: matrix.T(Real) = call matrix.fromRows [Real](%170) @83:12
+  let %171: matrix.T(Real) = call matrix.transpose [Real](wide) @84:58
+  let %172: matrix.T(Real) = call matrix.multiply(wide, %171) @84:37
+  let %173: String = call matrix.toString [Real](%172, real) @84:21
+  let %174: String = prim <>("2x3 3x2 ", %173) @84:7
+  do call print(%174) @84:1
+  let %175: Array(Real) = array(1.0, 0.0, -1.0) @85:63
+  let %176: Array(Real) = call matrix.timesArray(wide, %175) @85:40
+  let %177: String = call arrays.toString [Real](%176, real) @85:24
+  let %178: String = prim <>("timesArray ", %177) @85:7
+  do call print(%178) @85:1
+  let %179: Array(Real) = array(1.0, 1.0, 1.0) @86:79
+  let %180: vector.T(Real) = call vector.fromArray [Real](%179) @86:62
+  let %181: vector.T(Real) = call matrix.timesVector(a, %180) @86:41
+  let %182: String = call vector.toString [Real](%181, real) @86:25
+  let %183: String = prim <>("timesVector ", %182) @86:7
+  do call print(%183) @86:1
+  let %184: matrix.T(Real) = call matrix.identity(0) @87:57
+  let %185: matrix.T(Real) = call matrix.identity(0) @87:76
+  let %186: matrix.T(Real) = call matrix.multiply(%184, %185) @87:41
+  let %187: String = call matrix.toString [Real](%186, real) @87:25
+  let %188: matrix.T(Real) = call matrix.new [Real](2, 0, 0.0) @88:40
+  let %189: matrix.T(Real) = call matrix.new [Real](0, 2, 0.0) @88:60
+  let %190: matrix.T(Real) = call matrix.multiply(%188, %189) @88:24
+  let %191: String = call matrix.toString [Real](%190, real) @88:8
+  let %192: String = prim <>(", 2x0 0x2 ", %191) @87:105
+  let %193: String = prim <>(%187, %192) @87:25
+  let %194: String = prim <>("0x0 product ", %193) @87:7
+  do call print(%194) @87:1
+  funs {
+    fun f.13(): Ok {
+      let p: matrix.T(Real) = call matrix.multiply(wide, wide) @89:51
+      return ok
+    }
+  }
+  do call caught("multiply 2x3 2x3", f.13) @89:1
+  funs {
+    fun f.14(): Ok {
+      let p.1: matrix.T(Real) = call matrix.add(a, wide) @90:46
+      return ok
+    }
+  }
+  do call caught("add 3x3 2x3", f.14) @90:1
+  funs {
+    fun f.15(): Ok {
+      let %195: Array(Real) = array(1.0, 2.0) @91:70
+      let p.2: Array(Real) = call matrix.timesArray(wide, %195) @91:47
+      return ok
+    }
+  }
+  do call caught("timesArray 2", f.15) @91:1
+  funs {
+    fun f.16(): Ok {
+      let %196: Array(Real) = array(1.0) @92:86
+      let %197: vector.T(Real) = call vector.fromArray [Real](%196) @92:69
+      let p.3: vector.T(Real) = call matrix.timesVector(a, %197) @92:48
+      return ok
+    }
+  }
+  do call caught("timesVector 2", f.16) @92:1
+  let %198: writer.T = member writer.output @95:18
+  let %199: Array(Int) = array(1, 200, 3) @95:71
+  let %200: Array(Int) = array(-40, 5, 60) @95:92
+  let %201: Array(Array(Int)) = array(%199, %200) @95:62
+  let %202: matrix.T(Int) = call matrix.fromRows [Int](%201) @95:46
+  let %203: String = call matrix.format [Int](%202, int) @95:32
+  do call writer.putString(%198, %203) @95:1
+  let %204: matrix.T(Int) = call matrix.new [Int](0, 0, 0) @97:76
+  let %205: String = call matrix.format [Int](%204, int) @97:62
+  let %206: Int = call stringOp.length(%205) @97:46
+  let %207: Bool = prim is(%206, 0) @97:46
+  let %208: String = call conv.bool(%207) @97:36
+  let %209: String = prim <>("format of 0x0 is empty ", %208) @97:7
+  do call print(%209) @97:1
+}
+

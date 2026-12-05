@@ -1,0 +1,281 @@
+(* Standard Library: arrays of any rank (docs/libraries.md section 2.12)
+ *
+ * An array is its dimensions, a stride for each, an offset, and the elements:
+ * element (i0, ..., in) is data[offset + i0 * strides[0] + ... + in *
+ * strides[n]]. Every array made here is contiguous and row-major (offset 0,
+ * the last stride 1), and every function walks the strides rather than
+ * assuming so, so that views sharing data (a slice, a transpose) can come
+ * later without a change to the rest. *)
+
+module ndArray : NdArray
+import
+    arrayOp : ArrayOp
+    conv : Conv
+
+    collections/matrix : collections/Matrix
+    iterLib = util/iter : util/Iter
+    util/strutil : util/Strutil
+export
+    Let T = Fun(A::TYPE) Tuple
+        dims: Array(Int)
+        strides: Array(Int)
+        offset: Int
+        data: Array(A)
+    end
+
+    let shapeError: Exception(String) = exception shapeError: String end
+
+    (* "2x3x4", for shapeError's text; "scalar" at rank 0 *)
+    let shape(dims: Array(Int)): String =
+        if extent dims is 0 then
+            "scalar"
+        else
+            begin
+                let parts = array of(extent dims "")
+                for k = 0 upto {extent dims - 1} do parts[k] := conv.int(dims[k]) end
+                strutil.joinArray("x" parts)
+            end
+        end
+
+    (* The product of dims, each checked not negative *)
+    let product(dims: Array(Int)): Int =
+        begin
+            let var n = 1
+            for k = 0 upto {extent dims - 1} do
+                if dims[k] < 0 then raise shapeError with "ndArray: negative dimensions " <> shape(dims) end end
+                n := n * dims[k]
+            end
+            n
+        end
+
+    let copiedInts(xs: Array(Int)): Array(Int) =
+        begin
+            let ys = array of(extent xs 0)
+            for k = 0 upto {extent xs - 1} do ys[k] := xs[k] end
+            ys
+        end
+
+    let copied(A::TYPE)(xs: Array(A)): Array(A) =
+        if extent xs is 0 then
+            array of :A end
+        else
+            begin
+                let ys = array of(extent xs xs[0])
+                for k = 1 upto {extent xs - 1} do ys[k] := xs[k] end
+                ys
+            end
+        end
+
+    (* A contiguous row-major array of dims (copied) over data *)
+    let make(A::TYPE)(dims: Array(Int) data: Array(A)): T(A) =
+        begin
+            let strides = array of(extent dims 1)
+            for k = {extent dims - 2} downto 0 do strides[k] := strides[k + 1] * dims[k + 1] end
+            tuple let dims = copiedInts(dims) let strides = strides let offset = 0 let data = data end
+        end
+
+    let new(A::TYPE)(dims: Array(Int) init: A): T(A) = make(:A dims array of(product(dims) init))
+
+    let fromArray(A::TYPE)(dims: Array(Int) data: Array(A)): T(A) =
+        begin
+            let n = product(dims)
+            if extent data isnot n then
+                raise shapeError with
+                    "ndArray.fromArray: " <> conv.int(extent data) <> " elements for " <> shape(dims)
+                end
+            end
+            make(:A dims copied(:A data))
+        end
+
+    let fromMatrix(A::TYPE)(m: matrix.T(A)): T(A) =
+        make(:A array of matrix.rows(:A m) matrix.cols(:A m) end matrix.toArray(:A m))
+
+    let rank(A::TYPE)(a: T(A)): Int = extent a.dims
+    let dimensions(A::TYPE)(a: T(A)): Array(Int) = copiedInts(a.dims)
+    let dimension(A::TYPE)(a: T(A) k: Int): Int = a.dims[k]
+    let size(A::TYPE)(a: T(A)): Int = product(a.dims)
+
+    (* Raises arrayOp.error unless 0 <= i < n *)
+    let checkIndex(i: Int n: Int): Ok = if {i < 0} orif {i >= n} then raise arrayOp.error end end
+
+    let checkRank(A::TYPE)(what: String a: T(A) n: Int): Ok =
+        if extent a.dims isnot n then
+            raise shapeError
+                    with
+                "ndArray." <> what <> ": rank " <> conv.int(n) <> " for an array of rank " <> conv.int(extent a.dims)
+                    <> " (" <> shape(a.dims) <> ")"
+            end
+        end
+
+    (* The place in data of the element at indices, each checked *)
+    let position(A::TYPE)(what: String a: T(A) indices: Array(Int)): Int =
+        begin
+            checkRank(:A what a {extent indices})
+            let var p = a.offset
+            for k = 0 upto {extent indices - 1} do
+                checkIndex(indices[k] a.dims[k])
+                p := p + {indices[k] * a.strides[k]}
+            end
+            p
+        end
+
+    (* The place in data of the element at row-major index n, unchecked *)
+    let positionOf(A::TYPE)(a: T(A) n: Int): Int =
+        begin
+            let var rest = n
+            let var p = a.offset
+            for k = {extent a.dims - 1} downto 0 do
+                p := p + {{rest % a.dims[k]} * a.strides[k]}
+                rest := rest / a.dims[k]
+            end
+            p
+        end
+
+    let rowMajorIndex(A::TYPE)(a: T(A) indices: Array(Int)): Int =
+        begin
+            checkRank(:A "rowMajorIndex" a {extent indices})
+            let var n = 0
+            for k = 0 upto {extent indices - 1} do
+                checkIndex(indices[k] a.dims[k])
+                n := {n * a.dims[k]} + indices[k]
+            end
+            n
+        end
+
+    let get(A::TYPE)(a: T(A) indices: Array(Int)): A = a.data[position(:A "get" a indices)]
+    let set(A::TYPE)(a: T(A) indices: Array(Int) x: A): Ok = a.data[position(:A "set" a indices)] := x
+
+    let at1(A::TYPE)(what: String a: T(A) i: Int): Int =
+        begin
+            checkRank(:A what a 1)
+            checkIndex(i a.dims[0])
+            a.offset + {i * a.strides[0]}
+        end
+
+    let at2(A::TYPE)(what: String a: T(A) i: Int j: Int): Int =
+        begin
+            checkRank(:A what a 2)
+            checkIndex(i a.dims[0])
+            checkIndex(j a.dims[1])
+            a.offset + {{i * a.strides[0]} + {j * a.strides[1]}}
+        end
+
+    let at3(A::TYPE)(what: String a: T(A) i: Int j: Int k: Int): Int =
+        begin
+            checkRank(:A what a 3)
+            checkIndex(i a.dims[0])
+            checkIndex(j a.dims[1])
+            checkIndex(k a.dims[2])
+            a.offset + {{i * a.strides[0]} + {{j * a.strides[1]} + {k * a.strides[2]}}}
+        end
+
+    let get1(A::TYPE)(a: T(A) i: Int): A = a.data[at1(:A "get1" a i)]
+    let set1(A::TYPE)(a: T(A) i: Int x: A): Ok = a.data[at1(:A "set1" a i)] := x
+    let get2(A::TYPE)(a: T(A) i: Int j: Int): A = a.data[at2(:A "get2" a i j)]
+    let set2(A::TYPE)(a: T(A) i: Int j: Int x: A): Ok = a.data[at2(:A "set2" a i j)] := x
+    let get3(A::TYPE)(a: T(A) i: Int j: Int k: Int): A = a.data[at3(:A "get3" a i j k)]
+    let set3(A::TYPE)(a: T(A) i: Int j: Int k: Int x: A): Ok = a.data[at3(:A "set3" a i j k)] := x
+
+    let toArray(A::TYPE)(a: T(A)): Array(A) =
+        begin
+            let n = product(a.dims)
+            if n is 0 then
+                array of :A end
+            else
+                begin
+                    let xs = array of(n a.data[positionOf(:A a 0)])
+                    for k = 1 upto {n - 1} do xs[k] := a.data[positionOf(:A a k)] end
+                    xs
+                end
+            end
+        end
+
+    let toMatrix(A::TYPE)(a: T(A)): matrix.T(A) =
+        begin
+            checkRank(:A "toMatrix" a 2)
+            matrix.fromArray(:A a.dims[0] a.dims[1] toArray(:A a))
+        end
+
+    let fill(A::TYPE)(a: T(A) x: A): Ok =
+        for k = 0 upto {product(a.dims) - 1} do a.data[positionOf(:A a k)] := x end
+
+    let copy(A::TYPE)(a: T(A)): T(A) = make(:A a.dims toArray(:A a))
+
+    let equal(A::TYPE)(a: T(A) b: T(A) eq: All(x: A y: A) Bool): Bool =
+        begin
+            let var same = {extent a.dims} is {extent b.dims}
+            for k = 0 upto {extent a.dims - 1} do if same andif {a.dims[k] isnot b.dims[k]} then same := false end end
+            let n = product(a.dims)
+            let var k = 0
+            while same andif {k < n} do
+                same := eq(a.data[positionOf(:A a k)] b.data[positionOf(:A b k)])
+                k := k + 1
+            end
+            same
+        end
+
+    let iter(A::TYPE)(a: T(A)): iterLib.T(A) =
+        iterLib.map(:Int :A iterLib.range(0 product(a.dims)) fun(k: Int): A a.data[positionOf(:A a k)])
+
+    (* The indices of row-major index n, a new array *)
+    let indicesOf(A::TYPE)(a: T(A) n: Int): Array(Int) =
+        begin
+            let indices = array of(extent a.dims 0)
+            let var rest = n
+            for k = {extent a.dims - 1} downto 0 do
+                indices[k] := rest % a.dims[k]
+                rest := rest / a.dims[k]
+            end
+            indices
+        end
+
+    let forEach(A::TYPE)(a: T(A) f: All(indices: Array(Int) x: A) Ok): Ok =
+        for k = 0 upto {product(a.dims) - 1} do f(indicesOf(:A a k) a.data[positionOf(:A a k)]) end
+
+    let map(A::TYPE B::TYPE)(a: T(A) f: All(indices: Array(Int) x: A) B): T(B) =
+        begin
+            let n = product(a.dims)
+            if n is 0 then
+                make(:B a.dims array of :B end)
+            else
+                begin
+                    let ys = array of(n f(indicesOf(:A a 0) a.data[positionOf(:A a 0)]))
+                    for k = 1 upto {n - 1} do ys[k] := f(indicesOf(:A a k) a.data[positionOf(:A a k)]) end
+                    make(:B a.dims ys)
+                end
+            end
+        end
+
+    let mapValues(A::TYPE B::TYPE)(a: T(A) f: All(x: A) B): T(B) =
+        begin
+            let n = product(a.dims)
+            if n is 0 then
+                make(:B a.dims array of :B end)
+            else
+                begin
+                    let ys = array of(n f(a.data[positionOf(:A a 0)]))
+                    for k = 1 upto {n - 1} do ys[k] := f(a.data[positionOf(:A a k)]) end
+                    make(:B a.dims ys)
+                end
+            end
+        end
+
+    let toString(A::TYPE)(a: T(A) elem: All(x: A) String): String =
+        begin
+            (* The text of the elements below dimension level, starting at
+             * place p in data *)
+            let rec text(level: Int p: Int): String =
+                if level is extent a.dims then
+                    elem(a.data[p])
+                else
+                    begin
+                        let parts = array of(a.dims[level] "")
+                        for i = 0 upto {a.dims[level] - 1} do
+                            parts[i] := text({level + 1} {p + {i * a.strides[level]}})
+                        end
+                        "[" <> strutil.joinArray(", " parts) <> "]"
+                    end
+                end
+            text(0 a.offset)
+        end
+end

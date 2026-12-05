@@ -1,0 +1,86 @@
+interface Matrix
+import
+    collections/vector : collections/Vector
+    iterLib = util/iter : util/Iter
+export
+    (* =========================================================================
+     * Matrices (Matrix)
+     *
+     * A two-dimensional array of rows by cols elements, either of which may
+     * be 0, held in one array in row-major order. An index outside 0 to
+     * rows - 1, or 0 to cols - 1, raises arrayOp.error, as an array's does:
+     * each index is checked against its own dimension. Shapes that do not
+     * agree raise shapeError, whose text names them. Every function that
+     * gives a row, a column, or a new matrix copies; none shares storage
+     * (docs/libraries.md section 2.11). The arithmetic is over T(Real).
+     * collections/ndArray is the array of any rank; the two are apart.
+     * ====================================================================== *)
+
+    T::ALL(A::TYPE) TYPE
+
+    (* Raised by shapes that do not agree, with text that names them *)
+    shapeError: Exception(String)
+
+    (* ---- Making one *)
+
+    (* A rows by cols matrix, each element init *)
+    new: All(A::TYPE) All(rows: Int cols: Int init: A) T(A)
+    (* A rows by cols matrix of data's elements, in row-major order *)
+    fromArray: All(A::TYPE) All(rows: Int cols: Int data: Array(A)) T(A)
+    (* A matrix of the arrays as its rows, each as long as the first; no rows
+     * gives 0 by 0 *)
+    fromRows: All(A::TYPE) All(rows: Array(Array(A))) T(A)
+    (* The n by n identity *)
+    identity(n: Int): T(Real)
+
+    (* ---- Its elements *)
+
+    rows: All(A::TYPE) All(m: T(A)) Int
+    cols: All(A::TYPE) All(m: T(A)) Int
+    get: All(A::TYPE) All(m: T(A) i: Int j: Int) A
+    set: All(A::TYPE) All(m: T(A) i: Int j: Int x: A) Ok
+    row: All(A::TYPE) All(m: T(A) i: Int) Array(A)
+    column: All(A::TYPE) All(m: T(A) j: Int) Array(A)
+    (* The elements in row-major order; the rows *)
+    toArray: All(A::TYPE) All(m: T(A)) Array(A)
+    toRows: All(A::TYPE) All(m: T(A)) Array(Array(A))
+
+    (* ---- The whole matrix *)
+
+    (* Sets every element to x *)
+    fill: All(A::TYPE) All(m: T(A) x: A) Ok
+    copy: All(A::TYPE) All(m: T(A)) T(A)
+    (* Whether a and b have the same shape and eq holds of each pair of
+     * elements *)
+    equal: All(A::TYPE) All(a: T(A) b: T(A) eq: All(x: A y: A) Bool) Bool
+    (* An iterator of the elements in row-major order *)
+    iter: All(A::TYPE) All(m: T(A)) iterLib.T(A)
+    (* Calls f with each element's indices and the element, in row-major
+     * order *)
+    forEach: All(A::TYPE) All(m: T(A) f: All(i: Int j: Int x: A) Ok) Ok
+    (* A new matrix of m's shape, of f of each element's indices and the
+     * element; and of f of the element alone *)
+    map: All(A::TYPE B::TYPE) All(m: T(A) f: All(i: Int j: Int x: A) B) T(B)
+    mapValues: All(A::TYPE B::TYPE) All(m: T(A) f: All(x: A) B) T(B)
+    transpose: All(A::TYPE) All(m: T(A)) T(A)
+
+    (* ---- Arithmetic, each a new matrix or vector *)
+
+    add(a: T(Real) b: T(Real)): T(Real)
+    subtract(a: T(Real) b: T(Real)): T(Real)
+    scale(m: T(Real) k: Real): T(Real)
+    (* The product of a rows by n matrix and an n by cols one *)
+    multiply(a: T(Real) b: T(Real)): T(Real)
+    (* The product of m and a column vector of m's cols elements: one of m's
+     * rows elements *)
+    timesArray(m: T(Real) x: Array(Real)): Array(Real)
+    timesVector(m: T(Real) x: vector.T(Real)): vector.T(Real)
+
+    (* ---- Text *)
+
+    (* The rows as text, each element written by elem: [[1, 2], [3, 4]] *)
+    toString: All(A::TYPE) All(m: T(A) elem: All(x: A) String) String
+    (* The rows as lines, each ending in a newline, each element written by
+     * elem and right-aligned in its column, two spaces between columns *)
+    format: All(A::TYPE) All(m: T(A) elem: All(x: A) String) String
+end

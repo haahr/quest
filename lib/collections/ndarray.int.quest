@@ -1,0 +1,87 @@
+interface NdArray
+import
+    collections/matrix : collections/Matrix
+    iterLib = util/iter : util/Iter
+export
+    (* =========================================================================
+     * Arrays of Any Rank (NdArray)
+     *
+     * An array of zero or more dimensions, as Dylan's array is: its
+     * dimensions are an array of sizes, rank 0 (one element) and dimensions
+     * of 0 (no elements) included, and its elements are in row-major order.
+     * get and set take the indices as an array; get1 to get3 and set1 to
+     * set3 take them as arguments, for the ranks programs use most, and
+     * raise shapeError unless the array has that rank. An index outside 0
+     * to its dimension - 1 raises arrayOp.error, as an array's does; shapes
+     * that do not agree raise shapeError, whose text names them. Every
+     * function that gives an array or a new ndArray copies; none shares
+     * storage (docs/libraries.md section 2.12). collections/matrix is the
+     * two-dimensional array with arithmetic; the two are apart, and
+     * fromMatrix and toMatrix copy between them.
+     * ====================================================================== *)
+
+    T::ALL(A::TYPE) TYPE
+
+    (* Raised by shapes that do not agree, with text that names them *)
+    shapeError: Exception(String)
+
+    (* ---- Making one *)
+
+    (* An array of the dimensions dims, each element init *)
+    new: All(A::TYPE) All(dims: Array(Int) init: A) T(A)
+    (* An array of the dimensions dims of data's elements, in row-major
+     * order *)
+    fromArray: All(A::TYPE) All(dims: Array(Int) data: Array(A)) T(A)
+    fromMatrix: All(A::TYPE) All(m: matrix.T(A)) T(A)
+    (* A matrix of a rank 2 array *)
+    toMatrix: All(A::TYPE) All(a: T(A)) matrix.T(A)
+
+    (* ---- Its shape *)
+
+    rank: All(A::TYPE) All(a: T(A)) Int
+    dimensions: All(A::TYPE) All(a: T(A)) Array(Int)
+    (* Dimension k, 0 the first *)
+    dimension: All(A::TYPE) All(a: T(A) k: Int) Int
+    (* The number of elements: the product of the dimensions, 1 at rank 0 *)
+    size: All(A::TYPE) All(a: T(A)) Int
+    (* The element's place in row-major order, 0 to size - 1 *)
+    rowMajorIndex: All(A::TYPE) All(a: T(A) indices: Array(Int)) Int
+
+    (* ---- Its elements *)
+
+    get: All(A::TYPE) All(a: T(A) indices: Array(Int)) A
+    set: All(A::TYPE) All(a: T(A) indices: Array(Int) x: A) Ok
+    get1: All(A::TYPE) All(a: T(A) i: Int) A
+    set1: All(A::TYPE) All(a: T(A) i: Int x: A) Ok
+    get2: All(A::TYPE) All(a: T(A) i: Int j: Int) A
+    set2: All(A::TYPE) All(a: T(A) i: Int j: Int x: A) Ok
+    get3: All(A::TYPE) All(a: T(A) i: Int j: Int k: Int) A
+    set3: All(A::TYPE) All(a: T(A) i: Int j: Int k: Int x: A) Ok
+    (* The elements in row-major order *)
+    toArray: All(A::TYPE) All(a: T(A)) Array(A)
+
+    (* ---- The whole array *)
+
+    (* Sets every element to x *)
+    fill: All(A::TYPE) All(a: T(A) x: A) Ok
+    copy: All(A::TYPE) All(a: T(A)) T(A)
+    (* Whether a and b have the same dimensions and eq holds of each pair of
+     * elements *)
+    equal: All(A::TYPE) All(a: T(A) b: T(A) eq: All(x: A y: A) Bool) Bool
+    (* An iterator of the elements in row-major order; it reads a as it is
+     * at each step *)
+    iter: All(A::TYPE) All(a: T(A)) iterLib.T(A)
+    (* Calls f with each element's indices, a new array each call, and the
+     * element, in row-major order *)
+    forEach: All(A::TYPE) All(a: T(A) f: All(indices: Array(Int) x: A) Ok) Ok
+    (* A new array of a's dimensions, of f of each element's indices and the
+     * element; and of f of the element alone *)
+    map: All(A::TYPE B::TYPE) All(a: T(A) f: All(indices: Array(Int) x: A) B) T(B)
+    mapValues: All(A::TYPE B::TYPE) All(a: T(A) f: All(x: A) B) T(B)
+
+    (* ---- Text *)
+
+    (* The elements as text, nested by dimension, each written by elem:
+     * [[1, 2], [3, 4]] at rank 2, the element alone at rank 0 *)
+    toString: All(A::TYPE) All(a: T(A) elem: All(x: A) String) String
+end

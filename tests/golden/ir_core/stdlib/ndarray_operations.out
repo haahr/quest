@@ -1,0 +1,404 @@
+import arrayOp = "arrayOp" : ArrayOp
+import conv = "conv" : Conv
+import writer = "writer" : Writer
+import matrix = "collections/matrix" : collections/Matrix
+import ndArray = "collections/ndArray" : collections/NdArray
+import vector = "collections/vector" : collections/Vector
+import arrays = "util/arrays" : util/Arrays
+import iter = "util/iter" : util/Iter
+main {
+  funs {
+    fun print(s: String): Ok {
+      let %1: writer.T = member writer.output @16:45
+      let %2: String = prim <>(s, "\n") @16:59
+      let %3: Ok = call writer.putString(%1, %2) @16:28
+      return %3
+    }
+  }
+  funs {
+    fun int(n: Int): String {
+      let %4: String = call conv.int(n) @17:27
+      return %4
+    }
+  }
+  funs {
+    fun ints(xs: Array(Int)): String {
+      let %5: String = call arrays.toString [Int](xs, int) @18:36
+      return %5
+    }
+  }
+  funs {
+    fun intEqual(x: Int, y: Int): Bool {
+      let %6: Bool = prim is(x, y) @19:37
+      return %6
+    }
+  }
+  funs {
+    fun describe(a: ndArray.T(Int)): String {
+      let %7: String = call ndArray.toString [Int](a, int) @21:5
+      let %8: Int = call ndArray.rank [Int](a) @21:48
+      let %9: String = call int(%8) @21:44
+      let %10: Array(Int) = call ndArray.dimensions [Int](a) @21:91
+      let %11: String = call ints(%10) @21:86
+      let %12: Int = call ndArray.size [Int](a) @22:28
+      let %13: String = call int(%12) @22:24
+      let %14: String = prim <>(" size ", %13) @22:12
+      let %15: String = prim <>(%11, %14) @21:86
+      let %16: String = prim <>(" dimensions ", %15) @21:68
+      let %17: String = prim <>(%9, %16) @21:44
+      let %18: String = prim <>(" rank ", %17) @21:32
+      let %19: String = prim <>(%7, %18) @21:5
+      return %19
+    }
+  }
+  let %20: Array(Int) = array() @25:26
+  let scalar: ndArray.T(Int) = call ndArray.new [Int](%20, 7) @25:14
+  let %21: String = call describe(scalar) @26:21
+  let %22: Array(Int) = array() @26:75
+  let %23: Int = call ndArray.get [Int](scalar, %22) @26:56
+  let %24: String = call int(%23) @26:52
+  let %25: String = prim <>(" get ", %24) @26:41
+  let %26: String = prim <>(%21, %25) @26:21
+  let %27: String = prim <>("rank 0: ", %26) @26:7
+  do call print(%27) @26:1
+  let %28: Array(Int) = array() @27:20
+  do call ndArray.set [Int](scalar, %28, 8) @27:1
+  let %29: String = call ndArray.toString [Int](scalar, int) @28:18
+  let %30: String = prim <>("set: ", %29) @28:7
+  do call print(%30) @28:1
+  let %31: Array(Int) = array(4) @29:30
+  let %32: Array(Int) = array(1, 2, 3, 4) @29:45
+  let line: ndArray.T(Int) = call ndArray.fromArray [Int](%31, %32) @29:12
+  let %33: String = call describe(line) @30:21
+  let %34: Int = call ndArray.get1 [Int](line, 2) @30:58
+  let %35: String = call int(%34) @30:54
+  let %36: String = prim <>(" get1(2) ", %35) @30:39
+  let %37: String = prim <>(%33, %36) @30:21
+  let %38: String = prim <>("rank 1: ", %37) @30:7
+  do call print(%38) @30:1
+  let %39: Array(Int) = array(2, 3) @31:30
+  let %40: Array(Int) = array(1, 2, 3, 4, 5, 6) @31:47
+  let grid: ndArray.T(Int) = call ndArray.fromArray [Int](%39, %40) @31:12
+  let %41: String = call describe(grid) @32:21
+  let %42: Int = call ndArray.get2 [Int](grid, 1, 0) @32:60
+  let %43: String = call int(%42) @32:56
+  let %44: Int = call ndArray.dimension [Int](grid, 1) @33:12
+  let %45: String = call int(%44) @33:8
+  let %46: String = prim <>(" dimension 1 ", %45) @32:87
+  let %47: String = prim <>(%43, %46) @32:56
+  let %48: String = prim <>(" get2(1 0) ", %47) @32:39
+  let %49: String = prim <>(%41, %48) @32:21
+  let %50: String = prim <>("rank 2: ", %49) @32:7
+  do call print(%50) @32:1
+  let %51: Array(Int) = array(2, 2, 3) @34:24
+  let cube: ndArray.T(Int) = call ndArray.new [Int](%51, 0) @34:12
+  var i: Int = 0 @35:1
+  let %52: Bool = prim <=(i, 1) @35:1
+  if %52 { @35:1
+    loop L1 {
+      let i.1: Int = i @35:1
+      var j: Int = 0 @36:5
+      let %53: Bool = prim <=(j, 1) @36:5
+      if %53 { @36:5
+        loop L2 {
+          let j.1: Int = j @36:5
+          var k: Int = 0 @36:25
+          let %54: Bool = prim <=(k, 2) @36:25
+          if %54 { @36:25
+            loop L3 {
+              let k.1: Int = k @36:25
+              let %55: Int = prim *(100, i.1) @36:70
+              let %56: Int = prim *(10, j.1) @36:83
+              let %57: Int = prim +(%56, k.1) @36:83
+              let %58: Int = prim +(%55, %57) @36:70
+              do call ndArray.set3 [Int](cube, i.1, j.1, k.1, %58) @36:45
+              let %59: Bool = prim is(k, 2) @36:25
+              if %59 { @36:25
+                break L3 @36:25
+              }
+              let %60: Int = prim +(k, 1) @36:25
+              k := %60 @36:25
+            }
+          }
+          let %61: Bool = prim is(j, 1) @36:5
+          if %61 { @36:5
+            break L2 @36:5
+          }
+          let %62: Int = prim +(j, 1) @36:5
+          j := %62 @36:5
+        }
+      }
+      let %63: Bool = prim is(i, 1) @35:1
+      if %63 { @35:1
+        break L1 @35:1
+      }
+      let %64: Int = prim +(i, 1) @35:1
+      i := %64 @35:1
+    }
+  }
+  let %65: String = call describe(cube) @38:21
+  let %66: String = prim <>("rank 3: ", %65) @38:7
+  do call print(%66) @38:1
+  let %67: Int = call ndArray.get3 [Int](cube, 1, 0, 2) @39:29
+  let %68: String = call int(%67) @39:25
+  let %69: Array(Int) = array(1, 1, 1) @39:90
+  let %70: Int = call ndArray.get [Int](cube, %69) @39:73
+  let %71: String = call int(%70) @39:69
+  let %72: Array(Int) = array(1, 0, 2) @40:67
+  let %73: Int = call ndArray.rowMajorIndex [Int](cube, %72) @40:40
+  let %74: String = call int(%73) @40:36
+  let %75: String = prim <>(" rowMajorIndex(1 0 2) ", %74) @40:8
+  let %76: String = prim <>(%71, %75) @39:69
+  let %77: String = prim <>(" get ", %76) @39:58
+  let %78: String = prim <>(%68, %77) @39:25
+  let %79: String = prim <>("get3(1 0 2) ", %78) @39:7
+  do call print(%79) @39:1
+  let %80: Array(Int) = call ndArray.toArray [Int](cube) @41:26
+  let %81: String = call ints(%80) @41:21
+  let %82: String = prim <>("toArray ", %81) @41:7
+  do call print(%82) @41:1
+  let %83: Array(Int) = array(0) @42:41
+  let %84: ndArray.T(Int) = call ndArray.new [Int](%83, 0) @42:29
+  let %85: String = call describe(%84) @42:20
+  let %86: Array(Int) = array(2, 0) @42:92
+  let %87: ndArray.T(Int) = call ndArray.new [Int](%86, 0) @42:80
+  let %88: String = call describe(%87) @42:71
+  let %89: Array(Int) = array(0, 3) @43:29
+  let %90: ndArray.T(Int) = call ndArray.new [Int](%89, 0) @43:17
+  let %91: String = call describe(%90) @43:8
+  let %92: String = prim <>("; ", %91) @42:116
+  let %93: String = prim <>(%88, %92) @42:71
+  let %94: String = prim <>("; ", %93) @42:63
+  let %95: String = prim <>(%85, %94) @42:20
+  let %96: String = prim <>("empty: ", %95) @42:7
+  do call print(%96) @42:1
+  funs {
+    fun caught(what: String, f: Fun(): Ok): Ok {
+      join k1(r: String) {
+        let %97: String = prim <>(": ", r) @47:19
+        let %98: String = prim <>(what, %97) @47:11
+        let %99: Ok = call print(%98) @47:5
+        return %99
+      } in {
+        let %100: Exception = member arrayOp.error @53:14
+        let %101: Exception(String) = member ndArray.shapeError @55:14
+        try catching (%100, %101) {
+          do call f() @50:17
+          jump k1("no error") @48:12
+        } handle (e: Exception) {
+          let %102: Bool = prim is(e, %100) @48:12
+          if %102 { @48:12
+            jump k1("arrayOp.error") @48:12
+          } else {
+            let %103: Bool = prim is(e, %101) @48:12
+            if %103 { @48:12
+              let message: String = exception_payload(e) @48:12
+              let %104: String = prim <>("shapeError ", message) @56:13
+              jump k1(%104) @48:12
+            } else {
+              reraise e @48:12
+            }
+          }
+        }
+      }
+    }
+  }
+  funs {
+    fun f.1(): Ok {
+      let x.1: Int = call ndArray.get2 [Int](cube, 0, 0) @58:49
+      return ok
+    }
+  }
+  do call caught("get2 of rank 3", f.1) @58:1
+  funs {
+    fun f.2(): Ok {
+      let x.2: Int = call ndArray.get1 [Int](scalar, 0) @59:49
+      return ok
+    }
+  }
+  do call caught("get1 of rank 0", f.2) @59:1
+  funs {
+    fun f.3(): Ok {
+      let %105: Array(Int) = array(0, 0) @60:68
+      let x.3: Int = call ndArray.get [Int](cube, %105) @60:51
+      return ok
+    }
+  }
+  do call caught("get of 2 indices", f.3) @60:1
+  funs {
+    fun f.4(): Ok {
+      let x.4: Int = call ndArray.get2 [Int](grid, 0, 3) @61:44
+      return ok
+    }
+  }
+  do call caught("get2(0 3)", f.4) @61:1
+  funs {
+    fun f.5(): Ok {
+      let x.5: Int = call ndArray.get2 [Int](grid, 2, 0) @62:44
+      return ok
+    }
+  }
+  do call caught("get2(2 0)", f.5) @62:1
+  funs {
+    fun f.6(): Ok {
+      let %106: Ok = call ndArray.set3 [Int](cube, 0, 2, 0, 1) @63:32
+      return %106
+    }
+  }
+  do call caught("set3(0 2 0)", f.6) @63:1
+  funs {
+    fun f.7(): Ok {
+      let %107: Array(Int) = array(0, -1) @64:81
+      let x.6: Int = call ndArray.rowMajorIndex [Int](grid, %107) @64:54
+      return ok
+    }
+  }
+  do call caught("rowMajorIndex(0 ~1)", f.7) @64:1
+  funs {
+    fun f.8(): Ok {
+      let %108: Array(Int) = array(0) @65:73
+      let %109: ndArray.T(Int) = call ndArray.new [Int](%108, 0) @65:61
+      let x.7: Int = call ndArray.get1 [Int](%109, 0) @65:48
+      return ok
+    }
+  }
+  do call caught("get1 of empty", f.8) @65:1
+  funs {
+    fun f.9(): Ok {
+      let %110: Array(Int) = array(2, 2) @66:62
+      let %111: Array(Int) = array(1, 2, 3) @66:79
+      let x.8: ndArray.T(Int) = call ndArray.fromArray [Int](%110, %111) @66:44
+      return ok
+    }
+  }
+  do call caught("fromArray", f.9) @66:1
+  funs {
+    fun f.10(): Ok {
+      let %112: Array(Int) = array(2, -1) @67:55
+      let x.9: ndArray.T(Int) = call ndArray.new [Int](%112, 0) @67:43
+      return ok
+    }
+  }
+  do call caught("negative", f.10) @67:1
+  funs {
+    fun f.11(): Ok {
+      let x.10: matrix.T(Int) = call ndArray.toMatrix [Int](cube) @68:53
+      return ok
+    }
+  }
+  do call caught("toMatrix of rank 3", f.11) @68:1
+  let c: ndArray.T(Int) = call ndArray.copy [Int](grid) @71:9
+  do call ndArray.fill [Int](c, 9) @72:1
+  let %113: String = call ndArray.toString [Int](c, int) @73:25
+  let %114: String = call ndArray.toString [Int](grid, int) @73:68
+  let %115: String = prim <>(" original ", %114) @73:52
+  let %116: String = prim <>(%113, %115) @73:25
+  let %117: String = prim <>("copy filled ", %116) @73:7
+  do call print(%117) @73:1
+  let %118: ndArray.T(Int) = call ndArray.copy [Int](grid) @74:48
+  let %119: Bool = call ndArray.equal [Int](grid, %118, intEqual) @74:29
+  let %120: String = call conv.bool(%119) @74:19
+  let %121: Bool = call ndArray.equal [Int](grid, c, intEqual) @75:18
+  let %122: String = call conv.bool(%121) @75:8
+  let %123: Array(Int) = array(3, 2) @76:55
+  let %124: Array(Int) = array(1, 2, 3, 4, 5, 6) @76:72
+  let %125: ndArray.T(Int) = call ndArray.fromArray [Int](%123, %124) @76:37
+  let %126: Bool = call ndArray.equal [Int](grid, %125, intEqual) @76:18
+  let %127: String = call conv.bool(%126) @76:8
+  let %128: Array(Int) = array(2, 2) @77:55
+  let %129: Array(Int) = array(1, 2, 3, 4) @77:72
+  let %130: ndArray.T(Int) = call ndArray.fromArray [Int](%128, %129) @77:37
+  let %131: Bool = call ndArray.equal [Int](line, %130, intEqual) @77:18
+  let %132: String = call conv.bool(%131) @77:8
+  let %133: String = prim <>(" ", %132) @76:112
+  let %134: String = prim <>(%127, %133) @76:8
+  let %135: String = prim <>(" ", %134) @75:53
+  let %136: String = prim <>(%122, %135) @75:8
+  let %137: String = prim <>(" ", %136) @74:81
+  let %138: String = prim <>(%120, %137) @74:19
+  let %139: String = prim <>("equal ", %138) @74:7
+  do call print(%139) @74:1
+  let %140: iter.T(Int) = call ndArray.iter [Int](cube) @78:36
+  funs {
+    fun f.12(acc: Int, x.11: Int): Int {
+      let %141: Int = prim +(acc, x.11) @78:83
+      return %141
+    }
+  }
+  let %142: Int = call iter.fold [Int Int](%140, 0, f.12) @78:26
+  let %143: String = call int(%142) @78:22
+  let %144: String = prim <>("iter sum ", %143) @78:7
+  do call print(%144) @78:1
+  let cells: vector.T(String) = type_app vector.new [String] @79:13
+  funs {
+    fun f.13(indices: Array(Int), x.12: Int): Ok {
+      let %145: String = call ints(indices) @80:78
+      let %146: String = call int(x.12) @80:102
+      let %147: String = prim <>("=", %146) @80:95
+      let %148: String = prim <>(%145, %147) @80:78
+      let %149: Ok = call vector.append [String](cells, %148) @80:58
+      return %149
+    }
+  }
+  do call ndArray.forEach [Int](grid, f.13) @80:1
+  funs {
+    fun f.14(s.1: String): String {
+      return s.1
+    }
+  }
+  let %150: String = call vector.toString [String](cells, f.14) @81:21
+  let %151: String = prim <>("forEach ", %150) @81:7
+  do call print(%151) @81:1
+  funs {
+    fun f.15(indices.1: Array(Int), x.13: Int): Int {
+      let %152: Int = index(indices.1, 0) @82:94
+      let %153: Int = prim *(10, %152) @82:89
+      let %154: Int = index(indices.1, 1) @82:108
+      let %155: Int = prim +(%153, %154) @82:89
+      return %155
+    }
+  }
+  let %156: ndArray.T(Int) = call ndArray.map [Int Int](grid, f.15) @82:34
+  let %157: String = call ndArray.toString [Int](%156, int) @82:17
+  let %158: String = prim <>("map ", %157) @82:7
+  do call print(%158) @82:1
+  funs {
+    fun f.16(x.14: Int): Bool {
+      let %159: Bool = prim >(x.14, 100) @84:81
+      return %159
+    }
+  }
+  let %160: ndArray.T(Bool) = call ndArray.mapValues [Int Bool](cube, f.16) @84:40
+  let %161: Fun(b: Bool): String = member conv.bool @84:90
+  let %162: String = call ndArray.toString [Bool](%160, %161) @84:23
+  let %163: String = prim <>("mapValues ", %162) @84:7
+  do call print(%163) @84:1
+  funs {
+    fun f.17(x.15: Int): Int {
+      let %164: Int = prim *(x.15, x.15) @85:89
+      return %164
+    }
+  }
+  let %165: ndArray.T(Int) = call ndArray.mapValues [Int Int](scalar, f.17) @85:47
+  let %166: String = call ndArray.toString [Int](%165, int) @85:30
+  let %167: String = prim <>("rank 0 mapValues ", %166) @85:7
+  do call print(%167) @85:1
+  let m: matrix.T(Int) = call ndArray.toMatrix [Int](grid) @88:9
+  do call matrix.set [Int](m, 0, 0, 100) @89:1
+  let %168: String = call matrix.toString [Int](m, int) @90:22
+  let %169: String = call ndArray.toString [Int](grid, int) @90:60
+  let %170: String = prim <>(" grid ", %169) @90:48
+  let %171: String = prim <>(%168, %170) @90:22
+  let %172: String = prim <>("toMatrix ", %171) @90:7
+  do call print(%172) @90:1
+  let back: ndArray.T(Int) = call ndArray.fromMatrix [Int](m) @91:12
+  let %173: String = call describe(back) @92:24
+  let %174: String = prim <>("fromMatrix ", %173) @92:7
+  do call print(%174) @92:1
+  let %175: matrix.T(Int) = call matrix.new [Int](0, 2, 0) @93:60
+  let %176: ndArray.T(Int) = call ndArray.fromMatrix [Int](%175) @93:41
+  let %177: String = call describe(%176) @93:32
+  let %178: String = prim <>("of an empty matrix ", %177) @93:7
+  do call print(%178) @93:1
+}
+
