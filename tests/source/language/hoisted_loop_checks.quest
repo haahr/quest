@@ -35,3 +35,21 @@ let rec divide(i: Int d: Int): Ok =
     if i >= 3 then ok else begin quotient.q := quotient.q + {12 / d} divide(i + 1 d) end end
 divide(0 4)
 print("divided: " <> conv.int(quotient.q) <> " " <> try begin divide(0 0) "no" end when int.error then "int.error" end)
+
+(* A check of the first pass whose index is a constant that the loop's header
+   holds (here 0, which value numbering leaves there): the guard's copy of the
+   check takes its own copy of the constant, not the header's *)
+let leftThenAbove(above: Array(Int) width: Int g: All(x: Int) Int): Int =
+    begin
+        let wider = width > extent above
+        loop
+            if g(above[0]) < 4 then exit end
+        end
+        let var total = 0
+        for pos = 1 upto width - 1 do total := total + g(above[if wider then pos - 1 else pos end]) end
+        total
+    end
+let same = fun(x: Int): Int x
+print("header constant: " <> conv.int(leftThenAbove(array of 2 7 1 8 end 4 same)) <> " "
+    <> conv.int(leftThenAbove(array of 2 7 1 8 end 5 same)) <> " "
+    <> try conv.int(leftThenAbove(array of :Int end 3 same)) when arrayOp.error then "array error" end)

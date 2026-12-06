@@ -524,7 +524,10 @@ export
      * test at its bottom and no longer dominates the rest. Each of the
      * header's values used elsewhere is kept in a stack slot, stored by the
      * header and by the guard, which slot promotion then makes a block
-     * parameter where the two meet *)
+     * parameter where the two meet. It runs once the guard is built, since
+     * it rewrites the uses in place: a check moved after it would take its
+     * block's load of the slot, which the guard does not see (and which,
+     * new, counts as invariant), in place of a copy of the header's value *)
     let keepHeaderValues(l: Loop r: Renaming): Ok =
         begin
             let f = l.x.f
@@ -675,7 +678,6 @@ export
         begin
             let f = l.x.f
             let r = copyTest(l)
-            keepHeaderValues(l r)
             let leaving = if leaves then ifTrue else ifFalse end
             let start = ssa.newBlock(f)
             ssa.block(f l.pre).term :=
@@ -693,6 +695,9 @@ export
                         let target = renamedTarget(r if leaves then ifFalse else ifTrue end)
                     end
             ssa.block(f tail).termLoc := l.hb.termLoc
+            (* Last: the checks and loads above were moved from the loop as
+             * it was, their uses of the header's values copied *)
+            keepHeaderValues(l r)
         end
 
     (* Whether the loop is rotated (rotate): when its header only tests
