@@ -165,7 +165,7 @@ class LanguageServerTest(unittest.TestCase):
         line, column = line_of(PROGRAM, "some")
         hover = self.client.at("textDocument/hover", uri, line, column)["contents"]["value"]
         self.assertIn("maybe.some", hover)
-        self.assertIn("Construct a some option value", hover)
+        self.assertIn("Wraps val as a present optional value", hover)
         definition = self.client.at("textDocument/definition", uri, line, column)
         self.assertEqual(len(definition), 1)
         self.assertTrue(definition[0]["uri"].endswith("/lib/util/maybe.int.quest"), definition)
