@@ -36,6 +36,12 @@ class ReleasesTest(unittest.TestCase):
         self.directory = Path(tempfile.mkdtemp(prefix="quest-releases-")).resolve()
         self.addCleanup(shutil.rmtree, self.directory, True)
         self.tool = load_release_tool(self.directory)
+        # publish removes its worktree before and after a cut, with
+        # shutil.rmtree, which the tests don't mock: never the real one, where
+        # a cut may be running (the root too, since publish names the worktree
+        # by its path from the root)
+        self.tool.ROOT_DIR = self.directory
+        self.tool.PUBLISH_WORKTREE = self.directory / ".build" / "release-publish"
 
     def release(self, commit: str) -> Path:
         """A release directory for commit, with a description show reads."""
