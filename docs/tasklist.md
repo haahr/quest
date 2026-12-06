@@ -369,3 +369,24 @@ round that revisits only the nodes with a child whose class split in the round b
 
 **Done when.** A chain of 100,000 types is written in seconds, with every table of `dynamic_value_writer`'s tests
 unchanged.
+
+---
+
+## A bare polymorphic function where a function type is expected (held)
+
+**Problem.** `vector.map(depthTable vector.toArray)`, with `depthTable` a `vector.T(vector.T(Int))`, is rejected:
+"synthesized type 'All(A :: TYPE) Fun(v: vector.T(A)): Array(A)' is not a subtype of expected type 'Fun(elem:
+vector.T(Int)): ?B'". Type arguments are inferred only at a call (type-system.md, Implicit Type Arguments), and a
+bare `vector.toArray` is not one; nor is `vector.toArray()`, since its type and value parameters are applied together.
+The program must write `vector.toArray(:Int)`.
+
+**Possible fix.** Where a type of only type quantifiers is checked against a function type, insert the type
+application with metavariables and solve them against the expected type (here `A = Int` and `?B = Array(Int)`). It
+accepts only programs rejected today, and a bare name still denotes the polymorphic value wherever a polymorphic
+type is expected, as Cardelli's `nil` does. The lowering of a partial type application exists; both checkers would
+change.
+
+**Held.** Cardelli says type applications can "often" be omitted "when the context is sufficiently informative"
+(*The Quest Language and System* §4), with call-site examples only, and his section on inferring type parameters is
+the unwritten "(Expand.)". Instantiating a value that is not applied goes beyond what he wrote, so it waits for a
+decision to extend the language's inference.
