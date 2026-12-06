@@ -159,6 +159,53 @@ export
     let declaredInterfaceName(file: maybe.T(String) name: String): String =
         declaredName(file lastSegment(name) true declaredInterfaceNames)
 
+    (* The interface each module source text declares it implements, by text *)
+    let implementedInterfaceNames = hashMap.newStringMap(:maybe.T(String))
+
+    let implementedInterfaceName(file: String): maybe.T(String) =
+        begin
+            let text = files.readText(file)
+            if maybe.isNone(text) then
+                maybe.none(:String)
+            else
+                let known = hashMap.get(implementedInterfaceNames maybe.unwrap(text))
+                if maybe.isSome(known) then
+                    maybe.unwrap(known)
+                else
+                    let name =
+                        try
+                            let sm = location.newSourceMap(file maybe.unwrap(text))
+                            let toks = tokenizer.tokenizeAll(tokenizer.new(sm diagbag.new()))
+                            let var found = maybe.none(:String)
+                            let var done = false
+                            for i = 0 upto {vector.length(toks) - 4} do
+                                if not(done) andif vector.get(toks i).kind?kwModule then
+                                    done := true
+                                    if vector.get(toks {i + 2}).kind?colon then
+                                        (* A path (fp/Base) is several tokens, up to the
+                                         * header's import or export *)
+                                        let b = sb.new()
+                                        let var k = i + 3
+                                        while {k < vector.length(toks)}
+                                                andif not(vector.get(toks k).kind?kwImport)
+                                                andif not(vector.get(toks k).kind?kwExport) do
+                                            sb.str(b vector.get(toks k).lexeme)
+                                            k := k + 1
+                                        end
+                                        found := maybe.some(sb.toString(b))
+                                    end
+                                end
+                            end
+                            found
+                        when diagbag.fatalError then
+                            maybe.none(:String)
+                        end
+                    hashMap.put(implementedInterfaceNames maybe.unwrap(text) name)
+                    name
+                end
+            end
+        end
+
     (* The directories searched for a unit's file, in order *)
     let searchDirs(currentDir: maybe.T(String) includePaths: Array(String)): vector.T(String) =
         begin

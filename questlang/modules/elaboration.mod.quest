@@ -140,6 +140,46 @@ export
                 <> "' may be imported only by an unsound module" 0)
         end
 
+    (* Fails unless the interface a module's header names, in file, is the
+     * one its importer expects: the same name, or either one's last segment
+     * the other *)
+    let checkImplements(moduleName: String file: String declared: String expected: String): Ok =
+        if not(stringOp.equal(declared expected)) andif not(stringOp.equal(paths.lastSegment(declared) expected))
+                andif not(stringOp.equal(declared paths.lastSegment(expected))) then
+            diagnostics.fail(:Ok "Module '" <> moduleName <> "' in '" <> file <> "' implements interface '" <> declared
+                <> "', expected '" <> expected <> "'" 0)
+        end
+
+    (* For an import of modPath as ifacePath: fails, as loading the module's
+     * source would, if the source the import resolves to declares that it
+     * implements another interface. A program typed against the interface
+     * alone (the JIT, a separately compiled unit) never loads the source, and
+     * the driver's or object's copy implements the interface its header
+     * names; the error is located in that source, at its header. *)
+    let checkImportedModule(modPath: String ifacePath: String e: env.T): Ok =
+        begin
+            let source = env.resolveModule(e modPath).source
+            if maybe.isSome(source) then
+                let file = maybe.unwrap(source)
+                let declared = paths.implementedInterfaceName(file)
+                if maybe.isSome(declared) then
+                    let name = paths.declaredModuleName(source modPath)
+                    try
+                        checkImplements(name files.baseName(file) maybe.unwrap(declared) ifacePath)
+                    when diagnostics.compilerError with err then
+                        begin
+                            (* Raised again in the source, registered for its
+                             * excerpt, as the loader reads a unit *)
+                            let text = files.readText(file)
+                            let sm = location.newSourceMap(files.displayName(file) maybe.unwrap(text))
+                            diagnostics.registerSource(sm)
+                            env.withUnitSource(e sm.file fun(): Ok diagnostics.raiseError(:Ok err))
+                        end
+                    end
+                end
+            end
+        end
+
     (* ======================================================================
      * Module export scopes
      * ====================================================================== *)
@@ -1087,6 +1127,7 @@ export
                             for j = 0 upto {vector.length(item.names) - 1} do
                                 let localName = vector.get(item.names j)
                                 let modPath = vector.get(modPaths j)
+                                checkImportedModule(modPath ifacePath e)
                                 let sym = bindImportedModule(localName modPath ifacePath ifaceScope e.currentScope e)
                                 vector.append(ids maybe.some(sym.symbolId))
                             end
