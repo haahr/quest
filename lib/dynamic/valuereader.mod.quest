@@ -84,8 +84,8 @@ export
         var late: hashMap.T(Int Bool)
     end
 
-    let newIds(): hashMap.T(Int Int) = hashMap.newIntMap(:Int)
-    let newPlaces(): hashMap.T(Int Bool) = hashMap.newIntMap(:Bool)
+    let newIds(): hashMap.T(Int Int) = hashMap.newIntMap()
+    let newPlaces(): hashMap.T(Int Bool) = hashMap.newIntMap()
     (* Empty shared placeholder maps used until a Read needs its own *)
     let noIds = newIds()
     let noPlaces = newPlaces()
@@ -269,7 +269,7 @@ export
     let members(s: Scanner): Members =
         begin
             let ms: Members =
-                tuple let keys = vector.new(:String) let starts = vector.new(:Int) let ends = vector.new(:Int) end
+                tuple let keys = vector.new() let starts = vector.new() let ends = vector.new() end
             if at(s) isnot '{' then fail(:Ok) end
             s.pos := s.pos + 1
             space(s)
@@ -854,7 +854,7 @@ export
     let deeper(r: Read): Ok =
         begin
             let d = r.depth
-            if d.level < d.next then d.level := d.level + 1 elsif not(depth.enter(d)) then fail(:Ok) end
+            if d.level < d.next then d.level := d.level + 1 elsif not(depth.enter(d)) then fail() end
         end
     let back(r: Read v: value.T): value.T =
         begin
@@ -1573,7 +1573,7 @@ export
                     let nodes = types.nodes
                     let descs = types.descs
                     let reached = array of(if types.abstract then extent types.nodes else 0 end false)
-                    let witnesses = vector.new(:descriptor.T)
+                    let witnesses = vector.new()
                     let abstract = types.abstract
                     let var objects = array of :value.T end
                     let var types = array of :descriptor.T end
@@ -1620,7 +1620,7 @@ export
         end
 
     let ofString(text: String): Dynamic =
-        value.be(:Dynamic try
+        value.be(try
             try document(text) when json.error then fail() end
         when dt.error then
             fail()

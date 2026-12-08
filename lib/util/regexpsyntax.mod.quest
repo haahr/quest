@@ -92,7 +92,7 @@ export
                 elsif named("xdigit") then begin addRange(s 48 57) addRange(s 65 70) addRange(s 97 102) true end
                 else false
                 end
-            if found then maybe.some(s) else maybe.none(:bitset.T) end
+            if found then maybe.some(s) else maybe.none() end
         end
 
     (* ======================================================================
@@ -145,17 +145,17 @@ export
                     tuple let value = if k is j then ~1 else v end let after = k end
                 end
             if not(isAt(st i 123)) then
-                maybe.none(:Counted)
+                maybe.none()
             else
                 let lo = number(i + 1)
-                if lo.value < 0 then maybe.none(:Counted)
+                if lo.value < 0 then maybe.none()
                 elsif isAt(st lo.after 125) then
                     if lo.value > maxRepeat then fail(:maybe.T(Counted) "invalid repeat count" i) end
                     maybe.some(tuple let min = lo.value let max = lo.value let after = lo.after + 1 end)
                 elsif isAt(st lo.after 44) then
                     let hi = number(lo.after + 1)
                     if not(isAt(st hi.after 125)) then
-                        maybe.none(:Counted)
+                        maybe.none()
                     else
                         if {lo.value > maxRepeat} \/ {hi.value > maxRepeat}
                                 \/ {{hi.value >= 0} /\ {hi.value < lo.value}} then
@@ -163,7 +163,7 @@ export
                         end
                         maybe.some(tuple let min = lo.value let max = hi.value let after = hi.after + 1 end)
                     end
-                else maybe.none(:Counted)
+                else maybe.none()
                 end
             end
         end
@@ -192,7 +192,7 @@ export
             let c = peek(st)
             st.pos := st.pos + 1
             let anchor(a: Assertion): Escaped =
-                if inClass then fail(:Escaped "invalid escape sequence" start)
+                if inClass then fail("invalid escape sequence" start)
                 else option anchor of Escaped with let a = a end
                 end
             let octal(first: Int): Escaped =
@@ -226,7 +226,7 @@ export
             elsif c is 97 then escByte(7)
             elsif c is 48 then octal(c)
             elsif {c >= 49} /\ {c <= 55} andif more(st) andif {peek(st) >= 48} andif {peek(st) <= 55} then octal(c)
-            elsif {c >= 49} /\ {c <= 57} then fail(:Escaped "backreferences are not supported" start)
+            elsif {c >= 49} /\ {c <= 57} then fail("backreferences are not supported" start)
             elsif c is 120 then
                 if isAt(st st.pos 123) then
                     let var v = 0
@@ -246,11 +246,11 @@ export
                     st.pos := st.pos + 2
                     escByte(v)
                 else
-                    fail(:Escaped "invalid escape sequence" start)
+                    fail("invalid escape sequence" start)
                 end
-            elsif {c is 112} \/ {c is 80} then fail(:Escaped "Unicode classes are not supported" start)
+            elsif {c is 112} \/ {c is 80} then fail("Unicode classes are not supported" start)
             elsif {c < 128} andif not(isNameByte(c)) then escByte(c)
-            else fail(:Escaped "invalid escape sequence" start)
+            else fail("invalid escape sequence" start)
             end
         end
 
@@ -458,13 +458,13 @@ export
                     maybe.some(inner(cell.f))
                 elsif {c is 61} \/ {c is 33}
                         \/ {{c is 60} andif {isAt(st st.pos + 1 61) \/ isAt(st st.pos + 1 33)}} then
-                    fail(:maybe.T(Node) "lookaround is not supported" start)
+                    fail("lookaround is not supported" start)
                 elsif c is 60 then
                     named(st.pos + 1)
                 elsif {c is 80} andif isAt(st st.pos + 1 60) then
                     named(st.pos + 2)
                 elsif {c is 80} andif {isAt(st st.pos + 1 61) \/ isAt(st st.pos + 1 62)} then
-                    fail(:maybe.T(Node) "backreferences are not supported" start)
+                    fail("backreferences are not supported" start)
                 else
                     (* flags: (?imsU-imsU) or (?imsU-imsU:x) *)
                     let var f = cell.f

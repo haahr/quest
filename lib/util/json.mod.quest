@@ -37,7 +37,7 @@ export
 
     let failAt(A::TYPE)(message: String offset: Int): A =
         raise error with tuple let message = message let offset = offset end end
-    let failWith(A::TYPE)(message: String): A = failAt(:A message ~1)
+    let failWith(A::TYPE)(message: String): A = failAt(message ~1)
 
     let null: Value = option jNull of Value end
     let bool(b: Bool): Value = option jBool of Value with let b = b end
@@ -96,7 +96,7 @@ export
     let reindex(o: Object): Ok =
         begin
             if o.count > smallSize then
-                o.index := hashMap.newWithCapacity(:String :Int 2 * o.count stringOp.equal hash.string)
+                o.index := hashMap.newWithCapacity(2 * o.count stringOp.equal hash.string)
                 for i = 0 upto {o.count - 1} do hashMap.insert(o.index o.names[i] i) end
             else
                 o.index := noIndex
@@ -133,14 +133,14 @@ export
     let get(o: Object name: String): maybe.T(Value) =
         begin
             let i = find(o name)
-            if i >= 0 then maybe.some(o.values[i]) else maybe.none(:Value) end
+            if i >= 0 then maybe.some(o.values[i]) else maybe.none() end
         end
 
     let remove(o: Object name: String): maybe.T(Value) =
         begin
             let i = find(o name)
             if i < 0 then
-                maybe.none(:Value)
+                maybe.none()
             else
                 let v = o.values[i]
                 for j = i upto {o.count - 2} do
@@ -186,7 +186,7 @@ export
     let atEnd(s: Scanner): Bool = s.pos >= stringOp.length(s.text)
     let peek(s: Scanner): Char = if atEnd(s) then '\x00' else stringOp.getChar(s.text s.pos) end
     let advance(s: Scanner): Ok = s.pos := s.pos + 1
-    let fail(A::TYPE)(s: Scanner message: String): A = failAt(:A message s.pos)
+    let fail(A::TYPE)(s: Scanner message: String): A = failAt(message s.pos)
 
     let isSpace(c: Char): Bool = {c is ' '} orif {c is '\t'} orif {c is '\n'} orif {c is '\r'}
     let isDigit(c: Char): Bool = {ascii.val(c) >= ascii.val('0')} andif {ascii.val(c) <= ascii.val('9')}
@@ -438,7 +438,7 @@ export
             elsif {c is '-'} orif isDigit(c) then
                 scanNumber(s)
             else
-                fail(:Value s "expected a value")
+                fail(s "expected a value")
             end
         end
 
@@ -502,7 +502,7 @@ export
         begin
             let t: Taking =
                 tuple
-                    let full = vector.new(:String)
+                    let full = vector.new()
                     let var piece = stringOp.new(256 ' ')
                     let var room = 256
                     let var used = 0
@@ -715,7 +715,7 @@ export
      * 4. Reading a Tree
      * ====================================================================== *)
 
-    let kindError(A::TYPE)(wanted: String): A = failWith(:A "not " <> wanted)
+    let kindError(A::TYPE)(wanted: String): A = failWith("not " <> wanted)
 
     let toBool(v: Value): Bool = case v when jBool with x then x.b else kindError("a boolean") end
 
@@ -757,7 +757,7 @@ export
         end
 
     let optional(v: Value name: String): maybe.T(Value) =
-        case v when jObject with x then get(x.o name) else maybe.none(:Value) end
+        case v when jObject with x then get(x.o name) else maybe.none() end
 
     (* Numbers by value: integers that fit an Int as Ints, others as reals *)
     let sameNumber(a: String aInteger: Bool b: String bInteger: Bool): Bool =
@@ -842,7 +842,7 @@ export
             let b = sb.new()
             let indent = options.indent
             let utf8 = options.utf8
-            let frames = vector.new(:Frame)
+            let frames = vector.new()
             let var done = false
         end
 
