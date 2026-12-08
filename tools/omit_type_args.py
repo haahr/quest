@@ -28,7 +28,8 @@ questlang/ or the project libraries (docs/type-system.md section 6.9's
    source positions differing means some pass tells the old spelling from the
    new.
 
-The working tree must be clean. The exit status is 0 when every step
+Each commit is formatted first (quest fmt -w), since a shorter call may fit
+on fewer lines. The working tree must be clean. The exit status is 0 when every step
 succeeds and the code compares equal, 1 when the code differs, and 2 when a
 step fails.
 """
@@ -217,7 +218,11 @@ def restore(base: dict[str, bytes]) -> None:
 
 
 def commit(message: str, libraries: bool) -> None:
-    run("git", "add", "-u", "lib" if libraries else "questlang")
+    # A call made shorter may let quest fmt join its lines, which tools/check's
+    # format suite asks of the tree
+    tree = "lib" if libraries else "questlang"
+    run(str(ROOT_DIR / "quest"), "fmt", "-w", tree)
+    run("git", "add", "-u", tree)
     run("git", "commit", "-q", "-m", message + "\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>")
 
 

@@ -386,9 +386,12 @@ The text keys stay.
   nearly every internal call. Standardizing on uncurried type parameters where
   type arguments are inferred from value arguments (keeping curried for
   constructors like `new(A::TYPE)`) would remove the noise.
-Uncurrying `lib/`'s signatures would change every
-caller's type arguments, the compiler's after a release; it waits for a
-decision.
+**Done otherwise (2026-12-08):** the signatures stay curried, as Cardelli
+writes his library's (`list`, `arrayOp`). Calls of curried functions now infer
+their type arguments as uncurried ones do (type-system.md §6.9), so the noise
+was the written arguments, not the signatures: `tools/omit-type-args
+--libraries` omitted 866 of them across the project libraries (`bf1e4eb5`,
+`455c204f`), with every unit's arm64 code the same.
 
 ### 4.14. From the third reading
 

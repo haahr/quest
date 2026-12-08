@@ -628,12 +628,15 @@ prints the units whose output differs once the tree's path, `.loc` lines, and th
 strings are set aside, with the same exit statuses. `tools/omit-type-args` uses it: it omits the written type
 arguments that inference finds ([type-system.md](type-system.md) §6.9) throughout `questlang/`, in two commits (the
 calls inferable from their arguments, then those that need their expected type, restoring any the build rejects),
-and then compares, since omitting a type argument must change no code. Their parts that need no compiler are
-tested by `tests/python/test_omit_type_args.py`.
+and then compares, since omitting a type argument must change no code. With `--libraries`, both work on the project
+libraries (`lib/DIR/*`) instead: the report runs over a program importing each one whose interface is sound, and
+Cardelli's flat modules (`lib/*.quest`) are left as written. Their parts that need no compiler are tested by
+`tests/python/test_omit_type_args.py`.
 
 `questlang/`'s inferable type arguments were omitted this way at `bb17a542` (11,768 calls inferable from their
 arguments) and `81bf1423` (1,178 with their expected type), with every unit's arm64 assembly the same but for
-positions. Since the edits touch most of `questlang/` and conflict with every change in flight, the tool is rerun
+positions; the project libraries' at `bf1e4eb5` (751) and `455c204f` (115), with their 58 units the same. Since the
+edits touch most of `questlang/` and conflict with every change in flight, the tool is rerun
 from a fresh base rather than its edits carried across a rebase. `tools/compare-codegen` does not try the driver's
 whole-program build, which once met a bug the edits exposed (`a309845e`), so run a whole-program build too. The
 report does not try a call nested in the arguments of a call whose type arguments are inferred, nor a constructor
