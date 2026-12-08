@@ -35,8 +35,8 @@ export
     let tOk = descriptor.ofType(:Ok)
     let tWord = descriptor.ofType(:wordLib.T)
     let tDynamic = descriptor.ofType(:Dynamic)
-    let noType = descriptor.ofWord(value.new(:Int 0))
-    let noValue = value.new(:Int 0)
+    let noType = descriptor.ofWord(value.new(0))
+    let noValue = value.new(0)
 
     let same(a: descriptor.T b: descriptor.T): Bool =
         value.be(:Int descriptor.word(a)) is value.be(:Int descriptor.word(b))
@@ -871,10 +871,10 @@ export
             space(s)
             let k = p.kind
             if k is plans.kInt then
-                value.new(:Int int(s))
+                value.new(int(s))
             elsif k is plans.kString then
                 if at(s) isnot '"' then fail(:Ok) end
-                value.new(:String json.scanString(s))
+                value.new(json.scanString(s))
             elsif k is plans.kRecord then
                 deeper(r)
                 back(r readRecord(r p))
@@ -887,32 +887,32 @@ export
             elsif k is plans.kReal then
                 if at(s) is '"' then
                     let t = json.scanString(s)
-                    if stringOp.equal(t "Infinity") then value.new(:Real infinity)
-                    elsif stringOp.equal(t "-Infinity") then value.new(:Real minusInfinity)
+                    if stringOp.equal(t "Infinity") then value.new(infinity)
+                    elsif stringOp.equal(t "-Infinity") then value.new(minusInfinity)
                     else fail()
                     end
                 else
-                    value.new(:Real json.scanReal(s))
+                    value.new(json.scanReal(s))
                 end
             elsif k is plans.kBool then
                 if at(s) is 't' then
                     json.expectWord(s "true")
-                    value.new(:Bool true)
+                    value.new(true)
                 else
                     json.expectWord(s "false")
-                    value.new(:Bool false)
+                    value.new(false)
                 end
             elsif k is plans.kChar then
                 if at(s) isnot '"' then fail(:Ok) end
                 let t = json.scanString(s)
                 if stringOp.length(t) isnot 1 then fail(:Ok) end
-                value.new(:Char stringOp.getChar(t 0))
+                value.new(stringOp.getChar(t 0))
             elsif k is plans.kOkay then
                 json.expectWord(s "null")
-                value.new(:Ok ok)
+                value.new(ok)
             elsif k is plans.kWord then
                 if at(s) is '-' then fail(:Ok) end
-                value.new(:wordLib.T json.toWord(json.scanNumber(s)))
+                value.new(json.toWord(json.scanNumber(s)))
             elsif {k is plans.kDynamic} orif {k is plans.kAuto} then
                 deeper(r)
                 back(r readAuto(r p))
@@ -1429,12 +1429,12 @@ export
                 if not(bare) then expect(s ':') end
                 let w =
                     if p.kind is plans.kVariant then
-                        descriptor.newVariant(p.offsets[i] if bare then value.new(:Ok ok) else read(r p.parts[i]) end)
+                        descriptor.newVariant(p.offsets[i] if bare then value.new(ok) else read(r p.parts[i]) end)
                     else
                         (* The tag, then the case's components in place, in
                          * an object large enough for any case *)
                         let opt = descriptor.newObject(p.size)
-                        value.putScalar(opt 0 value.new(:Int p.offsets[i]))
+                        value.putScalar(opt 0 value.new(p.offsets[i]))
                         if not(bare) then
                             let c = p.parts[i]
                             if c.kind isnot plans.kTuple then fail(:Ok) end
@@ -1502,7 +1502,7 @@ export
         begin
             let s = r.s
             let opt = descriptor.newObject(p.size)
-            value.putScalar(opt 0 value.new(:Int p.offsets[i]))
+            value.putScalar(opt 0 value.new(p.offsets[i]))
             if hasId then
                 (* Only a case with a var component is entered *)
                 if not(p.entered[i]) then fail(:Ok) end

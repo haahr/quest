@@ -37,14 +37,14 @@ export
         end
 
     let intEqual(a: Int b: Int): Bool = a is b
-    let newIntSet(): IntSet = new(:Int intEqual hash.int)
-    let newStringSet(): StringSet = new(:String stringOp.equal hash.string)
+    let newIntSet(): IntSet = new(intEqual hash.int)
+    let newStringSet(): StringSet = new(stringOp.equal hash.string)
 
     let newIdentitySet(A::TYPE): T(A) =
-        new(:A hash.identityEqual(:A) hash.identityHash(:A))
+        new(hash.identityEqual(:A) hash.identityHash(:A))
 
     let newIdentitySetWithCapacity(A::TYPE)(capacity: Int): T(A) =
-        newWithCapacity(:A capacity hash.identityEqual(:A) hash.identityHash(:A))
+        newWithCapacity(capacity hash.identityEqual(:A) hash.identityHash(:A))
 
     let size(A::TYPE)(s: T(A)): Int =
         hashMap.size(s.map)
@@ -70,15 +70,15 @@ export
         hashMap.keys(s.map)
 
     let forEach(A::TYPE)(s: T(A) action: All(elem: A) Ok): Ok =
-        hashMap.forEach(:A :Ok s.map fun(elem: A dummy: Ok): Ok
+        hashMap.forEach(s.map fun(elem: A dummy: Ok): Ok
             action(elem))
 
     let fold(A::TYPE Acc::TYPE)(s: T(A) init: Acc f: All(acc: Acc elem: A) Acc): Acc =
-        hashMap.fold(:A :Ok :Acc s.map init fun(acc: Acc elem: A dummy: Ok): Acc
+        hashMap.fold(s.map init fun(acc: Acc elem: A dummy: Ok): Acc
             f(acc elem))
 
     let copy(A::TYPE)(s: T(A)): T(A) =
-        fold(:A :T(A) s newWithCapacity(size(s) s.equal s.hash)
+        fold(s newWithCapacity(size(s) s.equal s.hash)
                 fun(acc: T(A) elem: A): T(A)
                     begin
                         insert(acc elem)
@@ -86,7 +86,7 @@ export
                     end)
 
     let filter(A::TYPE)(s: T(A) pred: All(elem: A) Bool): T(A) =
-        fold(:A :T(A) s newWithCapacity(size(s) s.equal s.hash)
+        fold(s newWithCapacity(size(s) s.equal s.hash)
                 fun(acc: T(A) elem: A): T(A)
                     begin
                         if pred(elem) then
@@ -96,10 +96,10 @@ export
                     end)
 
     let map(A::TYPE B::TYPE)(s: T(A) equal: All(b1: B b2: B) Bool hash: All(b: B) word.T f: All(elem: A) B): T(B) =
-        fold(:A :T(B) s newWithCapacity(:B size(s) equal hash)
+        fold(s newWithCapacity(size(s) equal hash)
                 fun(acc: T(B) elem: A): T(B)
                     begin
-                        insert(:B acc f(elem))
+                        insert(acc f(elem))
                         acc
                     end)
 
@@ -109,12 +109,12 @@ export
             hash: All(b: B) word.T
             f: All(elem: A) maybe.T(B)
             ): T(B) =
-        fold(:A :T(B) s newWithCapacity(:B size(s) equal hash)
+        fold(s newWithCapacity(size(s) equal hash)
                 fun(acc: T(B) elem: A): T(B)
                     begin
                         let opt: maybe.T(B) = f(elem)
-                        if maybe.isSome(:B opt) then
-                            insert(:B acc maybe.unwrap(:B opt))
+                        if maybe.isSome(opt) then
+                            insert(acc maybe.unwrap(opt))
                         end
                         acc
                     end)
@@ -173,7 +173,7 @@ export
 
     let fromIter(A::TYPE)(it: iterLib.T(A) equal: All(a1: A a2: A) Bool hash: All(a: A) word.T): T(A) =
         begin
-            let s = new(:A equal hash)
+            let s = new(equal hash)
             while iterLib.more(it) do insert(s iterLib.next(it)) end
             s
         end
@@ -182,7 +182,7 @@ export
         begin
             let parts = array of(hashMap.size(s.map) "")
             let var i = 0
-            forEach(:A s fun(a: A): Ok
+            forEach(s fun(a: A): Ok
                 begin
                     parts[i] := elem(a)
                     i := i + 1

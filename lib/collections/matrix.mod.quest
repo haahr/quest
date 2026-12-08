@@ -41,7 +41,7 @@ export
     let new(A::TYPE)(rows: Int cols: Int init: A): T(A) =
         begin
             checkDimensions(rows cols)
-            make(:A rows cols array of(rows * cols init))
+            make(rows cols array of(rows * cols init))
         end
 
     let fromArray(A::TYPE)(rows: Int cols: Int data: Array(A)): T(A) =
@@ -51,12 +51,12 @@ export
                 raise shapeError
                         with "matrix.fromArray: " <> conv.int(extent data) <> " elements for " <> shape(rows cols) end
             end
-            make(:A rows cols copied(:A data))
+            make(rows cols copied(data))
         end
 
     let fromRows(A::TYPE)(rows: Array(Array(A))): T(A) =
         if extent rows is 0 then
-            make(:A 0 0 array of :A end)
+            make(0 0 array of :A end)
         else
             begin
                 let cols = extent rows[0]
@@ -68,14 +68,14 @@ export
                     end
                 end
                 if cols is 0 then
-                    make(:A extent rows 0 array of :A end)
+                    make(extent rows 0 array of :A end)
                 else
                     begin
                         let data = array of({extent rows} * cols rows[0][0])
                         for i = 0 upto {extent rows - 1} do
                             for j = 0 upto {cols - 1} do data[{i * cols} + j] := rows[i][j] end
                         end
-                        make(:A extent rows cols data)
+                        make(extent rows cols data)
                     end
                 end
             end
@@ -83,7 +83,7 @@ export
 
     let identity(n: Int): T(Real) =
         begin
-            let m = new(:Real n n 0.0)
+            let m = new(n n 0.0)
             for i = 0 upto {n - 1} do m.data[{i * n} + i] := 1.0 end
             m
         end
@@ -102,8 +102,8 @@ export
             {i * m.cols} + j
         end
 
-    let get(A::TYPE)(m: T(A) i: Int j: Int): A = m.data[index(:A m i j)]
-    let set(A::TYPE)(m: T(A) i: Int j: Int x: A): Ok = m.data[index(:A m i j)] := x
+    let get(A::TYPE)(m: T(A) i: Int j: Int): A = m.data[index(m i j)]
+    let set(A::TYPE)(m: T(A) i: Int j: Int x: A): Ok = m.data[index(m i j)] := x
 
     let row(A::TYPE)(m: T(A) i: Int): Array(A) =
         begin
@@ -133,7 +133,7 @@ export
             end
         end
 
-    let toArray(A::TYPE)(m: T(A)): Array(A) = copied(:A m.data)
+    let toArray(A::TYPE)(m: T(A)): Array(A) = copied(m.data)
 
     let toRows(A::TYPE)(m: T(A)): Array(Array(A)) =
         if m.rows is 0 then
@@ -141,14 +141,14 @@ export
         else
             begin
                 let rs = array of(m.rows array of :A end)
-                for i = 0 upto {m.rows - 1} do rs[i] := row(:A m i) end
+                for i = 0 upto {m.rows - 1} do rs[i] := row(m i) end
                 rs
             end
         end
 
     let fill(A::TYPE)(m: T(A) x: A): Ok = for k = 0 upto {extent m.data - 1} do m.data[k] := x end
 
-    let copy(A::TYPE)(m: T(A)): T(A) = make(:A m.rows m.cols copied(:A m.data))
+    let copy(A::TYPE)(m: T(A)): T(A) = make(m.rows m.cols copied(m.data))
 
     let equal(A::TYPE)(a: T(A) b: T(A) eq: All(x: A y: A) Bool): Bool =
         if {a.rows isnot b.rows} orif {a.cols isnot b.cols} then
@@ -165,7 +165,7 @@ export
             end
         end
 
-    let iter(A::TYPE)(m: T(A)): iterLib.T(A) = iterLib.ofArray(:A m.data)
+    let iter(A::TYPE)(m: T(A)): iterLib.T(A) = iterLib.ofArray(m.data)
 
     let forEach(A::TYPE)(m: T(A) f: All(i: Int j: Int x: A) Ok): Ok =
         for i = 0 upto {m.rows - 1} do
@@ -174,36 +174,36 @@ export
 
     let map(A::TYPE B::TYPE)(m: T(A) f: All(i: Int j: Int x: A) B): T(B) =
         if extent m.data is 0 then
-            make(:B m.rows m.cols array of :B end)
+            make(m.rows m.cols array of :B end)
         else
             begin
                 let data = array of(extent m.data f(0 0 m.data[0]))
                 for k = 1 upto {extent m.data - 1} do data[k] := f({k / m.cols} {k % m.cols} m.data[k]) end
-                make(:B m.rows m.cols data)
+                make(m.rows m.cols data)
             end
         end
 
     let mapValues(A::TYPE B::TYPE)(m: T(A) f: All(x: A) B): T(B) =
         if extent m.data is 0 then
-            make(:B m.rows m.cols array of :B end)
+            make(m.rows m.cols array of :B end)
         else
             begin
                 let data = array of(extent m.data f(m.data[0]))
                 for k = 1 upto {extent m.data - 1} do data[k] := f(m.data[k]) end
-                make(:B m.rows m.cols data)
+                make(m.rows m.cols data)
             end
         end
 
     let transpose(A::TYPE)(m: T(A)): T(A) =
         if extent m.data is 0 then
-            make(:A m.cols m.rows array of :A end)
+            make(m.cols m.rows array of :A end)
         else
             begin
                 let data = array of(extent m.data m.data[0])
                 for i = 0 upto {m.rows - 1} do
                     for j = 0 upto {m.cols - 1} do data[{j * m.rows} + i] := m.data[{i * m.cols} + j] end
                 end
-                make(:A m.cols m.rows data)
+                make(m.cols m.rows data)
             end
         end
 
@@ -221,7 +221,7 @@ export
         begin
             let data = array of(extent a.data 0.0)
             for k = 0 upto {extent a.data - 1} do data[k] := f(a.data[k] b.data[k]) end
-            make(:Real a.rows a.cols data)
+            make(a.rows a.cols data)
         end
 
     let add(a: T(Real) b: T(Real)): T(Real) =
@@ -236,7 +236,7 @@ export
             pointwise(a b fun(x: Real y: Real): Real x -- y)
         end
 
-    let scale(m: T(Real) k: Real): T(Real) = mapValues(:Real :Real m fun(x: Real): Real x ** k)
+    let scale(m: T(Real) k: Real): T(Real) = mapValues(m fun(x: Real): Real x ** k)
 
     let multiply(a: T(Real) b: T(Real)): T(Real) =
         begin
@@ -254,7 +254,7 @@ export
                     data[{i * b.cols} + j] := sum
                 end
             end
-            make(:Real a.rows b.cols data)
+            make(a.rows b.cols data)
         end
 
     (* m times a column vector of m.cols elements, each given by element *)
@@ -277,26 +277,26 @@ export
     let timesArray(m: T(Real) x: Array(Real)): Array(Real) = times(m extent x fun(k: Int): Real x[k] "timesArray")
 
     let timesVector(m: T(Real) x: vector.T(Real)): vector.T(Real) =
-        vector.fromArray(:Real times(m vector.length(:Real x) fun(k: Int): Real vector.get(:Real x k) "timesVector"))
+        vector.fromArray(times(m vector.length(x) fun(k: Int): Real vector.get(x k) "timesVector"))
 
     (* ---- Text *)
 
     (* The text of each element, in a matrix of m's shape *)
-    let texts(A::TYPE)(m: T(A) elem: All(x: A) String): T(String) = mapValues(:A :String m elem)
+    let texts(A::TYPE)(m: T(A) elem: All(x: A) String): T(String) = mapValues(m elem)
 
     let toString(A::TYPE)(m: T(A) elem: All(x: A) String): String =
         begin
-            let t = texts(:A m elem)
+            let t = texts(m elem)
             let lines = array of(m.rows "")
-            for i = 0 upto {m.rows - 1} do lines[i] := "[" <> strutil.joinArray(", " row(:String t i)) <> "]" end
+            for i = 0 upto {m.rows - 1} do lines[i] := "[" <> strutil.joinArray(", " row(t i)) <> "]" end
             "[" <> strutil.joinArray(", " lines) <> "]"
         end
 
     let format(A::TYPE)(m: T(A) elem: All(x: A) String): String =
         begin
-            let t = texts(:A m elem)
+            let t = texts(m elem)
             let widths = array of(m.cols 0)
-            forEach(:String t fun(i: Int j: Int s: String): Ok
+            forEach(t fun(i: Int j: Int s: String): Ok
                 if stringOp.length(s) > widths[j] then widths[j] := stringOp.length(s) end)
             let pieces = array of(m.rows * {{2 * m.cols} + 1} "")
             let var p = 0

@@ -45,22 +45,22 @@ export
             let size = if extent d.data is 0 then if d.capacity > floorSize then d.capacity else floorSize end
                 else 2 * extent d.data end
             let grown = array of(size filler)
-            for i = 0 upto {d.count - 1} do grown[i] := d.data[slot(:A d i)] end
+            for i = 0 upto {d.count - 1} do grown[i] := d.data[slot(d i)] end
             d.data := grown
             d.head := 0
         end
 
     let pushBack(A::TYPE)(d: T(A) elem: A): Ok =
         begin
-            room(:A d elem)
-            d.data[slot(:A d d.count)] := elem
+            room(d elem)
+            d.data[slot(d d.count)] := elem
             d.count := d.count + 1
             d.changes := d.changes + 1
         end
 
     let pushFront(A::TYPE)(d: T(A) elem: A): Ok =
         begin
-            room(:A d elem)
+            room(d elem)
             d.head := {{d.head - 1} + extent d.data} % extent d.data
             d.data[d.head] := elem
             d.count := d.count + 1
@@ -86,34 +86,34 @@ export
             if d.count is 0 then raise error end end
             let k = d.head
             let x = d.data[k]
-            let next = slot(:A d 1)
+            let next = slot(d 1)
             d.head := next
-            release(:A d k next)
+            release(d k next)
             x
         end
 
     let popBack(A::TYPE)(d: T(A)): A =
         begin
             if d.count is 0 then raise error end end
-            let k = slot(:A d d.count - 1)
+            let k = slot(d d.count - 1)
             let x = d.data[k]
-            release(:A d k d.head)
+            release(d k d.head)
             x
         end
 
     let front(A::TYPE)(d: T(A)): A = begin if d.count is 0 then raise error end end d.data[d.head] end
-    let back(A::TYPE)(d: T(A)): A = begin if d.count is 0 then raise error end end d.data[slot(:A d d.count - 1)] end
+    let back(A::TYPE)(d: T(A)): A = begin if d.count is 0 then raise error end end d.data[slot(d d.count - 1)] end
 
     let get(A::TYPE)(d: T(A) index: Int): A =
         begin
             if {index < 0} \/ {index >= d.count} then raise error end end
-            d.data[slot(:A d index)]
+            d.data[slot(d index)]
         end
 
     let set(A::TYPE)(d: T(A) index: Int value: A): Ok =
         begin
             if {index < 0} \/ {index >= d.count} then raise error end end
-            d.data[slot(:A d index)] := value
+            d.data[slot(d index)] := value
             d.changes := d.changes + 1
         end
 
@@ -128,25 +128,25 @@ export
     let toVector(A::TYPE)(d: T(A)): vector.T(A) =
         begin
             let v = vector.newWithCapacity(:A d.count)
-            for i = 0 upto {d.count - 1} do vector.append(:A v d.data[slot(:A d i)]) end
+            for i = 0 upto {d.count - 1} do vector.append(v d.data[slot(d i)]) end
             v
         end
 
     let fromVector(A::TYPE)(v: vector.T(A)): T(A) =
         begin
             let d = new(:A)
-            for i = 0 upto {vector.length(:A v) - 1} do pushBack(:A d vector.get(:A v i)) end
+            for i = 0 upto {vector.length(v) - 1} do pushBack(d vector.get(v i)) end
             d
         end
 
-    let copy(A::TYPE)(d: T(A)): T(A) = fromVector(:A toVector(:A d))
+    let copy(A::TYPE)(d: T(A)): T(A) = fromVector(toVector(d))
 
     let forEach(A::TYPE)(d: T(A) action: All(elem: A) Ok): Ok =
         begin
             let changes = d.changes
             for i = 0 upto {d.count - 1} do
                 if d.changes isnot changes then raise error end end
-                action(d.data[slot(:A d i)])
+                action(d.data[slot(d i)])
                 if d.changes isnot changes then raise error end end
             end
         end
@@ -175,7 +175,7 @@ export
         begin
             let parts = array of(d.count "")
             let var i = 0
-            forEach(:A d fun(a: A): Ok
+            forEach(d fun(a: A): Ok
                 begin
                     parts[i] := elem(a)
                     i := i + 1

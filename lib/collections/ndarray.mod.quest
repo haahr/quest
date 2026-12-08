@@ -74,7 +74,7 @@ export
             tuple let dims = copiedInts(dims) let strides = strides let offset = 0 let data = data end
         end
 
-    let new(A::TYPE)(dims: Array(Int) init: A): T(A) = make(:A dims array of(product(dims) init))
+    let new(A::TYPE)(dims: Array(Int) init: A): T(A) = make(dims array of(product(dims) init))
 
     let fromArray(A::TYPE)(dims: Array(Int) data: Array(A)): T(A) =
         begin
@@ -84,11 +84,11 @@ export
                     "ndArray.fromArray: " <> conv.int(extent data) <> " elements for " <> shape(dims)
                 end
             end
-            make(:A dims copied(:A data))
+            make(dims copied(data))
         end
 
     let fromMatrix(A::TYPE)(m: matrix.T(A)): T(A) =
-        make(:A array of matrix.rows(:A m) matrix.cols(:A m) end matrix.toArray(:A m))
+        make(array of matrix.rows(m) matrix.cols(m) end matrix.toArray(m))
 
     let rank(A::TYPE)(a: T(A)): Int = extent a.dims
     let dimensions(A::TYPE)(a: T(A)): Array(Int) = copiedInts(a.dims)
@@ -110,7 +110,7 @@ export
     (* The place in data of the element at indices, each checked *)
     let position(A::TYPE)(what: String a: T(A) indices: Array(Int)): Int =
         begin
-            checkRank(:A what a {extent indices})
+            checkRank(what a {extent indices})
             let var p = a.offset
             for k = 0 upto {extent indices - 1} do
                 checkIndex(indices[k] a.dims[k])
@@ -133,7 +133,7 @@ export
 
     let rowMajorIndex(A::TYPE)(a: T(A) indices: Array(Int)): Int =
         begin
-            checkRank(:A "rowMajorIndex" a {extent indices})
+            checkRank("rowMajorIndex" a {extent indices})
             let var n = 0
             for k = 0 upto {extent indices - 1} do
                 checkIndex(indices[k] a.dims[k])
@@ -142,19 +142,19 @@ export
             n
         end
 
-    let get(A::TYPE)(a: T(A) indices: Array(Int)): A = a.data[position(:A "get" a indices)]
-    let set(A::TYPE)(a: T(A) indices: Array(Int) x: A): Ok = a.data[position(:A "set" a indices)] := x
+    let get(A::TYPE)(a: T(A) indices: Array(Int)): A = a.data[position("get" a indices)]
+    let set(A::TYPE)(a: T(A) indices: Array(Int) x: A): Ok = a.data[position("set" a indices)] := x
 
     let at1(A::TYPE)(what: String a: T(A) i: Int): Int =
         begin
-            checkRank(:A what a 1)
+            checkRank(what a 1)
             checkIndex(i a.dims[0])
             a.offset + {i * a.strides[0]}
         end
 
     let at2(A::TYPE)(what: String a: T(A) i: Int j: Int): Int =
         begin
-            checkRank(:A what a 2)
+            checkRank(what a 2)
             checkIndex(i a.dims[0])
             checkIndex(j a.dims[1])
             a.offset + {{i * a.strides[0]} + {j * a.strides[1]}}
@@ -162,19 +162,19 @@ export
 
     let at3(A::TYPE)(what: String a: T(A) i: Int j: Int k: Int): Int =
         begin
-            checkRank(:A what a 3)
+            checkRank(what a 3)
             checkIndex(i a.dims[0])
             checkIndex(j a.dims[1])
             checkIndex(k a.dims[2])
             a.offset + {{i * a.strides[0]} + {{j * a.strides[1]} + {k * a.strides[2]}}}
         end
 
-    let get1(A::TYPE)(a: T(A) i: Int): A = a.data[at1(:A "get1" a i)]
-    let set1(A::TYPE)(a: T(A) i: Int x: A): Ok = a.data[at1(:A "set1" a i)] := x
-    let get2(A::TYPE)(a: T(A) i: Int j: Int): A = a.data[at2(:A "get2" a i j)]
-    let set2(A::TYPE)(a: T(A) i: Int j: Int x: A): Ok = a.data[at2(:A "set2" a i j)] := x
-    let get3(A::TYPE)(a: T(A) i: Int j: Int k: Int): A = a.data[at3(:A "get3" a i j k)]
-    let set3(A::TYPE)(a: T(A) i: Int j: Int k: Int x: A): Ok = a.data[at3(:A "set3" a i j k)] := x
+    let get1(A::TYPE)(a: T(A) i: Int): A = a.data[at1("get1" a i)]
+    let set1(A::TYPE)(a: T(A) i: Int x: A): Ok = a.data[at1("set1" a i)] := x
+    let get2(A::TYPE)(a: T(A) i: Int j: Int): A = a.data[at2("get2" a i j)]
+    let set2(A::TYPE)(a: T(A) i: Int j: Int x: A): Ok = a.data[at2("set2" a i j)] := x
+    let get3(A::TYPE)(a: T(A) i: Int j: Int k: Int): A = a.data[at3("get3" a i j k)]
+    let set3(A::TYPE)(a: T(A) i: Int j: Int k: Int x: A): Ok = a.data[at3("set3" a i j k)] := x
 
     let toArray(A::TYPE)(a: T(A)): Array(A) =
         begin
@@ -183,8 +183,8 @@ export
                 array of :A end
             else
                 begin
-                    let xs = array of(n a.data[positionOf(:A a 0)])
-                    for k = 1 upto {n - 1} do xs[k] := a.data[positionOf(:A a k)] end
+                    let xs = array of(n a.data[positionOf(a 0)])
+                    for k = 1 upto {n - 1} do xs[k] := a.data[positionOf(a k)] end
                     xs
                 end
             end
@@ -192,14 +192,14 @@ export
 
     let toMatrix(A::TYPE)(a: T(A)): matrix.T(A) =
         begin
-            checkRank(:A "toMatrix" a 2)
-            matrix.fromArray(:A a.dims[0] a.dims[1] toArray(:A a))
+            checkRank("toMatrix" a 2)
+            matrix.fromArray(a.dims[0] a.dims[1] toArray(a))
         end
 
     let fill(A::TYPE)(a: T(A) x: A): Ok =
-        for k = 0 upto {product(a.dims) - 1} do a.data[positionOf(:A a k)] := x end
+        for k = 0 upto {product(a.dims) - 1} do a.data[positionOf(a k)] := x end
 
-    let copy(A::TYPE)(a: T(A)): T(A) = make(:A a.dims toArray(:A a))
+    let copy(A::TYPE)(a: T(A)): T(A) = make(a.dims toArray(a))
 
     let equal(A::TYPE)(a: T(A) b: T(A) eq: All(x: A y: A) Bool): Bool =
         begin
@@ -208,14 +208,14 @@ export
             let n = product(a.dims)
             let var k = 0
             while same andif {k < n} do
-                same := eq(a.data[positionOf(:A a k)] b.data[positionOf(:A b k)])
+                same := eq(a.data[positionOf(a k)] b.data[positionOf(b k)])
                 k := k + 1
             end
             same
         end
 
     let iter(A::TYPE)(a: T(A)): iterLib.T(A) =
-        iterLib.map(:Int :A iterLib.range(0 product(a.dims)) fun(k: Int): A a.data[positionOf(:A a k)])
+        iterLib.map(iterLib.range(0 product(a.dims)) fun(k: Int): A a.data[positionOf(a k)])
 
     (* The indices of row-major index n, a new array *)
     let indicesOf(A::TYPE)(a: T(A) n: Int): Array(Int) =
@@ -230,18 +230,18 @@ export
         end
 
     let forEach(A::TYPE)(a: T(A) f: All(indices: Array(Int) x: A) Ok): Ok =
-        for k = 0 upto {product(a.dims) - 1} do f(indicesOf(:A a k) a.data[positionOf(:A a k)]) end
+        for k = 0 upto {product(a.dims) - 1} do f(indicesOf(a k) a.data[positionOf(a k)]) end
 
     let map(A::TYPE B::TYPE)(a: T(A) f: All(indices: Array(Int) x: A) B): T(B) =
         begin
             let n = product(a.dims)
             if n is 0 then
-                make(:B a.dims array of :B end)
+                make(a.dims array of :B end)
             else
                 begin
-                    let ys = array of(n f(indicesOf(:A a 0) a.data[positionOf(:A a 0)]))
-                    for k = 1 upto {n - 1} do ys[k] := f(indicesOf(:A a k) a.data[positionOf(:A a k)]) end
-                    make(:B a.dims ys)
+                    let ys = array of(n f(indicesOf(a 0) a.data[positionOf(a 0)]))
+                    for k = 1 upto {n - 1} do ys[k] := f(indicesOf(a k) a.data[positionOf(a k)]) end
+                    make(a.dims ys)
                 end
             end
         end
@@ -250,12 +250,12 @@ export
         begin
             let n = product(a.dims)
             if n is 0 then
-                make(:B a.dims array of :B end)
+                make(a.dims array of :B end)
             else
                 begin
-                    let ys = array of(n f(a.data[positionOf(:A a 0)]))
-                    for k = 1 upto {n - 1} do ys[k] := f(a.data[positionOf(:A a k)]) end
-                    make(:B a.dims ys)
+                    let ys = array of(n f(a.data[positionOf(a 0)]))
+                    for k = 1 upto {n - 1} do ys[k] := f(a.data[positionOf(a k)]) end
+                    make(a.dims ys)
                 end
             end
         end

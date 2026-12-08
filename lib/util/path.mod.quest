@@ -123,14 +123,14 @@ export
             else
                 let isAbs = isAbsolute(path)
                 if isAbs then
-                    vector.append(:String res "/")
+                    vector.append(res "/")
                 end
                 let rawParts = strutil.split(path "/")
-                let count = vector.length(:String rawParts)
+                let count = vector.length(rawParts)
                 for i = 0 upto {count - 1} do
-                    let seg = vector.get(:String rawParts i)
+                    let seg = vector.get(rawParts i)
                     if stringOp.length(seg) > 0 then
-                        vector.append(:String res seg)
+                        vector.append(res seg)
                     end
                 end
                 res
@@ -156,13 +156,13 @@ export
 
     let joinVector(items: vector.T(String)): String =
         begin
-            let count = vector.length(:String items)
+            let count = vector.length(items)
             if count is 0 then
                 ""
             else
-                let var cur = vector.get(:String items 0)
+                let var cur = vector.get(items 0)
                 for i = 1 upto {count - 1} do
-                    cur := join(cur vector.get(:String items i))
+                    cur := join(cur vector.get(items i))
                 end
                 cur
             end
@@ -210,34 +210,34 @@ export
             else
                 let isAbs = isAbsolute(path)
                 let rawParts = strutil.split(path "/")
-                let count = vector.length(:String rawParts)
+                let count = vector.length(rawParts)
                 let stack = vector.new(:String)
                 for i = 0 upto {count - 1} do
-                    let seg = vector.get(:String rawParts i)
+                    let seg = vector.get(rawParts i)
                     if {stringOp.length(seg) is 0} orif stringOp.equal(seg ".") then
                         (* skip *)
                         ok
                     elsif stringOp.equal(seg "..") then
-                        let stLen = vector.length(:String stack)
+                        let stLen = vector.length(stack)
                         if stLen > 0 then
-                            let top = vector.get(:String stack {stLen - 1})
+                            let top = vector.get(stack {stLen - 1})
                             if stringOp.equal(top "..") then
-                                vector.append(:String stack seg)
+                                vector.append(stack seg)
                             else
-                                let popped = vector.pop(:String stack)
+                                let popped = vector.pop(stack)
                                 ok
                             end
                         elsif not(isAbs) then
-                            vector.append(:String stack seg)
+                            vector.append(stack seg)
                         else
                             (* For absolute path, /.. collapses to / *)
                             ok
                         end
                     else
-                        vector.append(:String stack seg)
+                        vector.append(stack seg)
                     end
                 end
-                let stCount = vector.length(:String stack)
+                let stCount = vector.length(stack)
                 if stCount is 0 then
                     if isAbs then "/" else "." end
                 else
@@ -249,7 +249,7 @@ export
                         if i > 0 then
                             sb.char(b '/')
                         end
-                        sb.str(b vector.get(:String stack i))
+                        sb.str(b vector.get(stack i))
                     end
                     sb.toString(b)
                 end
@@ -267,28 +267,28 @@ export
             else
                 let pParts = parts(normPath)
                 let bParts = parts(normBase)
-                let pLen = vector.length(:String pParts)
-                let bLen = vector.length(:String bParts)
+                let pLen = vector.length(pParts)
+                let bLen = vector.length(bParts)
 
                 (* Find length of shared prefix *)
                 let var common = 0
                 while {common < pLen} andif {common < bLen}
-                        andif stringOp.equal(vector.get(:String pParts common) vector.get(:String bParts common)) do
+                        andif stringOp.equal(vector.get(pParts common) vector.get(bParts common)) do
                     common := common + 1
                 end
 
                 (* For each remaining segment in base, go up with '..' *)
                 let res = vector.new(:String)
                 for i = common upto {bLen - 1} do
-                    vector.append(:String res "..")
+                    vector.append(res "..")
                 end
 
                 (* Then append remaining segments from path *)
                 for i = common upto {pLen - 1} do
-                    vector.append(:String res vector.get(:String pParts i))
+                    vector.append(res vector.get(pParts i))
                 end
 
-                if vector.length(:String res) is 0 then
+                if vector.length(res) is 0 then
                     "."
                 else
                     strutil.join("/" res)

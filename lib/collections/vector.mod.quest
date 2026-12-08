@@ -149,7 +149,7 @@ export
         else
             let res: A = v.data[v.length - 1]
             v.length := v.length - 1
-            shrinkAfterRemoval(:A v)
+            shrinkAfterRemoval(v)
             res
         end
 
@@ -159,7 +159,7 @@ export
             raise error end
         else
             v.length := v.length - 1
-            shrinkAfterRemoval(:A v)
+            shrinkAfterRemoval(v)
         end
 
     (* Deletes the element at index and shifts subsequent elements left in
@@ -174,7 +174,7 @@ export
                 end
             end
             v.length := v.length - 1
-            shrinkAfterRemoval(:A v)
+            shrinkAfterRemoval(v)
             ok
         end
 
@@ -303,29 +303,29 @@ export
 
     (* Transform each element into a new vector of type B *)
     let map(A::TYPE B::TYPE)(v: T(A) f: All(elem: A) B): T(B) =
-        fold(:A :T(B) v newWithCapacity(:B v.length) fun(res: T(B) elem: A): T(B)
+        fold(v newWithCapacity(:B v.length) fun(res: T(B) elem: A): T(B)
             begin
-                append(:B res f(elem))
+                append(res f(elem))
                 res
             end)
 
     (* Retain only elements satisfying the predicate *)
     let filter(A::TYPE)(v: T(A) pred: All(elem: A) Bool): T(A) =
-        fold(:A :T(A) v new(:A) fun(res: T(A) elem: A): T(A)
+        fold(v new(:A) fun(res: T(A) elem: A): T(A)
             begin
                 if pred(elem) then
-                    append(:A res elem)
+                    append(res elem)
                 end
                 res
             end)
 
     (* Combined map and filter: collects non-none results into a new vector *)
     let filterMap(A::TYPE B::TYPE)(v: T(A) f: All(elem: A) maybe.T(B)): T(B) =
-        fold(:A :T(B) v new(:B) fun(res: T(B) elem: A): T(B)
+        fold(v new(:B) fun(res: T(B) elem: A): T(B)
             begin
                 let opt = f(elem)
-                if maybe.isSome(:B opt) then
-                    append(:B res maybe.unwrap(:B opt))
+                if maybe.isSome(opt) then
+                    append(res maybe.unwrap(opt))
                 end
                 res
             end)
@@ -382,7 +382,7 @@ export
             if kept < n then
                 for i = kept upto {n - 1} do v.data[i] := v.data[0] end
                 v.length := kept
-                shrinkAfterRemoval(:A v)
+                shrinkAfterRemoval(v)
             end
             ok
         end

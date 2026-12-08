@@ -104,7 +104,7 @@ export
         begin
             let status = rawRename(from to)
             if status isnot 0 then
-                let missing = {status is notFoundStatus} andif maybe.isNone(:fileStats.T fileStats.lfind(from))
+                let missing = {status is notFoundStatus} andif maybe.isNone(fileStats.lfind(from))
                 failStatus(:Ok "rename" if missing then from else to end status)
             end
         end
@@ -113,7 +113,7 @@ export
         begin
             let names = rawList(path)
             check("list" path lastStatus())
-            vector.fromArray(:String names)
+            vector.fromArray(names)
         end
 
     let readLink(path: String): String =
@@ -139,7 +139,7 @@ export
                 if {i is n} orif {stringOp.getChar(path i) is '/'} then
                     let size = i - start
                     if {size > 0} andif not({size is 1} andif {stringOp.getChar(path start) is '.'}) then
-                        vector.append(:String parts stringOp.getSub(path start size))
+                        vector.append(parts stringOp.getSub(path start size))
                     end
                     start := i + 1
                 end
@@ -155,7 +155,7 @@ export
         end
 
     let isDirectoryStats(s: maybe.T(fileStats.T)): Bool =
-        maybe.isSome(:fileStats.T s) andif {maybe.unwrap(:fileStats.T s).kind?directory}
+        maybe.isSome(s) andif {maybe.unwrap(s).kind?directory}
 
     (* ======================================================================
      * Built on them
@@ -173,8 +173,8 @@ export
             let push = fun(p: String): Ok
                 begin
                     let parts = componentsOf(p)
-                    for i = {vector.length(:String parts) - 1} downto 0 do
-                        vector.append(:String pending vector.get(:String parts i))
+                    for i = {vector.length(parts) - 1} downto 0 do
+                        vector.append(pending vector.get(parts i))
                     end
                 end
             push(start)
@@ -182,29 +182,29 @@ export
             let here = fun(): String
                 begin
                     let var s = ""
-                    for i = 0 upto {vector.length(:String resolved) - 1} do
-                        s := s <> "/" <> vector.get(:String resolved i)
+                    for i = 0 upto {vector.length(resolved) - 1} do
+                        s := s <> "/" <> vector.get(resolved i)
                     end
                     if stringOp.isEmpty(s) then "/" else s end
                 end
-            while not(vector.empty(:String pending)) do
-                let name = vector.pop(:String pending)
+            while not(vector.empty(pending)) do
+                let name = vector.pop(pending)
                 if stringOp.equal(name "..") then
-                    if not(vector.empty(:String resolved)) then let gone = vector.pop(:String resolved) end
+                    if not(vector.empty(resolved)) then let gone = vector.pop(resolved) end
                 else
                     let candidate = child(here() name)
                     let s = fileStats.lfind(candidate)
-                    if maybe.isNone(:fileStats.T s) then
+                    if maybe.isNone(s) then
                         failStatus(:Ok "realPath" path notFoundStatus)
-                    elsif maybe.unwrap(:fileStats.T s).kind?symlink then
+                    elsif maybe.unwrap(s).kind?symlink then
                         hops := hops + 1
                         if hops > 40 then fail(:Ok "realPath" path option other of Code end
                                 "Too many levels of symbolic links") end
                         let target = readLink(candidate)
-                        if isAbsolute(target) then vector.clear(:String resolved) end
+                        if isAbsolute(target) then vector.clear(resolved) end
                         push(target)
                     else
-                        vector.append(:String resolved name)
+                        vector.append(resolved name)
                     end
                 end
             end
@@ -215,8 +215,8 @@ export
         begin
             let parts = componentsOf(path)
             let var at = if isAbsolute(path) then "/" else "" end
-            for i = 0 upto {vector.length(:String parts) - 1} do
-                at := child(at vector.get(:String parts i))
+            for i = 0 upto {vector.length(parts) - 1} do
+                at := child(at vector.get(parts i))
                 let status = rawMakeDirectory(at 511)
                 if {status is existsStatus} then
                     if not(isDirectoryStats(fileStats.find(at))) then failStatus(:Ok "makeDirectories" at status) end
@@ -230,8 +230,8 @@ export
     let statOf(operation: String path: String): fileStats.T =
         begin
             let s = fileStats.find(path)
-            if maybe.isNone(:fileStats.T s) then failStatus(:Ok operation path notFoundStatus) end
-            maybe.unwrap(:fileStats.T s)
+            if maybe.isNone(s) then failStatus(:Ok operation path notFoundStatus) end
+            maybe.unwrap(s)
         end
 
     let pieceSize = 65536
@@ -240,7 +240,7 @@ export
         begin
             let s = statOf("copy" from)
             if s.kind?directory then failStatus(:Ok "copy" from isDirectoryStatus) end
-            if maybe.isSome(:fileStats.T fileStats.find(to)) andif stringOp.equal(realPath(from) realPath(to)) then
+            if maybe.isSome(fileStats.find(to)) andif stringOp.equal(realPath(from) realPath(to)) then
                 fail(:Ok "copy" to option exists of Code end "Is the same file")
             end
             let r =
@@ -271,11 +271,11 @@ export
         if s.kind?directory then
             makeDirectory(to 511)
             let names = list(from)
-            for i = 0 upto {vector.length(:String names) - 1} do
-                let name = vector.get(:String names i)
+            for i = 0 upto {vector.length(names) - 1} do
+                let name = vector.get(names i)
                 let e = fileStats.lfind(child(from name))
-                if maybe.isSome(:fileStats.T e) then
-                    copyEntry(child(from name) child(to name) maybe.unwrap(:fileStats.T e))
+                if maybe.isSome(e) then
+                    copyEntry(child(from name) child(to name) maybe.unwrap(e))
                 end
             end
             let status = rawSetMode(to s.mode)
@@ -289,18 +289,18 @@ export
     let copyTree(from: String to: String): Ok =
         begin
             let s = statOf("copyTree" from)
-            if maybe.isSome(:fileStats.T fileStats.lfind(to)) then failStatus(:Ok "copyTree" to existsStatus) end
+            if maybe.isSome(fileStats.lfind(to)) then failStatus(:Ok "copyTree" to existsStatus) end
             copyEntry(from to s)
         end
 
     let rec removeTree(path: String): Ok =
         begin
             let s = fileStats.lfind(path)
-            if maybe.isNone(:fileStats.T s) then failStatus(:Ok "removeTree" path notFoundStatus) end
-            if maybe.unwrap(:fileStats.T s).kind?directory then
+            if maybe.isNone(s) then failStatus(:Ok "removeTree" path notFoundStatus) end
+            if maybe.unwrap(s).kind?directory then
                 let names = list(path)
-                for i = 0 upto {vector.length(:String names) - 1} do
-                    removeTree(child(path vector.get(:String names i)))
+                for i = 0 upto {vector.length(names) - 1} do
+                    removeTree(child(path vector.get(names i)))
                 end
                 removeDirectory(path)
             else
@@ -314,9 +314,9 @@ export
             if status is 0 then ok
             elsif codeOf(status)?crossDevice then
                 let s = fileStats.lfind(from)
-                if maybe.isSome(:fileStats.T s) andif {maybe.unwrap(:fileStats.T s).kind?directory} then
+                if maybe.isSome(s) andif {maybe.unwrap(s).kind?directory} then
                     copyTree(from to)
-                elsif maybe.isSome(:fileStats.T s) andif {maybe.unwrap(:fileStats.T s).kind?symlink} then
+                elsif maybe.isSome(s) andif {maybe.unwrap(s).kind?symlink} then
                     symlink(readLink(from) to)
                 else
                     copy(from to)
@@ -330,10 +330,10 @@ export
     let rec enter(path: String stats: fileStats.T depth: Int visit: All(e: Entry) Bool): Ok =
         if visit(tuple let path = path let stats = stats let depth = depth end) andif {stats.kind?directory} then
             let names = list(path)
-            for i = 0 upto {vector.length(:String names) - 1} do
-                let p = child(path vector.get(:String names i))
+            for i = 0 upto {vector.length(names) - 1} do
+                let p = child(path vector.get(names i))
                 let s = fileStats.lfind(p)
-                if maybe.isSome(:fileStats.T s) then enter(p maybe.unwrap(:fileStats.T s) depth + 1 visit) end
+                if maybe.isSome(s) then enter(p maybe.unwrap(s) depth + 1 visit) end
             end
         end
 
@@ -344,7 +344,7 @@ export
             let found = vector.new(:String)
             walk(root fun(e: Entry): Bool
                 begin
-                    if e.stats.kind?file then vector.append(:String found e.path) end
+                    if e.stats.kind?file then vector.append(found e.path) end
                     true
                 end)
             found
@@ -379,12 +379,12 @@ export
             (* The names in rel's directory, none if it cannot be listed *)
             let namesIn = fun(rel: String): vector.T(String)
                 try list(actual(rel)) when error then vector.new(:String) end
-            let n = vector.length(:String components)
+            let n = vector.length(components)
             let rec descend(rel: String i: Int): Ok =
                 if i is n then
-                    if not(stringOp.isEmpty(rel)) then vector.append(:String found rel) end
+                    if not(stringOp.isEmpty(rel)) then vector.append(found rel) end
                 else
-                    let c = vector.get(:String components i)
+                    let c = vector.get(components i)
                     if stringOp.equal(c "**") then
                         if stringOp.isEmpty(rel) orif isDirectoryStats(fileStats.find(actual(rel))) then
                             (* Visit rel itself when it is a directory, then
@@ -396,13 +396,13 @@ export
                             let rec below(dir: String): Ok =
                                 begin
                                     let names = namesIn(dir)
-                                    for k = 0 upto {vector.length(:String names) - 1} do
-                                        let name = vector.get(:String names k)
+                                    for k = 0 upto {vector.length(names) - 1} do
+                                        let name = vector.get(names k)
                                         if not(isHidden(name)) then
                                             let p = child(dir name)
                                             let s = fileStats.lfind(actual(p))
-                                            let isDir = maybe.isSome(:fileStats.T s)
-                                                andif {maybe.unwrap(:fileStats.T s).kind?directory}
+                                            let isDir = maybe.isSome(s)
+                                                andif {maybe.unwrap(s).kind?directory}
                                             if last orif isDir then descend(p i + 1) end
                                             if isDir then below(p) end
                                         end
@@ -412,11 +412,11 @@ export
                         end
                     elsif not(hasWildcard(c)) then
                         let p = child(rel c)
-                        if maybe.isSome(:fileStats.T fileStats.lfind(actual(p))) then descend(p i + 1) end
+                        if maybe.isSome(fileStats.lfind(actual(p))) then descend(p i + 1) end
                     else
                         let names = namesIn(rel)
-                        for k = 0 upto {vector.length(:String names) - 1} do
-                            let name = vector.get(:String names k)
+                        for k = 0 upto {vector.length(names) - 1} do
+                            let name = vector.get(names k)
                             if strings.matches(c name) then descend(child(rel name) i + 1) end
                         end
                     end
@@ -428,16 +428,16 @@ export
      * directories alone, each with a / *)
     let finish(root: String found: vector.T(String) directories: Bool): vector.T(String) =
         begin
-            let sorted = sort.sortedVector(:String found sort.stringCompare)
+            let sorted = sort.sortedVector(found sort.stringCompare)
             let result = vector.new(:String)
-            for i = 0 upto {vector.length(:String sorted) - 1} do
-                let p = vector.get(:String sorted i)
-                if {i is 0} orif not(stringOp.equal(p vector.get(:String sorted i - 1))) then
+            for i = 0 upto {vector.length(sorted) - 1} do
+                let p = vector.get(sorted i)
+                if {i is 0} orif not(stringOp.equal(p vector.get(sorted i - 1))) then
                     if not(directories) then
-                        vector.append(:String result p)
+                        vector.append(result p)
                     else
                         let full = if stringOp.isEmpty(root) then p else child(root p) end
-                        if isDirectoryStats(fileStats.find(full)) then vector.append(:String result p <> "/") end
+                        if isDirectoryStats(fileStats.find(full)) then vector.append(result p <> "/") end
                     end
                 end
             end
@@ -461,8 +461,8 @@ export
             expand("/" componentsOf(pattern) found)
             let all = finish("/" found endsWithSlash(pattern))
             let result = vector.new(:String)
-            for i = 0 upto {vector.length(:String all) - 1} do
-                vector.append(:String result "/" <> vector.get(:String all i))
+            for i = 0 upto {vector.length(all) - 1} do
+                vector.append(result "/" <> vector.get(all i))
             end
             result
         else
@@ -499,17 +499,17 @@ export
             let var made = maybe.none(:String)
             let var tries = 0
             let var last = 0
-            while maybe.isNone(:String made) andif {tries < 100} do
+            while maybe.isNone(made) andif {tries < 100} do
                 let p = child(dir prefix <> randomName() <> suffix)
                 let status = make(p)
-                if status is 0 then made := maybe.some(:String p)
+                if status is 0 then made := maybe.some(p)
                 elsif status isnot existsStatus then failStatus(:Ok operation p status)
                 end
                 last := status
                 tries := tries + 1
             end
-            if maybe.isNone(:String made) then failStatus(:Ok operation dir last) end
-            maybe.unwrap(:String made)
+            if maybe.isNone(made) then failStatus(:Ok operation dir last) end
+            maybe.unwrap(made)
         end
 
     let makeTempDirectory(prefix: String): String =

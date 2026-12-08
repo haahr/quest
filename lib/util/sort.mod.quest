@@ -57,16 +57,16 @@ export
         end
 
     let bisectRight(A::TYPE)(arr: Array(A) key: A cmp: All(a: A b: A) Int): Int =
-        bisectRightRange(:A arr key 0 arrayOp.size(:A arr) cmp)
+        bisectRightRange(arr key 0 arrayOp.size(arr) cmp)
 
     let bisectRightVector(A::TYPE)(v: vector.T(A) key: A cmp: All(a: A b: A) Int): Int =
         begin
             let var low = 0
-            let var high = vector.length(:A v)
+            let var high = vector.length(v)
             loop
                 if low >= high then exit end
                 let mid = low + {high - low} / 2
-                if cmp(vector.get(:A v mid) key) > 0 then
+                if cmp(vector.get(v mid) key) > 0 then
                     high := mid
                 else
                     low := mid + 1
@@ -96,16 +96,16 @@ export
         end
 
     let bisectLeft(A::TYPE)(arr: Array(A) key: A cmp: All(a: A b: A) Int): Int =
-        bisectLeftRange(:A arr key 0 arrayOp.size(:A arr) cmp)
+        bisectLeftRange(arr key 0 arrayOp.size(arr) cmp)
 
     let bisectLeftVector(A::TYPE)(v: vector.T(A) key: A cmp: All(a: A b: A) Int): Int =
         begin
             let var low = 0
-            let var high = vector.length(:A v)
+            let var high = vector.length(v)
             loop
                 if low >= high then exit end
                 let mid = low + {high - low} / 2
-                if cmp(vector.get(:A v mid) key) < 0 then
+                if cmp(vector.get(v mid) key) < 0 then
                     low := mid + 1
                 else
                     high := mid
@@ -120,11 +120,11 @@ export
 
     let binarySearch(A::TYPE)(arr: Array(A) key: A cmp: All(a: A b: A) Int): maybe.T(Int) =
         begin
-            let n: Int = arrayOp.size(:A arr)
-            let idx: Int = bisectLeft(:A arr key cmp)
+            let n: Int = arrayOp.size(arr)
+            let idx: Int = bisectLeft(arr key cmp)
             if idx < n then
                 if cmp(arr[idx] key) is 0 then
-                    maybe.some(:Int idx)
+                    maybe.some(idx)
                 else
                     maybe.none(:Int)
                 end
@@ -135,11 +135,11 @@ export
 
     let binarySearchVector(A::TYPE)(v: vector.T(A) key: A cmp: All(a: A b: A) Int): maybe.T(Int) =
         begin
-            let n: Int = vector.length(:A v)
-            let idx: Int = bisectLeftVector(:A v key cmp)
+            let n: Int = vector.length(v)
+            let idx: Int = bisectLeftVector(v key cmp)
             if idx < n then
-                if cmp(vector.get(:A v idx) key) is 0 then
-                    maybe.some(:Int idx)
+                if cmp(vector.get(v idx) key) is 0 then
+                    maybe.some(idx)
                 else
                     maybe.none(:Int)
                 end
@@ -184,7 +184,7 @@ export
         begin
             if lo < hi then
                 if {hi - lo} < 12 then
-                    insertionSort(:A arr lo hi cmp)
+                    insertionSort(arr lo hi cmp)
                 else
                     let mid = lo + {hi - lo} / 2
                     let pivot = arr[mid]
@@ -195,21 +195,21 @@ export
                         if i > gt then exit end
                         let c = cmp(arr[i] pivot)
                         if c < 0 then
-                            swap(:A arr lt i)
+                            swap(arr lt i)
                             lt := lt + 1
                             i := i + 1
                         elsif c > 0 then
-                            swap(:A arr i gt)
+                            swap(arr i gt)
                             gt := gt - 1
                         else
                             i := i + 1
                         end
                     end
                     if lo < {lt - 1} then
-                        quickSort(:A arr lo {lt - 1} cmp)
+                        quickSort(arr lo {lt - 1} cmp)
                     end
                     if {gt + 1} < hi then
-                        quickSort(:A arr {gt + 1} hi cmp)
+                        quickSort(arr {gt + 1} hi cmp)
                     end
                 end
             end
@@ -222,16 +222,16 @@ export
 
     let sort(A::TYPE)(arr: Array(A) cmp: All(a: A b: A) Int): Ok =
         begin
-            let n: Int = arrayOp.size(:A arr)
+            let n: Int = arrayOp.size(arr)
             if n > 1 then
-                quickSort(:A arr 0 {n - 1} cmp)
+                quickSort(arr 0 {n - 1} cmp)
             end
             ok
         end
 
     let sorted(A::TYPE)(arr: Array(A) cmp: All(a: A b: A) Int): Array(A) =
         begin
-            let n: Int = arrayOp.size(:A arr)
+            let n: Int = arrayOp.size(arr)
             if n is 0 then
                 array of :A end
             else
@@ -239,19 +239,19 @@ export
                 for i = 1 upto {n - 1} do
                     res[i] := arr[i]
                 end
-                sort(:A res cmp)
+                sort(res cmp)
                 res
             end
         end
 
     let sortVector(A::TYPE)(v: vector.T(A) cmp: All(a: A b: A) Int): Ok =
         begin
-            let n: Int = vector.length(:A v)
+            let n: Int = vector.length(v)
             if n > 1 then
-                let arr = vector.toArray(:A v)
-                sort(:A arr cmp)
+                let arr = vector.toArray(v)
+                sort(arr cmp)
                 for i = 0 upto {n - 1} do
-                    vector.set(:A v i arr[i])
+                    vector.set(v i arr[i])
                 end
             end
             ok
@@ -259,8 +259,8 @@ export
 
     let sortedVector(A::TYPE)(v: vector.T(A) cmp: All(a: A b: A) Int): vector.T(A) =
         begin
-            let copy = vector.copy(:A v)
-            sortVector(:A copy cmp)
+            let copy = vector.copy(v)
+            sortVector(copy cmp)
             copy
         end
 end

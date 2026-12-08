@@ -82,12 +82,12 @@ export
 
     let obtain(p: prog.Program nslots: Int): Scratch =
         begin
-            let reusable = maybe.isSome(:Scratch kept.last) andif begin
-                let k = maybe.unwrap(:Scratch kept.last)
+            let reusable = maybe.isSome(kept.last) andif begin
+                let k = maybe.unwrap(kept.last)
                 {k.program is p} andif {k.nslots is nslots} andif not(k.busy)
             end
             if reusable then
-                let k = maybe.unwrap(:Scratch kept.last)
+                let k = maybe.unwrap(kept.last)
                 k.busy := true
                 k
             else
@@ -107,7 +107,7 @@ export
                     let var generation = 0
                     let var jobs = array of(96 0)
                 end
-                kept.last := maybe.some(:Scratch k)
+                kept.last := maybe.some(k)
                 k
             end
         end
@@ -132,8 +132,8 @@ export
                 end
             end
             if found < 0 then maybe.none(:Array(Int))
-            elsif nslots is 0 then maybe.some(:Array(Int) array of :Int end)
-            else maybe.some(:Array(Int) array of found found + m end)
+            elsif nslots is 0 then maybe.some(array of :Int end)
+            else maybe.some(array of found found + m end)
             end
         end
 
@@ -286,7 +286,7 @@ export
             if found then
                 let result = array of(nslots ~1)
                 for k = 0 upto {nslots - 1} do result[k] := slots[k] end
-                maybe.some(:Array(Int) result)
+                maybe.some(result)
             else
                 maybe.none(:Array(Int))
             end
@@ -297,8 +297,8 @@ export
             let n = stringOp.length(s)
             let size = extent p.op
             let nslots = if captures then 2 * {p.groups + 1} else 0 end
-            if maybe.isSome(:String p.literal) then
-                literalSearch(p maybe.unwrap(:String p.literal) s start anchored full nslots)
+            if maybe.isSome(p.literal) then
+                literalSearch(p maybe.unwrap(p.literal) s start anchored full nslots)
             elsif {nslots > 0} andif {{extent p.op} <= maxBacktrackProgram}
                     andif {{{extent p.op} * {stringOp.length(s) + 1}} <= maxBacktrackVisits} then
                 backtrack(p s start anchored full nslots)
@@ -428,7 +428,7 @@ export
                     (* Copy slots so scratch storage can be reused *)
                     let slots = array of(nslots ~1)
                     for k = 0 upto {nslots - 1} do slots[k] := best[k] end
-                    maybe.some(:Array(Int) slots)
+                    maybe.some(slots)
                 else
                     maybe.none(:Array(Int))
                 end

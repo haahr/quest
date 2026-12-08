@@ -44,7 +44,7 @@ export
     let compareOf(K::TYPE V::TYPE)(t: T(K V)): All(a: K b: K) Int = t.compare
 
     let size(K::TYPE V::TYPE)(t: T(K V)): Int =
-        if maybe.isNone(:Node(K V) t.root) then 0 else maybe.unwrap(:Node(K V) t.root).size end
+        if maybe.isNone(t.root) then 0 else maybe.unwrap(t.root).size end
 
     let isLeaf(K::TYPE V::TYPE)(x: Node(K V)): Bool = extent x.children is 0
     let entry(K::TYPE V::TYPE)(x: Node(K V) i: Int): Entry(K V) = tuple let key = x.keys[i] let value = x.values[i] end
@@ -69,16 +69,16 @@ export
         begin
             let var result = maybe.none(:Tuple node: Node(K V) index: Int end)
             let var at = t.root
-            while maybe.isSome(:Node(K V) at) do
-                let x = maybe.unwrap(:Node(K V) at)
-                let i = lowerBound(:K :V t x key)
-                if isAt(:K :V t x i key) then
-                    result := maybe.some(:Tuple node: Node(K V) index: Int end tuple let node = x let index = i end)
+            while maybe.isSome(at) do
+                let x = maybe.unwrap(at)
+                let i = lowerBound(t x key)
+                if isAt(t x i key) then
+                    result := maybe.some(tuple let node = x let index = i end)
                     at := maybe.none(:Node(K V))
-                elsif isLeaf(:K :V x) then
+                elsif isLeaf(x) then
                     at := maybe.none(:Node(K V))
                 else
-                    at := maybe.some(:Node(K V) x.children[i])
+                    at := maybe.some(x.children[i])
                 end
             end
             result
@@ -86,12 +86,12 @@ export
 
     let get(K::TYPE V::TYPE)(t: T(K V) key: K): maybe.T(V) =
         begin
-            let found = locate(:K :V t key)
-            if maybe.isNone(:Tuple node: Node(K V) index: Int end found) then
+            let found = locate(t key)
+            if maybe.isNone(found) then
                 maybe.none(:V)
             else
-                let f = maybe.unwrap(:Tuple node: Node(K V) index: Int end found)
-                maybe.some(:V f.node.values[f.index])
+                let f = maybe.unwrap(found)
+                maybe.some(f.node.values[f.index])
             end
         end
 
@@ -103,7 +103,7 @@ export
     let splitChild(K::TYPE V::TYPE)(x: Node(K V) i: Int): Ok =
         begin
             let y = x.children[i]
-            let leaf = isLeaf(:K :V y)
+            let leaf = isLeaf(y)
             let z = tuple
                 var n = minKeys
                 var keys = array of(maxKeys y.keys[degree])
@@ -143,15 +143,15 @@ export
 
     let insert(K::TYPE V::TYPE)(t: T(K V) key: K value: V): Bool =
         begin
-            let found = locate(:K :V t key)
-            if maybe.isSome(:Tuple node: Node(K V) index: Int end found) then
-                let f = maybe.unwrap(:Tuple node: Node(K V) index: Int end found)
+            let found = locate(t key)
+            if maybe.isSome(found) then
+                let f = maybe.unwrap(found)
                 f.node.values[f.index] := value
                 false
             else
                 t.changes := t.changes + 1
-                if maybe.isNone(:Node(K V) t.root) then
-                    t.root := maybe.some(:Node(K V) tuple
+                if maybe.isNone(t.root) then
+                    t.root := maybe.some(tuple
                         var n = 1
                         var keys = array of(maxKeys key)
                         var values = array of(maxKeys value)
@@ -159,7 +159,7 @@ export
                         var size = 1
                     end)
                 else
-                    let r = maybe.unwrap(:Node(K V) t.root)
+                    let r = maybe.unwrap(t.root)
                     if r.n is maxKeys then
                         let s = tuple
                             var n = 0
@@ -168,17 +168,17 @@ export
                             var children = array of({maxKeys + 1} r)
                             var size = r.size
                         end
-                        splitChild(:K :V s 0)
-                        t.root := maybe.some(:Node(K V) s)
+                        splitChild(s 0)
+                        t.root := maybe.some(s)
                     end
                     (* down to the leaf it belongs in, splitting full nodes on
                      * the way, so that a split never overfills a parent *)
-                    let var x = maybe.unwrap(:Node(K V) t.root)
+                    let var x = maybe.unwrap(t.root)
                     let var placed = false
                     while not(placed) do
                         x.size := x.size + 1
-                        let var i = lowerBound(:K :V t x key)
-                        if isLeaf(:K :V x) then
+                        let var i = lowerBound(t x key)
+                        if isLeaf(x) then
                             for j = {x.n - 1} downto i do
                                 x.keys[j + 1] := x.keys[j]
                                 x.values[j + 1] := x.values[j]
@@ -189,7 +189,7 @@ export
                             placed := true
                         else
                             if x.children[i].n is maxKeys then
-                                splitChild(:K :V x i)
+                                splitChild(x i)
                                 if t.compare(key x.keys[i]) > 0 then i := i + 1 end
                             end
                             x := x.children[i]
@@ -212,7 +212,7 @@ export
                 x.keys[j] := x.keys[j + 1]
                 x.values[j] := x.values[j + 1]
             end
-            if not(isLeaf(:K :V x)) then
+            if not(isLeaf(x)) then
                 for j = i + 1 upto {x.n - 1} do x.children[j] := x.children[j + 1] end
                 x.children[x.n] := x.children[0]
             end
@@ -232,10 +232,10 @@ export
                 y.keys[{y.n + 1} + j] := z.keys[j]
                 y.values[{y.n + 1} + j] := z.values[j]
             end
-            if not(isLeaf(:K :V y)) then for j = 0 upto z.n do y.children[{y.n + 1} + j] := z.children[j] end end
+            if not(isLeaf(y)) then for j = 0 upto z.n do y.children[{y.n + 1} + j] := z.children[j] end end
             y.n := {y.n + 1} + z.n
             y.size := {y.size + 1} + z.size
-            removeAt(:K :V x i)
+            removeAt(x i)
         end
 
     (* Moves a key from child c - 1 up into x, and x's key c - 1 down into
@@ -244,7 +244,7 @@ export
         begin
             let child = x.children[c]
             let left = x.children[c - 1]
-            let leaf = isLeaf(:K :V child)
+            let leaf = isLeaf(child)
             for j = {child.n - 1} downto 0 do
                 child.keys[j + 1] := child.keys[j]
                 child.values[j + 1] := child.values[j]
@@ -273,7 +273,7 @@ export
         begin
             let child = x.children[c]
             let right = x.children[c + 1]
-            let leaf = isLeaf(:K :V child)
+            let leaf = isLeaf(child)
             child.keys[child.n] := x.keys[c]
             child.values[child.n] := x.values[c]
             let moved = if leaf then 0 else right.children[0].size end
@@ -300,14 +300,14 @@ export
     let first(K::TYPE V::TYPE)(x0: Node(K V)): Entry(K V) =
         begin
             let var x = x0
-            while not(isLeaf(:K :V x)) do x := x.children[0] end
-            entry(:K :V x 0)
+            while not(isLeaf(x)) do x := x.children[0] end
+            entry(x 0)
         end
     let last(K::TYPE V::TYPE)(x0: Node(K V)): Entry(K V) =
         begin
             let var x = x0
-            while not(isLeaf(:K :V x)) do x := x.children[x.n] end
-            entry(:K :V x x.n - 1)
+            while not(isLeaf(x)) do x := x.children[x.n] end
+            entry(x x.n - 1)
         end
 
     (* Takes key, which is below x, out of it; its value. x is the root, or
@@ -315,61 +315,61 @@ export
     let rec deleteBelow(K::TYPE V::TYPE)(t: T(K V) x: Node(K V) key: K): V =
         begin
             x.size := x.size - 1
-            let i = lowerBound(:K :V t x key)
-            if isAt(:K :V t x i key) then
+            let i = lowerBound(t x key)
+            if isAt(t x i key) then
                 let value = x.values[i]
-                if isLeaf(:K :V x) then
-                    removeAt(:K :V x i)
+                if isLeaf(x) then
+                    removeAt(x i)
                     value
                 else
                     let y = x.children[i]
                     let z = x.children[i + 1]
                     if y.n > minKeys then
                         (* its predecessor in its place *)
-                        let e = last(:K :V y)
+                        let e = last(y)
                         x.keys[i] := e.key
                         x.values[i] := e.value
-                        let taken = deleteBelow(:K :V t y e.key)
+                        let taken = deleteBelow(t y e.key)
                         value
                     elsif z.n > minKeys then
-                        let e = first(:K :V z)
+                        let e = first(z)
                         x.keys[i] := e.key
                         x.values[i] := e.value
-                        let taken = deleteBelow(:K :V t z e.key)
+                        let taken = deleteBelow(t z e.key)
                         value
                     else
                         (* key moves down into y, with z *)
-                        merge(:K :V x i)
-                        deleteBelow(:K :V t y key)
+                        merge(x i)
+                        deleteBelow(t y key)
                     end
                 end
             else
                 (* in child i, which must have a key to spare first *)
                 let var c = i
                 if x.children[c].n is minKeys then
-                    if {c > 0} andif {x.children[c - 1].n > minKeys} then borrowLeft(:K :V x c)
-                    elsif {c < x.n} andif {x.children[c + 1].n > minKeys} then borrowRight(:K :V x c)
-                    elsif c < x.n then merge(:K :V x c)
+                    if {c > 0} andif {x.children[c - 1].n > minKeys} then borrowLeft(x c)
+                    elsif {c < x.n} andif {x.children[c + 1].n > minKeys} then borrowRight(x c)
+                    elsif c < x.n then merge(x c)
                     else
-                        merge(:K :V x c - 1)
+                        merge(x c - 1)
                         c := c - 1
                     end
                 end
-                deleteBelow(:K :V t x.children[c] key)
+                deleteBelow(t x.children[c] key)
             end
         end
 
     let delete(K::TYPE V::TYPE)(t: T(K V) key: K): maybe.T(V) =
-        if maybe.isNone(:Tuple node: Node(K V) index: Int end locate(:K :V t key)) then
+        if maybe.isNone(locate(t key)) then
             maybe.none(:V)
         else
             t.changes := t.changes + 1
-            let r = maybe.unwrap(:Node(K V) t.root)
-            let value = deleteBelow(:K :V t r key)
+            let r = maybe.unwrap(t.root)
+            let value = deleteBelow(t r key)
             if r.n is 0 then
-                t.root := if isLeaf(:K :V r) then maybe.none(:Node(K V)) else maybe.some(:Node(K V) r.children[0]) end
+                t.root := if isLeaf(r) then maybe.none(:Node(K V)) else maybe.some(r.children[0]) end
             end
-            maybe.some(:V value)
+            maybe.some(value)
         end
 
     let clear(K::TYPE V::TYPE)(t: T(K V)): Ok =
@@ -383,28 +383,28 @@ export
      * ====================================================================== *)
 
     let least(K::TYPE V::TYPE)(t: T(K V)): maybe.T(Entry(K V)) =
-        if maybe.isNone(:Node(K V) t.root) then maybe.none(:Entry(K V))
-        else maybe.some(:Entry(K V) first(:K :V maybe.unwrap(:Node(K V) t.root)))
+        if maybe.isNone(t.root) then maybe.none(:Entry(K V))
+        else maybe.some(first(maybe.unwrap(t.root)))
         end
 
     let greatest(K::TYPE V::TYPE)(t: T(K V)): maybe.T(Entry(K V)) =
-        if maybe.isNone(:Node(K V) t.root) then maybe.none(:Entry(K V))
-        else maybe.some(:Entry(K V) last(:K :V maybe.unwrap(:Node(K V) t.root)))
+        if maybe.isNone(t.root) then maybe.none(:Entry(K V))
+        else maybe.some(last(maybe.unwrap(t.root)))
         end
 
     let before(K::TYPE V::TYPE)(t: T(K V) key: K orEqual: Bool): maybe.T(Entry(K V)) =
         begin
             let var best = maybe.none(:Entry(K V))
             let var at = t.root
-            while maybe.isSome(:Node(K V) at) do
-                let x = maybe.unwrap(:Node(K V) at)
-                let i = lowerBound(:K :V t x key)
-                if orEqual andif isAt(:K :V t x i key) then
-                    best := maybe.some(:Entry(K V) entry(:K :V x i))
+            while maybe.isSome(at) do
+                let x = maybe.unwrap(at)
+                let i = lowerBound(t x key)
+                if orEqual andif isAt(t x i key) then
+                    best := maybe.some(entry(x i))
                     at := maybe.none(:Node(K V))
                 else
-                    if i > 0 then best := maybe.some(:Entry(K V) entry(:K :V x i - 1)) end
-                    at := if isLeaf(:K :V x) then maybe.none(:Node(K V)) else maybe.some(:Node(K V) x.children[i]) end
+                    if i > 0 then best := maybe.some(entry(x i - 1)) end
+                    at := if isLeaf(x) then maybe.none(:Node(K V)) else maybe.some(x.children[i]) end
                 end
             end
             best
@@ -414,17 +414,17 @@ export
         begin
             let var best = maybe.none(:Entry(K V))
             let var at = t.root
-            while maybe.isSome(:Node(K V) at) do
-                let x = maybe.unwrap(:Node(K V) at)
-                let i = lowerBound(:K :V t x key)
-                if orEqual andif isAt(:K :V t x i key) then
-                    best := maybe.some(:Entry(K V) entry(:K :V x i))
+            while maybe.isSome(at) do
+                let x = maybe.unwrap(at)
+                let i = lowerBound(t x key)
+                if orEqual andif isAt(t x i key) then
+                    best := maybe.some(entry(x i))
                     at := maybe.none(:Node(K V))
                 else
                     (* the first key above key *)
-                    let j = if isAt(:K :V t x i key) then i + 1 else i end
-                    if j < x.n then best := maybe.some(:Entry(K V) entry(:K :V x j)) end
-                    at := if isLeaf(:K :V x) then maybe.none(:Node(K V)) else maybe.some(:Node(K V) x.children[j]) end
+                    let j = if isAt(t x i key) then i + 1 else i end
+                    if j < x.n then best := maybe.some(entry(x j)) end
+                    at := if isLeaf(x) then maybe.none(:Node(K V)) else maybe.some(x.children[j]) end
                 end
             end
             best
@@ -434,17 +434,17 @@ export
         begin
             let var r = 0
             let var at = t.root
-            while maybe.isSome(:Node(K V) at) do
-                let x = maybe.unwrap(:Node(K V) at)
-                let i = lowerBound(:K :V t x key)
-                let leaf = isLeaf(:K :V x)
+            while maybe.isSome(at) do
+                let x = maybe.unwrap(at)
+                let i = lowerBound(t x key)
+                let leaf = isLeaf(x)
                 r := r + i
                 if not(leaf) then for j = 0 upto {i - 1} do r := r + x.children[j].size end end
-                if isAt(:K :V t x i key) then
+                if isAt(t x i key) then
                     if not(leaf) then r := r + x.children[i].size end
                     at := maybe.none(:Node(K V))
                 else
-                    at := if leaf then maybe.none(:Node(K V)) else maybe.some(:Node(K V) x.children[i]) end
+                    at := if leaf then maybe.none(:Node(K V)) else maybe.some(x.children[i]) end
                 end
             end
             r
@@ -458,11 +458,11 @@ export
         begin
             let changes = t.changes
             let state = tuple let var going = true end
-            let below(key: K): Bool = maybe.isNone(:K hi) orif {t.compare(key maybe.unwrap(:K hi)) < 0}
+            let below(key: K): Bool = maybe.isNone(hi) orif {t.compare(key maybe.unwrap(hi)) < 0}
             let rec visit(x: Node(K V)): Ok =
                 begin
-                    let leaf = isLeaf(:K :V x)
-                    let start = if maybe.isNone(:K lo) then 0 else lowerBound(:K :V t x maybe.unwrap(:K lo)) end
+                    let leaf = isLeaf(x)
+                    let start = if maybe.isNone(lo) then 0 else lowerBound(t x maybe.unwrap(lo)) end
                     let var i = start
                     while state.going /\ {i <= x.n} do
                         if not(leaf) then visit(x.children[i]) end
@@ -477,7 +477,7 @@ export
                         i := i + 1
                     end
                 end
-            if maybe.isSome(:Node(K V) t.root) then visit(maybe.unwrap(:Node(K V) t.root)) end
+            if maybe.isSome(t.root) then visit(maybe.unwrap(t.root)) end
         end
 
     (* ======================================================================

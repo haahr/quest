@@ -172,14 +172,14 @@ export
             found
         end
 
-    let matches(r: T s: String): Bool = maybe.isSome(:Array(Int) vm.search(r.program s 0 true true false))
-    let contains(r: T s: String): Bool = maybe.isSome(:Array(Int) vm.search(r.program s 0 false false false))
+    let matches(r: T s: String): Bool = maybe.isSome(vm.search(r.program s 0 true true false))
+    let contains(r: T s: String): Bool = maybe.isSome(vm.search(r.program s 0 false false false))
 
     Let Match = Tuple subject: String slots: Array(Int) re: T end
 
     let made(r: T s: String found: maybe.T(Array(Int))): maybe.T(Match) =
-        if maybe.isNone(:Array(Int) found) then maybe.none(:Match)
-        else maybe.some(:Match tuple let subject = s let slots = maybe.unwrap(:Array(Int) found) let re = r end)
+        if maybe.isNone(found) then maybe.none(:Match)
+        else maybe.some(tuple let subject = s let slots = maybe.unwrap(found) let re = r end)
         end
 
     let checkStart(s: String start: Int): Ok = if {start < 0} \/ {start > stringOp.length(s)} then raise error end end
@@ -245,10 +245,10 @@ export
                 begin
                     while not(c.full) andif {c.pos <= n} do
                         let found = vm.search(r.program s c.pos false false true)
-                        if maybe.isNone(:Array(Int) found) then
+                        if maybe.isNone(found) then
                             c.pos := n + 1
                         else
-                            let slots = maybe.unwrap(:Array(Int) found)
+                            let slots = maybe.unwrap(found)
                             let var accept = true
                             if slots[1] is c.pos then
                                 (* Skip a zero-length match at the previous
@@ -343,10 +343,10 @@ export
             let var done = false
             while {pos <= n} /\ not(done) do
                 let found = vm.search(r.program s pos false false true)
-                if maybe.isNone(:Array(Int) found) then
+                if maybe.isNone(found) then
                     done := true
                 else
-                    let slots = maybe.unwrap(:Array(Int) found)
+                    let slots = maybe.unwrap(found)
                     sb.str(buf stringOp.getSub(s lastEnd slots[0] - lastEnd))
                     (* an empty match where the last one ended is not one,
                      * unless it is at the start *)
@@ -378,21 +378,21 @@ export
             let pieces = vector.new(:String)
             let n = stringOp.length(s)
             if {n is 0} andif not(stringOp.isEmpty(r.pattern)) then
-                vector.append(:String pieces "")
+                vector.append(pieces "")
             else
                 let all = findAll(r s)
                 let var pieceStart = 0
                 let var matchStart = 0
-                for i = 0 upto {vector.length(:Match all) - 1} do
-                    let m = vector.get(:Match all i)
+                for i = 0 upto {vector.length(all) - 1} do
+                    let m = vector.get(all i)
                     matchStart := m.slots[0]
                     if m.slots[1] isnot 0 then
-                        vector.append(:String pieces stringOp.getSub(s pieceStart matchStart - pieceStart))
+                        vector.append(pieces stringOp.getSub(s pieceStart matchStart - pieceStart))
                     end
                     pieceStart := m.slots[1]
                 end
                 if matchStart isnot n then
-                    vector.append(:String pieces stringOp.getSub(s pieceStart n - pieceStart))
+                    vector.append(pieces stringOp.getSub(s pieceStart n - pieceStart))
                 end
             end
             pieces

@@ -69,11 +69,11 @@ export
     let registerFlags(p: Parser flagsStr: String optIdx: Int): Ok =
         begin
             let flagList = strutil.split(flagsStr " ")
-            let fCount = vector.length(:String flagList)
+            let fCount = vector.length(flagList)
             for fi = 0 upto {fCount - 1} do
-                let f = vector.get(:String flagList fi)
+                let f = vector.get(flagList fi)
                 if stringOp.length(f) > 0 then
-                    hashMap.insert(:String :Int p.flagsMap f optIdx)
+                    hashMap.insert(p.flagsMap f optIdx)
                 end
             end
             ok
@@ -95,7 +95,7 @@ export
                 let positionals = vector.new(:PositionalDef)
             end
             (* Automatically register -h and --help *)
-            vector.append(:OptDef p.options tuple
+            vector.append(p.options tuple
                 let name = "help"
                 let flagsStr = "-h --help"
                 let help = "Show this help message"
@@ -107,8 +107,8 @@ export
 
     let addFlag(p: Parser name: String flags: String help: String): Ok =
         begin
-            let optIdx = vector.length(:OptDef p.options)
-            vector.append(:OptDef p.options tuple
+            let optIdx = vector.length(p.options)
+            vector.append(p.options tuple
                 let name = name
                 let flagsStr = flags
                 let help = help
@@ -120,8 +120,8 @@ export
 
     let addString(p: Parser name: String flags: String defaultVal: String help: String): Ok =
         begin
-            let optIdx = vector.length(:OptDef p.options)
-            vector.append(:OptDef p.options tuple
+            let optIdx = vector.length(p.options)
+            vector.append(p.options tuple
                 let name = name
                 let flagsStr = flags
                 let help = help
@@ -140,8 +140,8 @@ export
             help: String
             ): Ok =
         begin
-            let optIdx = vector.length(:OptDef p.options)
-            vector.append(:OptDef p.options tuple
+            let optIdx = vector.length(p.options)
+            vector.append(p.options tuple
                 let name = name
                 let flagsStr = flags
                 let help = help
@@ -156,8 +156,8 @@ export
 
     let addInt(p: Parser name: String flags: String defaultVal: Int help: String): Ok =
         begin
-            let optIdx = vector.length(:OptDef p.options)
-            vector.append(:OptDef p.options tuple
+            let optIdx = vector.length(p.options)
+            vector.append(p.options tuple
                 let name = name
                 let flagsStr = flags
                 let help = help
@@ -169,8 +169,8 @@ export
 
     let addMulti(p: Parser name: String flags: String help: String): Ok =
         begin
-            let optIdx = vector.length(:OptDef p.options)
-            vector.append(:OptDef p.options tuple
+            let optIdx = vector.length(p.options)
+            vector.append(p.options tuple
                 let name = name
                 let flagsStr = flags
                 let help = help
@@ -182,7 +182,7 @@ export
 
     let addPositional(p: Parser name: String help: String): Ok =
         begin
-            vector.append(:PositionalDef p.positionals tuple
+            vector.append(p.positionals tuple
                 let name = name
                 let help = help
             end)
@@ -196,9 +196,9 @@ export
             sb.str(b "Usage: ")
             sb.str(b p.prog)
             sb.str(b " [options]")
-            let posCount = vector.length(:PositionalDef p.positionals)
+            let posCount = vector.length(p.positionals)
             for i = 0 upto {posCount - 1} do
-                let pos = vector.get(:PositionalDef p.positionals i)
+                let pos = vector.get(p.positionals i)
                 sb.str(b " ")
                 sb.str(b pos.name)
             end
@@ -212,7 +212,7 @@ export
             if posCount > 0 then
                 sb.str(b "\nPositional arguments:\n")
                 for i = 0 upto {posCount - 1} do
-                    let pos = vector.get(:PositionalDef p.positionals i)
+                    let pos = vector.get(p.positionals i)
                     sb.str(b "  ")
                     sb.str(b pos.name)
                     let pad = {24 - stringOp.length(pos.name)}
@@ -222,11 +222,11 @@ export
                 end
             end
 
-            let optCount = vector.length(:OptDef p.options)
+            let optCount = vector.length(p.options)
             if optCount > 0 then
                 sb.str(b "\nOptions:\n")
                 for i = 0 upto {optCount - 1} do
-                    let opt = vector.get(:OptDef p.options i)
+                    let opt = vector.get(p.options i)
                     sb.str(b "  ")
                     sb.str(b opt.flagsStr)
                     let pad = {24 - stringOp.length(opt.flagsStr)}
@@ -275,7 +275,7 @@ export
 
     (* Match a flag against registered option definitions *)
     (* Returns index in p.options, or ~1 if not found *)
-    let findOptByFlag(p: Parser flag: String): Int = maybe.unwrapOr(:Int hashMap.get(:String :Int p.flagsMap flag) ~1)
+    let findOptByFlag(p: Parser flag: String): Int = maybe.unwrapOr(hashMap.get(p.flagsMap flag) ~1)
 
     (* Check if val is in choices array *)
     let isChoiceValid(choices: Array(String) val: String): Bool =
@@ -301,7 +301,7 @@ export
         case opt.kind
             when str then
                 begin
-                    hashMap.insert(:String :String res.strings opt.name valPart)
+                    hashMap.insert(res.strings opt.name valPart)
                     ok
                 end
             when choice with cd: Tuple choices: Array(String) defaultVal: String end then
@@ -314,13 +314,13 @@ export
                                 )
                         raise error end
                     end
-                    hashMap.insert(:String :String res.strings opt.name valPart)
+                    hashMap.insert(res.strings opt.name valPart)
                     ok
                 end
             when integer then
                 begin
                     let parsedInt = strutil.tryToInt(valPart)
-                    if maybe.isNone(:Int parsedInt) then
+                    if maybe.isNone(parsedInt) then
                         writer.putString(
                                 writer.err
                                 {p.prog <> ": error: option '" <> flagPart
@@ -328,14 +328,14 @@ export
                                 )
                         raise error end
                     end
-                    hashMap.insert(:String :Int res.ints opt.name maybe.unwrap(:Int parsedInt))
+                    hashMap.insert(res.ints opt.name maybe.unwrap(parsedInt))
                     ok
                 end
             when multi then
                 begin
-                    let mOpt = hashMap.get(:String :vector.T(String) res.multis opt.name)
-                    if maybe.isSome(:vector.T(String) mOpt) then
-                        vector.append(:String maybe.unwrap(:vector.T(String) mOpt) valPart)
+                    let mOpt = hashMap.get(res.multis opt.name)
+                    if maybe.isSome(mOpt) then
+                        vector.append(maybe.unwrap(mOpt) valPart)
                     end
                     ok
                 end
@@ -354,23 +354,23 @@ export
             end
 
             (* Pre-populate multis with empty vectors *)
-            let optCount = vector.length(:OptDef p.options)
+            let optCount = vector.length(p.options)
             for i = 0 upto {optCount - 1} do
-                let opt = vector.get(:OptDef p.options i)
+                let opt = vector.get(p.options i)
                 if isMulti(opt.kind) then
                     let emptyVec = vector.new(:String)
-                    hashMap.insert(:String :vector.T(String) res.multis opt.name emptyVec)
+                    hashMap.insert(res.multis opt.name emptyVec)
                 end
             end
 
-            let nArgs = vector.length(:String args)
+            let nArgs = vector.length(args)
             let var idx = 0
             let var inTargetArgs = false
 
             while idx < nArgs do
-                let arg = vector.get(:String args idx)
+                let arg = vector.get(args idx)
                 if inTargetArgs then
-                    vector.append(:String res.targetArgsList arg)
+                    vector.append(res.targetArgsList arg)
                     idx := idx + 1
                 elsif stringOp.equal(arg "--") then
                     inTargetArgs := true
@@ -389,7 +389,7 @@ export
                         writer.putString(writer.err {p.prog <> ": error: unrecognized option '" <> flagPart <> "'\n"})
                         raise error end
                     end
-                    let opt = vector.get(:OptDef p.options optIdx)
+                    let opt = vector.get(p.options optIdx)
 
                     if isFlag(opt.kind) then
                         (* Flag *)
@@ -402,7 +402,7 @@ export
                             printHelp(p writer.output)
                             raise error end
                         end
-                        hashMap.insert(:String :Bool res.bools opt.name true)
+                        hashMap.insert(res.bools opt.name true)
                         idx := idx + 1
                     else
                         (* Option expecting value *)
@@ -418,7 +418,7 @@ export
                                             )
                                     raise error end
                                 end
-                                vector.get(:String args idx)
+                                vector.get(args idx)
                             end
 
                         storeOptValue(p opt flagPart valPart res)
@@ -432,7 +432,7 @@ export
                         writer.putString(writer.err {p.prog <> ": error: unrecognized option '" <> arg <> "'\n"})
                         raise error end
                     end
-                    let opt = vector.get(:OptDef p.options optIdx)
+                    let opt = vector.get(p.options optIdx)
 
                     if isFlag(opt.kind) then
                         (* Flag: could be bundled or single *)
@@ -440,7 +440,7 @@ export
                             printHelp(p writer.output)
                             raise error end
                         end
-                        hashMap.insert(:String :Bool res.bools opt.name true)
+                        hashMap.insert(res.bools opt.name true)
                         let aLen = stringOp.length(arg)
                         if aLen > 2 then
                             (* Handle remaining bundled short flags *)
@@ -454,7 +454,7 @@ export
                                             )
                                     raise error end
                                 end
-                                let bOpt = vector.get(:OptDef p.options bOptIdx)
+                                let bOpt = vector.get(p.options bOptIdx)
                                 if not(isFlag(bOpt.kind)) then
                                     writer.putString(
                                             writer.err
@@ -467,7 +467,7 @@ export
                                     printHelp(p writer.output)
                                     raise error end
                                 end
-                                hashMap.insert(:String :Bool res.bools bOpt.name true)
+                                hashMap.insert(res.bools bOpt.name true)
                             end
                         end
                         idx := idx + 1
@@ -486,7 +486,7 @@ export
                                             )
                                     raise error end
                                 end
-                                vector.get(:String args idx)
+                                vector.get(args idx)
                             end
 
                         storeOptValue(p opt flagPart valPart res)
@@ -494,35 +494,35 @@ export
                     end
                 else
                     (* Positional argument *)
-                    vector.append(:String res.posArgs arg)
+                    vector.append(res.posArgs arg)
                     idx := idx + 1
                 end
             end
 
             (* Apply defaults for non-specified options *)
             for i = 0 upto {optCount - 1} do
-                let opt = vector.get(:OptDef p.options i)
+                let opt = vector.get(p.options i)
                 case opt.kind
                     when str with sd: Tuple defaultVal: String end then
                         begin
-                            if not(hashMap.contains(:String :String res.strings opt.name))
+                            if not(hashMap.contains(res.strings opt.name))
                                     andif {stringOp.length(sd.defaultVal) > 0} then
-                                hashMap.insert(:String :String res.strings opt.name sd.defaultVal)
+                                hashMap.insert(res.strings opt.name sd.defaultVal)
                             end
                             ok
                         end
                     when choice with cd: Tuple choices: Array(String) defaultVal: String end then
                         begin
-                            if not(hashMap.contains(:String :String res.strings opt.name))
+                            if not(hashMap.contains(res.strings opt.name))
                                     andif {stringOp.length(cd.defaultVal) > 0} then
-                                hashMap.insert(:String :String res.strings opt.name cd.defaultVal)
+                                hashMap.insert(res.strings opt.name cd.defaultVal)
                             end
                             ok
                         end
                     when integer with id: Tuple defaultVal: Int end then
                         begin
-                            if not(hashMap.contains(:String :Int res.ints opt.name)) then
-                                hashMap.insert(:String :Int res.ints opt.name id.defaultVal)
+                            if not(hashMap.contains(res.ints opt.name)) then
+                                hashMap.insert(res.ints opt.name id.defaultVal)
                             end
                             ok
                         end
@@ -538,29 +538,29 @@ export
             let n = extent args
             let v = vector.newWithCapacity(:String n)
             for i = 0 upto {n - 1} do
-                vector.append(:String v args[i])
+                vector.append(v args[i])
             end
             parseVector(p v)
         end
 
     (* Result Queries *)
-    let getBool(r: Results name: String): Bool = maybe.unwrapOr(:Bool hashMap.get(:String :Bool r.bools name) false)
+    let getBool(r: Results name: String): Bool = maybe.unwrapOr(hashMap.get(r.bools name) false)
 
-    let getString(r: Results name: String): maybe.T(String) = hashMap.get(:String :String r.strings name)
+    let getString(r: Results name: String): maybe.T(String) = hashMap.get(r.strings name)
 
     let getStringOr(r: Results name: String defaultVal: String): String =
-        maybe.unwrapOr(:String hashMap.get(:String :String r.strings name) defaultVal)
+        maybe.unwrapOr(hashMap.get(r.strings name) defaultVal)
 
-    let getInt(r: Results name: String): maybe.T(Int) = hashMap.get(:String :Int r.ints name)
+    let getInt(r: Results name: String): maybe.T(Int) = hashMap.get(r.ints name)
 
     let getIntOr(r: Results name: String defaultVal: Int): Int =
-        maybe.unwrapOr(:Int hashMap.get(:String :Int r.ints name) defaultVal)
+        maybe.unwrapOr(hashMap.get(r.ints name) defaultVal)
 
     let getMulti(r: Results name: String): vector.T(String) =
         begin
-            let res = hashMap.get(:String :vector.T(String) r.multis name)
-            if maybe.isSome(:vector.T(String) res) then
-                maybe.unwrap(:vector.T(String) res)
+            let res = hashMap.get(r.multis name)
+            if maybe.isSome(res) then
+                maybe.unwrap(res)
             else
                 vector.new(:String)
             end

@@ -92,7 +92,7 @@ export
                 elsif named("xdigit") then begin addRange(s 48 57) addRange(s 65 70) addRange(s 97 102) true end
                 else false
                 end
-            if found then maybe.some(:bitset.T s) else maybe.none(:bitset.T) end
+            if found then maybe.some(s) else maybe.none(:bitset.T) end
         end
 
     (* ======================================================================
@@ -151,7 +151,7 @@ export
                 if lo.value < 0 then maybe.none(:Counted)
                 elsif isAt(st lo.after 125) then
                     if lo.value > maxRepeat then fail(:maybe.T(Counted) "invalid repeat count" i) end
-                    maybe.some(:Counted tuple let min = lo.value let max = lo.value let after = lo.after + 1 end)
+                    maybe.some(tuple let min = lo.value let max = lo.value let after = lo.after + 1 end)
                 elsif isAt(st lo.after 44) then
                     let hi = number(lo.after + 1)
                     if not(isAt(st hi.after 125)) then
@@ -161,7 +161,7 @@ export
                                 \/ {{hi.value >= 0} /\ {hi.value < lo.value}} then
                             fail(:maybe.T(Counted) "invalid repeat count" i)
                         end
-                        maybe.some(:Counted tuple let min = lo.value let max = hi.value let after = hi.after + 1 end)
+                        maybe.some(tuple let min = lo.value let max = hi.value let after = hi.after + 1 end)
                     end
                 else maybe.none(:Counted)
                 end
@@ -171,7 +171,7 @@ export
     (* Whether a repetition operator starts at offset i *)
     let isQuantifier(st: Parser i: Int): Bool =
         {i < st.n} andif {{at(st i) is 42} \/ {at(st i) is 43} \/ {at(st i) is 63}
-            \/ maybe.isSome(:Counted counted(st i))}
+            \/ maybe.isSome(counted(st i))}
 
     (* The one byte or the set an escape stands for *)
     Let Escaped = Option
@@ -286,8 +286,8 @@ export
                         let from = if neg then st.pos + 3 else st.pos + 2 end
                         let name = stringOp.getSub(st.p from k - from)
                         let found = posixSet(name)
-                        if maybe.isNone(:bitset.T found) then fail(:Ok "invalid character class range" st.pos) end
-                        let set = maybe.unwrap(:bitset.T found)
+                        if maybe.isNone(found) then fail(:Ok "invalid character class range" st.pos) end
+                        let set = maybe.unwrap(found)
                         union(s if neg then complementSet(set) else set end)
                         st.pos := k + 2
                     end
@@ -355,7 +355,7 @@ export
             let choices = vector.new(:Node)
             let var done = false
             while not(done) do
-                vector.append(:Node choices sequence(st cell))
+                vector.append(choices sequence(st cell))
                 if not(more(st)) then
                     if group >= 0 then fail(:Ok "missing closing )" group) end
                     done := true
@@ -367,8 +367,8 @@ export
                     st.pos := st.pos + 1
                 end
             end
-            if vector.length(:Node choices) is 1 then vector.get(:Node choices 0)
-            else alternateNode(vector.toArray(:Node choices))
+            if vector.length(choices) is 1 then vector.get(choices 0)
+            else alternateNode(vector.toArray(choices))
             end
         end
 
@@ -380,17 +380,17 @@ export
                 let start = st.pos
                 let c = peek(st)
                 if {c is 42} \/ {c is 43} \/ {c is 63}
-                        \/ {{c is 123} andif maybe.isSome(:Counted counted(st st.pos))} then
+                        \/ {{c is 123} andif maybe.isSome(counted(st st.pos))} then
                     fail(:Ok "missing argument to repetition operator" start)
                 end
-                let item = if c is 40 then group(st cell) else maybe.some(:Node atom(st cell.f)) end
-                if maybe.isSome(:Node item) then
-                    vector.append(:Node parts quantified(st maybe.unwrap(:Node item) cell.f))
+                let item = if c is 40 then group(st cell) else maybe.some(atom(st cell.f)) end
+                if maybe.isSome(item) then
+                    vector.append(parts quantified(st maybe.unwrap(item) cell.f))
                 end
             end
-            if vector.length(:Node parts) is 1 then vector.get(:Node parts 0)
-            elsif vector.length(:Node parts) is 0 then emptyNode()
-            else concatNode(vector.toArray(:Node parts))
+            if vector.length(parts) is 1 then vector.get(parts 0)
+            elsif vector.length(parts) is 0 then emptyNode()
+            else concatNode(vector.toArray(parts))
             end
         end
 
@@ -406,7 +406,7 @@ export
             elsif c is 43 then begin min := 1 st.pos := st.pos + 1 end
             elsif c is 63 then begin max := 1 st.pos := st.pos + 1 end
             else
-                let r = maybe.unwrap(:Counted counted(st st.pos))
+                let r = maybe.unwrap(counted(st st.pos))
                 min := r.min
                 max := r.max
                 st.pos := r.after
@@ -432,7 +432,7 @@ export
                     body
                 end
             if not(isAt(st st.pos 63)) then
-                maybe.some(:Node captureNode(inner(cell.f) ""))
+                maybe.some(captureNode(inner(cell.f) ""))
             else
                 st.pos := st.pos + 1
                 let c = if more(st) then peek(st) else ~1 end
@@ -444,18 +444,18 @@ export
                             fail(:Ok "invalid named capture" start)
                         end
                         let name = stringOp.getSub(st.p from k - from)
-                        for i = 0 upto {vector.length(:String st.names) - 1} do
-                            if stringOp.equal(vector.get(:String st.names i) name) then
+                        for i = 0 upto {vector.length(st.names) - 1} do
+                            if stringOp.equal(vector.get(st.names i) name) then
                                 fail(:Ok "duplicate capture group name" start)
                             end
                         end
-                        vector.append(:String st.names name)
+                        vector.append(st.names name)
                         st.pos := k + 1
-                        maybe.some(:Node captureNode(inner(cell.f) name))
+                        maybe.some(captureNode(inner(cell.f) name))
                     end
                 if c is 58 then
                     st.pos := st.pos + 1
-                    maybe.some(:Node inner(cell.f))
+                    maybe.some(inner(cell.f))
                 elsif {c is 61} \/ {c is 33}
                         \/ {{c is 60} andif {isAt(st st.pos + 1 61) \/ isAt(st st.pos + 1 33)}} then
                     fail(:maybe.T(Node) "lookaround is not supported" start)
@@ -471,7 +471,7 @@ export
                     let var negate = false
                     let var any = false
                     let var result = maybe.none(:maybe.T(Node))
-                    while maybe.isNone(:maybe.T(Node) result) do
+                    while maybe.isNone(result) do
                         if not(more(st)) then fail(:Ok "missing closing )" start) end
                         let b = peek(st)
                         st.pos := st.pos + 1
@@ -506,15 +506,15 @@ export
                         elsif {{b is 41} \/ {b is 58}} /\ any then
                             if b is 41 then
                                 cell.f := f
-                                result := maybe.some(:maybe.T(Node) maybe.none(:Node))
+                                result := maybe.some(maybe.none(:Node))
                             else
-                                result := maybe.some(:maybe.T(Node) maybe.some(:Node inner(f)))
+                                result := maybe.some(maybe.some(inner(f)))
                             end
                         else
                             fail(:Ok "invalid or unsupported Perl syntax" start)
                         end
                     end
-                    maybe.unwrap(:maybe.T(Node) result)
+                    maybe.unwrap(result)
                 end
             end
         end
@@ -624,13 +624,13 @@ export
                             when empty then ok
                             when bytes with b then
                                 begin
-                                    let last = vector.length(:Node parts) - 1
+                                    let last = vector.length(parts) - 1
                                     let merged =
                                         if last >= 0 then
-                                            case vector.get(:Node parts last)
+                                            case vector.get(parts last)
                                                 when bytes with a then
                                                     begin
-                                                        vector.set(:Node parts last bytesNode(stringOp.cat(a.s b.s)))
+                                                        vector.set(parts last bytesNode(stringOp.cat(a.s b.s)))
                                                         true
                                                     end
                                                 else false
@@ -638,9 +638,9 @@ export
                                         else
                                             false
                                         end
-                                    if not(merged) then vector.append(:Node parts p) end
+                                    if not(merged) then vector.append(parts p) end
                                 end
-                            else vector.append(:Node parts p)
+                            else vector.append(parts p)
                         end
                     for i = 0 upto {extent x.parts - 1} do
                         case simplify(x.parts[i])
@@ -648,9 +648,9 @@ export
                             else push(simplify(x.parts[i]))
                         end
                     end
-                    if vector.length(:Node parts) is 0 then emptyNode()
-                    elsif vector.length(:Node parts) is 1 then vector.get(:Node parts 0)
-                    else concatNode(vector.toArray(:Node parts))
+                    if vector.length(parts) is 0 then emptyNode()
+                    elsif vector.length(parts) is 1 then vector.get(parts 0)
+                    else concatNode(vector.toArray(parts))
                     end
                 end
             when alternate with x then
@@ -659,12 +659,12 @@ export
                     for i = 0 upto {extent x.choices - 1} do
                         case simplify(x.choices[i])
                             when alternate with a then
-                                for j = 0 upto {extent a.choices - 1} do vector.append(:Node choices a.choices[j]) end
-                            else vector.append(:Node choices simplify(x.choices[i]))
+                                for j = 0 upto {extent a.choices - 1} do vector.append(choices a.choices[j]) end
+                            else vector.append(choices simplify(x.choices[i]))
                         end
                     end
-                    if vector.length(:Node choices) is 1 then vector.get(:Node choices 0)
-                    else alternateNode(vector.toArray(:Node choices))
+                    if vector.length(choices) is 1 then vector.get(choices 0)
+                    else alternateNode(vector.toArray(choices))
                     end
                 end
             when repeat with x then

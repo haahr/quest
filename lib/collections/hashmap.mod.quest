@@ -316,7 +316,7 @@ export
             true
         end
 
-    let put(K::TYPE V::TYPE)(m: T(K V) key: K value: V): Ok = begin insert(:K :V m key value) ok end
+    let put(K::TYPE V::TYPE)(m: T(K V) key: K value: V): Ok = begin insert(m key value) ok end
 
     let delete(K::TYPE V::TYPE)(m: T(K V) key: K): maybe.T(V) =
         if m.state?full then
@@ -425,38 +425,38 @@ export
         end
 
     let map(K::TYPE V::TYPE W::TYPE)(m: T(K V) f: All(k: K v: V) W): T(K W) =
-        fold(:K :V :T(K W) m newWithCapacity(:K :W m.count m.equal m.hash)
+        fold(m newWithCapacity(:K :W m.count m.equal m.hash)
                 fun(acc: T(K W) k: K v: V): T(K W)
                     begin
-                        insert(:K :W acc k f(k v))
+                        insert(acc k f(k v))
                         acc
                     end)
 
     let mapValues(K::TYPE V::TYPE W::TYPE)(m: T(K V) f: All(v: V) W): T(K W) =
-        fold(:K :V :T(K W) m newWithCapacity(:K :W m.count m.equal m.hash)
+        fold(m newWithCapacity(:K :W m.count m.equal m.hash)
                 fun(acc: T(K W) k: K v: V): T(K W)
                     begin
-                        insert(:K :W acc k f(v))
+                        insert(acc k f(v))
                         acc
                     end)
 
     let filter(K::TYPE V::TYPE)(m: T(K V) pred: All(k: K v: V) Bool): T(K V) =
-        fold(:K :V :T(K V) m newWithCapacity(:K :V m.count m.equal m.hash)
+        fold(m newWithCapacity(:K :V m.count m.equal m.hash)
                 fun(acc: T(K V) k: K v: V): T(K V)
                     begin
                         if pred(k v) then
-                            insert(:K :V acc k v)
+                            insert(acc k v)
                         end
                         acc
                     end)
 
     let filterMap(K::TYPE V::TYPE W::TYPE)(m: T(K V) f: All(k: K v: V) maybe.T(W)): T(K W) =
-        fold(:K :V :T(K W) m newWithCapacity(:K :W m.count m.equal m.hash)
+        fold(m newWithCapacity(:K :W m.count m.equal m.hash)
                 fun(acc: T(K W) k: K v: V): T(K W)
                     begin
                         let opt: maybe.T(W) = f(k v)
-                        if maybe.isSome(:W opt) then
-                            insert(:K :W acc k maybe.unwrap(:W opt))
+                        if maybe.isSome(opt) then
+                            insert(acc k maybe.unwrap(opt))
                         end
                         acc
                     end)
@@ -473,7 +473,7 @@ export
                 case m.state
                     when full with x then
                         let t = x.table
-                        while {c.i < t.used} andif not(live(:K :V t c.i)) do c.i := c.i + 1 end
+                        while {c.i < t.used} andif not(live(t c.i)) do c.i := c.i + 1 end
                         c.i < t.used
                     when empty then false
                 end
@@ -513,7 +513,7 @@ export
         begin
             let parts = array of(m.count "")
             let var i = 0
-            forEach(:K :V m fun(k: K v: V): Ok
+            forEach(m fun(k: K v: V): Ok
                 begin
                     parts[i] := key(k) <> "=" <> value(v)
                     i := i + 1

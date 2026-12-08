@@ -46,7 +46,7 @@ export
         groups: hashMap.T(syn.Node Int)
     end
 
-    let pc(c: Compiler): Int = vector.length(:Int c.op)
+    let pc(c: Compiler): Int = vector.length(c.op)
 
     (* Emits an instruction; its address *)
     let emit(c: Compiler op: Int x: Int y: Int): Int =
@@ -55,27 +55,27 @@ export
             if at >= maxSize then
                 raise syn.syntax with tuple let message = "expression too large" let offset = 0 end end
             end
-            vector.append(:Int c.op op)
-            vector.append(:Int c.x x)
-            vector.append(:Int c.y y)
+            vector.append(c.op op)
+            vector.append(c.x x)
+            vector.append(c.y y)
             at
         end
 
-    let setX(c: Compiler at: Int v: Int): Ok = vector.set(:Int c.x at v)
-    let setY(c: Compiler at: Int v: Int): Ok = vector.set(:Int c.y at v)
+    let setX(c: Compiler at: Int v: Int): Ok = vector.set(c.x at v)
+    let setY(c: Compiler at: Int v: Int): Ok = vector.set(c.y at v)
 
     (* The class holding s's bytes, the same class each time for equal sets *)
     let classOf(c: Compiler s: bitset.T): Int =
         begin
             let var found = ~1
-            for k = 0 upto {vector.length(:bitset.T c.sets) - 1} do
-                if {found < 0} andif bitset.equal(vector.get(:bitset.T c.sets k) s) then found := k end
+            for k = 0 upto {vector.length(c.sets) - 1} do
+                if {found < 0} andif bitset.equal(vector.get(c.sets k) s) then found := k end
             end
             if found >= 0 then
                 found
             else
-                vector.append(:bitset.T c.sets s)
-                vector.length(:bitset.T c.sets) - 1
+                vector.append(c.sets s)
+                vector.length(c.sets) - 1
             end
         end
 
@@ -144,8 +144,8 @@ export
             when repeat with x then number(c x.body)
             when capture with x then
                 begin
-                    hashMap.insert(:syn.Node :Int c.groups n vector.length(:String c.names))
-                    vector.append(:String c.names x.name)
+                    hashMap.insert(c.groups n vector.length(c.names))
+                    vector.append(c.names x.name)
                     number(c x.body)
                 end
             else ok
@@ -170,11 +170,11 @@ export
                         let split = emit(c opSplit 0 0)
                         setX(c split pc(c))
                         node(c x.choices[i])
-                        vector.append(:Int jumps emit(c opJump 0 0))
+                        vector.append(jumps emit(c opJump 0 0))
                         setY(c split pc(c))
                     end
                     node(c x.choices[last])
-                    for i = 0 upto {vector.length(:Int jumps) - 1} do setX(c vector.get(:Int jumps i) pc(c)) end
+                    for i = 0 upto {vector.length(jumps) - 1} do setX(c vector.get(jumps i) pc(c)) end
                 end
             when repeat with x then
                 if x.max is 0 then
@@ -195,19 +195,19 @@ export
                         let splits = vector.new(:Int)
                         for i = 1 upto {x.max - x.min} do
                             let split = emit(c opSplit 0 0)
-                            vector.append(:Int splits split)
+                            vector.append(splits split)
                             if x.greedy then setX(c split pc(c)) else setY(c split pc(c)) end
                             node(c x.body)
                         end
-                        for i = 0 upto {vector.length(:Int splits) - 1} do
-                            let split = vector.get(:Int splits i)
+                        for i = 0 upto {vector.length(splits) - 1} do
+                            let split = vector.get(splits i)
                             if x.greedy then setY(c split pc(c)) else setX(c split pc(c)) end
                         end
                     end
                 end
             when capture with x then
                 begin
-                    let index = maybe.unwrap(:Int hashMap.get(:syn.Node :Int c.groups n))
+                    let index = maybe.unwrap(hashMap.get(c.groups n))
                     let open = emit(c opSave 2 * index 0)
                     node(c x.body)
                     let close = emit(c opSave {2 * index} + 1 0)
@@ -262,18 +262,18 @@ export
              * each *)
             let seen = array of({2 * size} false)
             let stack = vector.new(:Int)
-            vector.append(:Int stack 0)
-            while vector.length(:Int stack) > 0 do
-                let top = vector.length(:Int stack) - 1
-                let item = vector.get(:Int stack top)
-                let removed = vector.pop(:Int stack)
+            vector.append(stack 0)
+            while vector.length(stack) > 0 do
+                let top = vector.length(stack) - 1
+                let item = vector.get(stack top)
+                let removed = vector.pop(stack)
                 let pc = item / 2
                 let passed = {item % 2} is 1
                 if not(seen[item]) then
                     seen[item] := true
                     let o = op[pc]
                     let push(next: Int through: Bool): Ok =
-                        vector.append(:Int stack {2 * next} + if through then 1 else 0 end)
+                        vector.append(stack {2 * next} + if through then 1 else 0 end)
                     if o is opJump then push(x[pc] passed)
                     elsif o is opSplit then begin push(x[pc] passed) push(y[pc] passed) end
                     elsif o is opSave then push(pc + 1 passed)
@@ -313,7 +313,7 @@ export
                 let names = vector.new(:String)
                 let groups = hashMap.newIdentityMap(:syn.Node :Int)
             end
-            vector.append(:String c.names "")
+            vector.append(c.names "")
             let tree = syn.simplify(n)
             if {estimate(tree) + 3} > maxSize then
                 raise syn.syntax with tuple let message = "expression too large" let offset = 0 end end
@@ -323,28 +323,28 @@ export
             node(c tree)
             let finish = emit(c opSave 1 0)
             let done = emit(c opMatch 0 0)
-            let nsets = vector.length(:bitset.T c.sets)
+            let nsets = vector.length(c.sets)
             let classes = array of({256 * nsets} false)
             for k = 0 upto {nsets - 1} do
-                let s = vector.get(:bitset.T c.sets k)
+                let s = vector.get(c.sets k)
                 for b = 0 upto 255 do if bitset.contains(s b) then classes[{256 * k} + b] := true end end
             end
-            let op = vector.toArray(:Int c.op)
-            let x = vector.toArray(:Int c.x)
-            let y = vector.toArray(:Int c.y)
+            let op = vector.toArray(c.op)
+            let x = vector.toArray(c.x)
+            let y = vector.toArray(c.y)
             let start = starts(op x y classes)
             tuple
                 let op = op
                 let x = x
                 let y = y
                 let classes = classes
-                let groups = vector.length(:String c.names) - 1
-                let names = vector.toArray(:String c.names)
+                let groups = vector.length(c.names) - 1
+                let names = vector.toArray(c.names)
                 let startSet = start.set
                 let anchored = start.anchored
                 let literal =
                     case tree
-                        when bytes with b then maybe.some(:String b.s)
+                        when bytes with b then maybe.some(b.s)
                         else maybe.none(:String)
                     end
                 let prefix = prefixOf(tree)

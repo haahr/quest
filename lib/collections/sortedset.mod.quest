@@ -14,83 +14,83 @@ export
     let error = bTree.error
 
     let new(A::TYPE)(compare: All(a: A b: A) Int): T(A) = bTree.new(:A :Ok compare)
-    let newIntSet(): IntSet = new(:Int sort.intCompare)
-    let newStringSet(): StringSet = new(:String sort.stringCompare)
-    let size(A::TYPE)(s: T(A)): Int = bTree.size(:A :Ok s)
-    let empty(A::TYPE)(s: T(A)): Bool = bTree.size(:A :Ok s) is 0
-    let contains(A::TYPE)(s: T(A) elem: A): Bool = maybe.isSome(:Ok bTree.get(:A :Ok s elem))
-    let insert(A::TYPE)(s: T(A) elem: A): Bool = bTree.insert(:A :Ok s elem ok)
-    let delete(A::TYPE)(s: T(A) elem: A): Bool = maybe.isSome(:Ok bTree.delete(:A :Ok s elem))
-    let clear(A::TYPE)(s: T(A)): Ok = bTree.clear(:A :Ok s)
+    let newIntSet(): IntSet = new(sort.intCompare)
+    let newStringSet(): StringSet = new(sort.stringCompare)
+    let size(A::TYPE)(s: T(A)): Int = bTree.size(s)
+    let empty(A::TYPE)(s: T(A)): Bool = bTree.size(s) is 0
+    let contains(A::TYPE)(s: T(A) elem: A): Bool = maybe.isSome(bTree.get(s elem))
+    let insert(A::TYPE)(s: T(A) elem: A): Bool = bTree.insert(s elem ok)
+    let delete(A::TYPE)(s: T(A) elem: A): Bool = maybe.isSome(bTree.delete(s elem))
+    let clear(A::TYPE)(s: T(A)): Ok = bTree.clear(s)
 
     let forEach(A::TYPE)(s: T(A) action: All(elem: A) Ok): Ok =
-        bTree.walk(:A :Ok s maybe.none(:A) maybe.none(:A) fun(k: A v: Ok): Ok action(k))
+        bTree.walk(s maybe.none(:A) maybe.none(:A) fun(k: A v: Ok): Ok action(k))
     let forEachInRange(A::TYPE)(s: T(A) lo: A hi: A action: All(elem: A) Ok): Ok =
-        bTree.walk(:A :Ok s maybe.some(:A lo) maybe.some(:A hi) fun(k: A v: Ok): Ok action(k))
+        bTree.walk(s maybe.some(lo) maybe.some(hi) fun(k: A v: Ok): Ok action(k))
 
     (* A new set with s's comparison, of the elements of s that keep holds *)
     let kept(A::TYPE)(s: T(A) keep: All(elem: A) Bool): T(A) =
         begin
-            let c = bTree.new(:A :Ok bTree.compareOf(:A :Ok s))
-            forEach(:A s fun(e: A): Ok if keep(e) then let added = bTree.insert(:A :Ok c e ok) end)
+            let c = bTree.new(:A :Ok bTree.compareOf(s))
+            forEach(s fun(e: A): Ok if keep(e) then let added = bTree.insert(c e ok) end)
             c
         end
 
-    let copy(A::TYPE)(s: T(A)): T(A) = kept(:A s fun(e: A): Bool true)
+    let copy(A::TYPE)(s: T(A)): T(A) = kept(s fun(e: A): Bool true)
 
     let key(A::TYPE)(e: maybe.T(bTree.Entry(A Ok))): maybe.T(A) =
-        if maybe.isNone(:bTree.Entry(A Ok) e) then maybe.none(:A)
-        else maybe.some(:A maybe.unwrap(:bTree.Entry(A Ok) e).key)
+        if maybe.isNone(e) then maybe.none(:A)
+        else maybe.some(maybe.unwrap(e).key)
         end
 
-    let least(A::TYPE)(s: T(A)): maybe.T(A) = key(:A bTree.least(:A :Ok s))
-    let greatest(A::TYPE)(s: T(A)): maybe.T(A) = key(:A bTree.greatest(:A :Ok s))
-    let floor(A::TYPE)(s: T(A) elem: A): maybe.T(A) = key(:A bTree.before(:A :Ok s elem true))
-    let ceiling(A::TYPE)(s: T(A) elem: A): maybe.T(A) = key(:A bTree.after(:A :Ok s elem true))
-    let below(A::TYPE)(s: T(A) elem: A): maybe.T(A) = key(:A bTree.before(:A :Ok s elem false))
-    let above(A::TYPE)(s: T(A) elem: A): maybe.T(A) = key(:A bTree.after(:A :Ok s elem false))
+    let least(A::TYPE)(s: T(A)): maybe.T(A) = key(bTree.least(s))
+    let greatest(A::TYPE)(s: T(A)): maybe.T(A) = key(bTree.greatest(s))
+    let floor(A::TYPE)(s: T(A) elem: A): maybe.T(A) = key(bTree.before(s elem true))
+    let ceiling(A::TYPE)(s: T(A) elem: A): maybe.T(A) = key(bTree.after(s elem true))
+    let below(A::TYPE)(s: T(A) elem: A): maybe.T(A) = key(bTree.before(s elem false))
+    let above(A::TYPE)(s: T(A) elem: A): maybe.T(A) = key(bTree.after(s elem false))
 
     let removed(A::TYPE)(s: T(A) e: maybe.T(A)): maybe.T(A) =
         begin
-            if maybe.isSome(:A e) then let gone = bTree.delete(:A :Ok s maybe.unwrap(:A e)) end
+            if maybe.isSome(e) then let gone = bTree.delete(s maybe.unwrap(e)) end
             e
         end
-    let removeLeast(A::TYPE)(s: T(A)): maybe.T(A) = removed(:A s least(:A s))
-    let removeGreatest(A::TYPE)(s: T(A)): maybe.T(A) = removed(:A s greatest(:A s))
+    let removeLeast(A::TYPE)(s: T(A)): maybe.T(A) = removed(s least(s))
+    let removeGreatest(A::TYPE)(s: T(A)): maybe.T(A) = removed(s greatest(s))
 
     let elements(A::TYPE)(s: T(A)): vector.T(A) =
         begin
-            let v = vector.newWithCapacity(:A bTree.size(:A :Ok s))
-            forEach(:A s fun(e: A): Ok vector.append(:A v e))
+            let v = vector.newWithCapacity(:A bTree.size(s))
+            forEach(s fun(e: A): Ok vector.append(v e))
             v
         end
 
     let elementsInRange(A::TYPE)(s: T(A) lo: A hi: A): vector.T(A) =
         begin
             let v = vector.new(:A)
-            forEachInRange(:A s lo hi fun(e: A): Ok vector.append(:A v e))
+            forEachInRange(s lo hi fun(e: A): Ok vector.append(v e))
             v
         end
 
-    let rank(A::TYPE)(s: T(A) elem: A): Int = bTree.rank(:A :Ok s elem)
+    let rank(A::TYPE)(s: T(A) elem: A): Int = bTree.rank(s elem)
 
     let union(A::TYPE)(s1: T(A) s2: T(A)): T(A) =
         begin
-            let c = copy(:A s1)
-            forEach(:A s2 fun(e: A): Ok begin let added = bTree.insert(:A :Ok c e ok) ok end)
+            let c = copy(s1)
+            forEach(s2 fun(e: A): Ok begin let added = bTree.insert(c e ok) ok end)
             c
         end
-    let intersection(A::TYPE)(s1: T(A) s2: T(A)): T(A) = kept(:A s1 fun(e: A): Bool contains(:A s2 e))
-    let difference(A::TYPE)(s1: T(A) s2: T(A)): T(A) = kept(:A s1 fun(e: A): Bool not(contains(:A s2 e)))
+    let intersection(A::TYPE)(s1: T(A) s2: T(A)): T(A) = kept(s1 fun(e: A): Bool contains(s2 e))
+    let difference(A::TYPE)(s1: T(A) s2: T(A)): T(A) = kept(s1 fun(e: A): Bool not(contains(s2 e)))
 
     let isSubset(A::TYPE)(s1: T(A) s2: T(A)): Bool =
         begin
             let state = tuple let var all = true end
-            forEach(:A s1 fun(e: A): Ok if not(contains(:A s2 e)) then state.all := false end)
+            forEach(s1 fun(e: A): Ok if not(contains(s2 e)) then state.all := false end)
             state.all
         end
-    let equal(A::TYPE)(s1: T(A) s2: T(A)): Bool = {size(:A s1) is size(:A s2)} andif isSubset(:A s1 s2)
-    let filter(A::TYPE)(s: T(A) pred: All(elem: A) Bool): T(A) = kept(:A s pred)
+    let equal(A::TYPE)(s1: T(A) s2: T(A)): Bool = {size(s1) is size(s2)} andif isSubset(s1 s2)
+    let filter(A::TYPE)(s: T(A) pred: All(elem: A) Bool): T(A) = kept(s pred)
 
     let key(A::TYPE)(a: A u: Ok): A = a
 
@@ -107,9 +107,9 @@ export
 
     let toString(A::TYPE)(s: T(A) elem: All(a: A) String): String =
         begin
-            let parts = array of(bTree.size(:A :Ok s) "")
+            let parts = array of(bTree.size(s) "")
             let var i = 0
-            forEach(:A s fun(a: A): Ok
+            forEach(s fun(a: A): Ok
                 begin
                     parts[i] := elem(a)
                     i := i + 1
