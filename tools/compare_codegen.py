@@ -1,9 +1,11 @@
-"""Compares the code one compiler generates for questlang/ at a revision with
-the code it generates for the working tree, unit by unit, ignoring source
-positions: for checking that an edit of questlang/'s source, such as
-tools/omit-type-args's, changes nothing the compiler makes of it.
+"""Compares the code one compiler generates for questlang/ (or the project
+libraries) at a revision with the code it generates for the working tree, unit
+by unit, ignoring source positions: for checking that an edit of questlang/'s
+source, such as tools/omit-type-args's, changes nothing the compiler makes of
+it.
 
     tools/compare-codegen                       the working tree against HEAD, through arm64
+    tools/compare-codegen --libraries           lib/'s project libraries' modules (lib/DIR/*), not questlang/
     tools/compare-codegen --base origin/main    against another revision
     tools/compare-codegen --phase ir_described  another phase's output (--stop-after)
     tools/compare-codegen --compiler PATH       another compiler (the working tree's stage 2 by default)
@@ -44,8 +46,13 @@ def normalize(text: str, tree: Path) -> str:
     return POSITION.sub(r"\1:L:C", "\n".join(lines).replace(str(tree), "TREE")) + "\n"
 
 
-def units(tree: Path) -> list[str]:
-    """questlang/'s modules in tree, and the driver, which is a program"""
+def units(tree: Path, libraries: bool = False) -> list[str]:
+    """questlang/'s modules in tree, and the driver, which is a program; or
+    with libraries, the project libraries' modules (a wasm variant, such as
+    depth.wasm.mod.quest, is not compiled for arm64)"""
+    if libraries:
+        return sorted(str(p.relative_to(tree)) for p in (tree / "lib").glob("*/*.mod.quest")
+                      if not p.name.endswith(".wasm.mod.quest"))
     found = sorted(str(p.relative_to(tree)) for p in (tree / "questlang").rglob("*.mod.quest"))
     return found + ["questlang/driver/main.quest"]
 
@@ -67,6 +74,7 @@ def main() -> int:
     parser.add_argument("--compiler", default=None)
     parser.add_argument("-k", dest="filter", default="")
     parser.add_argument("-j", dest="jobs", type=int, default=8)
+    parser.add_argument("--libraries", action="store_true")
     args = parser.parse_args()
     compiler = args.compiler
     if compiler is None:
@@ -76,8 +84,8 @@ def main() -> int:
             return 2
         compiler = str(STAGE2)
     trees = {"base": export_revision(args.base), "working": ROOT_DIR}
-    names = [u for u in units(ROOT_DIR) if args.filter in u]
-    base_units = set(units(trees["base"]))
+    names = [u for u in units(ROOT_DIR, args.libraries) if args.filter in u]
+    base_units = set(units(trees["base"], args.libraries))
     only_working = [u for u in names if u not in base_units]
     names = [u for u in names if u in base_units]
 

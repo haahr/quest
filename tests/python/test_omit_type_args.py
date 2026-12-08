@@ -3,6 +3,7 @@ compiler: reading --report-inferable's lines, deleting type arguments by their
 byte ranges, finding the call an error is in, and normalizing assembly."""
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -10,7 +11,8 @@ ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT_DIR / "tools"))
 
 from compare_codegen import normalize  # noqa: E402
-from omit_type_args import FROM_ARGUMENTS, WITH_EXPECTED, Call, enclosing, omit, parse_report  # noqa: E402
+from omit_type_args import (FROM_ARGUMENTS, WITH_EXPECTED, Call, enclosing, library_program, omit,  # noqa: E402
+                            parse_report)
 
 SOURCE = b"""let a = f(:Int x)
 let b = g(:maybe.T(Int) y
@@ -45,6 +47,28 @@ class TestOmitTypeArgs(unittest.TestCase):
                              "[10 15]\n/elsewhere/questlang/y.mod.quest:1:9: type arguments can be inferred from the "
                              "arguments [10 15]", Path("/root"), read=lambda path: SOURCE)
         self.assertEqual([c.file for c in calls], ["questlang/x.mod.quest"])
+
+    def test_libraries(self) -> None:
+        # The project libraries, lib/DIR/FILE, and not Cardelli's flat lib/FILE or questlang/
+        text = "\n".join([
+            "/root/lib/util/maybe.mod.quest:1:9: type arguments can be inferred from the arguments [10 15]",
+            "/root/lib/list.mod.quest:1:9: type arguments can be inferred from the arguments [10 15]",
+            "questlang/x.mod.quest:1:9: type arguments can be inferred from the arguments [10 15]",
+        ])
+        calls = parse_report(text, Path("/root"), read=lambda path: SOURCE, libraries=True)
+        self.assertEqual([c.file for c in calls], ["lib/util/maybe.mod.quest"])
+
+    def test_library_program(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for unit, text in [("util/uri", "(* URIs *)\n\ninterface URI\n"),
+                               ("dynamic/text", "interface Text\n"), ("util/text", "interface Text\n"),
+                               ("os/code", "unsound interface Code\n"), ("list", "interface List\n")]:
+                (root / "lib" / unit).parent.mkdir(parents=True, exist_ok=True)
+                (root / "lib" / (unit + ".int.quest")).write_text(text, encoding="utf-8")
+            # Each under a name of its own; not the unsound one, nor the flat one
+            self.assertEqual(library_program(root), "import m0 = dynamic/text : dynamic/Text\n"
+                             "import m1 = util/text : util/Text\nimport m2 = util/uri : util/URI\nok\n")
 
     def test_omit(self) -> None:
         edited = omit(SOURCE, self.report())
