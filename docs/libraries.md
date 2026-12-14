@@ -159,6 +159,7 @@ interface Strutil
 import
     util/maybe : util/Maybe
     collections/vector : collections/Vector
+    util/iter : util/Iter
     word: Word
 export
     error: Exception
@@ -168,6 +169,8 @@ export
     splitlines(s: String): vector.T(String)
     join(delim: String items: vector.T(String)): String
     joinArray(delim: String items: Array(String)): String
+    fromArray(a: Array(Char)): String
+    fromIter(it: iter.T(Char)): String
 
     (* Searching & Predicates *)
     startsWith(s: String prefix: String): Bool
