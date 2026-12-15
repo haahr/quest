@@ -1,0 +1,1257 @@
+import conv = "conv" : Conv
+import real = "real" : RealOp
+import writer = "writer" : Writer
+import matrix = "collections/matrix" : collections/Matrix
+import bignum = "util/bignum" : util/Bignum
+import linear = "util/linear" : util/Linear
+import rational = "util/rational" : util/Rational
+main {
+  funs {
+    fun print(s: String): Ok {
+      let %1: writer.T = member writer.output @15:45
+      let %2: String = prim <>(s, "\n") @15:59
+      let %3: Ok = call writer.putString(%1, %2) @15:28
+      return %3
+    }
+  }
+  funs {
+    fun int(n: Int): String {
+      let %4: String = call conv.int(n) @16:27
+      return %4
+    }
+  }
+  funs {
+    fun ratio(r: rational.T): String {
+      let %5: String = call rational.toString(r) @17:36
+      return %5
+    }
+  }
+  funs {
+    fun vectorText [A::TYPE](xs: Array(A), elem: Fun(x: A): String): String {
+      var s.1: String = "[" @20:9
+      let %6: Int = prim extent(xs) @21:24
+      let %7: Int = prim -(%6, 1) @21:24
+      var i: Int = 0 @21:9
+      let %8: Bool = prim <=(i, %7) @21:9
+      if %8 { @21:9
+        loop L1 {
+          let i.1: Int = i @21:9
+          let %9: Bool = prim >(i.1, 0) @22:16
+          if %9 { @22:13
+            let %10: String = s.1 @22:32
+            let %11: String = prim <>(%10, " ") @22:32
+            s.1 := %11 @22:27
+          }
+          let %12: String = s.1 @23:18
+          let %13: A = index(xs, i.1) @23:28
+          let %14: String = call elem(%13) @23:23
+          let %15: String = prim <>(%12, %14) @23:18
+          s.1 := %15 @23:13
+          let %16: Bool = prim is(i, %7) @21:9
+          if %16 { @21:9
+            break L1 @21:9
+          }
+          let %17: Int = prim +(i, 1) @21:9
+          i := %17 @21:9
+        }
+      }
+      let %18: String = s.1 @25:9
+      let %19: String = prim <>(%18, "]") @25:9
+      return %19
+    }
+  }
+  funs {
+    fun outcomeText [R::TYPE](o: linear.Outcome(R), value: Fun(x: R): String): String {
+      join k1(r.1: String) {
+        return r.1
+      } in {
+        switch tag(o) { @28:5
+          case solved (s.2: Tuple value: R end): {
+            let %20: R = tuple_field(s.2, 0) @29:52
+            let %21: String = call value(%20) @29:46
+            let %22: String = prim <>("solved ", %21) @29:33
+            jump k1(%22) @28:5
+          }
+          case inconsistent (s.3: Tuple rank: Int end): {
+            let %23: Int = tuple_field(s.3, 0) @30:68
+            let %24: String = call int(%23) @30:64
+            let %25: String = prim <>("inconsistent, rank ", %24) @30:39
+            jump k1(%25) @28:5
+          }
+          case underdetermined (s.4: Tuple rank: Int end): {
+            let %26: Int = tuple_field(s.4, 0) @31:74
+            let %27: String = call int(%26) @31:70
+            let %28: String = prim <>("underdetermined, rank ", %27) @31:42
+            jump k1(%28) @28:5
+          }
+        }
+      }
+    }
+  }
+  let %29: Field(Real) = member linear.reals @34:21
+  let r.2: Solver(Real) = call linear.over [Real](%29) @34:9
+  let %30: Field(rational.T) = member linear.rationals @35:21
+  let q: Solver(rational.T) = call linear.over [rational.T](%30) @35:9
+  funs {
+    fun qs(rows: Array(Array(Int))): matrix.T(rational.T) {
+      let %31: matrix.T(Int) = call matrix.fromRows [Int](rows) @36:74
+      let %32: Fun(n: Int): rational.T = member rational.fromInt @36:96
+      let %33: matrix.T(rational.T) = call matrix.mapValues [Int rational.T](%31, %32) @36:57
+      return %33
+    }
+  }
+  funs {
+    fun qv(xs.1: Array(Int)): Array(rational.T) {
+      let %34: Int = prim extent(xs.1) @39:27
+      let %35: rational.T = member rational.zero @39:37
+      let ys: Array(rational.T) = array_rep(%34, %35) @39:18
+      let %36: Int = prim extent(xs.1) @40:24
+      let %37: Int = prim -(%36, 1) @40:24
+      var i.2: Int = 0 @40:9
+      let %38: Bool = prim <=(i.2, %37) @40:9
+      if %38 { @40:9
+        loop L2 {
+          let i.3: Int = i.2 @40:9
+          let %39: Int = index(xs.1, i.3) @40:67
+          let %40: rational.T = call rational.fromInt(%39) @40:50
+          store ys[i.3] := %40 @40:41
+          let %41: Bool = prim is(i.2, %37) @40:9
+          if %41 { @40:9
+            break L2 @40:9
+          }
+          let %42: Int = prim +(i.2, 1) @40:9
+          i.2 := %42 @40:9
+        }
+      }
+      return ys
+    }
+  }
+  funs {
+    fun qText(xs.2: Array(rational.T)): String {
+      let %43: String = call vectorText [rational.T](xs.2, ratio) @43:44
+      return %43
+    }
+  }
+  let %44: Array(Real) = array(2.0, 1.0) @46:34
+  let %45: Array(Real) = array(1.0, -1.0) @46:55
+  let %46: Array(Array(Real)) = array(%44, %45) @46:25
+  let a: matrix.T(Real) = call matrix.fromRows [Real](%46) @46:9
+  let %47: Fun(a: matrix.T(Real) b: Array(Real)): Array(Real) = tuple_field(r.2, 1) @47:30
+  let %48: Array(Real) = array(5.0, 1.0) @47:40
+  let %49: Array(Real) = call %47(a, %48) @47:30
+  let %50: Fun(r: Real): String = member conv.real @47:62
+  let %51: String = call vectorText [Real](%49, %50) @47:19
+  let %52: String = prim <>("reals ", %51) @47:7
+  do call print(%52) @47:1
+  let %53: Fun(r: Real): rational.T = member rational.fromReal @48:29
+  let aq: matrix.T(rational.T) = call matrix.mapValues [Real rational.T](a, %53) @48:10
+  let %54: Fun(a: matrix.T(rational.T) b: Array(rational.T)): Array(rational.T) = tuple_field(q, 1) @49:25
+  let %55: Array(Int) = array(5, 1) @49:39
+  let %56: Array(rational.T) = call qv(%55) @49:36
+  let %57: Array(rational.T) = call %54(aq, %56) @49:25
+  let %58: String = call qText(%57) @49:19
+  let %59: Fun(a: matrix.T(rational.T)): rational.T = tuple_field(q, 7) @49:79
+  let %60: rational.T = call %59(aq) @49:79
+  let %61: String = call ratio(%60) @49:73
+  let %62: String = prim <>(" det ", %61) @49:62
+  let %63: String = prim <>(%58, %62) @49:19
+  let %64: String = prim <>("exact ", %63) @49:7
+  do call print(%64) @49:1
+  funs {
+    fun hilbert(n.1: Int): matrix.T(rational.T) {
+      let %65: rational.T = member rational.zero @52:32
+      let h: matrix.T(rational.T) = call matrix.new [rational.T](n.1, n.1, %65) @52:17
+      let %66: Int = prim -(n.1, 1) @53:24
+      var i.4: Int = 0 @53:9
+      let %67: Bool = prim <=(i.4, %66) @53:9
+      if %67 { @53:9
+        loop L3 {
+          let i.5: Int = i.4 @53:9
+          let %68: Int = prim -(n.1, 1) @53:48
+          var j: Int = 0 @53:33
+          let %69: Bool = prim <=(j, %68) @53:33
+          if %69 { @53:33
+            loop L4 {
+              let j.1: Int = j @53:33
+              let %70: Int = prim +(i.5, j.1) @53:91
+              let %71: Int = prim +(%70, 1) @53:91
+              let %72: rational.T = call rational.make(1, %71) @53:74
+              do call matrix.set [rational.T](h, i.5, j.1, %72) @53:57
+              let %73: Bool = prim is(j, %68) @53:33
+              if %73 { @53:33
+                break L4 @53:33
+              }
+              let %74: Int = prim +(j, 1) @53:33
+              j := %74 @53:33
+            }
+          }
+          let %75: Bool = prim is(i.4, %66) @53:9
+          if %75 { @53:9
+            break L3 @53:9
+          }
+          let %76: Int = prim +(i.4, 1) @53:9
+          i.4 := %76 @53:9
+        }
+      }
+      return h
+    }
+  }
+  do call print("hilbert 4 inverse") @56:1
+  let %77: writer.T = member writer.output @57:18
+  let %78: Fun(a: matrix.T(rational.T)): matrix.T(rational.T) = tuple_field(q, 5) @57:46
+  let %79: matrix.T(rational.T) = call hilbert(4) @57:56
+  let %80: matrix.T(rational.T) = call %78(%79) @57:46
+  let %81: String = call matrix.format [rational.T](%80, ratio) @57:32
+  do call writer.putString(%77, %81) @57:1
+  let %82: Array(Int) = array(1, 2) @58:22
+  let %83: Array(Int) = array(2, 4) @58:39
+  let %84: Array(Array(Int)) = array(%82, %83) @58:13
+  let s2: matrix.T(rational.T) = call qs(%84) @58:10
+  let %85: Fun(a: matrix.T(rational.T) b: Array(rational.T)): Outcome(Array(rational.T)) = tuple_field(q, 2) @59:36
+  let %86: Array(Int) = array(2, 4) @59:53
+  let %87: Array(rational.T) = call qv(%86) @59:50
+  let %88: Outcome(Array(rational.T)) = call %85(s2, %87) @59:36
+  let %89: String = call outcomeText [Array(rational.T)](%88, qText) @59:24
+  let %90: String = prim <>("b = (2 4): ", %89) @59:7
+  do call print(%90) @59:1
+  let %91: Fun(a: matrix.T(rational.T) b: Array(rational.T)): Outcome(Array(rational.T)) = tuple_field(q, 2) @60:36
+  let %92: Array(Int) = array(2, 5) @60:53
+  let %93: Array(rational.T) = call qv(%92) @60:50
+  let %94: Outcome(Array(rational.T)) = call %91(s2, %93) @60:36
+  let %95: String = call outcomeText [Array(rational.T)](%94, qText) @60:24
+  let %96: String = prim <>("b = (2 5): ", %95) @60:7
+  do call print(%96) @60:1
+  let %97: Array(Real) = array(1.0, 2.0) @61:37
+  let %98: Array(Real) = array(2.0, 4.0000000001) @61:58
+  let %99: Array(Array(Real)) = array(%97, %98) @61:28
+  let near: matrix.T(Real) = call matrix.fromRows [Real](%99) @61:12
+  let %100: Field(Real) = call linear.realsWithin(1e-09) @62:40
+  let %101: Solver(Real) = call linear.over [Real](%100) @62:28
+  let %102: Fun(a: matrix.T(Real)): Int = tuple_field(%101, 8) @62:28
+  let %103: Int = call %102(near) @62:28
+  let %104: String = call int(%103) @62:24
+  let %105: Fun(a: matrix.T(Real)): Int = tuple_field(r.2, 8) @63:12
+  let %106: Int = call %105(near) @63:12
+  let %107: String = call int(%106) @63:8
+  let %108: Field(Real) = call linear.realsWithin(0.0) @63:66
+  let %109: Solver(Real) = call linear.over [Real](%108) @63:54
+  let %110: Fun(a: matrix.T(Real)): Int = tuple_field(%109, 8) @63:54
+  let %111: Int = call %110(near) @63:54
+  let %112: String = call int(%111) @63:50
+  let %113: String = prim <>(%112, " exactly") @63:50
+  let %114: String = prim <>(" within 1e-12, ", %113) @63:29
+  let %115: String = prim <>(%107, %114) @63:8
+  let %116: String = prim <>(" within 1e-9, ", %115) @62:83
+  let %117: String = prim <>(%104, %116) @62:24
+  let %118: String = prim <>("near: rank ", %117) @62:7
+  do call print(%118) @62:1
+  let %119: Array(Array(rational.T)) = array() @66:29
+  let empty: matrix.T(rational.T) = call matrix.fromRows [rational.T](%119) @66:13
+  let %120: Fun(a: matrix.T(rational.T)): rational.T = tuple_field(q, 7) @67:28
+  let %121: rational.T = call %120(empty) @67:28
+  let %122: String = call ratio(%121) @67:22
+  let %123: Fun(a: matrix.T(rational.T)): Int = tuple_field(q, 8) @67:61
+  let %124: Int = call %123(empty) @67:61
+  let %125: String = call int(%124) @67:57
+  let %126: Fun(a: matrix.T(rational.T) b: Array(rational.T)): Array(rational.T) = tuple_field(q, 1) @68:14
+  let %127: Array(rational.T) = array() @68:28
+  let %128: Array(rational.T) = call %126(empty, %127) @68:14
+  let %129: String = call qText(%128) @68:8
+  let %130: Fun(a: matrix.T(rational.T)): matrix.T(rational.T) = tuple_field(q, 5) @68:89
+  let %131: matrix.T(rational.T) = call %130(empty) @68:89
+  let %132: String = call matrix.toString [rational.T](%131, ratio) @68:73
+  let %133: String = prim <>(" inverse ", %132) @68:58
+  let %134: String = prim <>(%129, %133) @68:8
+  let %135: String = prim <>(" solve ", %134) @67:79
+  let %136: String = prim <>(%125, %135) @67:57
+  let %137: String = prim <>(" rank ", %136) @67:45
+  let %138: String = prim <>(%122, %137) @67:22
+  let %139: String = prim <>("0x0: det ", %138) @67:7
+  do call print(%139) @67:1
+  let %140: Array(Int) = array(4) @69:23
+  let %141: Array(Array(Int)) = array(%140) @69:14
+  let one: matrix.T(rational.T) = call qs(%141) @69:11
+  let %142: Fun(a: matrix.T(rational.T)): rational.T = tuple_field(q, 7) @70:28
+  let %143: rational.T = call %142(one) @70:28
+  let %144: String = call ratio(%143) @70:22
+  let %145: Fun(a: matrix.T(rational.T) b: Array(rational.T)): Array(rational.T) = tuple_field(q, 1) @70:62
+  let %146: Array(Int) = array(2) @70:77
+  let %147: Array(rational.T) = call qv(%146) @70:74
+  let %148: Array(rational.T) = call %145(one, %147) @70:62
+  let %149: String = call qText(%148) @70:56
+  let %150: Fun(a: matrix.T(rational.T)): matrix.T(rational.T) = tuple_field(q, 5) @71:24
+  let %151: matrix.T(rational.T) = call %150(one) @71:24
+  let %152: String = call matrix.toString [rational.T](%151, ratio) @71:8
+  let %153: String = prim <>(" inverse ", %152) @70:98
+  let %154: String = prim <>(%149, %153) @70:56
+  let %155: String = prim <>(" solve ", %154) @70:43
+  let %156: String = prim <>(%144, %155) @70:22
+  let %157: String = prim <>("1x1: det ", %156) @70:7
+  do call print(%157) @70:1
+  let %158: Array(Int) = array(0, 0) @72:25
+  let %159: Array(Int) = array(0, 0) @72:42
+  let %160: Array(Array(Int)) = array(%158, %159) @72:16
+  let zeros: matrix.T(rational.T) = call qs(%160) @72:13
+  let %161: Fun(a: matrix.T(rational.T)): Int = tuple_field(q, 8) @73:29
+  let %162: Int = call %161(zeros) @73:29
+  let %163: String = call int(%162) @73:25
+  let %164: Fun(a: matrix.T(rational.T)): rational.T = tuple_field(q, 7) @73:64
+  let %165: rational.T = call %164(zeros) @73:64
+  let %166: String = call ratio(%165) @73:58
+  let %167: Fun(a: matrix.T(rational.T) b: Array(rational.T)): Outcome(Array(rational.T)) = tuple_field(q, 2) @74:20
+  let %168: Array(Int) = array(0, 0) @74:40
+  let %169: Array(rational.T) = call qv(%168) @74:37
+  let %170: Outcome(Array(rational.T)) = call %167(zeros, %169) @74:20
+  let %171: String = call outcomeText [Array(rational.T)](%170, qText) @74:8
+  let %172: Fun(a: matrix.T(rational.T) b: Array(rational.T)): Outcome(Array(rational.T)) = tuple_field(q, 2) @75:20
+  let %173: Array(Int) = array(0, 1) @75:40
+  let %174: Array(rational.T) = call qv(%173) @75:37
+  let %175: Outcome(Array(rational.T)) = call %172(zeros, %174) @75:20
+  let %176: String = call outcomeText [Array(rational.T)](%175, qText) @75:8
+  let %177: String = prim <>("; b = (0 1): ", %176) @74:69
+  let %178: String = prim <>(%171, %177) @74:8
+  let %179: String = prim <>("; b = 0: ", %178) @73:81
+  let %180: String = prim <>(%166, %179) @73:58
+  let %181: String = prim <>(" det ", %180) @73:47
+  let %182: String = prim <>(%163, %181) @73:25
+  let %183: String = prim <>("zeros: rank ", %182) @73:7
+  do call print(%183) @73:1
+  let %184: Array(Int) = array(0, 1) @76:24
+  let %185: Array(Int) = array(1, 0) @76:41
+  let %186: Array(Array(Int)) = array(%184, %185) @76:15
+  let swap: matrix.T(rational.T) = call qs(%186) @76:12
+  let %187: Fun(a: matrix.T(rational.T)): rational.T = tuple_field(q, 7) @77:29
+  let %188: rational.T = call %187(swap) @77:29
+  let %189: String = call ratio(%188) @77:23
+  let %190: Fun(a: matrix.T(rational.T) b: Array(rational.T)): Array(rational.T) = tuple_field(q, 1) @77:64
+  let %191: Array(Int) = array(3, 7) @77:80
+  let %192: Array(rational.T) = call qv(%191) @77:77
+  let %193: Array(rational.T) = call %190(swap, %192) @77:64
+  let %194: String = call qText(%193) @77:58
+  let %195: String = prim <>(" solve ", %194) @77:45
+  let %196: String = prim <>(%189, %195) @77:23
+  let %197: String = prim <>("swap: det ", %196) @77:7
+  do call print(%197) @77:1
+  let %198: Array(Int) = array(1, 2, 3) @78:24
+  let %199: Array(Int) = array(2, 4, 7) @78:43
+  let %200: Array(Int) = array(1, 1, 1) @78:62
+  let %201: Array(Array(Int)) = array(%198, %199, %200) @78:15
+  let late: matrix.T(rational.T) = call qs(%201) @78:12
+  let %202: Fun(a: matrix.T(rational.T)): rational.T = tuple_field(q, 7) @79:41
+  let %203: rational.T = call %202(late) @79:41
+  let %204: String = call ratio(%203) @79:35
+  let %205: Fun(a: matrix.T(rational.T) b: Array(rational.T)): Array(rational.T) = tuple_field(q, 1) @79:76
+  let %206: Array(Int) = array(6, 13, 3) @79:92
+  let %207: Array(rational.T) = call qv(%206) @79:89
+  let %208: Array(rational.T) = call %205(late, %207) @79:76
+  let %209: String = call qText(%208) @79:70
+  let %210: String = prim <>(" solve ", %209) @79:57
+  let %211: String = prim <>(%204, %210) @79:35
+  let %212: String = prim <>("pivot found late: det ", %211) @79:7
+  do call print(%212) @79:1
+  let %213: Array(Int) = array(1, 2, 3) @80:29
+  let %214: Array(Int) = array(4, 5, 6) @80:48
+  let %215: Array(Int) = array(1, 2, 3) @80:67
+  let %216: Array(Array(Int)) = array(%213, %214, %215) @80:20
+  let duplicate: matrix.T(rational.T) = call qs(%216) @80:17
+  let %217: Fun(a: matrix.T(rational.T)): Int = tuple_field(q, 8) @81:37
+  let %218: Int = call %217(duplicate) @81:37
+  let %219: String = call int(%218) @81:33
+  let %220: Fun(a: matrix.T(rational.T)): Outcome(matrix.T(rational.T)) = tuple_field(q, 6) @82:20
+  let %221: Outcome(matrix.T(rational.T)) = call %220(duplicate) @82:20
+  funs {
+    fun f(m: matrix.T(rational.T)): String {
+      let %222: String = call matrix.toString [rational.T](m, ratio) @82:81
+      return %222
+    }
+  }
+  let %223: String = call outcomeText [matrix.T(rational.T)](%221, f) @82:8
+  let %224: String = prim <>(" inverse ", %223) @81:59
+  let %225: String = prim <>(%219, %224) @81:33
+  let %226: String = prim <>("duplicate row: rank ", %225) @81:7
+  do call print(%226) @81:1
+  let %227: Array(Int) = array(1, 0) @83:22
+  let %228: Array(Int) = array(0, 1) @83:39
+  let %229: Array(Int) = array(1, 1) @83:56
+  let %230: Array(Array(Int)) = array(%227, %228, %229) @83:13
+  let bm: matrix.T(rational.T) = call qs(%230) @83:10
+  let %231: Fun(a: matrix.T(rational.T) b: matrix.T(rational.T)): matrix.T(rational.T) = tuple_field(q, 3) @85:24
+  let %232: matrix.T(rational.T) = call %231(late, bm) @85:24
+  let %233: String = call matrix.toString [rational.T](%232, ratio) @85:8
+  let %234: Fun(a: matrix.T(rational.T) b: matrix.T(rational.T)): Outcome(matrix.T(rational.T)) = tuple_field(q, 4) @86:20
+  let %235: Array(Int) = array(1) @86:59
+  let %236: Array(Int) = array(2) @86:74
+  let %237: Array(Int) = array(1) @86:89
+  let %238: Array(Array(Int)) = array(%235, %236, %237) @86:50
+  let %239: matrix.T(rational.T) = call qs(%238) @86:47
+  let %240: Outcome(matrix.T(rational.T)) = call %234(duplicate, %239) @86:20
+  funs {
+    fun f.1(m.1: matrix.T(rational.T)): String {
+      let %241: String = call matrix.toString [rational.T](m.1, ratio) @87:50
+      return %241
+    }
+  }
+  let %242: String = call outcomeText [matrix.T(rational.T)](%240, f.1) @86:8
+  let %243: Fun(a: matrix.T(rational.T) b: matrix.T(rational.T)): Outcome(matrix.T(rational.T)) = tuple_field(q, 4) @88:20
+  let %244: Outcome(matrix.T(rational.T)) = call %243(duplicate, bm) @88:20
+  funs {
+    fun f.2(m.2: matrix.T(rational.T)): String {
+      let %245: String = call matrix.toString [rational.T](m.2, ratio) @88:88
+      return %245
+    }
+  }
+  let %246: String = call outcomeText [matrix.T(rational.T)](%244, f.2) @88:8
+  let %247: String = prim <>(", ", %246) @87:79
+  let %248: String = prim <>(%242, %247) @86:8
+  let %249: String = prim <>("; singular: ", %248) @85:57
+  let %250: String = prim <>(%233, %249) @85:8
+  let %251: String = prim <>("solveMatrix ", %250) @84:7
+  do call print(%251) @84:1
+  let %252: Fun(a: matrix.T(rational.T) x: Array(rational.T)): Array(rational.T) = tuple_field(q, 9) @90:14
+  let %253: Array(Int) = array(1, 2, 3) @90:34
+  let %254: Array(Int) = array(4, 5, 6) @90:53
+  let %255: Array(Array(Int)) = array(%253, %254) @90:25
+  let %256: matrix.T(rational.T) = call qs(%255) @90:22
+  let %257: Array(Int) = array(1, 1, 1) @90:80
+  let %258: Array(rational.T) = call qv(%257) @90:77
+  let %259: Array(rational.T) = call %252(%256, %258) @90:14
+  let %260: String = call qText(%259) @90:8
+  let %261: String = prim <>("apply to a 2x3 ", %260) @89:7
+  do call print(%261) @89:1
+  funs {
+    fun caught(what: String, f.3: Fun(): Ok): Ok {
+      join k2(r.3: String) {
+        let %262: String = prim <>(": ", r.3) @94:19
+        let %263: String = prim <>(what, %262) @94:11
+        let %264: Ok = call print(%263) @94:5
+        return %264
+      } in {
+        let %265: Exception(String) = member matrix.shapeError @100:14
+        let %266: Exception(Int) = member linear.singular @102:14
+        try catching (%265, %266) {
+          do call f.3() @97:17
+          jump k2("no error") @95:12
+        } handle (e: Exception) {
+          let %267: Bool = prim is(e, %265) @95:12
+          if %267 { @95:12
+            let message: String = exception_payload(e) @95:12
+            let %268: String = prim <>("shapeError ", message) @101:13
+            jump k2(%268) @95:12
+          } else {
+            let %269: Bool = prim is(e, %266) @95:12
+            if %269 { @95:12
+              let rank: Int = exception_payload(e) @95:12
+              let %270: String = call int(rank) @103:34
+              let %271: String = prim <>("singular, rank ", %270) @103:13
+              jump k2(%271) @95:12
+            } else {
+              reraise e @95:12
+            }
+          }
+        }
+      }
+    }
+  }
+  let %272: Array(Int) = array(1, 2, 3) @105:24
+  let %273: Array(Int) = array(4, 5, 6) @105:43
+  let %274: Array(Array(Int)) = array(%272, %273) @105:15
+  let wide: matrix.T(rational.T) = call qs(%274) @105:12
+  funs {
+    fun f.4(): Ok {
+      let %275: Fun(a: matrix.T(rational.T) b: Array(rational.T)): Array(rational.T) = tuple_field(q, 1) @106:44
+      let %276: Array(Int) = array(1, 2) @106:60
+      let %277: Array(rational.T) = call qv(%276) @106:57
+      let x: Array(rational.T) = call %275(wide, %277) @106:44
+      return ok
+    }
+  }
+  do call caught("solve 2x3", f.4) @106:1
+  funs {
+    fun f.5(): Ok {
+      let %278: Fun(a: matrix.T(rational.T)): rational.T = tuple_field(q, 7) @107:42
+      let x.1: rational.T = call %278(wide) @107:42
+      return ok
+    }
+  }
+  do call caught("det 2x3", f.5) @107:1
+  funs {
+    fun f.6(): Ok {
+      let %279: Fun(a: matrix.T(rational.T) b: Array(rational.T)): Array(rational.T) = tuple_field(q, 1) @108:42
+      let %280: Array(Int) = array(1, 2) @108:57
+      let %281: Array(rational.T) = call qv(%280) @108:54
+      let x.2: Array(rational.T) = call %279(one, %281) @108:42
+      return ok
+    }
+  }
+  do call caught("short b", f.6) @108:1
+  funs {
+    fun f.7(): Ok {
+      let %282: Fun(a: matrix.T(rational.T) b: matrix.T(rational.T)): matrix.T(rational.T) = tuple_field(q, 3) @109:51
+      let x.3: matrix.T(rational.T) = call %282(swap, bm) @109:51
+      return ok
+    }
+  }
+  do call caught("solveMatrix rows", f.7) @109:1
+  funs {
+    fun f.8(): Ok {
+      let %283: Fun(a: matrix.T(rational.T) x: Array(rational.T)): Array(rational.T) = tuple_field(q, 9) @110:48
+      let %284: Array(Int) = array(1) @110:64
+      let %285: Array(rational.T) = call qv(%284) @110:61
+      let x.4: Array(rational.T) = call %283(wide, %285) @110:48
+      return ok
+    }
+  }
+  do call caught("apply short x", f.8) @110:1
+  funs {
+    fun f.9(): Ok {
+      let %286: Fun(a: matrix.T(rational.T) b: Array(rational.T)): Array(rational.T) = tuple_field(q, 1) @111:49
+      let %287: Array(Int) = array(2, 4) @111:63
+      let %288: Array(rational.T) = call qv(%287) @111:60
+      let x.5: Array(rational.T) = call %286(s2, %288) @111:49
+      return ok
+    }
+  }
+  do call caught("solve singular", f.9) @111:1
+  funs {
+    fun f.10(): Ok {
+      let %289: Fun(a: matrix.T(rational.T)): matrix.T(rational.T) = tuple_field(q, 5) @112:51
+      let x.6: matrix.T(rational.T) = call %289(zeros) @112:51
+      return ok
+    }
+  }
+  do call caught("inverse singular", f.10) @112:1
+  funs {
+    fun f.11(): Ok {
+      let %290: Fun(a: matrix.T(rational.T) b: matrix.T(rational.T)): matrix.T(rational.T) = tuple_field(q, 3) @113:55
+      let x.7: matrix.T(rational.T) = call %290(duplicate, bm) @113:55
+      return ok
+    }
+  }
+  do call caught("solveMatrix singular", f.11) @113:1
+  let seed: Int = 12345 @117:30
+  let trials: Int = 0 @117:49
+  let failures: Int = 0 @117:66
+  let state: Tuple var seed: Int var trials: Int var failures: Int end = tuple(seed, trials, failures) @117:13
+  funs {
+    fun random(lo: Int, hi: Int): Int {
+      let %291: Int = tuple_field(state, 0) @121:21
+      let %292: Int = prim *(%291, 1103515245) @121:21
+      let next: Int = prim +(%292, 12345) @121:21
+      let %293: Int = prim /(next, 2147483648) @122:32
+      let %294: Int = prim *(%293, 2147483648) @122:32
+      let %295: Int = prim -(next, %294) @122:23
+      store state.#0 := %295 @122:9
+      let %296: Int = tuple_field(state, 0) @123:12
+      let %297: Bool = prim <(%296, 0) @123:12
+      if %297 { @123:9
+        let %298: Int = tuple_field(state, 0) @123:46
+        let %299: Int = prim +(%298, 2147483648) @123:46
+        store state.#0 := %299 @123:32
+      }
+      let %300: Int = tuple_field(state, 0) @124:20
+      let high: Int = prim /(%300, 65536) @124:20
+      let %301: Int = prim -(hi, lo) @125:21
+      let span: Int = prim +(%301, 1) @125:21
+      let %302: Int = prim /(high, span) @126:24
+      let %303: Int = prim *(%302, span) @126:24
+      let %304: Int = prim -(high, %303) @126:15
+      let %305: Int = prim +(lo, %304) @126:9
+      return %305
+    }
+  }
+  funs {
+    fun randomMatrix(rows.1: Int, cols: Int): matrix.T(rational.T) {
+      let %306: rational.T = member rational.zero @130:38
+      let m.3: matrix.T(rational.T) = call matrix.new [rational.T](rows.1, cols, %306) @130:17
+      let %307: Int = prim -(rows.1, 1) @131:24
+      var i.6: Int = 0 @131:9
+      let %308: Bool = prim <=(i.6, %307) @131:9
+      if %308 { @131:9
+        loop L5 {
+          let i.7: Int = i.6 @131:9
+          let %309: Int = prim -(cols, 1) @131:51
+          var j.2: Int = 0 @131:36
+          let %310: Bool = prim <=(j.2, %309) @131:36
+          if %310 { @131:36
+            loop L6 {
+              let j.3: Int = j.2 @131:36
+              let %311: Int = call random(-9, 9) @131:97
+              let %312: rational.T = call rational.fromInt(%311) @131:80
+              do call matrix.set [rational.T](m.3, i.7, j.3, %312) @131:63
+              let %313: Bool = prim is(j.2, %309) @131:36
+              if %313 { @131:36
+                break L6 @131:36
+              }
+              let %314: Int = prim +(j.2, 1) @131:36
+              j.2 := %314 @131:36
+            }
+          }
+          let %315: Bool = prim is(i.6, %307) @131:9
+          if %315 { @131:9
+            break L5 @131:9
+          }
+          let %316: Int = prim +(i.6, 1) @131:9
+          i.6 := %316 @131:9
+        }
+      }
+      return m.3
+    }
+  }
+  funs {
+    fun randomVector(n.2: Int): Array(rational.T) {
+      let %317: rational.T = member rational.zero @136:29
+      let xs.3: Array(rational.T) = array_rep(n.2, %317) @136:18
+      let %318: Int = prim -(n.2, 1) @137:24
+      var i.8: Int = 0 @137:9
+      let %319: Bool = prim <=(i.8, %318) @137:9
+      if %319 { @137:9
+        loop L7 {
+          let i.9: Int = i.8 @137:9
+          let %320: Int = call random(-9, 9) @137:59
+          let %321: rational.T = call rational.fromInt(%320) @137:42
+          store xs.3[i.9] := %321 @137:33
+          let %322: Bool = prim is(i.8, %318) @137:9
+          if %322 { @137:9
+            break L7 @137:9
+          }
+          let %323: Int = prim +(i.8, 1) @137:9
+          i.8 := %323 @137:9
+        }
+      }
+      return xs.3
+    }
+  }
+  funs {
+    fun equalVectors(xs.4: Array(rational.T), ys.1: Array(rational.T)): Bool {
+      let %324: Int = prim extent(xs.4) @142:20
+      let %325: Int = prim extent(ys.1) @142:33
+      let %326: Bool = prim is(%324, %325) @142:20
+      var same: Bool = %326 @142:9
+      let %327: Bool = same @143:12
+      if %327 { @143:9
+        let %328: Int = prim extent(xs.4) @143:37
+        let %329: Int = prim -(%328, 1) @143:37
+        var i.10: Int = 0 @143:22
+        let %330: Bool = prim <=(i.10, %329) @143:22
+        if %330 { @143:22
+          loop L8 {
+            let i.11: Int = i.10 @143:22
+            let %331: rational.T = index(xs.4, i.11) @143:76
+            let %332: rational.T = index(ys.1, i.11) @143:82
+            let %333: Bool = call rational.equal(%331, %332) @143:61
+            let %334: Bool = prim not(%333) @143:57
+            if %334 { @143:54
+              same := false @143:94
+            }
+            let %335: Bool = prim is(i.10, %329) @143:22
+            if %335 { @143:22
+              break L8 @143:22
+            }
+            let %336: Int = prim +(i.10, 1) @143:22
+            i.10 := %336 @143:22
+          }
+        }
+      }
+      let %337: Bool = same @144:9
+      return %337
+    }
+  }
+  funs {
+    fun isIdentity(m.4: matrix.T(rational.T)): Bool {
+      var yes: Bool = true @148:9
+      let %338: Int = call matrix.rows [rational.T](m.4) @149:24
+      let %339: Int = prim -(%338, 1) @149:24
+      var i.12: Int = 0 @149:9
+      let %340: Bool = prim <=(i.12, %339) @149:9
+      if %340 { @149:9
+        loop L9 {
+          let i.13: Int = i.12 @149:9
+          let %341: Int = call matrix.cols [rational.T](m.4) @150:28
+          let %342: Int = prim -(%341, 1) @150:28
+          var j.4: Int = 0 @150:13
+          let %343: Bool = prim <=(j.4, %342) @150:13
+          if %343 { @150:13
+            loop L10 {
+              let j.5: Int = j.4 @150:13
+              join k3(want: rational.T) {
+                let %344: rational.T = call matrix.get [rational.T](m.4, i.13, j.5) @152:39
+                let %345: Bool = call rational.equal(%344, want) @152:24
+                let %346: Bool = prim not(%345) @152:20
+                if %346 { @152:17
+                  yes := false @152:68
+                }
+                let %347: Bool = prim is(j.4, %342) @150:13
+                if %347 { @150:13
+                  break L10 @150:13
+                }
+                let %348: Int = prim +(j.4, 1) @150:13
+                j.4 := %348 @150:13
+              } in {
+                let %349: Bool = prim is(i.13, j.5) @151:31
+                if %349 { @151:28
+                  let %350: rational.T = member rational.one @151:43
+                  jump k3(%350) @151:28
+                } else {
+                  let %351: rational.T = member rational.zero @151:61
+                  jump k3(%351) @151:28
+                }
+              }
+            }
+          }
+          let %352: Bool = prim is(i.12, %339) @149:9
+          if %352 { @149:9
+            break L9 @149:9
+          }
+          let %353: Int = prim +(i.12, 1) @149:9
+          i.12 := %353 @149:9
+        }
+      }
+      let %354: Bool = yes @155:9
+      return %354
+    }
+  }
+  funs {
+    fun multiply(x.8: matrix.T(rational.T), y: matrix.T(rational.T)): matrix.T(rational.T) {
+      let %355: Int = call matrix.rows [rational.T](x.8) @159:28
+      let %356: Int = call matrix.cols [rational.T](y) @159:43
+      let %357: rational.T = member rational.zero @159:58
+      let m.5: matrix.T(rational.T) = call matrix.new [rational.T](%355, %356, %357) @159:17
+      let %358: Int = call matrix.rows [rational.T](x.8) @160:24
+      let %359: Int = prim -(%358, 1) @160:24
+      var i.14: Int = 0 @160:9
+      let %360: Bool = prim <=(i.14, %359) @160:9
+      if %360 { @160:9
+        loop L11 {
+          let i.15: Int = i.14 @160:9
+          let %361: Int = call matrix.cols [rational.T](y) @161:28
+          let %362: Int = prim -(%361, 1) @161:28
+          var j.6: Int = 0 @161:13
+          let %363: Bool = prim <=(j.6, %362) @161:13
+          if %363 { @161:13
+            loop L12 {
+              let j.7: Int = j.6 @161:13
+              let %364: rational.T = member rational.zero @162:25
+              var s.5: rational.T = %364 @162:17
+              let %365: Int = call matrix.cols [rational.T](x.8) @163:32
+              let %366: Int = prim -(%365, 1) @163:32
+              var k: Int = 0 @163:17
+              let %367: Bool = prim <=(k, %366) @163:17
+              if %367 { @163:17
+                loop L13 {
+                  let k.1: Int = k @163:17
+                  let %368: rational.T = s.5 @164:39
+                  let %369: rational.T = call matrix.get [rational.T](x.8, i.15, k.1) @164:54
+                  let %370: rational.T = call matrix.get [rational.T](y, k.1, j.7) @164:72
+                  let %371: rational.T = call rational.mul(%369, %370) @164:41
+                  let %372: rational.T = call rational.add(%368, %371) @164:26
+                  s.5 := %372 @164:21
+                  let %373: Bool = prim is(k, %366) @163:17
+                  if %373 { @163:17
+                    break L13 @163:17
+                  }
+                  let %374: Int = prim +(k, 1) @163:17
+                  k := %374 @163:17
+                }
+              }
+              let %375: rational.T = s.5 @166:34
+              do call matrix.set [rational.T](m.5, i.15, j.7, %375) @166:17
+              let %376: Bool = prim is(j.6, %362) @161:13
+              if %376 { @161:13
+                break L12 @161:13
+              }
+              let %377: Int = prim +(j.6, 1) @161:13
+              j.6 := %377 @161:13
+            }
+          }
+          let %378: Bool = prim is(i.14, %359) @160:9
+          if %378 { @160:9
+            break L11 @160:9
+          }
+          let %379: Int = prim +(i.14, 1) @160:9
+          i.14 := %379 @160:9
+        }
+      }
+      return m.5
+    }
+  }
+  funs rec {
+    fun cofactorDet(m.6: matrix.T(rational.T)): rational.T {
+      let n.3: Int = call matrix.rows [rational.T](m.6) @174:17
+      join k4(r.4: rational.T) {
+        return r.4
+      } in {
+        let %380: Bool = prim is(n.3, 0) @175:12
+        if %380 { @175:9
+          let %381: rational.T = member rational.one @176:13
+          jump k4(%381) @175:9
+        } else {
+          let %382: rational.T = member rational.zero @178:21
+          var d: rational.T = %382 @178:13
+          let %383: Int = prim -(n.3, 1) @179:28
+          var c: Int = 0 @179:13
+          let %384: Bool = prim <=(c, %383) @179:13
+          if %384 { @179:13
+            loop L14 {
+              let c.1: Int = c @179:13
+              let %385: Int = prim -(n.3, 1) @180:40
+              let %386: Int = prim -(n.3, 1) @180:46
+              let %387: rational.T = member rational.zero @180:52
+              let minor: matrix.T(rational.T) = call matrix.new [rational.T](%385, %386, %387) @180:29
+              let %388: Int = prim -(n.3, 1) @181:32
+              var i.16: Int = 1 @181:17
+              let %389: Bool = prim <=(i.16, %388) @181:17
+              if %389 { @181:17
+                loop L15 {
+                  let i.17: Int = i.16 @181:17
+                  let %390: Int = prim -(n.3, 1) @182:36
+                  var j.8: Int = 0 @182:21
+                  let %391: Bool = prim <=(j.8, %390) @182:21
+                  if %391 { @182:21
+                    loop L16 {
+                      let j.9: Int = j.8 @182:21
+                      let %392: Bool = prim <(j.9, c.1) @183:28
+                      if %392 { @183:25
+                        let %393: Int = prim -(i.17, 1) @183:56
+                        let %394: rational.T = call matrix.get [rational.T](m.6, i.17, j.9) @183:64
+                        do call matrix.set [rational.T](minor, %393, j.9, %394) @183:39
+                      } else {
+                        let %395: Bool = prim >(j.9, c.1) @184:31
+                        if %395 { @184:31
+                          let %396: Int = prim -(i.17, 1) @184:59
+                          let %397: Int = prim -(j.9, 1) @184:65
+                          let %398: rational.T = call matrix.get [rational.T](m.6, i.17, j.9) @184:71
+                          do call matrix.set [rational.T](minor, %396, %397, %398) @184:42
+                        }
+                      }
+                      let %399: Bool = prim is(j.8, %390) @182:21
+                      if %399 { @182:21
+                        break L16 @182:21
+                      }
+                      let %400: Int = prim +(j.8, 1) @182:21
+                      j.8 := %400 @182:21
+                    }
+                  }
+                  let %401: Bool = prim is(i.16, %388) @181:17
+                  if %401 { @181:17
+                    break L15 @181:17
+                  }
+                  let %402: Int = prim +(i.16, 1) @181:17
+                  i.16 := %402 @181:17
+                }
+              }
+              let %403: rational.T = call matrix.get [rational.T](m.6, 0, c.1) @188:41
+              let %404: rational.T = call cofactorDet(minor) @188:59
+              let term: rational.T = call rational.mul(%403, %404) @188:28
+              join k5(r.5: rational.T) {
+                d := r.5 @189:17
+                let %405: Bool = prim is(c, %383) @179:13
+                if %405 { @179:13
+                  break L14 @179:13
+                }
+                let %406: Int = prim +(c, 1) @179:13
+                c := %406 @179:13
+              } in {
+                let %407: Int = prim /(c.1, 2) @189:32
+                let %408: Int = prim *(%407, 2) @189:32
+                let %409: Int = prim -(c.1, %408) @189:26
+                let %410: Bool = prim is(%409, 0) @189:26
+                if %410 { @189:22
+                  let %411: rational.T = d @189:68
+                  let %412: rational.T = call rational.add(%411, term) @189:55
+                  jump k5(%412) @189:22
+                } else {
+                  let %413: rational.T = d @189:94
+                  let %414: rational.T = call rational.sub(%413, term) @189:81
+                  jump k5(%414) @189:22
+                }
+              }
+            }
+          }
+          let %415: rational.T = d @191:13
+          jump k4(%415) @175:9
+        }
+      }
+    }
+  }
+  funs {
+    fun check(what.1: String, holds: Bool): Ok {
+      let %416: Int = tuple_field(state, 1) @196:25
+      let %417: Int = prim +(%416, 1) @196:25
+      store state.#1 := %417 @196:9
+      let %418: Bool = prim not(holds) @197:12
+      if %418 { @197:9
+        let %419: Int = tuple_field(state, 2) @198:31
+        let %420: Int = prim +(%419, 1) @198:31
+        store state.#2 := %420 @198:13
+        let %421: String = prim <>("FAILED: ", what.1) @199:19
+        do call print(%421) @199:13
+      }
+      return ok
+    }
+  }
+  var n.4: Int = 1 @202:1
+  let %422: Bool = prim <=(n.4, 5) @202:1
+  if %422 { @202:1
+    loop L17 {
+      let n.5: Int = n.4 @202:1
+      var t: Int = 1 @203:5
+      let %423: Bool = prim <=(t, 2) @203:5
+      if %423 { @203:5
+        loop L18 {
+          let t.1: Int = t @203:5
+          let m.7: matrix.T(rational.T) = call randomMatrix(n.5, n.5) @204:17
+          let b: Array(rational.T) = call randomVector(n.5) @205:17
+          let %424: Fun(a: matrix.T(rational.T)): rational.T = tuple_field(q, 7) @206:17
+          let d.1: rational.T = call %424(m.7) @206:17
+          let %425: Fun(a: matrix.T(rational.T) b: Array(rational.T)): Outcome(Array(rational.T)) = tuple_field(q, 2) @207:14
+          let %426: Outcome(Array(rational.T)) = call %425(m.7, b) @207:14
+          switch tag(%426) { @207:9
+            case solved (s.6: Tuple value: Array(rational.T) end): {
+              let %427: String = call int(n.5) @209:49
+              let %428: String = prim <>("apply(solve) = b, n ", %427) @209:23
+              let %429: Fun(a: matrix.T(rational.T) x: Array(rational.T)): Array(rational.T) = tuple_field(q, 9) @209:69
+              let %430: Array(rational.T) = tuple_field(s.6, 0) @209:79
+              let %431: Array(rational.T) = call %429(m.7, %430) @209:69
+              let %432: Bool = call equalVectors(%431, b) @209:56
+              do call check(%428, %432) @209:17
+              let %433: String = call int(n.5) @210:48
+              let %434: String = prim <>("inverse * a = I, n ", %433) @210:23
+              let %435: Fun(a: matrix.T(rational.T)): matrix.T(rational.T) = tuple_field(q, 5) @210:75
+              let %436: matrix.T(rational.T) = call %435(m.7) @210:75
+              let %437: matrix.T(rational.T) = call multiply(%436, m.7) @210:66
+              let %438: Bool = call isIdentity(%437) @210:55
+              do call check(%434, %438) @210:17
+              let %439: String = call int(n.5) @211:44
+              let %440: String = prim <>("det nonzero, n ", %439) @211:23
+              let %441: Int = call rational.sign(d.1) @211:51
+              let %442: Bool = prim isnot(%441, 0) @211:51
+              do call check(%440, %442) @211:17
+            }
+            case inconsistent: {
+              let %443: String = call int(n.5) @212:60
+              let %444: String = prim <>("det zero, n ", %443) @212:42
+              let %445: Int = call rational.sign(d.1) @212:67
+              let %446: Bool = prim is(%445, 0) @212:67
+              do call check(%444, %446) @212:36
+            }
+            case underdetermined: {
+              let %447: String = call int(n.5) @213:63
+              let %448: String = prim <>("det zero, n ", %447) @213:45
+              let %449: Int = call rational.sign(d.1) @213:70
+              let %450: Bool = prim is(%449, 0) @213:70
+              do call check(%448, %450) @213:39
+            }
+          }
+          let %451: Bool = prim <=(n.5, 4) @215:12
+          if %451 { @215:9
+            let %452: String = call int(n.5) @215:56
+            let %453: String = prim <>("det by cofactors, n ", %452) @215:30
+            let %454: rational.T = call cofactorDet(m.7) @215:80
+            let %455: Bool = call rational.equal(d.1, %454) @215:63
+            do call check(%453, %455) @215:24
+          }
+          let %456: Bool = prim >=(n.5, 2) @216:12
+          if %456 { @216:9
+            let %457: Int = prim -(n.5, 1) @218:30
+            let k.2: Int = call random(1, %457) @218:21
+            let %458: matrix.T(rational.T) = call randomMatrix(n.5, k.2) @219:32
+            let %459: matrix.T(rational.T) = call randomMatrix(k.2, n.5) @219:50
+            let low: matrix.T(rational.T) = call multiply(%458, %459) @219:23
+            let %460: String = call int(n.5) @220:38
+            let %461: String = prim <>("rank <= k, n ", %460) @220:19
+            let %462: Fun(a: matrix.T(rational.T)): Int = tuple_field(q, 8) @220:45
+            let %463: Int = call %462(low) @220:45
+            let %464: Bool = prim <=(%463, k.2) @220:45
+            do call check(%461, %464) @220:13
+            let %465: String = call int(n.5) @221:44
+            let %466: String = prim <>("det of low rank, n ", %465) @221:19
+            let %467: Fun(a: matrix.T(rational.T)): rational.T = tuple_field(q, 7) @221:65
+            let %468: rational.T = call %467(low) @221:65
+            let %469: Int = call rational.sign(%468) @221:51
+            let %470: Bool = prim is(%469, 0) @221:51
+            do call check(%466, %470) @221:13
+            let %471: Fun(a: matrix.T(rational.T) x: Array(rational.T)): Array(rational.T) = tuple_field(q, 9) @222:29
+            let %472: Array(rational.T) = call randomVector(n.5) @222:41
+            let reachable: Array(rational.T) = call %471(low, %472) @222:29
+            let %473: String = call int(n.5) @223:56
+            let %474: String = prim <>("reachable b underdetermined, n ", %473) @223:19
+            join k6(r.6: Bool) {
+              do call check(%474, r.6) @223:13
+              let %475: String = call int(n.5) @225:50
+              let %476: String = prim <>("random b inconsistent, n ", %475) @225:19
+              join k7(r.7: Bool) {
+                do call check(%476, r.7) @225:13
+              } in {
+                let %477: Fun(a: matrix.T(rational.T) b: Array(rational.T)): Outcome(Array(rational.T)) = tuple_field(q, 2) @226:26
+                let %478: Array(rational.T) = call randomVector(n.5) @226:41
+                let %479: Outcome(Array(rational.T)) = call %477(low, %478) @226:26
+                switch tag(%479) { @226:21
+                  case inconsistent: {
+                    jump k7(true) @226:21
+                  }
+                  else: {
+                    jump k7(false) @226:21
+                  }
+                }
+              }
+            } in {
+              let %480: Fun(a: matrix.T(rational.T) b: Array(rational.T)): Outcome(Array(rational.T)) = tuple_field(q, 2) @224:26
+              let %481: Outcome(Array(rational.T)) = call %480(low, reachable) @224:26
+              switch tag(%481) { @224:21
+                case underdetermined: {
+                  jump k6(true) @224:21
+                }
+                else: {
+                  jump k6(false) @224:21
+                }
+              }
+            }
+          }
+          let %482: Bool = prim is(t, 2) @203:5
+          if %482 { @203:5
+            break L18 @203:5
+          }
+          let %483: Int = prim +(t, 1) @203:5
+          t := %483 @203:5
+        }
+      }
+      let %484: Bool = prim is(n.4, 5) @202:1
+      if %484 { @202:1
+        break L17 @202:1
+      }
+      let %485: Int = prim +(n.4, 1) @202:1
+      n.4 := %485 @202:1
+    }
+  }
+  let %486: Int = tuple_field(state, 1) @230:32
+  let %487: String = call int(%486) @230:28
+  let %488: Int = tuple_field(state, 2) @230:66
+  let %489: String = call int(%488) @230:62
+  let %490: String = prim <>(%489, " failed") @230:62
+  let %491: String = prim <>(" made, ", %490) @230:49
+  let %492: String = prim <>(%487, %491) @230:28
+  let %493: String = prim <>("random checks: ", %492) @230:7
+  do call print(%493) @230:1
+  funs {
+    fun scaled(m.8: matrix.T(Real), k.3: Real): matrix.T(Real) {
+      funs {
+        fun f.12(x.9: Real): Real {
+          let %494: Real = prim **(x.9, k.3) @233:95
+          return %494
+        }
+      }
+      let %495: matrix.T(Real) = call matrix.mapValues [Real Real](m.8, f.12) @233:57
+      return %495
+    }
+  }
+  let %496: Field(Real) = call linear.realsWithin(1e-09) @234:25
+  let loose: Solver(Real) = call linear.over [Real](%496) @234:13
+  let %497: Fun(a: matrix.T(Real)): Int = tuple_field(loose, 8) @235:56
+  let %498: matrix.T(Real) = call scaled(near, 1e+100) @235:67
+  let %499: Int = call %497(%498) @235:56
+  let %500: String = call int(%499) @235:52
+  let %501: Fun(a: matrix.T(Real)): Int = tuple_field(loose, 8) @236:12
+  let %502: matrix.T(Real) = call scaled(near, 1e-100) @236:23
+  let %503: Int = call %501(%502) @236:12
+  let %504: String = call int(%503) @236:8
+  let %505: Fun(a: matrix.T(Real)): Int = tuple_field(r.2, 8) @236:80
+  let %506: matrix.T(Real) = call scaled(near, 1e+100) @236:87
+  let %507: Int = call %505(%506) @236:80
+  let %508: String = call int(%507) @236:76
+  let %509: Fun(a: matrix.T(Real)): Int = tuple_field(r.2, 8) @237:12
+  let %510: matrix.T(Real) = call scaled(near, 1e-100) @237:19
+  let %511: Int = call %509(%510) @237:12
+  let %512: String = call int(%511) @237:8
+  let %513: String = prim <>(" ", %512) @236:113
+  let %514: String = prim <>(%508, %513) @236:76
+  let %515: String = prim <>("; by reals' default ", %514) @236:50
+  let %516: String = prim <>(%504, %515) @236:8
+  let %517: String = prim <>(" ", %516) @235:93
+  let %518: String = prim <>(%500, %517) @235:52
+  let %519: String = prim <>("near scaled by 1e100 and 1e-100: ranks ", %518) @235:7
+  do call print(%519) @235:1
+  let h6: matrix.T(rational.T) = call hilbert(6) @238:10
+  let %520: Fun(a: matrix.T(rational.T)): matrix.T(rational.T) = tuple_field(q, 5) @239:20
+  let exactInverse: matrix.T(rational.T) = call %520(h6) @239:20
+  let %521: Fun(a: matrix.T(Real)): matrix.T(Real) = tuple_field(r.2, 5) @240:19
+  let %522: Fun(t: rational.T): Real = member rational.toReal @240:49
+  let %523: matrix.T(Real) = call matrix.mapValues [rational.T Real](h6, %522) @240:29
+  let realInverse: matrix.T(Real) = call %521(%523) @240:19
+  var worst: Real = 0.0 @241:1
+  var i.18: Int = 0 @242:1
+  let %524: Bool = prim <=(i.18, 5) @242:1
+  if %524 { @242:1
+    loop L19 {
+      let i.19: Int = i.18 @242:1
+      var j.10: Int = 0 @243:5
+      let %525: Bool = prim <=(j.10, 5) @243:5
+      if %525 { @243:5
+        loop L20 {
+          let j.11: Int = j.10 @243:5
+          let %526: rational.T = call matrix.get [rational.T](exactInverse, i.19, j.11) @244:36
+          let want.1: Real = call rational.toReal(%526) @244:20
+          let %527: Real = call matrix.get [Real](realInverse, i.19, j.11) @245:31
+          let %528: Real = prim --(%527, want.1) @245:31
+          let %529: Real = prim //(%528, want.1) @245:31
+          let error: Real = call real.abs(%529) @245:21
+          let %530: Real = worst @246:21
+          let %531: Bool = prim >>(error, %530) @246:12
+          if %531 { @246:9
+            worst := error @246:32
+          }
+          let %532: Bool = prim is(j.10, 5) @243:5
+          if %532 { @243:5
+            break L20 @243:5
+          }
+          let %533: Int = prim +(j.10, 1) @243:5
+          j.10 := %533 @243:5
+        }
+      }
+      let %534: Bool = prim is(i.18, 5) @242:1
+      if %534 { @242:1
+        break L19 @242:1
+      }
+      let %535: Int = prim +(i.18, 1) @242:1
+      i.18 := %535 @242:1
+    }
+  }
+  let %536: Real = worst @249:85
+  let %537: Bool = prim <<(%536, 1e-06) @249:85
+  let %538: String = call conv.bool(%537) @249:75
+  let %539: String = prim <>("hilbert 6 inverse over reals: worst relative error below 1e-6 ", %538) @249:7
+  do call print(%539) @249:1
+  let p: Int = 7 @252:9
+  funs {
+    fun reduce(n.6: Int): Int {
+      let %540: Int = prim /(n.6, p) @253:47
+      let %541: Int = prim *(%540, p) @253:47
+      let m.9: Int = prim -(n.6, %541) @253:41
+      join k8(r.8: Int) {
+        return r.8
+      } in {
+        let %542: Bool = prim <(m.9, 0) @253:62
+        if %542 { @253:59
+          let %543: Int = prim +(m.9, p) @253:73
+          jump k8(%543) @253:59
+        } else {
+          jump k8(m.9) @253:59
+        }
+      }
+    }
+  }
+  funs {
+    fun inverseMod(n.7: Int): Int {
+      var result: Int = 0 @256:9
+      let %544: Int = prim -(p, 1) @257:24
+      var k.4: Int = 1 @257:9
+      let %545: Bool = prim <=(k.4, %544) @257:9
+      if %545 { @257:9
+        loop L21 {
+          let k.5: Int = k.4 @257:9
+          let %546: Int = prim *(n.7, k.5) @257:43
+          let %547: Int = call reduce(%546) @257:36
+          let %548: Bool = prim is(%547, 1) @257:36
+          if %548 { @257:33
+            result := k.5 @257:60
+          }
+          let %549: Bool = prim is(k.4, %544) @257:9
+          if %549 { @257:9
+            break L21 @257:9
+          }
+          let %550: Int = prim +(k.4, 1) @257:9
+          k.4 := %550 @257:9
+        }
+      }
+      let %551: Int = result @258:9
+      return %551
+    }
+  }
+  let zero: Int = 0 @262:20
+  let one.1: Int = 1 @263:19
+  funs {
+    fun add(a.1: Int, b.1: Int): Int {
+      let %552: Int = prim +(a.1, b.1) @264:46
+      let %553: Int = call reduce(%552) @264:39
+      return %553
+    }
+  }
+  funs {
+    fun sub(a.2: Int, b.2: Int): Int {
+      let %554: Int = prim -(a.2, b.2) @265:46
+      let %555: Int = call reduce(%554) @265:39
+      return %555
+    }
+  }
+  funs {
+    fun mul(a.3: Int, b.3: Int): Int {
+      let %556: Int = prim *(a.3, b.3) @266:46
+      let %557: Int = call reduce(%556) @266:39
+      return %557
+    }
+  }
+  funs {
+    fun div(a.4: Int, b.4: Int): Int {
+      let %558: Int = call inverseMod(b.4) @267:50
+      let %559: Int = prim *(a.4, %558) @267:46
+      let %560: Int = call reduce(%559) @267:39
+      return %560
+    }
+  }
+  funs {
+    fun isZero(a.5: Int, scale: Int): Bool {
+      let %561: Bool = prim is(a.5, 0) @268:47
+      return %561
+    }
+  }
+  funs {
+    fun better(a.6: Int, b.5: Int): Bool {
+      return false
+    }
+  }
+  let mod7: Tuple zero: Int one: Int add: Fun(a: Int b: Int): Int sub: Fun(a: Int b: Int): Int mul: Fun(a: Int b: Int): Int div: Fun(a: Int b: Int): Int isZero: Fun(a: Int scale: Int): Bool better: Fun(a: Int b: Int): Bool end = tuple(zero, one.1, add, sub, mul, div, isZero, better) @261:5
+  let m7: Solver(Int) = call linear.over [Int](mod7) @271:10
+  var agree: Int = 0 @272:1
+  var t.2: Int = 1 @273:1
+  let %562: Bool = prim <=(t.2, 6) @273:1
+  if %562 { @273:1
+    loop L22 {
+      let t.3: Int = t.2 @273:1
+      let n.8: Int = call random(1, 4) @274:13
+      let m.10: matrix.T(rational.T) = call randomMatrix(n.8, n.8) @275:13
+      let %563: Fun(a: matrix.T(rational.T)): rational.T = tuple_field(q, 7) @276:13
+      let d.2: rational.T = call %563(m.10) @276:13
+      funs {
+        fun f.13(x.10: rational.T): Int {
+          let %564: bignum.T = call rational.numerator(x.10) @277:77
+          let %565: Int = call bignum.toInt(%564) @277:64
+          let %566: Int = call reduce(%565) @277:57
+          return %566
+        }
+      }
+      let im: matrix.T(Int) = call matrix.mapValues [rational.T Int](m.10, f.13) @277:14
+      let %567: Fun(a: matrix.T(Int)): Int = tuple_field(m7, 7) @278:8
+      let %568: Int = call %567(im) @278:8
+      let %569: bignum.T = call rational.numerator(d.2) @278:42
+      let %570: Int = call bignum.toInt(%569) @278:29
+      let %571: Int = call reduce(%570) @278:22
+      let %572: Bool = prim is(%568, %571) @278:8
+      if %572 { @278:5
+        let %573: Int = agree @278:80
+        let %574: Int = prim +(%573, 1) @278:80
+        agree := %574 @278:71
+      }
+      let %575: Bool = prim is(t.2, 6) @273:1
+      if %575 { @273:1
+        break L22 @273:1
+      }
+      let %576: Int = prim +(t.2, 1) @273:1
+      t.2 := %576 @273:1
+    }
+  }
+  let %577: Int = agree @280:66
+  let %578: String = call int(%577) @280:62
+  let %579: String = prim <>(%578, " of 6") @280:62
+  let %580: String = prim <>("mod 7 determinants agreeing with the rationals': ", %579) @280:7
+  do call print(%580) @280:1
+}
+

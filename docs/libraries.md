@@ -1638,6 +1638,138 @@ end
 `tests/source/stdlib/array_searches.quest` tests it, empty arrays and where
 a search stops among them.
 
+### 1.26. `util/linear : util/Linear`
+
+Square linear systems over any field: solve Ax = b and AX = B, invert, and find determinants and ranks, with one
+algorithm for `Real` (rounded), `rational.T` (exact), and any other field a program supplies, such as the integers
+modulo a prime. Matrices are `collections/matrix`'s, and vectors are arrays.
+
+```quest
+let q = linear.over(linear.rationals)
+let x = q.solve(a b)                    (* raises singular if a is *)
+case q.trySolve(a b)
+when solved with s then ... s.value ...
+when inconsistent with s then ... s.rank ...      (* no x solves it *)
+when underdetermined with s then ... s.rank ...   (* many do *)
+end
+```
+
+- **A field is a value.** Quest has no parameterized modules, and a module such as `util/rational` is not a
+  subtype of a tuple type. So the parameter is a `Field(A)`, a tuple of eight operations, and `over(f)` returns a
+  `Solver(A)`: a tuple of functions closed over `f`. A program names the field once, and no call writes a type
+  argument. `reals`, `realsWithin(tolerance)`, and `rationals` are given. Any tuple with the eight fields is a
+  field; a tuple literal needs no annotation (the test's integers modulo 7).
+- **The two non-arithmetic operations** hold all that depends on the number type.
+  - `better(a b)` picks the pivot in each column. `reals` prefers the larger magnitude (partial pivoting, as
+    LAPACK's `getrf`). `rationals` prefers the fewest bits in numerator and denominator, to keep the numbers small.
+    A field with no preference returns false, and the first nonzero element is the pivot.
+  - `isZero(a scale)` says whether `a` cannot be a pivot. `scale` is the matrix's best entry by `better`, found
+    once before elimination: for reals, its largest magnitude. `realsWithin(t)` counts a magnitude up to
+    `t × |scale|` as zero, a relative test, so a matrix singular but for rounding is singular at any scale.
+    `reals` is `realsWithin(1.0e~12)`; `realsWithin(0.0)` counts only 0.0 as zero, as `getrf` and
+    `numpy.linalg.solve` do. (numpy's `matrix_rank` uses n × ε, but a field does not know n.) `rationals` and a
+    field without magnitudes ignore `scale`.
+- **`solve`, `solveMatrix`, and `inverse` raise `singular`,** with the rank; `trySolve`, `trySolveMatrix`, and
+  `tryInverse` return an `Outcome`, the libraries' `toInt`/`tryToInt` convention. A singular system is
+  `inconsistent` when some row of zeros in the eliminated matrix is nonzero in the right-hand side (by `isZero`,
+  scaled by that column's best entry), and `underdetermined` otherwise. One inconsistent column makes
+  `trySolveMatrix` inconsistent, and `tryInverse` of a singular matrix is always inconsistent, since no X has
+  AX = I. `det` of a singular matrix is zero.
+- **One elimination serves every function.** It works on a copy of the rows with the right-hand sides as extra
+  columns. In each column it takes the best pivot at or below the current row, or moves to the next column without
+  one, so that the number of pivots is the rank. Back substitution runs when the rank is n. No function changes
+  its arguments. A matrix that is not square, or a right-hand side of the wrong size, raises `matrix.shapeError`.
+  `apply(a x)` is ax for any shape, since `matrix.timesArray` is over `Real` alone; with it a test checks an exact
+  answer exactly.
+- **Rationals stay small.** Gaussian elimination with fractions in lowest terms keeps their sizes polynomial
+  (Edmonds, 1967), and `util/rational` reduces every result, so there is no fraction-free (Bareiss) variant.
+- **Left out:** factorizations kept for reuse, rectangular systems, row echelon forms and null spaces, the general
+  solution of an underdetermined system, least squares, and condition-number estimates. Each would fit the same
+  `Field` and `Solver`.
+
+`tests/source/stdlib/linear_operations.quest` tests the examples above, 0×0, 1×1, a zero matrix, row swaps, a
+duplicate row, each outcome, the shape errors and `singular`; on seeded random integer matrices over the
+rationals, `apply(a solve(a b)) = b`, `inverse(a) × a = I`, `det` against cofactor expansion, and the rank,
+determinant, and outcomes of low-rank products; the reals' tolerance at scales of 10^±100 and a Hilbert inverse
+against the exact one; and determinants modulo 7 against the rationals'. The random checks are sized for the
+bootstrap's interpreters.
+
+#### Interface Summary
+
+```quest
+interface Linear
+import
+    collections/matrix : collections/Matrix
+    util/rational : util/Rational
+export
+    (* A field's operations. better(a b) says whether a is a better pivot
+     * than b; it is also asked of zeros, when finding scale. isZero(a scale)
+     * says whether a counts as zero, and so cannot be a pivot, in a matrix
+     * whose best entry by better is scale (its largest magnitude, for
+     * reals). *)
+    Def Field = Fun(A::TYPE) Tuple
+        zero: A
+        one: A
+        add(a: A b: A): A
+        sub(a: A b: A): A
+        mul(a: A b: A): A
+        div(a: A b: A): A
+        isZero(a: A scale: A): Bool
+        better(a: A b: A): Bool
+    end
+
+    (* Real numbers, the larger magnitude the better pivot (partial
+     * pivoting, as LAPACK's getrf), and zero within a relative tolerance of
+     * 1e-12: realsWithin(1.0e~12). A matrix singular but for rounding is
+     * reported as singular; realsWithin(0.0) counts only 0.0 as zero. *)
+    reals: Field(Real)
+    (* Real numbers in which a magnitude at most tolerance times the matrix's
+     * largest magnitude is zero, so that a nearly singular matrix is reported
+     * as singular whatever its scale *)
+    realsWithin(tolerance: Real): Field(Real)
+    (* Rationals, exactly: the pivot with the fewest bits in numerator and
+     * denominator is the better, to keep the numbers small *)
+    rationals: Field(rational.T)
+
+    (* What solving gives: the answer; or, a being singular, with its rank,
+     * that no x solves it or that many do *)
+    Def Outcome = Fun(R::TYPE) Option
+        solved with value: R end
+        inconsistent with rank: Int end
+        underdetermined with rank: Int end
+    end
+
+    (* Raised by solve, solveMatrix, and inverse on a singular matrix, with
+     * its rank *)
+    singular: Exception(Int)
+
+    (* Functions over one field, as over makes them *)
+    Def Solver = Fun(A::TYPE) Tuple
+        (* The field the solver was made from *)
+        field: Field(A)
+        (* The x for which ax = b; raises singular if a is *)
+        solve(a: matrix.T(A) b: Array(A)): Array(A)
+        (* The same x, or whether there is none or many *)
+        trySolve(a: matrix.T(A) b: Array(A)): Outcome(Array(A))
+        (* The x for which ax = b, b a matrix of a's rows; and as an outcome,
+         * inconsistent if any column of b has no solution *)
+        solveMatrix(a: matrix.T(A) b: matrix.T(A)): matrix.T(A)
+        trySolveMatrix(a: matrix.T(A) b: matrix.T(A)): Outcome(matrix.T(A))
+        (* a's inverse; and as an outcome, inconsistent if a is singular *)
+        inverse(a: matrix.T(A)): matrix.T(A)
+        tryInverse(a: matrix.T(A)): Outcome(matrix.T(A))
+        (* zero when a is singular *)
+        det(a: matrix.T(A)): A
+        rank(a: matrix.T(A)): Int
+        (* ax, as for checking an answer: b minus apply(a x) is the
+         * residual *)
+        apply(a: matrix.T(A) x: Array(A)): Array(A)
+    end
+
+    over: All(A::TYPE) All(f: Field(A)) Solver(A)
+end
+```
+
 ## 2. Collections (`lib/collections/`)
 
 Every collection a program imports has a `toString` function, as `util/arrays` does for an `Array(A)`. Quest has no

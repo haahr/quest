@@ -1,0 +1,96 @@
+(* Standard Library: Square Linear Systems over Any Field (Linear) *)
+
+interface Linear
+import
+    collections/matrix : collections/Matrix
+    util/rational : util/Rational
+export
+    (* =========================================================================
+     * Square Linear Systems (Linear)
+     *
+     * Solves Ax = b, and finds determinants and inverses, over any field: a
+     * program makes a solver from a Field, a tuple of the field's operations,
+     * and calls the solver's functions, which take collections/matrix
+     * matrices and arrays for vectors:
+     *
+     *     let q = linear.over(linear.rationals)
+     *     case q.trySolve(a b)
+     *     when solved with s then ... s.value ...
+     *     when inconsistent with s then ... s.rank ...
+     *     when underdetermined with s then ... s.rank ...
+     *     end
+     *
+     * reals and rationals are given; any other field, such as the integers
+     * modulo a prime, is a tuple of eight operations. Elimination is
+     * Gaussian, with the pivot in each column the one the field calls better,
+     * on a copy: no function changes its arguments. A matrix that is not
+     * square, or a right-hand side of the wrong size, raises
+     * matrix.shapeError (docs/libraries.md section 1.26).
+     * ====================================================================== *)
+
+    (* A field's operations. better(a b) says whether a is a better pivot
+     * than b; it is also asked of zeros, when finding scale. isZero(a scale)
+     * says whether a counts as zero, and so cannot be a pivot, in a matrix
+     * whose best entry by better is scale (its largest magnitude, for
+     * reals). *)
+    Def Field = Fun(A::TYPE) Tuple
+        zero: A
+        one: A
+        add(a: A b: A): A
+        sub(a: A b: A): A
+        mul(a: A b: A): A
+        div(a: A b: A): A
+        isZero(a: A scale: A): Bool
+        better(a: A b: A): Bool
+    end
+
+    (* Real numbers, the larger magnitude the better pivot (partial
+     * pivoting, as LAPACK's getrf), and zero within a relative tolerance of
+     * 1e-12: realsWithin(1.0e~12). A matrix singular but for rounding is
+     * reported as singular; realsWithin(0.0) counts only 0.0 as zero. *)
+    reals: Field(Real)
+    (* Real numbers in which a magnitude at most tolerance times the matrix's
+     * largest magnitude is zero, so that a nearly singular matrix is reported
+     * as singular whatever its scale *)
+    realsWithin(tolerance: Real): Field(Real)
+    (* Rationals, exactly: the pivot with the fewest bits in numerator and
+     * denominator is the better, to keep the numbers small *)
+    rationals: Field(rational.T)
+
+    (* What solving gives: the answer; or, a being singular, with its rank,
+     * that no x solves it or that many do *)
+    Def Outcome = Fun(R::TYPE) Option
+        solved with value: R end
+        inconsistent with rank: Int end
+        underdetermined with rank: Int end
+    end
+
+    (* Raised by solve, solveMatrix, and inverse on a singular matrix, with
+     * its rank *)
+    singular: Exception(Int)
+
+    (* Functions over one field, as over makes them *)
+    Def Solver = Fun(A::TYPE) Tuple
+        (* The field the solver was made from *)
+        field: Field(A)
+        (* The x for which ax = b; raises singular if a is *)
+        solve(a: matrix.T(A) b: Array(A)): Array(A)
+        (* The same x, or whether there is none or many *)
+        trySolve(a: matrix.T(A) b: Array(A)): Outcome(Array(A))
+        (* The x for which ax = b, b a matrix of a's rows; and as an outcome,
+         * inconsistent if any column of b has no solution *)
+        solveMatrix(a: matrix.T(A) b: matrix.T(A)): matrix.T(A)
+        trySolveMatrix(a: matrix.T(A) b: matrix.T(A)): Outcome(matrix.T(A))
+        (* a's inverse; and as an outcome, inconsistent if a is singular *)
+        inverse(a: matrix.T(A)): matrix.T(A)
+        tryInverse(a: matrix.T(A)): Outcome(matrix.T(A))
+        (* zero when a is singular *)
+        det(a: matrix.T(A)): A
+        rank(a: matrix.T(A)): Int
+        (* ax, as for checking an answer: b minus apply(a x) is the
+         * residual *)
+        apply(a: matrix.T(A) x: Array(A)): Array(A)
+    end
+
+    over: All(A::TYPE) All(f: Field(A)) Solver(A)
+end

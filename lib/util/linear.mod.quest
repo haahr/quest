@@ -1,0 +1,297 @@
+(* Standard Library: square linear systems over any field (docs/libraries.md
+ * section 1.26). One Gaussian elimination, on a copy of the matrix with the
+ * right-hand sides as extra columns, serves every function. *)
+
+module linear : Linear
+import
+    conv : Conv
+    real : RealOp
+
+    collections/matrix : collections/Matrix
+    util/bignum : util/Bignum
+    util/rational : util/Rational
+export
+    let singular: Exception(Int) = exception singular: Int end
+
+    (* ---- Fields *)
+
+    let realsWithin(tolerance: Real): Field(Real) =
+        tuple
+            let zero = 0.0
+            let one = 1.0
+            let add(a: Real b: Real): Real = a ++ b
+            let sub(a: Real b: Real): Real = a -- b
+            let mul(a: Real b: Real): Real = a ** b
+            let div(a: Real b: Real): Real = a // b
+            let isZero(a: Real scale: Real): Bool = real.abs(a) <<= {tolerance ** real.abs(scale)}
+            let better(a: Real b: Real): Bool = real.abs(a) >> real.abs(b)
+            end
+
+    let reals: Field(Real) = realsWithin(1.0e~12)
+
+    (* The bits in r's numerator and denominator, the measure of a rational
+     * pivot's cost *)
+    let bits(r: rational.T): Int = bignum.bitLength(rational.numerator(r)) + bignum.bitLength(rational.denominator(r))
+
+    let rationals: Field(rational.T) =
+        tuple
+            let zero = rational.zero
+            let one = rational.one
+            let add(a: rational.T b: rational.T): rational.T = rational.add(a b)
+            let sub(a: rational.T b: rational.T): rational.T = rational.sub(a b)
+            let mul(a: rational.T b: rational.T): rational.T = rational.mul(a b)
+            let div(a: rational.T b: rational.T): rational.T = rational.div(a b)
+            let isZero(a: rational.T scale: rational.T): Bool = rational.sign(a) is 0
+            let better(a: rational.T b: rational.T): Bool = bits(a) < bits(b)
+            end
+
+    (* ---- Elimination *)
+
+    (* What elimination leaves: the rows, each a's n columns then one column
+     * per right-hand side, upper triangular in a's columns when rank is n;
+     * whether an odd number of rows were swapped; and, per right-hand side,
+     * whether the rows below the last pivot are zero in it *)
+    Let Reduced = Fun(A::TYPE) Tuple
+        rows: Array(Array(A))
+        rank: Int
+        negative: Bool
+        consistent: Array(Bool)
+    end
+
+    let shape(rows: Int cols: Int): String = conv.int(rows) <> "x" <> conv.int(cols)
+
+    let checkSquare(A::TYPE)(a: matrix.T(A)): Int =
+        begin
+            let n = matrix.rows(a)
+            if matrix.cols(a) isnot n then
+                raise matrix.shapeError with "linear: the matrix is " <> shape(n matrix.cols(a)) <> ", not square" end
+            end
+            n
+        end
+
+    (* The element of xs better than every other, by f.better, or f.zero if
+     * there are none: the scale for f.isZero *)
+    let best(A::TYPE)(f: Field(A) xs: Array(A) start: Int stop: Int): A =
+        if start >= stop then
+            f.zero
+        else
+            begin
+                var b = xs[start]
+                for k = start + 1 upto stop - 1 do
+                    if f.better(xs[k] b) then b := xs[k] end
+                end
+                b
+            end
+        end
+
+    (* Eliminates a, n by n, with the k columns of rhs (each of n elements)
+     * beside it *)
+    let eliminate(A::TYPE)(f: Field(A) a: matrix.T(A) rhs: Array(Array(A))): Reduced(A) =
+        begin
+            let n = checkSquare(a)
+            let k = extent rhs
+            let width = n + k
+            let rows = array of(n array of :A end)
+            for i = 0 upto n - 1 do
+                let row = array of(width f.zero)
+                for j = 0 upto n - 1 do row[j] := matrix.get(a i j) end
+                for c = 0 upto k - 1 do row[n + c] := rhs[c][i] end
+                rows[i] := row
+            end
+            (* The scale of a's entries, and of each right-hand side's *)
+            let all = matrix.toArray(a)
+            let scale = best(f all 0 extent all)
+            let rhsScale = array of(k f.zero)
+            for c = 0 upto k - 1 do rhsScale[c] := best(f rhs[c] 0 n) end
+            var r = 0
+            var negative = false
+            for c = 0 upto n - 1 do
+                if r < n then
+                    var p = ~1
+                    for i = r upto n - 1 do
+                        let x = rows[i][c]
+                        if not f.isZero(x scale) then
+                            if {p < 0} orif f.better(x rows[p][c]) then p := i end
+                        end
+                    end
+                    if p >= 0 then
+                        if p isnot r then
+                            let t = rows[p]
+                            rows[p] := rows[r]
+                            rows[r] := t
+                            negative := not negative
+                        end
+                        let pivotRow = rows[r]
+                        let pivot = pivotRow[c]
+                        for i = r + 1 upto n - 1 do
+                            let row = rows[i]
+                            if not f.isZero(row[c] scale) then
+                                let factor = f.div(row[c] pivot)
+                                row[c] := f.zero
+                                for j = c + 1 upto width - 1 do
+                                    row[j] := f.sub(row[j] f.mul(factor pivotRow[j]))
+                                end
+                            else
+                                row[c] := f.zero
+                            end
+                        end
+                        r := r + 1
+                    end
+                end
+            end
+            let consistent = array of(k true)
+            for c = 0 upto k - 1 do
+                for i = r upto n - 1 do
+                    if not f.isZero(rows[i][n + c] rhsScale[c]) then consistent[c] := false end
+                end
+            end
+            tuple let rows = rows let rank = r let negative = negative let consistent = consistent end
+        end
+
+    (* Column c of the solution, by back substitution; rank must be n *)
+    let substitute(A::TYPE)(f: Field(A) e: Reduced(A) n: Int c: Int): Array(A) =
+        begin
+            let x = array of(n f.zero)
+            for i = n - 1 downto 0 do
+                let row = e.rows[i]
+                var s = row[n + c]
+                for j = i + 1 upto n - 1 do s := f.sub(s f.mul(row[j] x[j])) end
+                x[i] := f.div(s row[i])
+            end
+            x
+        end
+
+    let shortOutcome(A::TYPE R::TYPE)(e: Reduced(A)): Outcome(R) =
+        begin
+            var allConsistent = true
+            for c = 0 upto extent e.consistent - 1 do
+                if not e.consistent[c] then allConsistent := false end
+            end
+            if allConsistent then
+                option underdetermined of Outcome(R) with let rank = e.rank end
+            else
+                option inconsistent of Outcome(R) with let rank = e.rank end
+            end
+        end
+
+    let value(R::TYPE)(o: Outcome(R)): R =
+        case o
+            when solved with s then s.value
+            when inconsistent with s then raise singular with s.rank end
+            when underdetermined with s then raise singular with s.rank end
+        end
+
+    (* The identity's columns, n of n elements *)
+    let identityColumns(A::TYPE)(f: Field(A) n: Int): Array(Array(A)) =
+        begin
+            let cols = array of(n array of :A end)
+            for c = 0 upto n - 1 do
+                let col = array of(n f.zero)
+                col[c] := f.one
+                cols[c] := col
+            end
+            cols
+        end
+
+    (* The matrix of the solution's columns, n by k *)
+    let solutionMatrix(A::TYPE)(f: Field(A) e: Reduced(A) n: Int k: Int): matrix.T(A) =
+        begin
+            let m = matrix.new(n k f.zero)
+            for c = 0 upto k - 1 do
+                let x = substitute(f e n c)
+                for i = 0 upto n - 1 do matrix.set(m i c x[i]) end
+            end
+            m
+        end
+
+    let over(A::TYPE)(f: Field(A)): Solver(A) =
+        begin
+            let trySolve(a: matrix.T(A) b: Array(A)): Outcome(Array(A)) =
+                begin
+                    let n = checkSquare(a)
+                    if extent b isnot n then
+                        raise matrix.shapeError
+                                with
+                            "linear: b's size " <> conv.int(extent b) <> " does not match a " <> shape(n n) <> " matrix"
+                        end
+                    end
+                    let e = eliminate(f a array of b end)
+                    if e.rank is n then
+                        option solved of Outcome(Array(A)) with let value = substitute(f e n 0) end
+                    else
+                        shortOutcome(:A :Array(A) e)
+                    end
+                end
+            let trySolveMatrix(a: matrix.T(A) b: matrix.T(A)): Outcome(matrix.T(A)) =
+                begin
+                    let n = checkSquare(a)
+                    if matrix.rows(b) isnot n then
+                        raise matrix.shapeError
+                                with
+                            "linear: b is " <> shape(matrix.rows(b) matrix.cols(b)) <> ", which does not match a "
+                                <> shape(n n) <> " matrix"
+                        end
+                    end
+                    let k = matrix.cols(b)
+                    let cols = array of(k array of :A end)
+                    for c = 0 upto k - 1 do cols[c] := matrix.column(b c) end
+                    let e = eliminate(f a cols)
+                    if e.rank is n then
+                        option solved of Outcome(matrix.T(A)) with let value = solutionMatrix(f e n k) end
+                    else
+                        shortOutcome(:A :matrix.T(A) e)
+                    end
+                end
+            let tryInverse(a: matrix.T(A)): Outcome(matrix.T(A)) =
+                begin
+                    let n = checkSquare(a)
+                    let e = eliminate(f a identityColumns(f n))
+                    if e.rank is n then
+                        option solved of Outcome(matrix.T(A)) with let value = solutionMatrix(f e n n) end
+                    else
+                        option inconsistent of Outcome(matrix.T(A)) with let rank = e.rank end
+                    end
+                end
+            tuple
+                let field = f
+                let solve(a: matrix.T(A) b: Array(A)): Array(A) = value(trySolve(a b))
+                let trySolve = trySolve
+                let solveMatrix(a: matrix.T(A) b: matrix.T(A)): matrix.T(A) = value(trySolveMatrix(a b))
+                let trySolveMatrix = trySolveMatrix
+                let inverse(a: matrix.T(A)): matrix.T(A) = value(tryInverse(a))
+                let tryInverse = tryInverse
+                let det(a: matrix.T(A)): A =
+                    begin
+                        let e = eliminate(f a array of :Array(A) end)
+                        let n = extent e.rows
+                        if e.rank < n then
+                            f.zero
+                        else
+                            var d = f.one
+                            for i = 0 upto n - 1 do d := f.mul(d e.rows[i][i]) end
+                            if e.negative then f.sub(f.zero d) else d end
+                        end
+                    end
+                let rank(a: matrix.T(A)): Int = eliminate(f a array of :Array(A) end).rank
+                let apply(a: matrix.T(A) x: Array(A)): Array(A) =
+                    begin
+                        let rows = matrix.rows(a)
+                        let cols = matrix.cols(a)
+                        if extent x isnot cols then
+                            raise matrix.shapeError
+                                    with
+                                "linear: x's size " <> conv.int(extent x) <> " does not match a " <> shape(rows cols)
+                                    <> " matrix"
+                            end
+                        end
+                        let y = array of(rows f.zero)
+                        for i = 0 upto rows - 1 do
+                            var s = f.zero
+                            for j = 0 upto cols - 1 do s := f.add(s f.mul(matrix.get(a i j) x[j])) end
+                            y[i] := s
+                        end
+                        y
+                    end
+                end
+        end
+end

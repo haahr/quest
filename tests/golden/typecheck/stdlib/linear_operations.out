@@ -1,0 +1,2765 @@
+(TypedProgram
+  :phrases (
+    (TypedImport
+      :items (
+        (TypedImportItem ('conv') : 'Conv')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('real') : 'RealOp')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('writer') : 'Writer')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('matrix') : 'Matrix')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('bignum') : 'Bignum')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('linear') : 'Linear')
+      ))
+    (TypedImport
+      :items (
+        (TypedImportItem ('rational') : 'Rational')
+      ))
+    (TypedLetValue 'print' :type Fun(s: String): Ok
+      :value (TypedFun :params (('s' : String)) :type Fun(s: String): Ok
+        :body (TypedApp :type Ok
+          :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+            :target (TypedVar 'writer' :type Module 'writer'))
+          :args (
+            (TypedSelect 'output' :type writer.T
+              :target (TypedVar 'writer' :type Module 'writer'))
+            (TypedInfix '<>' :type String
+              :left (TypedVar 's' :type String)
+              :right (TypedString '\n' :type String))
+          ))))
+    (TypedLetValue 'int' :type Fun(n: Int): String
+      :value (TypedFun :params (('n' : Int)) :type Fun(n: Int): String
+        :body (TypedApp :type String
+          :func (TypedSelect 'int' :type Fun(n: Int): String
+            :target (TypedVar 'conv' :type Module 'conv'))
+          :args (
+            (TypedVar 'n' :type Int)
+          ))))
+    (TypedLetValue 'ratio' :type Fun(r: rational.T): String
+      :value (TypedFun :params (('r' : rational.T)) :type Fun(r: rational.T): String
+        :body (TypedApp :type String
+          :func (TypedSelect 'toString' :type Fun(t: rational.T): String
+            :target (TypedVar 'rational' :type Module 'rational'))
+          :args (
+            (TypedVar 'r' :type rational.T)
+          ))))
+    (TypedLetValue 'vectorText' :type All(A :: TYPE) Fun(xs: Array(A) elem: Fun(x: A): String): String
+      :value (TypedFun :params (('xs' : Array(A)) ('elem' : Fun(x: A): String)) :type All(A :: TYPE) Fun(xs: Array(A) elem: Fun(x: A): String): String
+        :body (TypedBlock :type String
+          :bindings (
+            (TypedLetValue 's' :type String
+              :value (TypedString '[' :type String))
+            (TypedExprStmt
+              :expr (TypedFor 'i' :upto
+                :start (TypedInt 0 :type Int)
+                :stop (TypedInfix '-' :type Int
+                  :left (TypedApp :type Int
+                    :func (TypedTypeApp [A] :type Fun(a: Array(A)): Int
+                      :func (TypedVar 'extent' :type All(A :: TYPE) Fun(a: Array(A)): Int))
+                    :args (
+                      (TypedVar 'xs' :type Array(A))
+                    ))
+                  :right (TypedInt 1 :type Int))
+                :body (TypedBlock :type Ok
+                  :bindings (
+                    (TypedExprStmt
+                      :expr (TypedIf :type Ok
+                        :cond (TypedInfix '>' :type Bool
+                          :left (TypedVar 'i' :type Int)
+                          :right (TypedInt 0 :type Int))
+                        :then (TypedBlock :type Ok
+                          :bindings (
+                            (TypedExprStmt
+                              :expr (TypedAssign
+                                :target (TypedVar 's' :type Var(String))
+                                :value (TypedInfix '<>' :type String
+                                  :left (TypedDerefCell :type String
+                                    :target (TypedVar 's' :type Var(String)))
+                                  :right (TypedString ' ' :type String))))
+                          )
+                          :result (TypedOk))
+                        :else (TypedOk)))
+                  )
+                  :result (TypedAssign
+                    :target (TypedVar 's' :type Var(String))
+                    :value (TypedInfix '<>' :type String
+                      :left (TypedDerefCell :type String
+                        :target (TypedVar 's' :type Var(String)))
+                      :right (TypedApp :type String
+                        :func (TypedVar 'elem' :type Fun(x: A): String)
+                        :args (
+                          (TypedIndex :type A
+                            :target (TypedVar 'xs' :type Array(A))
+                            :index (TypedVar 'i' :type Int))
+                        )))))))
+          )
+          :result (TypedInfix '<>' :type String
+            :left (TypedDerefCell :type String
+              :target (TypedVar 's' :type Var(String)))
+            :right (TypedString ']' :type String)))))
+    (TypedLetValue 'outcomeText' :type All(R :: TYPE) Fun(o: linear.Outcome(R) value: Fun(x: R): String): String
+      :value (TypedFun :params (('o' : linear.Outcome(R)) ('value' : Fun(x: R): String)) :type All(R :: TYPE) Fun(o: linear.Outcome(R) value: Fun(x: R): String): String
+        :body (TypedCase :type String
+          :target (TypedVar 'o' :type linear.Outcome(R))
+          :branches (
+            (TypedCaseBranch tags=(solved) :binder 's'
+              :body (TypedInfix '<>' :type String
+                :left (TypedString 'solved ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedVar 'value' :type Fun(x: R): String)
+                  :args (
+                    (TypedSelect 'value' :type R
+                      :target (TypedVar 's' :type Tuple value: R end))
+                  ))))
+            (TypedCaseBranch tags=(inconsistent) :binder 's'
+              :body (TypedInfix '<>' :type String
+                :left (TypedString 'inconsistent, rank ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedVar 'int' :type Fun(n: Int): String)
+                  :args (
+                    (TypedSelect 'rank' :type Int
+                      :target (TypedVar 's' :type Tuple rank: Int end))
+                  ))))
+            (TypedCaseBranch tags=(underdetermined) :binder 's'
+              :body (TypedInfix '<>' :type String
+                :left (TypedString 'underdetermined, rank ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedVar 'int' :type Fun(n: Int): String)
+                  :args (
+                    (TypedSelect 'rank' :type Int
+                      :target (TypedVar 's' :type Tuple rank: Int end))
+                  ))))
+          ))))
+    (TypedLetValue 'r' :type Solver(Real)
+      :value (TypedApp :type Solver(Real)
+        :func (TypedTypeApp [Real] :type Fun(f: Field(Real)): Solver(Real)
+          :func (TypedSelect 'over' :type All(A :: TYPE) Fun(f: Field(A)): Solver(A)
+            :target (TypedVar 'linear' :type Module 'linear')))
+        :args (
+          (TypedSelect 'reals' :type Field(Real)
+            :target (TypedVar 'linear' :type Module 'linear'))
+        )))
+    (TypedLetValue 'q' :type Solver(rational.T)
+      :value (TypedApp :type Solver(rational.T)
+        :func (TypedTypeApp [rational.T] :type Fun(f: Field(rational.T)): Solver(rational.T)
+          :func (TypedSelect 'over' :type All(A :: TYPE) Fun(f: Field(A)): Solver(A)
+            :target (TypedVar 'linear' :type Module 'linear')))
+        :args (
+          (TypedSelect 'rationals' :type Field(rational.T)
+            :target (TypedVar 'linear' :type Module 'linear'))
+        )))
+    (TypedLetValue 'qs' :type Fun(rows: Array(Array(Int))): matrix.T(rational.T)
+      :value (TypedFun :params (('rows' : Array(Array(Int)))) :type Fun(rows: Array(Array(Int))): matrix.T(rational.T)
+        :body (TypedApp :type matrix.T(rational.T)
+          :func (TypedTypeApp [Int rational.T] :type Fun(m: matrix.T(Int) f: Fun(x: Int): rational.T): matrix.T(rational.T)
+            :func (TypedSelect 'mapValues' :type All(A :: TYPE B :: TYPE) Fun(m: matrix.T(A) f: Fun(x: A): B): matrix.T(B)
+              :target (TypedVar 'matrix' :type Module 'matrix')))
+          :args (
+            (TypedApp :type matrix.T(Int)
+              :func (TypedTypeApp [Int] :type Fun(rows: Array(Array(Int))): matrix.T(Int)
+                :func (TypedSelect 'fromRows' :type All(A :: TYPE) Fun(rows: Array(Array(A))): matrix.T(A)
+                  :target (TypedVar 'matrix' :type Module 'matrix')))
+              :args (
+                (TypedVar 'rows' :type Array(Array(Int)))
+              ))
+            (TypedSelect 'fromInt' :type Fun(n: Int): rational.T
+              :target (TypedVar 'rational' :type Module 'rational'))
+          ))))
+    (TypedLetValue 'qv' :type Fun(xs: Array(Int)): Array(rational.T)
+      :value (TypedFun :params (('xs' : Array(Int))) :type Fun(xs: Array(Int)): Array(rational.T)
+        :body (TypedBlock :type Array(rational.T)
+          :bindings (
+            (TypedLetValue 'ys' :type Array(rational.T)
+              :value (TypedArrayRep :type Array(rational.T)
+                :count (TypedApp :type Int
+                  :func (TypedTypeApp [Int] :type Fun(a: Array(Int)): Int
+                    :func (TypedVar 'extent' :type All(A :: TYPE) Fun(a: Array(A)): Int))
+                  :args (
+                    (TypedVar 'xs' :type Array(Int))
+                  ))
+                :init (TypedSelect 'zero' :type rational.T
+                  :target (TypedVar 'rational' :type Module 'rational'))))
+            (TypedExprStmt
+              :expr (TypedFor 'i' :upto
+                :start (TypedInt 0 :type Int)
+                :stop (TypedInfix '-' :type Int
+                  :left (TypedApp :type Int
+                    :func (TypedTypeApp [Int] :type Fun(a: Array(Int)): Int
+                      :func (TypedVar 'extent' :type All(A :: TYPE) Fun(a: Array(A)): Int))
+                    :args (
+                      (TypedVar 'xs' :type Array(Int))
+                    ))
+                  :right (TypedInt 1 :type Int))
+                :body (TypedIndexAssign
+                  :target (TypedVar 'ys' :type Array(rational.T))
+                  :index (TypedVar 'i' :type Int)
+                  :value (TypedApp :type rational.T
+                    :func (TypedSelect 'fromInt' :type Fun(n: Int): rational.T
+                      :target (TypedVar 'rational' :type Module 'rational'))
+                    :args (
+                      (TypedIndex :type Int
+                        :target (TypedVar 'xs' :type Array(Int))
+                        :index (TypedVar 'i' :type Int))
+                    )))))
+          )
+          :result (TypedVar 'ys' :type Array(rational.T)))))
+    (TypedLetValue 'qText' :type Fun(xs: Array(rational.T)): String
+      :value (TypedFun :params (('xs' : Array(rational.T))) :type Fun(xs: Array(rational.T)): String
+        :body (TypedApp :type String
+          :func (TypedTypeApp [rational.T] :type Fun(xs: Array(rational.T) elem: Fun(x: rational.T): String): String
+            :func (TypedVar 'vectorText' :type All(A :: TYPE) Fun(xs: Array(A) elem: Fun(x: A): String): String))
+          :args (
+            (TypedVar 'xs' :type Array(rational.T))
+            (TypedVar 'ratio' :type Fun(r: rational.T): String)
+          ))))
+    (TypedLetValue 'a' :type matrix.T(Real)
+      :value (TypedApp :type matrix.T(Real)
+        :func (TypedTypeApp [Real] :type Fun(rows: Array(Array(Real))): matrix.T(Real)
+          :func (TypedSelect 'fromRows' :type All(A :: TYPE) Fun(rows: Array(Array(A))): matrix.T(A)
+            :target (TypedVar 'matrix' :type Module 'matrix')))
+        :args (
+          (TypedArray :type Array(Array(Real))
+            :elements (
+              (TypedArray :type Array(Real)
+                :elements (
+                  (TypedReal 2.0 :type Real)
+                  (TypedReal 1.0 :type Real)
+                ))
+              (TypedArray :type Array(Real)
+                :elements (
+                  (TypedReal 1.0 :type Real)
+                  (TypedReal -1.0 :type Real)
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'reals ' :type String)
+            :right (TypedApp :type String
+              :func (TypedTypeApp [Real] :type Fun(xs: Array(Real) elem: Fun(x: Real): String): String
+                :func (TypedVar 'vectorText' :type All(A :: TYPE) Fun(xs: Array(A) elem: Fun(x: A): String): String))
+              :args (
+                (TypedApp :type Array(Real)
+                  :func (TypedSelect 'solve' :type Fun(a: matrix.T(Real) b: Array(Real)): Array(Real)
+                    :target (TypedVar 'r' :type Solver(Real)))
+                  :args (
+                    (TypedVar 'a' :type matrix.T(Real))
+                    (TypedArray :type Array(Real)
+                      :elements (
+                        (TypedReal 5.0 :type Real)
+                        (TypedReal 1.0 :type Real)
+                      ))
+                  ))
+                (TypedSelect 'real' :type Fun(r: Real): String
+                  :target (TypedVar 'conv' :type Module 'conv'))
+              )))
+        )))
+    (TypedLetValue 'aq' :type matrix.T(rational.T)
+      :value (TypedApp :type matrix.T(rational.T)
+        :func (TypedTypeApp [Real rational.T] :type Fun(m: matrix.T(Real) f: Fun(x: Real): rational.T): matrix.T(rational.T)
+          :func (TypedSelect 'mapValues' :type All(A :: TYPE B :: TYPE) Fun(m: matrix.T(A) f: Fun(x: A): B): matrix.T(B)
+            :target (TypedVar 'matrix' :type Module 'matrix')))
+        :args (
+          (TypedVar 'a' :type matrix.T(Real))
+          (TypedSelect 'fromReal' :type Fun(r: Real): rational.T
+            :target (TypedVar 'rational' :type Module 'rational'))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'exact ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedVar 'qText' :type Fun(xs: Array(rational.T)): String)
+                :args (
+                  (TypedApp :type Array(rational.T)
+                    :func (TypedSelect 'solve' :type Fun(a: matrix.T(rational.T) b: Array(rational.T)): Array(rational.T)
+                      :target (TypedVar 'q' :type Solver(rational.T)))
+                    :args (
+                      (TypedVar 'aq' :type matrix.T(rational.T))
+                      (TypedApp :type Array(rational.T)
+                        :func (TypedVar 'qv' :type Fun(xs: Array(Int)): Array(rational.T))
+                        :args (
+                          (TypedArray :type Array(Int)
+                            :elements (
+                              (TypedInt 5 :type Int)
+                              (TypedInt 1 :type Int)
+                            ))
+                        ))
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' det ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedVar 'ratio' :type Fun(r: rational.T): String)
+                  :args (
+                    (TypedApp :type rational.T
+                      :func (TypedSelect 'det' :type Fun(a: matrix.T(rational.T)): rational.T
+                        :target (TypedVar 'q' :type Solver(rational.T)))
+                      :args (
+                        (TypedVar 'aq' :type matrix.T(rational.T))
+                      ))
+                  )))))
+        )))
+    (TypedLetValue 'hilbert' :type Fun(n: Int): matrix.T(rational.T)
+      :value (TypedFun :params (('n' : Int)) :type Fun(n: Int): matrix.T(rational.T)
+        :body (TypedBlock :type matrix.T(rational.T)
+          :bindings (
+            (TypedLetValue 'h' :type matrix.T(rational.T)
+              :value (TypedApp :type matrix.T(rational.T)
+                :func (TypedTypeApp [rational.T] :type Fun(rows: Int cols: Int init: rational.T): matrix.T(rational.T)
+                  :func (TypedSelect 'new' :type All(A :: TYPE) Fun(rows: Int cols: Int init: A): matrix.T(A)
+                    :target (TypedVar 'matrix' :type Module 'matrix')))
+                :args (
+                  (TypedVar 'n' :type Int)
+                  (TypedVar 'n' :type Int)
+                  (TypedSelect 'zero' :type rational.T
+                    :target (TypedVar 'rational' :type Module 'rational'))
+                )))
+            (TypedExprStmt
+              :expr (TypedFor 'i' :upto
+                :start (TypedInt 0 :type Int)
+                :stop (TypedInfix '-' :type Int
+                  :left (TypedVar 'n' :type Int)
+                  :right (TypedInt 1 :type Int))
+                :body (TypedFor 'j' :upto
+                  :start (TypedInt 0 :type Int)
+                  :stop (TypedInfix '-' :type Int
+                    :left (TypedVar 'n' :type Int)
+                    :right (TypedInt 1 :type Int))
+                  :body (TypedApp :type Ok
+                    :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) i: Int j: Int x: rational.T): Ok
+                      :func (TypedSelect 'set' :type All(A :: TYPE) Fun(m: matrix.T(A) i: Int j: Int x: A): Ok
+                        :target (TypedVar 'matrix' :type Module 'matrix')))
+                    :args (
+                      (TypedVar 'h' :type matrix.T(rational.T))
+                      (TypedVar 'i' :type Int)
+                      (TypedVar 'j' :type Int)
+                      (TypedApp :type rational.T
+                        :func (TypedSelect 'make' :type Fun(num: Int den: Int): rational.T
+                          :target (TypedVar 'rational' :type Module 'rational'))
+                        :args (
+                          (TypedInt 1 :type Int)
+                          (TypedInfix '+' :type Int
+                            :left (TypedInfix '+' :type Int
+                              :left (TypedVar 'i' :type Int)
+                              :right (TypedVar 'j' :type Int))
+                            :right (TypedInt 1 :type Int))
+                        ))
+                    )))))
+          )
+          :result (TypedVar 'h' :type matrix.T(rational.T)))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedString 'hilbert 4 inverse' :type String)
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedSelect 'putString' :type Fun(writer: writer.T string: String): Ok
+          :target (TypedVar 'writer' :type Module 'writer'))
+        :args (
+          (TypedSelect 'output' :type writer.T
+            :target (TypedVar 'writer' :type Module 'writer'))
+          (TypedApp :type String
+            :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) elem: Fun(x: rational.T): String): String
+              :func (TypedSelect 'format' :type All(A :: TYPE) Fun(m: matrix.T(A) elem: Fun(x: A): String): String
+                :target (TypedVar 'matrix' :type Module 'matrix')))
+            :args (
+              (TypedApp :type matrix.T(rational.T)
+                :func (TypedSelect 'inverse' :type Fun(a: matrix.T(rational.T)): matrix.T(rational.T)
+                  :target (TypedVar 'q' :type Solver(rational.T)))
+                :args (
+                  (TypedApp :type matrix.T(rational.T)
+                    :func (TypedVar 'hilbert' :type Fun(n: Int): matrix.T(rational.T))
+                    :args (
+                      (TypedInt 4 :type Int)
+                    ))
+                ))
+              (TypedVar 'ratio' :type Fun(r: rational.T): String)
+            ))
+        )))
+    (TypedLetValue 's2' :type matrix.T(rational.T)
+      :value (TypedApp :type matrix.T(rational.T)
+        :func (TypedVar 'qs' :type Fun(rows: Array(Array(Int))): matrix.T(rational.T))
+        :args (
+          (TypedArray :type Array(Array(Int))
+            :elements (
+              (TypedArray :type Array(Int)
+                :elements (
+                  (TypedInt 1 :type Int)
+                  (TypedInt 2 :type Int)
+                ))
+              (TypedArray :type Array(Int)
+                :elements (
+                  (TypedInt 2 :type Int)
+                  (TypedInt 4 :type Int)
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'b = (2 4): ' :type String)
+            :right (TypedApp :type String
+              :func (TypedTypeApp [Array(rational.T)] :type Fun(o: linear.Outcome(Array(rational.T)) value: Fun(x: Array(rational.T)): String): String
+                :func (TypedVar 'outcomeText' :type All(R :: TYPE) Fun(o: linear.Outcome(R) value: Fun(x: R): String): String))
+              :args (
+                (TypedApp :type Outcome(Array(rational.T))
+                  :func (TypedSelect 'trySolve' :type Fun(a: matrix.T(rational.T) b: Array(rational.T)): Outcome(Array(rational.T))
+                    :target (TypedVar 'q' :type Solver(rational.T)))
+                  :args (
+                    (TypedVar 's2' :type matrix.T(rational.T))
+                    (TypedApp :type Array(rational.T)
+                      :func (TypedVar 'qv' :type Fun(xs: Array(Int)): Array(rational.T))
+                      :args (
+                        (TypedArray :type Array(Int)
+                          :elements (
+                            (TypedInt 2 :type Int)
+                            (TypedInt 4 :type Int)
+                          ))
+                      ))
+                  ))
+                (TypedVar 'qText' :type Fun(xs: Array(rational.T)): String)
+              )))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'b = (2 5): ' :type String)
+            :right (TypedApp :type String
+              :func (TypedTypeApp [Array(rational.T)] :type Fun(o: linear.Outcome(Array(rational.T)) value: Fun(x: Array(rational.T)): String): String
+                :func (TypedVar 'outcomeText' :type All(R :: TYPE) Fun(o: linear.Outcome(R) value: Fun(x: R): String): String))
+              :args (
+                (TypedApp :type Outcome(Array(rational.T))
+                  :func (TypedSelect 'trySolve' :type Fun(a: matrix.T(rational.T) b: Array(rational.T)): Outcome(Array(rational.T))
+                    :target (TypedVar 'q' :type Solver(rational.T)))
+                  :args (
+                    (TypedVar 's2' :type matrix.T(rational.T))
+                    (TypedApp :type Array(rational.T)
+                      :func (TypedVar 'qv' :type Fun(xs: Array(Int)): Array(rational.T))
+                      :args (
+                        (TypedArray :type Array(Int)
+                          :elements (
+                            (TypedInt 2 :type Int)
+                            (TypedInt 5 :type Int)
+                          ))
+                      ))
+                  ))
+                (TypedVar 'qText' :type Fun(xs: Array(rational.T)): String)
+              )))
+        )))
+    (TypedLetValue 'near' :type matrix.T(Real)
+      :value (TypedApp :type matrix.T(Real)
+        :func (TypedTypeApp [Real] :type Fun(rows: Array(Array(Real))): matrix.T(Real)
+          :func (TypedSelect 'fromRows' :type All(A :: TYPE) Fun(rows: Array(Array(A))): matrix.T(A)
+            :target (TypedVar 'matrix' :type Module 'matrix')))
+        :args (
+          (TypedArray :type Array(Array(Real))
+            :elements (
+              (TypedArray :type Array(Real)
+                :elements (
+                  (TypedReal 1.0 :type Real)
+                  (TypedReal 2.0 :type Real)
+                ))
+              (TypedArray :type Array(Real)
+                :elements (
+                  (TypedReal 2.0 :type Real)
+                  (TypedReal 4.0000000001 :type Real)
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'near: rank ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedVar 'int' :type Fun(n: Int): String)
+                :args (
+                  (TypedApp :type Int
+                    :func (TypedSelect 'rank' :type Fun(a: matrix.T(Real)): Int
+                      :target (TypedApp :type Solver(Real)
+                        :func (TypedTypeApp [Real] :type Fun(f: Field(Real)): Solver(Real)
+                          :func (TypedSelect 'over' :type All(A :: TYPE) Fun(f: Field(A)): Solver(A)
+                            :target (TypedVar 'linear' :type Module 'linear')))
+                        :args (
+                          (TypedApp :type Field(Real)
+                            :func (TypedSelect 'realsWithin' :type Fun(tolerance: Real): Field(Real)
+                              :target (TypedVar 'linear' :type Module 'linear'))
+                            :args (
+                              (TypedReal 1e-09 :type Real)
+                            ))
+                        )))
+                    :args (
+                      (TypedVar 'near' :type matrix.T(Real))
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' within 1e-9, ' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedApp :type String
+                    :func (TypedVar 'int' :type Fun(n: Int): String)
+                    :args (
+                      (TypedApp :type Int
+                        :func (TypedSelect 'rank' :type Fun(a: matrix.T(Real)): Int
+                          :target (TypedVar 'r' :type Solver(Real)))
+                        :args (
+                          (TypedVar 'near' :type matrix.T(Real))
+                        ))
+                    ))
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedString ' within 1e-12, ' :type String)
+                    :right (TypedInfix '<>' :type String
+                      :left (TypedApp :type String
+                        :func (TypedVar 'int' :type Fun(n: Int): String)
+                        :args (
+                          (TypedApp :type Int
+                            :func (TypedSelect 'rank' :type Fun(a: matrix.T(Real)): Int
+                              :target (TypedApp :type Solver(Real)
+                                :func (TypedTypeApp [Real] :type Fun(f: Field(Real)): Solver(Real)
+                                  :func (TypedSelect 'over' :type All(A :: TYPE) Fun(f: Field(A)): Solver(A)
+                                    :target (TypedVar 'linear' :type Module 'linear')))
+                                :args (
+                                  (TypedApp :type Field(Real)
+                                    :func (TypedSelect 'realsWithin' :type Fun(tolerance: Real): Field(Real)
+                                      :target (TypedVar 'linear' :type Module 'linear'))
+                                    :args (
+                                      (TypedReal 0.0 :type Real)
+                                    ))
+                                )))
+                            :args (
+                              (TypedVar 'near' :type matrix.T(Real))
+                            ))
+                        ))
+                      :right (TypedString ' exactly' :type String)))))))
+        )))
+    (TypedLetValue 'empty' :type matrix.T(rational.T)
+      :value (TypedApp :type matrix.T(rational.T)
+        :func (TypedTypeApp [rational.T] :type Fun(rows: Array(Array(rational.T))): matrix.T(rational.T)
+          :func (TypedSelect 'fromRows' :type All(A :: TYPE) Fun(rows: Array(Array(A))): matrix.T(A)
+            :target (TypedVar 'matrix' :type Module 'matrix')))
+        :args (
+          (TypedArray :type Array(Array(rational.T))
+            :elements ())
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '0x0: det ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedVar 'ratio' :type Fun(r: rational.T): String)
+                :args (
+                  (TypedApp :type rational.T
+                    :func (TypedSelect 'det' :type Fun(a: matrix.T(rational.T)): rational.T
+                      :target (TypedVar 'q' :type Solver(rational.T)))
+                    :args (
+                      (TypedVar 'empty' :type matrix.T(rational.T))
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' rank ' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedApp :type String
+                    :func (TypedVar 'int' :type Fun(n: Int): String)
+                    :args (
+                      (TypedApp :type Int
+                        :func (TypedSelect 'rank' :type Fun(a: matrix.T(rational.T)): Int
+                          :target (TypedVar 'q' :type Solver(rational.T)))
+                        :args (
+                          (TypedVar 'empty' :type matrix.T(rational.T))
+                        ))
+                    ))
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedString ' solve ' :type String)
+                    :right (TypedInfix '<>' :type String
+                      :left (TypedApp :type String
+                        :func (TypedVar 'qText' :type Fun(xs: Array(rational.T)): String)
+                        :args (
+                          (TypedApp :type Array(rational.T)
+                            :func (TypedSelect 'solve' :type Fun(a: matrix.T(rational.T) b: Array(rational.T)): Array(rational.T)
+                              :target (TypedVar 'q' :type Solver(rational.T)))
+                            :args (
+                              (TypedVar 'empty' :type matrix.T(rational.T))
+                              (TypedArray :type Array(rational.T)
+                                :elements ())
+                            ))
+                        ))
+                      :right (TypedInfix '<>' :type String
+                        :left (TypedString ' inverse ' :type String)
+                        :right (TypedApp :type String
+                          :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) elem: Fun(x: rational.T): String): String
+                            :func (TypedSelect 'toString' :type All(A :: TYPE) Fun(m: matrix.T(A) elem: Fun(x: A): String): String
+                              :target (TypedVar 'matrix' :type Module 'matrix')))
+                          :args (
+                            (TypedApp :type matrix.T(rational.T)
+                              :func (TypedSelect 'inverse' :type Fun(a: matrix.T(rational.T)): matrix.T(rational.T)
+                                :target (TypedVar 'q' :type Solver(rational.T)))
+                              :args (
+                                (TypedVar 'empty' :type matrix.T(rational.T))
+                              ))
+                            (TypedVar 'ratio' :type Fun(r: rational.T): String)
+                          )))))))))
+        )))
+    (TypedLetValue 'one' :type matrix.T(rational.T)
+      :value (TypedApp :type matrix.T(rational.T)
+        :func (TypedVar 'qs' :type Fun(rows: Array(Array(Int))): matrix.T(rational.T))
+        :args (
+          (TypedArray :type Array(Array(Int))
+            :elements (
+              (TypedArray :type Array(Int)
+                :elements (
+                  (TypedInt 4 :type Int)
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString '1x1: det ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedVar 'ratio' :type Fun(r: rational.T): String)
+                :args (
+                  (TypedApp :type rational.T
+                    :func (TypedSelect 'det' :type Fun(a: matrix.T(rational.T)): rational.T
+                      :target (TypedVar 'q' :type Solver(rational.T)))
+                    :args (
+                      (TypedVar 'one' :type matrix.T(rational.T))
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' solve ' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedApp :type String
+                    :func (TypedVar 'qText' :type Fun(xs: Array(rational.T)): String)
+                    :args (
+                      (TypedApp :type Array(rational.T)
+                        :func (TypedSelect 'solve' :type Fun(a: matrix.T(rational.T) b: Array(rational.T)): Array(rational.T)
+                          :target (TypedVar 'q' :type Solver(rational.T)))
+                        :args (
+                          (TypedVar 'one' :type matrix.T(rational.T))
+                          (TypedApp :type Array(rational.T)
+                            :func (TypedVar 'qv' :type Fun(xs: Array(Int)): Array(rational.T))
+                            :args (
+                              (TypedArray :type Array(Int)
+                                :elements (
+                                  (TypedInt 2 :type Int)
+                                ))
+                            ))
+                        ))
+                    ))
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedString ' inverse ' :type String)
+                    :right (TypedApp :type String
+                      :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) elem: Fun(x: rational.T): String): String
+                        :func (TypedSelect 'toString' :type All(A :: TYPE) Fun(m: matrix.T(A) elem: Fun(x: A): String): String
+                          :target (TypedVar 'matrix' :type Module 'matrix')))
+                      :args (
+                        (TypedApp :type matrix.T(rational.T)
+                          :func (TypedSelect 'inverse' :type Fun(a: matrix.T(rational.T)): matrix.T(rational.T)
+                            :target (TypedVar 'q' :type Solver(rational.T)))
+                          :args (
+                            (TypedVar 'one' :type matrix.T(rational.T))
+                          ))
+                        (TypedVar 'ratio' :type Fun(r: rational.T): String)
+                      )))))))
+        )))
+    (TypedLetValue 'zeros' :type matrix.T(rational.T)
+      :value (TypedApp :type matrix.T(rational.T)
+        :func (TypedVar 'qs' :type Fun(rows: Array(Array(Int))): matrix.T(rational.T))
+        :args (
+          (TypedArray :type Array(Array(Int))
+            :elements (
+              (TypedArray :type Array(Int)
+                :elements (
+                  (TypedInt 0 :type Int)
+                  (TypedInt 0 :type Int)
+                ))
+              (TypedArray :type Array(Int)
+                :elements (
+                  (TypedInt 0 :type Int)
+                  (TypedInt 0 :type Int)
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'zeros: rank ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedVar 'int' :type Fun(n: Int): String)
+                :args (
+                  (TypedApp :type Int
+                    :func (TypedSelect 'rank' :type Fun(a: matrix.T(rational.T)): Int
+                      :target (TypedVar 'q' :type Solver(rational.T)))
+                    :args (
+                      (TypedVar 'zeros' :type matrix.T(rational.T))
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' det ' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedApp :type String
+                    :func (TypedVar 'ratio' :type Fun(r: rational.T): String)
+                    :args (
+                      (TypedApp :type rational.T
+                        :func (TypedSelect 'det' :type Fun(a: matrix.T(rational.T)): rational.T
+                          :target (TypedVar 'q' :type Solver(rational.T)))
+                        :args (
+                          (TypedVar 'zeros' :type matrix.T(rational.T))
+                        ))
+                    ))
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedString '; b = 0: ' :type String)
+                    :right (TypedInfix '<>' :type String
+                      :left (TypedApp :type String
+                        :func (TypedTypeApp [Array(rational.T)] :type Fun(o: linear.Outcome(Array(rational.T)) value: Fun(x: Array(rational.T)): String): String
+                          :func (TypedVar 'outcomeText' :type All(R :: TYPE) Fun(o: linear.Outcome(R) value: Fun(x: R): String): String))
+                        :args (
+                          (TypedApp :type Outcome(Array(rational.T))
+                            :func (TypedSelect 'trySolve' :type Fun(a: matrix.T(rational.T) b: Array(rational.T)): Outcome(Array(rational.T))
+                              :target (TypedVar 'q' :type Solver(rational.T)))
+                            :args (
+                              (TypedVar 'zeros' :type matrix.T(rational.T))
+                              (TypedApp :type Array(rational.T)
+                                :func (TypedVar 'qv' :type Fun(xs: Array(Int)): Array(rational.T))
+                                :args (
+                                  (TypedArray :type Array(Int)
+                                    :elements (
+                                      (TypedInt 0 :type Int)
+                                      (TypedInt 0 :type Int)
+                                    ))
+                                ))
+                            ))
+                          (TypedVar 'qText' :type Fun(xs: Array(rational.T)): String)
+                        ))
+                      :right (TypedInfix '<>' :type String
+                        :left (TypedString '; b = (0 1): ' :type String)
+                        :right (TypedApp :type String
+                          :func (TypedTypeApp [Array(rational.T)] :type Fun(o: linear.Outcome(Array(rational.T)) value: Fun(x: Array(rational.T)): String): String
+                            :func (TypedVar 'outcomeText' :type All(R :: TYPE) Fun(o: linear.Outcome(R) value: Fun(x: R): String): String))
+                          :args (
+                            (TypedApp :type Outcome(Array(rational.T))
+                              :func (TypedSelect 'trySolve' :type Fun(a: matrix.T(rational.T) b: Array(rational.T)): Outcome(Array(rational.T))
+                                :target (TypedVar 'q' :type Solver(rational.T)))
+                              :args (
+                                (TypedVar 'zeros' :type matrix.T(rational.T))
+                                (TypedApp :type Array(rational.T)
+                                  :func (TypedVar 'qv' :type Fun(xs: Array(Int)): Array(rational.T))
+                                  :args (
+                                    (TypedArray :type Array(Int)
+                                      :elements (
+                                        (TypedInt 0 :type Int)
+                                        (TypedInt 1 :type Int)
+                                      ))
+                                  ))
+                              ))
+                            (TypedVar 'qText' :type Fun(xs: Array(rational.T)): String)
+                          )))))))))
+        )))
+    (TypedLetValue 'swap' :type matrix.T(rational.T)
+      :value (TypedApp :type matrix.T(rational.T)
+        :func (TypedVar 'qs' :type Fun(rows: Array(Array(Int))): matrix.T(rational.T))
+        :args (
+          (TypedArray :type Array(Array(Int))
+            :elements (
+              (TypedArray :type Array(Int)
+                :elements (
+                  (TypedInt 0 :type Int)
+                  (TypedInt 1 :type Int)
+                ))
+              (TypedArray :type Array(Int)
+                :elements (
+                  (TypedInt 1 :type Int)
+                  (TypedInt 0 :type Int)
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'swap: det ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedVar 'ratio' :type Fun(r: rational.T): String)
+                :args (
+                  (TypedApp :type rational.T
+                    :func (TypedSelect 'det' :type Fun(a: matrix.T(rational.T)): rational.T
+                      :target (TypedVar 'q' :type Solver(rational.T)))
+                    :args (
+                      (TypedVar 'swap' :type matrix.T(rational.T))
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' solve ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedVar 'qText' :type Fun(xs: Array(rational.T)): String)
+                  :args (
+                    (TypedApp :type Array(rational.T)
+                      :func (TypedSelect 'solve' :type Fun(a: matrix.T(rational.T) b: Array(rational.T)): Array(rational.T)
+                        :target (TypedVar 'q' :type Solver(rational.T)))
+                      :args (
+                        (TypedVar 'swap' :type matrix.T(rational.T))
+                        (TypedApp :type Array(rational.T)
+                          :func (TypedVar 'qv' :type Fun(xs: Array(Int)): Array(rational.T))
+                          :args (
+                            (TypedArray :type Array(Int)
+                              :elements (
+                                (TypedInt 3 :type Int)
+                                (TypedInt 7 :type Int)
+                              ))
+                          ))
+                      ))
+                  )))))
+        )))
+    (TypedLetValue 'late' :type matrix.T(rational.T)
+      :value (TypedApp :type matrix.T(rational.T)
+        :func (TypedVar 'qs' :type Fun(rows: Array(Array(Int))): matrix.T(rational.T))
+        :args (
+          (TypedArray :type Array(Array(Int))
+            :elements (
+              (TypedArray :type Array(Int)
+                :elements (
+                  (TypedInt 1 :type Int)
+                  (TypedInt 2 :type Int)
+                  (TypedInt 3 :type Int)
+                ))
+              (TypedArray :type Array(Int)
+                :elements (
+                  (TypedInt 2 :type Int)
+                  (TypedInt 4 :type Int)
+                  (TypedInt 7 :type Int)
+                ))
+              (TypedArray :type Array(Int)
+                :elements (
+                  (TypedInt 1 :type Int)
+                  (TypedInt 1 :type Int)
+                  (TypedInt 1 :type Int)
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'pivot found late: det ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedVar 'ratio' :type Fun(r: rational.T): String)
+                :args (
+                  (TypedApp :type rational.T
+                    :func (TypedSelect 'det' :type Fun(a: matrix.T(rational.T)): rational.T
+                      :target (TypedVar 'q' :type Solver(rational.T)))
+                    :args (
+                      (TypedVar 'late' :type matrix.T(rational.T))
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' solve ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedVar 'qText' :type Fun(xs: Array(rational.T)): String)
+                  :args (
+                    (TypedApp :type Array(rational.T)
+                      :func (TypedSelect 'solve' :type Fun(a: matrix.T(rational.T) b: Array(rational.T)): Array(rational.T)
+                        :target (TypedVar 'q' :type Solver(rational.T)))
+                      :args (
+                        (TypedVar 'late' :type matrix.T(rational.T))
+                        (TypedApp :type Array(rational.T)
+                          :func (TypedVar 'qv' :type Fun(xs: Array(Int)): Array(rational.T))
+                          :args (
+                            (TypedArray :type Array(Int)
+                              :elements (
+                                (TypedInt 6 :type Int)
+                                (TypedInt 13 :type Int)
+                                (TypedInt 3 :type Int)
+                              ))
+                          ))
+                      ))
+                  )))))
+        )))
+    (TypedLetValue 'duplicate' :type matrix.T(rational.T)
+      :value (TypedApp :type matrix.T(rational.T)
+        :func (TypedVar 'qs' :type Fun(rows: Array(Array(Int))): matrix.T(rational.T))
+        :args (
+          (TypedArray :type Array(Array(Int))
+            :elements (
+              (TypedArray :type Array(Int)
+                :elements (
+                  (TypedInt 1 :type Int)
+                  (TypedInt 2 :type Int)
+                  (TypedInt 3 :type Int)
+                ))
+              (TypedArray :type Array(Int)
+                :elements (
+                  (TypedInt 4 :type Int)
+                  (TypedInt 5 :type Int)
+                  (TypedInt 6 :type Int)
+                ))
+              (TypedArray :type Array(Int)
+                :elements (
+                  (TypedInt 1 :type Int)
+                  (TypedInt 2 :type Int)
+                  (TypedInt 3 :type Int)
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'duplicate row: rank ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedVar 'int' :type Fun(n: Int): String)
+                :args (
+                  (TypedApp :type Int
+                    :func (TypedSelect 'rank' :type Fun(a: matrix.T(rational.T)): Int
+                      :target (TypedVar 'q' :type Solver(rational.T)))
+                    :args (
+                      (TypedVar 'duplicate' :type matrix.T(rational.T))
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' inverse ' :type String)
+                :right (TypedApp :type String
+                  :func (TypedTypeApp [matrix.T(rational.T)] :type Fun(o: linear.Outcome(matrix.T(rational.T)) value: Fun(x: matrix.T(rational.T)): String): String
+                    :func (TypedVar 'outcomeText' :type All(R :: TYPE) Fun(o: linear.Outcome(R) value: Fun(x: R): String): String))
+                  :args (
+                    (TypedApp :type Outcome(matrix.T(rational.T))
+                      :func (TypedSelect 'tryInverse' :type Fun(a: matrix.T(rational.T)): Outcome(matrix.T(rational.T))
+                        :target (TypedVar 'q' :type Solver(rational.T)))
+                      :args (
+                        (TypedVar 'duplicate' :type matrix.T(rational.T))
+                      ))
+                    (TypedFun :params (('m' : matrix.T(rational.T))) :type Fun(m: matrix.T(rational.T)): String
+                      :body (TypedApp :type String
+                        :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) elem: Fun(x: rational.T): String): String
+                          :func (TypedSelect 'toString' :type All(A :: TYPE) Fun(m: matrix.T(A) elem: Fun(x: A): String): String
+                            :target (TypedVar 'matrix' :type Module 'matrix')))
+                        :args (
+                          (TypedVar 'm' :type matrix.T(rational.T))
+                          (TypedVar 'ratio' :type Fun(r: rational.T): String)
+                        )))
+                  )))))
+        )))
+    (TypedLetValue 'bm' :type matrix.T(rational.T)
+      :value (TypedApp :type matrix.T(rational.T)
+        :func (TypedVar 'qs' :type Fun(rows: Array(Array(Int))): matrix.T(rational.T))
+        :args (
+          (TypedArray :type Array(Array(Int))
+            :elements (
+              (TypedArray :type Array(Int)
+                :elements (
+                  (TypedInt 1 :type Int)
+                  (TypedInt 0 :type Int)
+                ))
+              (TypedArray :type Array(Int)
+                :elements (
+                  (TypedInt 0 :type Int)
+                  (TypedInt 1 :type Int)
+                ))
+              (TypedArray :type Array(Int)
+                :elements (
+                  (TypedInt 1 :type Int)
+                  (TypedInt 1 :type Int)
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'solveMatrix ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) elem: Fun(x: rational.T): String): String
+                  :func (TypedSelect 'toString' :type All(A :: TYPE) Fun(m: matrix.T(A) elem: Fun(x: A): String): String
+                    :target (TypedVar 'matrix' :type Module 'matrix')))
+                :args (
+                  (TypedApp :type matrix.T(rational.T)
+                    :func (TypedSelect 'solveMatrix' :type Fun(a: matrix.T(rational.T) b: matrix.T(rational.T)): matrix.T(rational.T)
+                      :target (TypedVar 'q' :type Solver(rational.T)))
+                    :args (
+                      (TypedVar 'late' :type matrix.T(rational.T))
+                      (TypedVar 'bm' :type matrix.T(rational.T))
+                    ))
+                  (TypedVar 'ratio' :type Fun(r: rational.T): String)
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString '; singular: ' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedApp :type String
+                    :func (TypedTypeApp [matrix.T(rational.T)] :type Fun(o: linear.Outcome(matrix.T(rational.T)) value: Fun(x: matrix.T(rational.T)): String): String
+                      :func (TypedVar 'outcomeText' :type All(R :: TYPE) Fun(o: linear.Outcome(R) value: Fun(x: R): String): String))
+                    :args (
+                      (TypedApp :type Outcome(matrix.T(rational.T))
+                        :func (TypedSelect 'trySolveMatrix' :type Fun(a: matrix.T(rational.T) b: matrix.T(rational.T)): Outcome(matrix.T(rational.T))
+                          :target (TypedVar 'q' :type Solver(rational.T)))
+                        :args (
+                          (TypedVar 'duplicate' :type matrix.T(rational.T))
+                          (TypedApp :type matrix.T(rational.T)
+                            :func (TypedVar 'qs' :type Fun(rows: Array(Array(Int))): matrix.T(rational.T))
+                            :args (
+                              (TypedArray :type Array(Array(Int))
+                                :elements (
+                                  (TypedArray :type Array(Int)
+                                    :elements (
+                                      (TypedInt 1 :type Int)
+                                    ))
+                                  (TypedArray :type Array(Int)
+                                    :elements (
+                                      (TypedInt 2 :type Int)
+                                    ))
+                                  (TypedArray :type Array(Int)
+                                    :elements (
+                                      (TypedInt 1 :type Int)
+                                    ))
+                                ))
+                            ))
+                        ))
+                      (TypedFun :params (('m' : matrix.T(rational.T))) :type Fun(m: matrix.T(rational.T)): String
+                        :body (TypedApp :type String
+                          :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) elem: Fun(x: rational.T): String): String
+                            :func (TypedSelect 'toString' :type All(A :: TYPE) Fun(m: matrix.T(A) elem: Fun(x: A): String): String
+                              :target (TypedVar 'matrix' :type Module 'matrix')))
+                          :args (
+                            (TypedVar 'm' :type matrix.T(rational.T))
+                            (TypedVar 'ratio' :type Fun(r: rational.T): String)
+                          )))
+                    ))
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedString ', ' :type String)
+                    :right (TypedApp :type String
+                      :func (TypedTypeApp [matrix.T(rational.T)] :type Fun(o: linear.Outcome(matrix.T(rational.T)) value: Fun(x: matrix.T(rational.T)): String): String
+                        :func (TypedVar 'outcomeText' :type All(R :: TYPE) Fun(o: linear.Outcome(R) value: Fun(x: R): String): String))
+                      :args (
+                        (TypedApp :type Outcome(matrix.T(rational.T))
+                          :func (TypedSelect 'trySolveMatrix' :type Fun(a: matrix.T(rational.T) b: matrix.T(rational.T)): Outcome(matrix.T(rational.T))
+                            :target (TypedVar 'q' :type Solver(rational.T)))
+                          :args (
+                            (TypedVar 'duplicate' :type matrix.T(rational.T))
+                            (TypedVar 'bm' :type matrix.T(rational.T))
+                          ))
+                        (TypedFun :params (('m' : matrix.T(rational.T))) :type Fun(m: matrix.T(rational.T)): String
+                          :body (TypedApp :type String
+                            :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) elem: Fun(x: rational.T): String): String
+                              :func (TypedSelect 'toString' :type All(A :: TYPE) Fun(m: matrix.T(A) elem: Fun(x: A): String): String
+                                :target (TypedVar 'matrix' :type Module 'matrix')))
+                            :args (
+                              (TypedVar 'm' :type matrix.T(rational.T))
+                              (TypedVar 'ratio' :type Fun(r: rational.T): String)
+                            )))
+                      )))))))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'apply to a 2x3 ' :type String)
+            :right (TypedApp :type String
+              :func (TypedVar 'qText' :type Fun(xs: Array(rational.T)): String)
+              :args (
+                (TypedApp :type Array(rational.T)
+                  :func (TypedSelect 'apply' :type Fun(a: matrix.T(rational.T) x: Array(rational.T)): Array(rational.T)
+                    :target (TypedVar 'q' :type Solver(rational.T)))
+                  :args (
+                    (TypedApp :type matrix.T(rational.T)
+                      :func (TypedVar 'qs' :type Fun(rows: Array(Array(Int))): matrix.T(rational.T))
+                      :args (
+                        (TypedArray :type Array(Array(Int))
+                          :elements (
+                            (TypedArray :type Array(Int)
+                              :elements (
+                                (TypedInt 1 :type Int)
+                                (TypedInt 2 :type Int)
+                                (TypedInt 3 :type Int)
+                              ))
+                            (TypedArray :type Array(Int)
+                              :elements (
+                                (TypedInt 4 :type Int)
+                                (TypedInt 5 :type Int)
+                                (TypedInt 6 :type Int)
+                              ))
+                          ))
+                      ))
+                    (TypedApp :type Array(rational.T)
+                      :func (TypedVar 'qv' :type Fun(xs: Array(Int)): Array(rational.T))
+                      :args (
+                        (TypedArray :type Array(Int)
+                          :elements (
+                            (TypedInt 1 :type Int)
+                            (TypedInt 1 :type Int)
+                            (TypedInt 1 :type Int)
+                          ))
+                      ))
+                  ))
+              )))
+        )))
+    (TypedLetValue 'caught' :type Fun(what: String f: Fun(): Ok): Ok
+      :value (TypedFun :params (('what' : String) ('f' : Fun(): Ok)) :type Fun(what: String f: Fun(): Ok): Ok
+        :body (TypedApp :type Ok
+          :func (TypedVar 'print' :type Fun(s: String): Ok)
+          :args (
+            (TypedInfix '<>' :type String
+              :left (TypedVar 'what' :type String)
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ': ' :type String)
+                :right (TypedTry :type String
+                  :body (TypedBlock :type String
+                    :bindings (
+                      (TypedExprStmt
+                        :expr (TypedApp :type Ok
+                          :func (TypedVar 'f' :type Fun(): Ok)
+                          :args ()))
+                    )
+                    :result (TypedString 'no error' :type String))
+                  :branches (
+                    (TypedTryBranch
+                      :exc_pattern (TypedSelect 'shapeError' :type Exception(String)
+                        :target (TypedVar 'matrix' :type Module 'matrix'))
+                      :body (TypedInfix '<>' :type String
+                        :left (TypedString 'shapeError ' :type String)
+                        :right (TypedVar 'message' :type String)))
+                    (TypedTryBranch
+                      :exc_pattern (TypedSelect 'singular' :type Exception(Int)
+                        :target (TypedVar 'linear' :type Module 'linear'))
+                      :body (TypedInfix '<>' :type String
+                        :left (TypedString 'singular, rank ' :type String)
+                        :right (TypedApp :type String
+                          :func (TypedVar 'int' :type Fun(n: Int): String)
+                          :args (
+                            (TypedVar 'rank' :type Int)
+                          ))))
+                  ))))
+          ))))
+    (TypedLetValue 'wide' :type matrix.T(rational.T)
+      :value (TypedApp :type matrix.T(rational.T)
+        :func (TypedVar 'qs' :type Fun(rows: Array(Array(Int))): matrix.T(rational.T))
+        :args (
+          (TypedArray :type Array(Array(Int))
+            :elements (
+              (TypedArray :type Array(Int)
+                :elements (
+                  (TypedInt 1 :type Int)
+                  (TypedInt 2 :type Int)
+                  (TypedInt 3 :type Int)
+                ))
+              (TypedArray :type Array(Int)
+                :elements (
+                  (TypedInt 4 :type Int)
+                  (TypedInt 5 :type Int)
+                  (TypedInt 6 :type Int)
+                ))
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'caught' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'solve 2x3' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedBlock :type Ok
+              :bindings (
+                (TypedLetValue 'x' :type Array(rational.T)
+                  :value (TypedApp :type Array(rational.T)
+                    :func (TypedSelect 'solve' :type Fun(a: matrix.T(rational.T) b: Array(rational.T)): Array(rational.T)
+                      :target (TypedVar 'q' :type Solver(rational.T)))
+                    :args (
+                      (TypedVar 'wide' :type matrix.T(rational.T))
+                      (TypedApp :type Array(rational.T)
+                        :func (TypedVar 'qv' :type Fun(xs: Array(Int)): Array(rational.T))
+                        :args (
+                          (TypedArray :type Array(Int)
+                            :elements (
+                              (TypedInt 1 :type Int)
+                              (TypedInt 2 :type Int)
+                            ))
+                        ))
+                    )))
+              )
+              :result (TypedOk)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'caught' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'det 2x3' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedBlock :type Ok
+              :bindings (
+                (TypedLetValue 'x' :type rational.T
+                  :value (TypedApp :type rational.T
+                    :func (TypedSelect 'det' :type Fun(a: matrix.T(rational.T)): rational.T
+                      :target (TypedVar 'q' :type Solver(rational.T)))
+                    :args (
+                      (TypedVar 'wide' :type matrix.T(rational.T))
+                    )))
+              )
+              :result (TypedOk)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'caught' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'short b' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedBlock :type Ok
+              :bindings (
+                (TypedLetValue 'x' :type Array(rational.T)
+                  :value (TypedApp :type Array(rational.T)
+                    :func (TypedSelect 'solve' :type Fun(a: matrix.T(rational.T) b: Array(rational.T)): Array(rational.T)
+                      :target (TypedVar 'q' :type Solver(rational.T)))
+                    :args (
+                      (TypedVar 'one' :type matrix.T(rational.T))
+                      (TypedApp :type Array(rational.T)
+                        :func (TypedVar 'qv' :type Fun(xs: Array(Int)): Array(rational.T))
+                        :args (
+                          (TypedArray :type Array(Int)
+                            :elements (
+                              (TypedInt 1 :type Int)
+                              (TypedInt 2 :type Int)
+                            ))
+                        ))
+                    )))
+              )
+              :result (TypedOk)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'caught' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'solveMatrix rows' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedBlock :type Ok
+              :bindings (
+                (TypedLetValue 'x' :type matrix.T(rational.T)
+                  :value (TypedApp :type matrix.T(rational.T)
+                    :func (TypedSelect 'solveMatrix' :type Fun(a: matrix.T(rational.T) b: matrix.T(rational.T)): matrix.T(rational.T)
+                      :target (TypedVar 'q' :type Solver(rational.T)))
+                    :args (
+                      (TypedVar 'swap' :type matrix.T(rational.T))
+                      (TypedVar 'bm' :type matrix.T(rational.T))
+                    )))
+              )
+              :result (TypedOk)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'caught' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'apply short x' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedBlock :type Ok
+              :bindings (
+                (TypedLetValue 'x' :type Array(rational.T)
+                  :value (TypedApp :type Array(rational.T)
+                    :func (TypedSelect 'apply' :type Fun(a: matrix.T(rational.T) x: Array(rational.T)): Array(rational.T)
+                      :target (TypedVar 'q' :type Solver(rational.T)))
+                    :args (
+                      (TypedVar 'wide' :type matrix.T(rational.T))
+                      (TypedApp :type Array(rational.T)
+                        :func (TypedVar 'qv' :type Fun(xs: Array(Int)): Array(rational.T))
+                        :args (
+                          (TypedArray :type Array(Int)
+                            :elements (
+                              (TypedInt 1 :type Int)
+                            ))
+                        ))
+                    )))
+              )
+              :result (TypedOk)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'caught' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'solve singular' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedBlock :type Ok
+              :bindings (
+                (TypedLetValue 'x' :type Array(rational.T)
+                  :value (TypedApp :type Array(rational.T)
+                    :func (TypedSelect 'solve' :type Fun(a: matrix.T(rational.T) b: Array(rational.T)): Array(rational.T)
+                      :target (TypedVar 'q' :type Solver(rational.T)))
+                    :args (
+                      (TypedVar 's2' :type matrix.T(rational.T))
+                      (TypedApp :type Array(rational.T)
+                        :func (TypedVar 'qv' :type Fun(xs: Array(Int)): Array(rational.T))
+                        :args (
+                          (TypedArray :type Array(Int)
+                            :elements (
+                              (TypedInt 2 :type Int)
+                              (TypedInt 4 :type Int)
+                            ))
+                        ))
+                    )))
+              )
+              :result (TypedOk)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'caught' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'inverse singular' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedBlock :type Ok
+              :bindings (
+                (TypedLetValue 'x' :type matrix.T(rational.T)
+                  :value (TypedApp :type matrix.T(rational.T)
+                    :func (TypedSelect 'inverse' :type Fun(a: matrix.T(rational.T)): matrix.T(rational.T)
+                      :target (TypedVar 'q' :type Solver(rational.T)))
+                    :args (
+                      (TypedVar 'zeros' :type matrix.T(rational.T))
+                    )))
+              )
+              :result (TypedOk)))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'caught' :type Fun(what: String f: Fun(): Ok): Ok)
+        :args (
+          (TypedString 'solveMatrix singular' :type String)
+          (TypedFun :params () :type Fun(): Ok
+            :body (TypedBlock :type Ok
+              :bindings (
+                (TypedLetValue 'x' :type matrix.T(rational.T)
+                  :value (TypedApp :type matrix.T(rational.T)
+                    :func (TypedSelect 'solveMatrix' :type Fun(a: matrix.T(rational.T) b: matrix.T(rational.T)): matrix.T(rational.T)
+                      :target (TypedVar 'q' :type Solver(rational.T)))
+                    :args (
+                      (TypedVar 'duplicate' :type matrix.T(rational.T))
+                      (TypedVar 'bm' :type matrix.T(rational.T))
+                    )))
+              )
+              :result (TypedOk)))
+        )))
+    (TypedLetValue 'state' :type Tuple var seed: Int var trials: Int var failures: Int end
+      :value (TypedTuple :type Tuple var seed: Int var trials: Int var failures: Int end
+        :elements (
+          (TypedInt 12345 :type Int)
+          (TypedInt 0 :type Int)
+          (TypedInt 0 :type Int)
+        )))
+    (TypedLetValue 'random' :type Fun(lo: Int hi: Int): Int
+      :value (TypedFun :params (('lo' : Int) ('hi' : Int)) :type Fun(lo: Int hi: Int): Int
+        :body (TypedBlock :type Int
+          :bindings (
+            (TypedLetValue 'next' :type Int
+              :value (TypedInfix '+' :type Int
+                :left (TypedInfix '*' :type Int
+                  :left (TypedSelect 'seed' :type Int
+                    :target (TypedVar 'state' :type Tuple var seed: Int var trials: Int var failures: Int end))
+                  :right (TypedInt 1103515245 :type Int))
+                :right (TypedInt 12345 :type Int)))
+            (TypedExprStmt
+              :expr (TypedAssign
+                :target (TypedSelect 'seed' :type Int
+                  :target (TypedVar 'state' :type Tuple var seed: Int var trials: Int var failures: Int end))
+                :value (TypedInfix '-' :type Int
+                  :left (TypedVar 'next' :type Int)
+                  :right (TypedInfix '*' :type Int
+                    :left (TypedInfix '/' :type Int
+                      :left (TypedVar 'next' :type Int)
+                      :right (TypedInt 2147483648 :type Int))
+                    :right (TypedInt 2147483648 :type Int)))))
+            (TypedExprStmt
+              :expr (TypedIf :type Ok
+                :cond (TypedInfix '<' :type Bool
+                  :left (TypedSelect 'seed' :type Int
+                    :target (TypedVar 'state' :type Tuple var seed: Int var trials: Int var failures: Int end))
+                  :right (TypedInt 0 :type Int))
+                :then (TypedBlock :type Ok
+                  :bindings (
+                    (TypedExprStmt
+                      :expr (TypedAssign
+                        :target (TypedSelect 'seed' :type Int
+                          :target (TypedVar 'state' :type Tuple var seed: Int var trials: Int var failures: Int end))
+                        :value (TypedInfix '+' :type Int
+                          :left (TypedSelect 'seed' :type Int
+                            :target (TypedVar 'state' :type Tuple var seed: Int var trials: Int var failures: Int end))
+                          :right (TypedInt 2147483648 :type Int))))
+                  )
+                  :result (TypedOk))
+                :else (TypedOk)))
+            (TypedLetValue 'high' :type Int
+              :value (TypedInfix '/' :type Int
+                :left (TypedSelect 'seed' :type Int
+                  :target (TypedVar 'state' :type Tuple var seed: Int var trials: Int var failures: Int end))
+                :right (TypedInt 65536 :type Int)))
+            (TypedLetValue 'span' :type Int
+              :value (TypedInfix '+' :type Int
+                :left (TypedInfix '-' :type Int
+                  :left (TypedVar 'hi' :type Int)
+                  :right (TypedVar 'lo' :type Int))
+                :right (TypedInt 1 :type Int)))
+          )
+          :result (TypedInfix '+' :type Int
+            :left (TypedVar 'lo' :type Int)
+            :right (TypedInfix '-' :type Int
+              :left (TypedVar 'high' :type Int)
+              :right (TypedInfix '*' :type Int
+                :left (TypedInfix '/' :type Int
+                  :left (TypedVar 'high' :type Int)
+                  :right (TypedVar 'span' :type Int))
+                :right (TypedVar 'span' :type Int)))))))
+    (TypedLetValue 'randomMatrix' :type Fun(rows: Int cols: Int): matrix.T(rational.T)
+      :value (TypedFun :params (('rows' : Int) ('cols' : Int)) :type Fun(rows: Int cols: Int): matrix.T(rational.T)
+        :body (TypedBlock :type matrix.T(rational.T)
+          :bindings (
+            (TypedLetValue 'm' :type matrix.T(rational.T)
+              :value (TypedApp :type matrix.T(rational.T)
+                :func (TypedTypeApp [rational.T] :type Fun(rows: Int cols: Int init: rational.T): matrix.T(rational.T)
+                  :func (TypedSelect 'new' :type All(A :: TYPE) Fun(rows: Int cols: Int init: A): matrix.T(A)
+                    :target (TypedVar 'matrix' :type Module 'matrix')))
+                :args (
+                  (TypedVar 'rows' :type Int)
+                  (TypedVar 'cols' :type Int)
+                  (TypedSelect 'zero' :type rational.T
+                    :target (TypedVar 'rational' :type Module 'rational'))
+                )))
+            (TypedExprStmt
+              :expr (TypedFor 'i' :upto
+                :start (TypedInt 0 :type Int)
+                :stop (TypedInfix '-' :type Int
+                  :left (TypedVar 'rows' :type Int)
+                  :right (TypedInt 1 :type Int))
+                :body (TypedFor 'j' :upto
+                  :start (TypedInt 0 :type Int)
+                  :stop (TypedInfix '-' :type Int
+                    :left (TypedVar 'cols' :type Int)
+                    :right (TypedInt 1 :type Int))
+                  :body (TypedApp :type Ok
+                    :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) i: Int j: Int x: rational.T): Ok
+                      :func (TypedSelect 'set' :type All(A :: TYPE) Fun(m: matrix.T(A) i: Int j: Int x: A): Ok
+                        :target (TypedVar 'matrix' :type Module 'matrix')))
+                    :args (
+                      (TypedVar 'm' :type matrix.T(rational.T))
+                      (TypedVar 'i' :type Int)
+                      (TypedVar 'j' :type Int)
+                      (TypedApp :type rational.T
+                        :func (TypedSelect 'fromInt' :type Fun(n: Int): rational.T
+                          :target (TypedVar 'rational' :type Module 'rational'))
+                        :args (
+                          (TypedApp :type Int
+                            :func (TypedVar 'random' :type Fun(lo: Int hi: Int): Int)
+                            :args (
+                              (TypedInt -9 :type Int)
+                              (TypedInt 9 :type Int)
+                            ))
+                        ))
+                    )))))
+          )
+          :result (TypedVar 'm' :type matrix.T(rational.T)))))
+    (TypedLetValue 'randomVector' :type Fun(n: Int): Array(rational.T)
+      :value (TypedFun :params (('n' : Int)) :type Fun(n: Int): Array(rational.T)
+        :body (TypedBlock :type Array(rational.T)
+          :bindings (
+            (TypedLetValue 'xs' :type Array(rational.T)
+              :value (TypedArrayRep :type Array(rational.T)
+                :count (TypedVar 'n' :type Int)
+                :init (TypedSelect 'zero' :type rational.T
+                  :target (TypedVar 'rational' :type Module 'rational'))))
+            (TypedExprStmt
+              :expr (TypedFor 'i' :upto
+                :start (TypedInt 0 :type Int)
+                :stop (TypedInfix '-' :type Int
+                  :left (TypedVar 'n' :type Int)
+                  :right (TypedInt 1 :type Int))
+                :body (TypedIndexAssign
+                  :target (TypedVar 'xs' :type Array(rational.T))
+                  :index (TypedVar 'i' :type Int)
+                  :value (TypedApp :type rational.T
+                    :func (TypedSelect 'fromInt' :type Fun(n: Int): rational.T
+                      :target (TypedVar 'rational' :type Module 'rational'))
+                    :args (
+                      (TypedApp :type Int
+                        :func (TypedVar 'random' :type Fun(lo: Int hi: Int): Int)
+                        :args (
+                          (TypedInt -9 :type Int)
+                          (TypedInt 9 :type Int)
+                        ))
+                    )))))
+          )
+          :result (TypedVar 'xs' :type Array(rational.T)))))
+    (TypedLetValue 'equalVectors' :type Fun(xs: Array(rational.T) ys: Array(rational.T)): Bool
+      :value (TypedFun :params (('xs' : Array(rational.T)) ('ys' : Array(rational.T))) :type Fun(xs: Array(rational.T) ys: Array(rational.T)): Bool
+        :body (TypedBlock :type Bool
+          :bindings (
+            (TypedLetValue 'same' :type Bool
+              :value (TypedInfix 'is' :type Bool
+                :left (TypedApp :type Int
+                  :func (TypedTypeApp [rational.T] :type Fun(a: Array(rational.T)): Int
+                    :func (TypedVar 'extent' :type All(A :: TYPE) Fun(a: Array(A)): Int))
+                  :args (
+                    (TypedVar 'xs' :type Array(rational.T))
+                  ))
+                :right (TypedApp :type Int
+                  :func (TypedTypeApp [rational.T] :type Fun(a: Array(rational.T)): Int
+                    :func (TypedVar 'extent' :type All(A :: TYPE) Fun(a: Array(A)): Int))
+                  :args (
+                    (TypedVar 'ys' :type Array(rational.T))
+                  ))))
+            (TypedExprStmt
+              :expr (TypedIf :type Ok
+                :cond (TypedDerefCell :type Bool
+                  :target (TypedVar 'same' :type Var(Bool)))
+                :then (TypedBlock :type Ok
+                  :bindings (
+                    (TypedExprStmt
+                      :expr (TypedFor 'i' :upto
+                        :start (TypedInt 0 :type Int)
+                        :stop (TypedInfix '-' :type Int
+                          :left (TypedApp :type Int
+                            :func (TypedTypeApp [rational.T] :type Fun(a: Array(rational.T)): Int
+                              :func (TypedVar 'extent' :type All(A :: TYPE) Fun(a: Array(A)): Int))
+                            :args (
+                              (TypedVar 'xs' :type Array(rational.T))
+                            ))
+                          :right (TypedInt 1 :type Int))
+                        :body (TypedIf :type Ok
+                          :cond (TypedApp :type Bool
+                            :func (TypedVar 'not' :type Fun(b: Bool): Bool)
+                            :args (
+                              (TypedApp :type Bool
+                                :func (TypedSelect 'equal' :type Fun(a: rational.T b: rational.T): Bool
+                                  :target (TypedVar 'rational' :type Module 'rational'))
+                                :args (
+                                  (TypedIndex :type rational.T
+                                    :target (TypedVar 'xs' :type Array(rational.T))
+                                    :index (TypedVar 'i' :type Int))
+                                  (TypedIndex :type rational.T
+                                    :target (TypedVar 'ys' :type Array(rational.T))
+                                    :index (TypedVar 'i' :type Int))
+                                ))
+                            ))
+                          :then (TypedBlock :type Ok
+                            :bindings (
+                              (TypedExprStmt
+                                :expr (TypedAssign
+                                  :target (TypedVar 'same' :type Var(Bool))
+                                  :value (TypedBool false)))
+                            )
+                            :result (TypedOk))
+                          :else (TypedOk))))
+                  )
+                  :result (TypedOk))
+                :else (TypedOk)))
+          )
+          :result (TypedDerefCell :type Bool
+            :target (TypedVar 'same' :type Var(Bool))))))
+    (TypedLetValue 'isIdentity' :type Fun(m: matrix.T(rational.T)): Bool
+      :value (TypedFun :params (('m' : matrix.T(rational.T))) :type Fun(m: matrix.T(rational.T)): Bool
+        :body (TypedBlock :type Bool
+          :bindings (
+            (TypedLetValue 'yes' :type Bool
+              :value (TypedBool true))
+            (TypedExprStmt
+              :expr (TypedFor 'i' :upto
+                :start (TypedInt 0 :type Int)
+                :stop (TypedInfix '-' :type Int
+                  :left (TypedApp :type Int
+                    :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T)): Int
+                      :func (TypedSelect 'rows' :type All(A :: TYPE) Fun(m: matrix.T(A)): Int
+                        :target (TypedVar 'matrix' :type Module 'matrix')))
+                    :args (
+                      (TypedVar 'm' :type matrix.T(rational.T))
+                    ))
+                  :right (TypedInt 1 :type Int))
+                :body (TypedFor 'j' :upto
+                  :start (TypedInt 0 :type Int)
+                  :stop (TypedInfix '-' :type Int
+                    :left (TypedApp :type Int
+                      :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T)): Int
+                        :func (TypedSelect 'cols' :type All(A :: TYPE) Fun(m: matrix.T(A)): Int
+                          :target (TypedVar 'matrix' :type Module 'matrix')))
+                      :args (
+                        (TypedVar 'm' :type matrix.T(rational.T))
+                      ))
+                    :right (TypedInt 1 :type Int))
+                  :body (TypedBlock :type Ok
+                    :bindings (
+                      (TypedLetValue 'want' :type rational.T
+                        :value (TypedIf :type rational.T
+                          :cond (TypedInfix 'is' :type Bool
+                            :left (TypedVar 'i' :type Int)
+                            :right (TypedVar 'j' :type Int))
+                          :then (TypedSelect 'one' :type rational.T
+                            :target (TypedVar 'rational' :type Module 'rational'))
+                          :else (TypedSelect 'zero' :type rational.T
+                            :target (TypedVar 'rational' :type Module 'rational'))))
+                    )
+                    :result (TypedIf :type Ok
+                      :cond (TypedApp :type Bool
+                        :func (TypedVar 'not' :type Fun(b: Bool): Bool)
+                        :args (
+                          (TypedApp :type Bool
+                            :func (TypedSelect 'equal' :type Fun(a: rational.T b: rational.T): Bool
+                              :target (TypedVar 'rational' :type Module 'rational'))
+                            :args (
+                              (TypedApp :type rational.T
+                                :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) i: Int j: Int): rational.T
+                                  :func (TypedSelect 'get' :type All(A :: TYPE) Fun(m: matrix.T(A) i: Int j: Int): A
+                                    :target (TypedVar 'matrix' :type Module 'matrix')))
+                                :args (
+                                  (TypedVar 'm' :type matrix.T(rational.T))
+                                  (TypedVar 'i' :type Int)
+                                  (TypedVar 'j' :type Int)
+                                ))
+                              (TypedVar 'want' :type rational.T)
+                            ))
+                        ))
+                      :then (TypedBlock :type Ok
+                        :bindings (
+                          (TypedExprStmt
+                            :expr (TypedAssign
+                              :target (TypedVar 'yes' :type Var(Bool))
+                              :value (TypedBool false)))
+                        )
+                        :result (TypedOk))
+                      :else (TypedOk))))))
+          )
+          :result (TypedDerefCell :type Bool
+            :target (TypedVar 'yes' :type Var(Bool))))))
+    (TypedLetValue 'multiply' :type Fun(x: matrix.T(rational.T) y: matrix.T(rational.T)): matrix.T(rational.T)
+      :value (TypedFun :params (('x' : matrix.T(rational.T)) ('y' : matrix.T(rational.T))) :type Fun(x: matrix.T(rational.T) y: matrix.T(rational.T)): matrix.T(rational.T)
+        :body (TypedBlock :type matrix.T(rational.T)
+          :bindings (
+            (TypedLetValue 'm' :type matrix.T(rational.T)
+              :value (TypedApp :type matrix.T(rational.T)
+                :func (TypedTypeApp [rational.T] :type Fun(rows: Int cols: Int init: rational.T): matrix.T(rational.T)
+                  :func (TypedSelect 'new' :type All(A :: TYPE) Fun(rows: Int cols: Int init: A): matrix.T(A)
+                    :target (TypedVar 'matrix' :type Module 'matrix')))
+                :args (
+                  (TypedApp :type Int
+                    :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T)): Int
+                      :func (TypedSelect 'rows' :type All(A :: TYPE) Fun(m: matrix.T(A)): Int
+                        :target (TypedVar 'matrix' :type Module 'matrix')))
+                    :args (
+                      (TypedVar 'x' :type matrix.T(rational.T))
+                    ))
+                  (TypedApp :type Int
+                    :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T)): Int
+                      :func (TypedSelect 'cols' :type All(A :: TYPE) Fun(m: matrix.T(A)): Int
+                        :target (TypedVar 'matrix' :type Module 'matrix')))
+                    :args (
+                      (TypedVar 'y' :type matrix.T(rational.T))
+                    ))
+                  (TypedSelect 'zero' :type rational.T
+                    :target (TypedVar 'rational' :type Module 'rational'))
+                )))
+            (TypedExprStmt
+              :expr (TypedFor 'i' :upto
+                :start (TypedInt 0 :type Int)
+                :stop (TypedInfix '-' :type Int
+                  :left (TypedApp :type Int
+                    :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T)): Int
+                      :func (TypedSelect 'rows' :type All(A :: TYPE) Fun(m: matrix.T(A)): Int
+                        :target (TypedVar 'matrix' :type Module 'matrix')))
+                    :args (
+                      (TypedVar 'x' :type matrix.T(rational.T))
+                    ))
+                  :right (TypedInt 1 :type Int))
+                :body (TypedFor 'j' :upto
+                  :start (TypedInt 0 :type Int)
+                  :stop (TypedInfix '-' :type Int
+                    :left (TypedApp :type Int
+                      :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T)): Int
+                        :func (TypedSelect 'cols' :type All(A :: TYPE) Fun(m: matrix.T(A)): Int
+                          :target (TypedVar 'matrix' :type Module 'matrix')))
+                      :args (
+                        (TypedVar 'y' :type matrix.T(rational.T))
+                      ))
+                    :right (TypedInt 1 :type Int))
+                  :body (TypedBlock :type Ok
+                    :bindings (
+                      (TypedLetValue 's' :type rational.T
+                        :value (TypedSelect 'zero' :type rational.T
+                          :target (TypedVar 'rational' :type Module 'rational')))
+                      (TypedExprStmt
+                        :expr (TypedFor 'k' :upto
+                          :start (TypedInt 0 :type Int)
+                          :stop (TypedInfix '-' :type Int
+                            :left (TypedApp :type Int
+                              :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T)): Int
+                                :func (TypedSelect 'cols' :type All(A :: TYPE) Fun(m: matrix.T(A)): Int
+                                  :target (TypedVar 'matrix' :type Module 'matrix')))
+                              :args (
+                                (TypedVar 'x' :type matrix.T(rational.T))
+                              ))
+                            :right (TypedInt 1 :type Int))
+                          :body (TypedAssign
+                            :target (TypedVar 's' :type Var(rational.T))
+                            :value (TypedApp :type rational.T
+                              :func (TypedSelect 'add' :type Fun(a: rational.T b: rational.T): rational.T
+                                :target (TypedVar 'rational' :type Module 'rational'))
+                              :args (
+                                (TypedDerefCell :type rational.T
+                                  :target (TypedVar 's' :type Var(rational.T)))
+                                (TypedApp :type rational.T
+                                  :func (TypedSelect 'mul' :type Fun(a: rational.T b: rational.T): rational.T
+                                    :target (TypedVar 'rational' :type Module 'rational'))
+                                  :args (
+                                    (TypedApp :type rational.T
+                                      :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) i: Int j: Int): rational.T
+                                        :func (TypedSelect 'get' :type All(A :: TYPE) Fun(m: matrix.T(A) i: Int j: Int): A
+                                          :target (TypedVar 'matrix' :type Module 'matrix')))
+                                      :args (
+                                        (TypedVar 'x' :type matrix.T(rational.T))
+                                        (TypedVar 'i' :type Int)
+                                        (TypedVar 'k' :type Int)
+                                      ))
+                                    (TypedApp :type rational.T
+                                      :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) i: Int j: Int): rational.T
+                                        :func (TypedSelect 'get' :type All(A :: TYPE) Fun(m: matrix.T(A) i: Int j: Int): A
+                                          :target (TypedVar 'matrix' :type Module 'matrix')))
+                                      :args (
+                                        (TypedVar 'y' :type matrix.T(rational.T))
+                                        (TypedVar 'k' :type Int)
+                                        (TypedVar 'j' :type Int)
+                                      ))
+                                  ))
+                              )))))
+                    )
+                    :result (TypedApp :type Ok
+                      :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) i: Int j: Int x: rational.T): Ok
+                        :func (TypedSelect 'set' :type All(A :: TYPE) Fun(m: matrix.T(A) i: Int j: Int x: A): Ok
+                          :target (TypedVar 'matrix' :type Module 'matrix')))
+                      :args (
+                        (TypedVar 'm' :type matrix.T(rational.T))
+                        (TypedVar 'i' :type Int)
+                        (TypedVar 'j' :type Int)
+                        (TypedDerefCell :type rational.T
+                          :target (TypedVar 's' :type Var(rational.T)))
+                      ))))))
+          )
+          :result (TypedVar 'm' :type matrix.T(rational.T)))))
+    (TypedLetValue 'cofactorDet' :rec :type Fun(m: matrix.T(rational.T)): rational.T
+      :value (TypedFun :params (('m' : matrix.T(rational.T))) :type Fun(m: matrix.T(rational.T)): rational.T
+        :body (TypedBlock :type rational.T
+          :bindings (
+            (TypedLetValue 'n' :type Int
+              :value (TypedApp :type Int
+                :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T)): Int
+                  :func (TypedSelect 'rows' :type All(A :: TYPE) Fun(m: matrix.T(A)): Int
+                    :target (TypedVar 'matrix' :type Module 'matrix')))
+                :args (
+                  (TypedVar 'm' :type matrix.T(rational.T))
+                )))
+          )
+          :result (TypedIf :type rational.T
+            :cond (TypedInfix 'is' :type Bool
+              :left (TypedVar 'n' :type Int)
+              :right (TypedInt 0 :type Int))
+            :then (TypedSelect 'one' :type rational.T
+              :target (TypedVar 'rational' :type Module 'rational'))
+            :else (TypedBlock :type rational.T
+              :bindings (
+                (TypedLetValue 'd' :type rational.T
+                  :value (TypedSelect 'zero' :type rational.T
+                    :target (TypedVar 'rational' :type Module 'rational')))
+                (TypedExprStmt
+                  :expr (TypedFor 'c' :upto
+                    :start (TypedInt 0 :type Int)
+                    :stop (TypedInfix '-' :type Int
+                      :left (TypedVar 'n' :type Int)
+                      :right (TypedInt 1 :type Int))
+                    :body (TypedBlock :type Ok
+                      :bindings (
+                        (TypedLetValue 'minor' :type matrix.T(rational.T)
+                          :value (TypedApp :type matrix.T(rational.T)
+                            :func (TypedTypeApp [rational.T] :type Fun(rows: Int cols: Int init: rational.T): matrix.T(rational.T)
+                              :func (TypedSelect 'new' :type All(A :: TYPE) Fun(rows: Int cols: Int init: A): matrix.T(A)
+                                :target (TypedVar 'matrix' :type Module 'matrix')))
+                            :args (
+                              (TypedInfix '-' :type Int
+                                :left (TypedVar 'n' :type Int)
+                                :right (TypedInt 1 :type Int))
+                              (TypedInfix '-' :type Int
+                                :left (TypedVar 'n' :type Int)
+                                :right (TypedInt 1 :type Int))
+                              (TypedSelect 'zero' :type rational.T
+                                :target (TypedVar 'rational' :type Module 'rational'))
+                            )))
+                        (TypedExprStmt
+                          :expr (TypedFor 'i' :upto
+                            :start (TypedInt 1 :type Int)
+                            :stop (TypedInfix '-' :type Int
+                              :left (TypedVar 'n' :type Int)
+                              :right (TypedInt 1 :type Int))
+                            :body (TypedFor 'j' :upto
+                              :start (TypedInt 0 :type Int)
+                              :stop (TypedInfix '-' :type Int
+                                :left (TypedVar 'n' :type Int)
+                                :right (TypedInt 1 :type Int))
+                              :body (TypedIf :type Ok
+                                :cond (TypedInfix '<' :type Bool
+                                  :left (TypedVar 'j' :type Int)
+                                  :right (TypedVar 'c' :type Int))
+                                :then (TypedApp :type Ok
+                                  :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) i: Int j: Int x: rational.T): Ok
+                                    :func (TypedSelect 'set' :type All(A :: TYPE) Fun(m: matrix.T(A) i: Int j: Int x: A): Ok
+                                      :target (TypedVar 'matrix' :type Module 'matrix')))
+                                  :args (
+                                    (TypedVar 'minor' :type matrix.T(rational.T))
+                                    (TypedInfix '-' :type Int
+                                      :left (TypedVar 'i' :type Int)
+                                      :right (TypedInt 1 :type Int))
+                                    (TypedVar 'j' :type Int)
+                                    (TypedApp :type rational.T
+                                      :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) i: Int j: Int): rational.T
+                                        :func (TypedSelect 'get' :type All(A :: TYPE) Fun(m: matrix.T(A) i: Int j: Int): A
+                                          :target (TypedVar 'matrix' :type Module 'matrix')))
+                                      :args (
+                                        (TypedVar 'm' :type matrix.T(rational.T))
+                                        (TypedVar 'i' :type Int)
+                                        (TypedVar 'j' :type Int)
+                                      ))
+                                  ))
+                                :else (TypedIf :type Ok
+                                  :cond (TypedInfix '>' :type Bool
+                                    :left (TypedVar 'j' :type Int)
+                                    :right (TypedVar 'c' :type Int))
+                                  :then (TypedApp :type Ok
+                                    :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) i: Int j: Int x: rational.T): Ok
+                                      :func (TypedSelect 'set' :type All(A :: TYPE) Fun(m: matrix.T(A) i: Int j: Int x: A): Ok
+                                        :target (TypedVar 'matrix' :type Module 'matrix')))
+                                    :args (
+                                      (TypedVar 'minor' :type matrix.T(rational.T))
+                                      (TypedInfix '-' :type Int
+                                        :left (TypedVar 'i' :type Int)
+                                        :right (TypedInt 1 :type Int))
+                                      (TypedInfix '-' :type Int
+                                        :left (TypedVar 'j' :type Int)
+                                        :right (TypedInt 1 :type Int))
+                                      (TypedApp :type rational.T
+                                        :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) i: Int j: Int): rational.T
+                                          :func (TypedSelect 'get' :type All(A :: TYPE) Fun(m: matrix.T(A) i: Int j: Int): A
+                                            :target (TypedVar 'matrix' :type Module 'matrix')))
+                                        :args (
+                                          (TypedVar 'm' :type matrix.T(rational.T))
+                                          (TypedVar 'i' :type Int)
+                                          (TypedVar 'j' :type Int)
+                                        ))
+                                    ))
+                                  :else (TypedOk))))))
+                        (TypedLetValue 'term' :type rational.T
+                          :value (TypedApp :type rational.T
+                            :func (TypedSelect 'mul' :type Fun(a: rational.T b: rational.T): rational.T
+                              :target (TypedVar 'rational' :type Module 'rational'))
+                            :args (
+                              (TypedApp :type rational.T
+                                :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) i: Int j: Int): rational.T
+                                  :func (TypedSelect 'get' :type All(A :: TYPE) Fun(m: matrix.T(A) i: Int j: Int): A
+                                    :target (TypedVar 'matrix' :type Module 'matrix')))
+                                :args (
+                                  (TypedVar 'm' :type matrix.T(rational.T))
+                                  (TypedInt 0 :type Int)
+                                  (TypedVar 'c' :type Int)
+                                ))
+                              (TypedApp :type rational.T
+                                :func (TypedVar 'cofactorDet' :type Fun(m: matrix.T(rational.T)): rational.T)
+                                :args (
+                                  (TypedVar 'minor' :type matrix.T(rational.T))
+                                ))
+                            )))
+                      )
+                      :result (TypedAssign
+                        :target (TypedVar 'd' :type Var(rational.T))
+                        :value (TypedIf :type rational.T
+                          :cond (TypedInfix 'is' :type Bool
+                            :left (TypedInfix '-' :type Int
+                              :left (TypedVar 'c' :type Int)
+                              :right (TypedInfix '*' :type Int
+                                :left (TypedInfix '/' :type Int
+                                  :left (TypedVar 'c' :type Int)
+                                  :right (TypedInt 2 :type Int))
+                                :right (TypedInt 2 :type Int)))
+                            :right (TypedInt 0 :type Int))
+                          :then (TypedApp :type rational.T
+                            :func (TypedSelect 'add' :type Fun(a: rational.T b: rational.T): rational.T
+                              :target (TypedVar 'rational' :type Module 'rational'))
+                            :args (
+                              (TypedDerefCell :type rational.T
+                                :target (TypedVar 'd' :type Var(rational.T)))
+                              (TypedVar 'term' :type rational.T)
+                            ))
+                          :else (TypedApp :type rational.T
+                            :func (TypedSelect 'sub' :type Fun(a: rational.T b: rational.T): rational.T
+                              :target (TypedVar 'rational' :type Module 'rational'))
+                            :args (
+                              (TypedDerefCell :type rational.T
+                                :target (TypedVar 'd' :type Var(rational.T)))
+                              (TypedVar 'term' :type rational.T)
+                            )))))))
+              )
+              :result (TypedDerefCell :type rational.T
+                :target (TypedVar 'd' :type Var(rational.T))))))))
+    (TypedLetValue 'check' :type Fun(what: String holds: Bool): Ok
+      :value (TypedFun :params (('what' : String) ('holds' : Bool)) :type Fun(what: String holds: Bool): Ok
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedExprStmt
+              :expr (TypedAssign
+                :target (TypedSelect 'trials' :type Int
+                  :target (TypedVar 'state' :type Tuple var seed: Int var trials: Int var failures: Int end))
+                :value (TypedInfix '+' :type Int
+                  :left (TypedSelect 'trials' :type Int
+                    :target (TypedVar 'state' :type Tuple var seed: Int var trials: Int var failures: Int end))
+                  :right (TypedInt 1 :type Int))))
+          )
+          :result (TypedIf :type Ok
+            :cond (TypedApp :type Bool
+              :func (TypedVar 'not' :type Fun(b: Bool): Bool)
+              :args (
+                (TypedVar 'holds' :type Bool)
+              ))
+            :then (TypedBlock :type Ok
+              :bindings (
+                (TypedExprStmt
+                  :expr (TypedBlock :type Ok
+                    :bindings (
+                      (TypedExprStmt
+                        :expr (TypedAssign
+                          :target (TypedSelect 'failures' :type Int
+                            :target (TypedVar 'state' :type Tuple var seed: Int var trials: Int var failures: Int end))
+                          :value (TypedInfix '+' :type Int
+                            :left (TypedSelect 'failures' :type Int
+                              :target (TypedVar 'state' :type Tuple var seed: Int var trials: Int var failures: Int end))
+                            :right (TypedInt 1 :type Int))))
+                    )
+                    :result (TypedApp :type Ok
+                      :func (TypedVar 'print' :type Fun(s: String): Ok)
+                      :args (
+                        (TypedInfix '<>' :type String
+                          :left (TypedString 'FAILED: ' :type String)
+                          :right (TypedVar 'what' :type String))
+                      ))))
+              )
+              :result (TypedOk))
+            :else (TypedOk)))))
+    (TypedExprStmt
+      :expr (TypedFor 'n' :upto
+        :start (TypedInt 1 :type Int)
+        :stop (TypedInt 5 :type Int)
+        :body (TypedFor 't' :upto
+          :start (TypedInt 1 :type Int)
+          :stop (TypedInt 2 :type Int)
+          :body (TypedBlock :type Ok
+            :bindings (
+              (TypedLetValue 'm' :type matrix.T(rational.T)
+                :value (TypedApp :type matrix.T(rational.T)
+                  :func (TypedVar 'randomMatrix' :type Fun(rows: Int cols: Int): matrix.T(rational.T))
+                  :args (
+                    (TypedVar 'n' :type Int)
+                    (TypedVar 'n' :type Int)
+                  )))
+              (TypedLetValue 'b' :type Array(rational.T)
+                :value (TypedApp :type Array(rational.T)
+                  :func (TypedVar 'randomVector' :type Fun(n: Int): Array(rational.T))
+                  :args (
+                    (TypedVar 'n' :type Int)
+                  )))
+              (TypedLetValue 'd' :type rational.T
+                :value (TypedApp :type rational.T
+                  :func (TypedSelect 'det' :type Fun(a: matrix.T(rational.T)): rational.T
+                    :target (TypedVar 'q' :type Solver(rational.T)))
+                  :args (
+                    (TypedVar 'm' :type matrix.T(rational.T))
+                  )))
+              (TypedExprStmt
+                :expr (TypedCase :type Ok
+                  :target (TypedApp :type Outcome(Array(rational.T))
+                    :func (TypedSelect 'trySolve' :type Fun(a: matrix.T(rational.T) b: Array(rational.T)): Outcome(Array(rational.T))
+                      :target (TypedVar 'q' :type Solver(rational.T)))
+                    :args (
+                      (TypedVar 'm' :type matrix.T(rational.T))
+                      (TypedVar 'b' :type Array(rational.T))
+                    ))
+                  :branches (
+                    (TypedCaseBranch tags=(solved) :binder 's'
+                      :body (TypedBlock :type Ok
+                        :bindings (
+                          (TypedExprStmt
+                            :expr (TypedApp :type Ok
+                              :func (TypedVar 'check' :type Fun(what: String holds: Bool): Ok)
+                              :args (
+                                (TypedInfix '<>' :type String
+                                  :left (TypedString 'apply(solve) = b, n ' :type String)
+                                  :right (TypedApp :type String
+                                    :func (TypedVar 'int' :type Fun(n: Int): String)
+                                    :args (
+                                      (TypedVar 'n' :type Int)
+                                    )))
+                                (TypedApp :type Bool
+                                  :func (TypedVar 'equalVectors' :type Fun(xs: Array(rational.T) ys: Array(rational.T)): Bool)
+                                  :args (
+                                    (TypedApp :type Array(rational.T)
+                                      :func (TypedSelect 'apply' :type Fun(a: matrix.T(rational.T) x: Array(rational.T)): Array(rational.T)
+                                        :target (TypedVar 'q' :type Solver(rational.T)))
+                                      :args (
+                                        (TypedVar 'm' :type matrix.T(rational.T))
+                                        (TypedSelect 'value' :type Array(rational.T)
+                                          :target (TypedVar 's' :type Tuple value: Array(rational.T) end))
+                                      ))
+                                    (TypedVar 'b' :type Array(rational.T))
+                                  ))
+                              )))
+                          (TypedExprStmt
+                            :expr (TypedApp :type Ok
+                              :func (TypedVar 'check' :type Fun(what: String holds: Bool): Ok)
+                              :args (
+                                (TypedInfix '<>' :type String
+                                  :left (TypedString 'inverse * a = I, n ' :type String)
+                                  :right (TypedApp :type String
+                                    :func (TypedVar 'int' :type Fun(n: Int): String)
+                                    :args (
+                                      (TypedVar 'n' :type Int)
+                                    )))
+                                (TypedApp :type Bool
+                                  :func (TypedVar 'isIdentity' :type Fun(m: matrix.T(rational.T)): Bool)
+                                  :args (
+                                    (TypedApp :type matrix.T(rational.T)
+                                      :func (TypedVar 'multiply' :type Fun(x: matrix.T(rational.T) y: matrix.T(rational.T)): matrix.T(rational.T))
+                                      :args (
+                                        (TypedApp :type matrix.T(rational.T)
+                                          :func (TypedSelect 'inverse' :type Fun(a: matrix.T(rational.T)): matrix.T(rational.T)
+                                            :target (TypedVar 'q' :type Solver(rational.T)))
+                                          :args (
+                                            (TypedVar 'm' :type matrix.T(rational.T))
+                                          ))
+                                        (TypedVar 'm' :type matrix.T(rational.T))
+                                      ))
+                                  ))
+                              )))
+                        )
+                        :result (TypedApp :type Ok
+                          :func (TypedVar 'check' :type Fun(what: String holds: Bool): Ok)
+                          :args (
+                            (TypedInfix '<>' :type String
+                              :left (TypedString 'det nonzero, n ' :type String)
+                              :right (TypedApp :type String
+                                :func (TypedVar 'int' :type Fun(n: Int): String)
+                                :args (
+                                  (TypedVar 'n' :type Int)
+                                )))
+                            (TypedInfix 'isnot' :type Bool
+                              :left (TypedApp :type Int
+                                :func (TypedSelect 'sign' :type Fun(t: rational.T): Int
+                                  :target (TypedVar 'rational' :type Module 'rational'))
+                                :args (
+                                  (TypedVar 'd' :type rational.T)
+                                ))
+                              :right (TypedInt 0 :type Int))
+                          ))))
+                    (TypedCaseBranch tags=(inconsistent)
+                      :body (TypedApp :type Ok
+                        :func (TypedVar 'check' :type Fun(what: String holds: Bool): Ok)
+                        :args (
+                          (TypedInfix '<>' :type String
+                            :left (TypedString 'det zero, n ' :type String)
+                            :right (TypedApp :type String
+                              :func (TypedVar 'int' :type Fun(n: Int): String)
+                              :args (
+                                (TypedVar 'n' :type Int)
+                              )))
+                          (TypedInfix 'is' :type Bool
+                            :left (TypedApp :type Int
+                              :func (TypedSelect 'sign' :type Fun(t: rational.T): Int
+                                :target (TypedVar 'rational' :type Module 'rational'))
+                              :args (
+                                (TypedVar 'd' :type rational.T)
+                              ))
+                            :right (TypedInt 0 :type Int))
+                        )))
+                    (TypedCaseBranch tags=(underdetermined)
+                      :body (TypedApp :type Ok
+                        :func (TypedVar 'check' :type Fun(what: String holds: Bool): Ok)
+                        :args (
+                          (TypedInfix '<>' :type String
+                            :left (TypedString 'det zero, n ' :type String)
+                            :right (TypedApp :type String
+                              :func (TypedVar 'int' :type Fun(n: Int): String)
+                              :args (
+                                (TypedVar 'n' :type Int)
+                              )))
+                          (TypedInfix 'is' :type Bool
+                            :left (TypedApp :type Int
+                              :func (TypedSelect 'sign' :type Fun(t: rational.T): Int
+                                :target (TypedVar 'rational' :type Module 'rational'))
+                              :args (
+                                (TypedVar 'd' :type rational.T)
+                              ))
+                            :right (TypedInt 0 :type Int))
+                        )))
+                  )))
+              (TypedExprStmt
+                :expr (TypedIf :type Ok
+                  :cond (TypedInfix '<=' :type Bool
+                    :left (TypedVar 'n' :type Int)
+                    :right (TypedInt 4 :type Int))
+                  :then (TypedBlock :type Ok
+                    :bindings (
+                      (TypedExprStmt
+                        :expr (TypedApp :type Ok
+                          :func (TypedVar 'check' :type Fun(what: String holds: Bool): Ok)
+                          :args (
+                            (TypedInfix '<>' :type String
+                              :left (TypedString 'det by cofactors, n ' :type String)
+                              :right (TypedApp :type String
+                                :func (TypedVar 'int' :type Fun(n: Int): String)
+                                :args (
+                                  (TypedVar 'n' :type Int)
+                                )))
+                            (TypedApp :type Bool
+                              :func (TypedSelect 'equal' :type Fun(a: rational.T b: rational.T): Bool
+                                :target (TypedVar 'rational' :type Module 'rational'))
+                              :args (
+                                (TypedVar 'd' :type rational.T)
+                                (TypedApp :type rational.T
+                                  :func (TypedVar 'cofactorDet' :type Fun(m: matrix.T(rational.T)): rational.T)
+                                  :args (
+                                    (TypedVar 'm' :type matrix.T(rational.T))
+                                  ))
+                              ))
+                          )))
+                    )
+                    :result (TypedOk))
+                  :else (TypedOk)))
+            )
+            :result (TypedIf :type Ok
+              :cond (TypedInfix '>=' :type Bool
+                :left (TypedVar 'n' :type Int)
+                :right (TypedInt 2 :type Int))
+              :then (TypedBlock :type Ok
+                :bindings (
+                  (TypedExprStmt
+                    :expr (TypedBlock :type Ok
+                      :bindings (
+                        (TypedLetValue 'k' :type Int
+                          :value (TypedApp :type Int
+                            :func (TypedVar 'random' :type Fun(lo: Int hi: Int): Int)
+                            :args (
+                              (TypedInt 1 :type Int)
+                              (TypedInfix '-' :type Int
+                                :left (TypedVar 'n' :type Int)
+                                :right (TypedInt 1 :type Int))
+                            )))
+                        (TypedLetValue 'low' :type matrix.T(rational.T)
+                          :value (TypedApp :type matrix.T(rational.T)
+                            :func (TypedVar 'multiply' :type Fun(x: matrix.T(rational.T) y: matrix.T(rational.T)): matrix.T(rational.T))
+                            :args (
+                              (TypedApp :type matrix.T(rational.T)
+                                :func (TypedVar 'randomMatrix' :type Fun(rows: Int cols: Int): matrix.T(rational.T))
+                                :args (
+                                  (TypedVar 'n' :type Int)
+                                  (TypedVar 'k' :type Int)
+                                ))
+                              (TypedApp :type matrix.T(rational.T)
+                                :func (TypedVar 'randomMatrix' :type Fun(rows: Int cols: Int): matrix.T(rational.T))
+                                :args (
+                                  (TypedVar 'k' :type Int)
+                                  (TypedVar 'n' :type Int)
+                                ))
+                            )))
+                        (TypedExprStmt
+                          :expr (TypedApp :type Ok
+                            :func (TypedVar 'check' :type Fun(what: String holds: Bool): Ok)
+                            :args (
+                              (TypedInfix '<>' :type String
+                                :left (TypedString 'rank <= k, n ' :type String)
+                                :right (TypedApp :type String
+                                  :func (TypedVar 'int' :type Fun(n: Int): String)
+                                  :args (
+                                    (TypedVar 'n' :type Int)
+                                  )))
+                              (TypedInfix '<=' :type Bool
+                                :left (TypedApp :type Int
+                                  :func (TypedSelect 'rank' :type Fun(a: matrix.T(rational.T)): Int
+                                    :target (TypedVar 'q' :type Solver(rational.T)))
+                                  :args (
+                                    (TypedVar 'low' :type matrix.T(rational.T))
+                                  ))
+                                :right (TypedVar 'k' :type Int))
+                            )))
+                        (TypedExprStmt
+                          :expr (TypedApp :type Ok
+                            :func (TypedVar 'check' :type Fun(what: String holds: Bool): Ok)
+                            :args (
+                              (TypedInfix '<>' :type String
+                                :left (TypedString 'det of low rank, n ' :type String)
+                                :right (TypedApp :type String
+                                  :func (TypedVar 'int' :type Fun(n: Int): String)
+                                  :args (
+                                    (TypedVar 'n' :type Int)
+                                  )))
+                              (TypedInfix 'is' :type Bool
+                                :left (TypedApp :type Int
+                                  :func (TypedSelect 'sign' :type Fun(t: rational.T): Int
+                                    :target (TypedVar 'rational' :type Module 'rational'))
+                                  :args (
+                                    (TypedApp :type rational.T
+                                      :func (TypedSelect 'det' :type Fun(a: matrix.T(rational.T)): rational.T
+                                        :target (TypedVar 'q' :type Solver(rational.T)))
+                                      :args (
+                                        (TypedVar 'low' :type matrix.T(rational.T))
+                                      ))
+                                  ))
+                                :right (TypedInt 0 :type Int))
+                            )))
+                        (TypedLetValue 'reachable' :type Array(rational.T)
+                          :value (TypedApp :type Array(rational.T)
+                            :func (TypedSelect 'apply' :type Fun(a: matrix.T(rational.T) x: Array(rational.T)): Array(rational.T)
+                              :target (TypedVar 'q' :type Solver(rational.T)))
+                            :args (
+                              (TypedVar 'low' :type matrix.T(rational.T))
+                              (TypedApp :type Array(rational.T)
+                                :func (TypedVar 'randomVector' :type Fun(n: Int): Array(rational.T))
+                                :args (
+                                  (TypedVar 'n' :type Int)
+                                ))
+                            )))
+                        (TypedExprStmt
+                          :expr (TypedApp :type Ok
+                            :func (TypedVar 'check' :type Fun(what: String holds: Bool): Ok)
+                            :args (
+                              (TypedInfix '<>' :type String
+                                :left (TypedString 'reachable b underdetermined, n ' :type String)
+                                :right (TypedApp :type String
+                                  :func (TypedVar 'int' :type Fun(n: Int): String)
+                                  :args (
+                                    (TypedVar 'n' :type Int)
+                                  )))
+                              (TypedCase :type Bool
+                                :target (TypedApp :type Outcome(Array(rational.T))
+                                  :func (TypedSelect 'trySolve' :type Fun(a: matrix.T(rational.T) b: Array(rational.T)): Outcome(Array(rational.T))
+                                    :target (TypedVar 'q' :type Solver(rational.T)))
+                                  :args (
+                                    (TypedVar 'low' :type matrix.T(rational.T))
+                                    (TypedVar 'reachable' :type Array(rational.T))
+                                  ))
+                                :branches (
+                                  (TypedCaseBranch tags=(underdetermined)
+                                    :body (TypedBool true))
+                                )
+                                :else (TypedBool false))
+                            )))
+                      )
+                      :result (TypedApp :type Ok
+                        :func (TypedVar 'check' :type Fun(what: String holds: Bool): Ok)
+                        :args (
+                          (TypedInfix '<>' :type String
+                            :left (TypedString 'random b inconsistent, n ' :type String)
+                            :right (TypedApp :type String
+                              :func (TypedVar 'int' :type Fun(n: Int): String)
+                              :args (
+                                (TypedVar 'n' :type Int)
+                              )))
+                          (TypedCase :type Bool
+                            :target (TypedApp :type Outcome(Array(rational.T))
+                              :func (TypedSelect 'trySolve' :type Fun(a: matrix.T(rational.T) b: Array(rational.T)): Outcome(Array(rational.T))
+                                :target (TypedVar 'q' :type Solver(rational.T)))
+                              :args (
+                                (TypedVar 'low' :type matrix.T(rational.T))
+                                (TypedApp :type Array(rational.T)
+                                  :func (TypedVar 'randomVector' :type Fun(n: Int): Array(rational.T))
+                                  :args (
+                                    (TypedVar 'n' :type Int)
+                                  ))
+                              ))
+                            :branches (
+                              (TypedCaseBranch tags=(inconsistent)
+                                :body (TypedBool true))
+                            )
+                            :else (TypedBool false))
+                        ))))
+                )
+                :result (TypedOk))
+              :else (TypedOk))))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'random checks: ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedVar 'int' :type Fun(n: Int): String)
+                :args (
+                  (TypedSelect 'trials' :type Int
+                    :target (TypedVar 'state' :type Tuple var seed: Int var trials: Int var failures: Int end))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' made, ' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedApp :type String
+                    :func (TypedVar 'int' :type Fun(n: Int): String)
+                    :args (
+                      (TypedSelect 'failures' :type Int
+                        :target (TypedVar 'state' :type Tuple var seed: Int var trials: Int var failures: Int end))
+                    ))
+                  :right (TypedString ' failed' :type String)))))
+        )))
+    (TypedLetValue 'scaled' :type Fun(m: matrix.T(Real) k: Real): matrix.T(Real)
+      :value (TypedFun :params (('m' : matrix.T(Real)) ('k' : Real)) :type Fun(m: matrix.T(Real) k: Real): matrix.T(Real)
+        :body (TypedApp :type matrix.T(Real)
+          :func (TypedTypeApp [Real Real] :type Fun(m: matrix.T(Real) f: Fun(x: Real): Real): matrix.T(Real)
+            :func (TypedSelect 'mapValues' :type All(A :: TYPE B :: TYPE) Fun(m: matrix.T(A) f: Fun(x: A): B): matrix.T(B)
+              :target (TypedVar 'matrix' :type Module 'matrix')))
+          :args (
+            (TypedVar 'm' :type matrix.T(Real))
+            (TypedFun :params (('x' : Real)) :type Fun(x: Real): Real
+              :body (TypedInfix '**' :type Real
+                :left (TypedVar 'x' :type Real)
+                :right (TypedVar 'k' :type Real)))
+          ))))
+    (TypedLetValue 'loose' :type Solver(Real)
+      :value (TypedApp :type Solver(Real)
+        :func (TypedTypeApp [Real] :type Fun(f: Field(Real)): Solver(Real)
+          :func (TypedSelect 'over' :type All(A :: TYPE) Fun(f: Field(A)): Solver(A)
+            :target (TypedVar 'linear' :type Module 'linear')))
+        :args (
+          (TypedApp :type Field(Real)
+            :func (TypedSelect 'realsWithin' :type Fun(tolerance: Real): Field(Real)
+              :target (TypedVar 'linear' :type Module 'linear'))
+            :args (
+              (TypedReal 1e-09 :type Real)
+            ))
+        )))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'near scaled by 1e100 and 1e-100: ranks ' :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedVar 'int' :type Fun(n: Int): String)
+                :args (
+                  (TypedApp :type Int
+                    :func (TypedSelect 'rank' :type Fun(a: matrix.T(Real)): Int
+                      :target (TypedVar 'loose' :type Solver(Real)))
+                    :args (
+                      (TypedApp :type matrix.T(Real)
+                        :func (TypedVar 'scaled' :type Fun(m: matrix.T(Real) k: Real): matrix.T(Real))
+                        :args (
+                          (TypedVar 'near' :type matrix.T(Real))
+                          (TypedReal 1e+100 :type Real)
+                        ))
+                    ))
+                ))
+              :right (TypedInfix '<>' :type String
+                :left (TypedString ' ' :type String)
+                :right (TypedInfix '<>' :type String
+                  :left (TypedApp :type String
+                    :func (TypedVar 'int' :type Fun(n: Int): String)
+                    :args (
+                      (TypedApp :type Int
+                        :func (TypedSelect 'rank' :type Fun(a: matrix.T(Real)): Int
+                          :target (TypedVar 'loose' :type Solver(Real)))
+                        :args (
+                          (TypedApp :type matrix.T(Real)
+                            :func (TypedVar 'scaled' :type Fun(m: matrix.T(Real) k: Real): matrix.T(Real))
+                            :args (
+                              (TypedVar 'near' :type matrix.T(Real))
+                              (TypedReal 1e-100 :type Real)
+                            ))
+                        ))
+                    ))
+                  :right (TypedInfix '<>' :type String
+                    :left (TypedString "; by reals' default " :type String)
+                    :right (TypedInfix '<>' :type String
+                      :left (TypedApp :type String
+                        :func (TypedVar 'int' :type Fun(n: Int): String)
+                        :args (
+                          (TypedApp :type Int
+                            :func (TypedSelect 'rank' :type Fun(a: matrix.T(Real)): Int
+                              :target (TypedVar 'r' :type Solver(Real)))
+                            :args (
+                              (TypedApp :type matrix.T(Real)
+                                :func (TypedVar 'scaled' :type Fun(m: matrix.T(Real) k: Real): matrix.T(Real))
+                                :args (
+                                  (TypedVar 'near' :type matrix.T(Real))
+                                  (TypedReal 1e+100 :type Real)
+                                ))
+                            ))
+                        ))
+                      :right (TypedInfix '<>' :type String
+                        :left (TypedString ' ' :type String)
+                        :right (TypedApp :type String
+                          :func (TypedVar 'int' :type Fun(n: Int): String)
+                          :args (
+                            (TypedApp :type Int
+                              :func (TypedSelect 'rank' :type Fun(a: matrix.T(Real)): Int
+                                :target (TypedVar 'r' :type Solver(Real)))
+                              :args (
+                                (TypedApp :type matrix.T(Real)
+                                  :func (TypedVar 'scaled' :type Fun(m: matrix.T(Real) k: Real): matrix.T(Real))
+                                  :args (
+                                    (TypedVar 'near' :type matrix.T(Real))
+                                    (TypedReal 1e-100 :type Real)
+                                  ))
+                              ))
+                          )))))))))
+        )))
+    (TypedLetValue 'h6' :type matrix.T(rational.T)
+      :value (TypedApp :type matrix.T(rational.T)
+        :func (TypedVar 'hilbert' :type Fun(n: Int): matrix.T(rational.T))
+        :args (
+          (TypedInt 6 :type Int)
+        )))
+    (TypedLetValue 'exactInverse' :type matrix.T(rational.T)
+      :value (TypedApp :type matrix.T(rational.T)
+        :func (TypedSelect 'inverse' :type Fun(a: matrix.T(rational.T)): matrix.T(rational.T)
+          :target (TypedVar 'q' :type Solver(rational.T)))
+        :args (
+          (TypedVar 'h6' :type matrix.T(rational.T))
+        )))
+    (TypedLetValue 'realInverse' :type matrix.T(Real)
+      :value (TypedApp :type matrix.T(Real)
+        :func (TypedSelect 'inverse' :type Fun(a: matrix.T(Real)): matrix.T(Real)
+          :target (TypedVar 'r' :type Solver(Real)))
+        :args (
+          (TypedApp :type matrix.T(Real)
+            :func (TypedTypeApp [rational.T Real] :type Fun(m: matrix.T(rational.T) f: Fun(x: rational.T): Real): matrix.T(Real)
+              :func (TypedSelect 'mapValues' :type All(A :: TYPE B :: TYPE) Fun(m: matrix.T(A) f: Fun(x: A): B): matrix.T(B)
+                :target (TypedVar 'matrix' :type Module 'matrix')))
+            :args (
+              (TypedVar 'h6' :type matrix.T(rational.T))
+              (TypedSelect 'toReal' :type Fun(t: rational.T): Real
+                :target (TypedVar 'rational' :type Module 'rational'))
+            ))
+        )))
+    (TypedLetValue 'worst' :type Real
+      :value (TypedReal 0.0 :type Real))
+    (TypedExprStmt
+      :expr (TypedFor 'i' :upto
+        :start (TypedInt 0 :type Int)
+        :stop (TypedInt 5 :type Int)
+        :body (TypedFor 'j' :upto
+          :start (TypedInt 0 :type Int)
+          :stop (TypedInt 5 :type Int)
+          :body (TypedBlock :type Ok
+            :bindings (
+              (TypedLetValue 'want' :type Real
+                :value (TypedApp :type Real
+                  :func (TypedSelect 'toReal' :type Fun(t: rational.T): Real
+                    :target (TypedVar 'rational' :type Module 'rational'))
+                  :args (
+                    (TypedApp :type rational.T
+                      :func (TypedTypeApp [rational.T] :type Fun(m: matrix.T(rational.T) i: Int j: Int): rational.T
+                        :func (TypedSelect 'get' :type All(A :: TYPE) Fun(m: matrix.T(A) i: Int j: Int): A
+                          :target (TypedVar 'matrix' :type Module 'matrix')))
+                      :args (
+                        (TypedVar 'exactInverse' :type matrix.T(rational.T))
+                        (TypedVar 'i' :type Int)
+                        (TypedVar 'j' :type Int)
+                      ))
+                  )))
+              (TypedLetValue 'error' :type Real
+                :value (TypedApp :type Real
+                  :func (TypedSelect 'abs' :type Fun(r: Real): Real
+                    :target (TypedVar 'real' :type Module 'real'))
+                  :args (
+                    (TypedInfix '//' :type Real
+                      :left (TypedInfix '--' :type Real
+                        :left (TypedApp :type Real
+                          :func (TypedTypeApp [Real] :type Fun(m: matrix.T(Real) i: Int j: Int): Real
+                            :func (TypedSelect 'get' :type All(A :: TYPE) Fun(m: matrix.T(A) i: Int j: Int): A
+                              :target (TypedVar 'matrix' :type Module 'matrix')))
+                          :args (
+                            (TypedVar 'realInverse' :type matrix.T(Real))
+                            (TypedVar 'i' :type Int)
+                            (TypedVar 'j' :type Int)
+                          ))
+                        :right (TypedVar 'want' :type Real))
+                      :right (TypedVar 'want' :type Real))
+                  )))
+            )
+            :result (TypedIf :type Ok
+              :cond (TypedInfix '>>' :type Bool
+                :left (TypedVar 'error' :type Real)
+                :right (TypedDerefCell :type Real
+                  :target (TypedVar 'worst' :type Var(Real))))
+              :then (TypedBlock :type Ok
+                :bindings (
+                  (TypedExprStmt
+                    :expr (TypedAssign
+                      :target (TypedVar 'worst' :type Var(Real))
+                      :value (TypedVar 'error' :type Real)))
+                )
+                :result (TypedOk))
+              :else (TypedOk))))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString 'hilbert 6 inverse over reals: worst relative error below 1e-6 ' :type String)
+            :right (TypedApp :type String
+              :func (TypedSelect 'bool' :type Fun(b: Bool): String
+                :target (TypedVar 'conv' :type Module 'conv'))
+              :args (
+                (TypedInfix '<<' :type Bool
+                  :left (TypedDerefCell :type Real
+                    :target (TypedVar 'worst' :type Var(Real)))
+                  :right (TypedReal 1e-06 :type Real))
+              )))
+        )))
+    (TypedLetValue 'p' :type Int
+      :value (TypedInt 7 :type Int))
+    (TypedLetValue 'reduce' :type Fun(n: Int): Int
+      :value (TypedFun :params (('n' : Int)) :type Fun(n: Int): Int
+        :body (TypedBlock :type Int
+          :bindings (
+            (TypedLetValue 'm' :type Int
+              :value (TypedInfix '-' :type Int
+                :left (TypedVar 'n' :type Int)
+                :right (TypedInfix '*' :type Int
+                  :left (TypedInfix '/' :type Int
+                    :left (TypedVar 'n' :type Int)
+                    :right (TypedVar 'p' :type Int))
+                  :right (TypedVar 'p' :type Int))))
+          )
+          :result (TypedIf :type Int
+            :cond (TypedInfix '<' :type Bool
+              :left (TypedVar 'm' :type Int)
+              :right (TypedInt 0 :type Int))
+            :then (TypedInfix '+' :type Int
+              :left (TypedVar 'm' :type Int)
+              :right (TypedVar 'p' :type Int))
+            :else (TypedVar 'm' :type Int)))))
+    (TypedLetValue 'inverseMod' :type Fun(n: Int): Int
+      :value (TypedFun :params (('n' : Int)) :type Fun(n: Int): Int
+        :body (TypedBlock :type Int
+          :bindings (
+            (TypedLetValue 'result' :type Int
+              :value (TypedInt 0 :type Int))
+            (TypedExprStmt
+              :expr (TypedFor 'k' :upto
+                :start (TypedInt 1 :type Int)
+                :stop (TypedInfix '-' :type Int
+                  :left (TypedVar 'p' :type Int)
+                  :right (TypedInt 1 :type Int))
+                :body (TypedIf :type Ok
+                  :cond (TypedInfix 'is' :type Bool
+                    :left (TypedApp :type Int
+                      :func (TypedVar 'reduce' :type Fun(n: Int): Int)
+                      :args (
+                        (TypedInfix '*' :type Int
+                          :left (TypedVar 'n' :type Int)
+                          :right (TypedVar 'k' :type Int))
+                      ))
+                    :right (TypedInt 1 :type Int))
+                  :then (TypedBlock :type Ok
+                    :bindings (
+                      (TypedExprStmt
+                        :expr (TypedAssign
+                          :target (TypedVar 'result' :type Var(Int))
+                          :value (TypedVar 'k' :type Int)))
+                    )
+                    :result (TypedOk))
+                  :else (TypedOk))))
+          )
+          :result (TypedDerefCell :type Int
+            :target (TypedVar 'result' :type Var(Int))))))
+    (TypedLetValue 'mod7' :type Tuple zero: Int one: Int add: Fun(a: Int b: Int): Int sub: Fun(a: Int b: Int): Int mul: Fun(a: Int b: Int): Int div: Fun(a: Int b: Int): Int isZero: Fun(a: Int scale: Int): Bool better: Fun(a: Int b: Int): Bool end
+      :value (TypedTuple :type Tuple zero: Int one: Int add: Fun(a: Int b: Int): Int sub: Fun(a: Int b: Int): Int mul: Fun(a: Int b: Int): Int div: Fun(a: Int b: Int): Int isZero: Fun(a: Int scale: Int): Bool better: Fun(a: Int b: Int): Bool end
+        :elements (
+          (TypedInt 0 :type Int)
+          (TypedInt 1 :type Int)
+          (TypedFun :params (('a' : Int) ('b' : Int)) :type Fun(a: Int b: Int): Int
+            :body (TypedApp :type Int
+              :func (TypedVar 'reduce' :type Fun(n: Int): Int)
+              :args (
+                (TypedInfix '+' :type Int
+                  :left (TypedVar 'a' :type Int)
+                  :right (TypedVar 'b' :type Int))
+              )))
+          (TypedFun :params (('a' : Int) ('b' : Int)) :type Fun(a: Int b: Int): Int
+            :body (TypedApp :type Int
+              :func (TypedVar 'reduce' :type Fun(n: Int): Int)
+              :args (
+                (TypedInfix '-' :type Int
+                  :left (TypedVar 'a' :type Int)
+                  :right (TypedVar 'b' :type Int))
+              )))
+          (TypedFun :params (('a' : Int) ('b' : Int)) :type Fun(a: Int b: Int): Int
+            :body (TypedApp :type Int
+              :func (TypedVar 'reduce' :type Fun(n: Int): Int)
+              :args (
+                (TypedInfix '*' :type Int
+                  :left (TypedVar 'a' :type Int)
+                  :right (TypedVar 'b' :type Int))
+              )))
+          (TypedFun :params (('a' : Int) ('b' : Int)) :type Fun(a: Int b: Int): Int
+            :body (TypedApp :type Int
+              :func (TypedVar 'reduce' :type Fun(n: Int): Int)
+              :args (
+                (TypedInfix '*' :type Int
+                  :left (TypedVar 'a' :type Int)
+                  :right (TypedApp :type Int
+                    :func (TypedVar 'inverseMod' :type Fun(n: Int): Int)
+                    :args (
+                      (TypedVar 'b' :type Int)
+                    )))
+              )))
+          (TypedFun :params (('a' : Int) ('scale' : Int)) :type Fun(a: Int scale: Int): Bool
+            :body (TypedInfix 'is' :type Bool
+              :left (TypedVar 'a' :type Int)
+              :right (TypedInt 0 :type Int)))
+          (TypedFun :params (('a' : Int) ('b' : Int)) :type Fun(a: Int b: Int): Bool
+            :body (TypedBool false))
+        )))
+    (TypedLetValue 'm7' :type Solver(Int)
+      :value (TypedApp :type Solver(Int)
+        :func (TypedTypeApp [Int] :type Fun(f: Field(Int)): Solver(Int)
+          :func (TypedSelect 'over' :type All(A :: TYPE) Fun(f: Field(A)): Solver(A)
+            :target (TypedVar 'linear' :type Module 'linear')))
+        :args (
+          (TypedVar 'mod7' :type Tuple zero: Int one: Int add: Fun(a: Int b: Int): Int sub: Fun(a: Int b: Int): Int mul: Fun(a: Int b: Int): Int div: Fun(a: Int b: Int): Int isZero: Fun(a: Int scale: Int): Bool better: Fun(a: Int b: Int): Bool end)
+        )))
+    (TypedLetValue 'agree' :type Int
+      :value (TypedInt 0 :type Int))
+    (TypedExprStmt
+      :expr (TypedFor 't' :upto
+        :start (TypedInt 1 :type Int)
+        :stop (TypedInt 6 :type Int)
+        :body (TypedBlock :type Ok
+          :bindings (
+            (TypedLetValue 'n' :type Int
+              :value (TypedApp :type Int
+                :func (TypedVar 'random' :type Fun(lo: Int hi: Int): Int)
+                :args (
+                  (TypedInt 1 :type Int)
+                  (TypedInt 4 :type Int)
+                )))
+            (TypedLetValue 'm' :type matrix.T(rational.T)
+              :value (TypedApp :type matrix.T(rational.T)
+                :func (TypedVar 'randomMatrix' :type Fun(rows: Int cols: Int): matrix.T(rational.T))
+                :args (
+                  (TypedVar 'n' :type Int)
+                  (TypedVar 'n' :type Int)
+                )))
+            (TypedLetValue 'd' :type rational.T
+              :value (TypedApp :type rational.T
+                :func (TypedSelect 'det' :type Fun(a: matrix.T(rational.T)): rational.T
+                  :target (TypedVar 'q' :type Solver(rational.T)))
+                :args (
+                  (TypedVar 'm' :type matrix.T(rational.T))
+                )))
+            (TypedLetValue 'im' :type matrix.T(Int)
+              :value (TypedApp :type matrix.T(Int)
+                :func (TypedTypeApp [rational.T Int] :type Fun(m: matrix.T(rational.T) f: Fun(x: rational.T): Int): matrix.T(Int)
+                  :func (TypedSelect 'mapValues' :type All(A :: TYPE B :: TYPE) Fun(m: matrix.T(A) f: Fun(x: A): B): matrix.T(B)
+                    :target (TypedVar 'matrix' :type Module 'matrix')))
+                :args (
+                  (TypedVar 'm' :type matrix.T(rational.T))
+                  (TypedFun :params (('x' : rational.T)) :type Fun(x: rational.T): Int
+                    :body (TypedApp :type Int
+                      :func (TypedVar 'reduce' :type Fun(n: Int): Int)
+                      :args (
+                        (TypedApp :type Int
+                          :func (TypedSelect 'toInt' :type Fun(t: bignum.T): Int
+                            :target (TypedVar 'bignum' :type Module 'bignum'))
+                          :args (
+                            (TypedApp :type bignum.T
+                              :func (TypedSelect 'numerator' :type Fun(t: rational.T): bignum.T
+                                :target (TypedVar 'rational' :type Module 'rational'))
+                              :args (
+                                (TypedVar 'x' :type rational.T)
+                              ))
+                          ))
+                      )))
+                )))
+          )
+          :result (TypedIf :type Ok
+            :cond (TypedInfix 'is' :type Bool
+              :left (TypedApp :type Int
+                :func (TypedSelect 'det' :type Fun(a: matrix.T(Int)): Int
+                  :target (TypedVar 'm7' :type Solver(Int)))
+                :args (
+                  (TypedVar 'im' :type matrix.T(Int))
+                ))
+              :right (TypedApp :type Int
+                :func (TypedVar 'reduce' :type Fun(n: Int): Int)
+                :args (
+                  (TypedApp :type Int
+                    :func (TypedSelect 'toInt' :type Fun(t: bignum.T): Int
+                      :target (TypedVar 'bignum' :type Module 'bignum'))
+                    :args (
+                      (TypedApp :type bignum.T
+                        :func (TypedSelect 'numerator' :type Fun(t: rational.T): bignum.T
+                          :target (TypedVar 'rational' :type Module 'rational'))
+                        :args (
+                          (TypedVar 'd' :type rational.T)
+                        ))
+                    ))
+                )))
+            :then (TypedBlock :type Ok
+              :bindings (
+                (TypedExprStmt
+                  :expr (TypedAssign
+                    :target (TypedVar 'agree' :type Var(Int))
+                    :value (TypedInfix '+' :type Int
+                      :left (TypedDerefCell :type Int
+                        :target (TypedVar 'agree' :type Var(Int)))
+                      :right (TypedInt 1 :type Int))))
+              )
+              :result (TypedOk))
+            :else (TypedOk)))))
+    (TypedExprStmt
+      :expr (TypedApp :type Ok
+        :func (TypedVar 'print' :type Fun(s: String): Ok)
+        :args (
+          (TypedInfix '<>' :type String
+            :left (TypedString "mod 7 determinants agreeing with the rationals': " :type String)
+            :right (TypedInfix '<>' :type String
+              :left (TypedApp :type String
+                :func (TypedVar 'int' :type Fun(n: Int): String)
+                :args (
+                  (TypedDerefCell :type Int
+                    :target (TypedVar 'agree' :type Var(Int)))
+                ))
+              :right (TypedString ' of 6' :type String)))
+        )))
+  ))

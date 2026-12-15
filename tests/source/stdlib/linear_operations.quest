@@ -1,0 +1,280 @@
+(* Standard library: util/linear (docs/libraries.md section 1.26): the
+ * documented examples, edge cases and errors, exact properties over the
+ * rationals on seeded random matrices, the reals' relative tolerance, and a
+ * field of integers modulo 7 *)
+
+import conv : Conv
+import real : RealOp
+import writer : Writer
+
+import collections/matrix : collections/Matrix
+import util/bignum : util/Bignum
+import util/linear : util/Linear
+import util/rational : util/Rational
+
+let print(s: String): Ok = writer.putString(writer.output s <> "\n")
+let int(n: Int): String = conv.int(n)
+let ratio(r: rational.T): String = rational.toString(r)
+let vectorText(A::TYPE)(xs: Array(A) elem: All(x: A) String): String =
+    begin
+        var s = "["
+        for i = 0 upto extent xs - 1 do
+            if i > 0 then s := s <> " " end
+            s := s <> elem(xs[i])
+        end
+        s <> "]"
+    end
+let outcomeText(R::TYPE)(o: linear.Outcome(R) value: All(x: R) String): String =
+    case o
+        when solved with s then "solved " <> value(s.value)
+        when inconsistent with s then "inconsistent, rank " <> int(s.rank)
+        when underdetermined with s then "underdetermined, rank " <> int(s.rank)
+    end
+
+let r = linear.over(linear.reals)
+let q = linear.over(linear.rationals)
+let qs(rows: Array(Array(Int))): matrix.T(rational.T) = matrix.mapValues(matrix.fromRows(rows) rational.fromInt)
+let qv(xs: Array(Int)): Array(rational.T) =
+    begin
+        let ys = array of(extent xs rational.zero)
+        for i = 0 upto extent xs - 1 do ys[i] := rational.fromInt(xs[i]) end
+        ys
+    end
+let qText(xs: Array(rational.T)): String = vectorText(xs ratio)
+
+(* 1. The documented examples *)
+let a = matrix.fromRows(array of array of 2.0 1.0 end array of 1.0 ~1.0 end end)
+print("reals " <> vectorText(r.solve(a array of 5.0 1.0 end) conv.real))
+let aq = matrix.mapValues(a rational.fromReal)
+print("exact " <> qText(q.solve(aq qv(array of 5 1 end))) <> " det " <> ratio(q.det(aq)))
+let hilbert(n: Int): matrix.T(rational.T) =
+    begin
+        let h = matrix.new(n n rational.zero)
+        for i = 0 upto n - 1 do for j = 0 upto n - 1 do matrix.set(h i j rational.make(1 {i + j} + 1)) end end
+        h
+    end
+print("hilbert 4 inverse")
+writer.putString(writer.output matrix.format(q.inverse(hilbert(4)) ratio))
+let s2 = qs(array of array of 1 2 end array of 2 4 end end)
+print("b = (2 4): " <> outcomeText(q.trySolve(s2 qv(array of 2 4 end)) qText))
+print("b = (2 5): " <> outcomeText(q.trySolve(s2 qv(array of 2 5 end)) qText))
+let near = matrix.fromRows(array of array of 1.0 2.0 end array of 2.0 4.0000000001 end end)
+print("near: rank " <> int(linear.over(linear.realsWithin(1.0e~9)).rank(near)) <> " within 1e-9, "
+    <> int(r.rank(near)) <> " within 1e-12, " <> int(linear.over(linear.realsWithin(0.0)).rank(near)) <> " exactly")
+
+(* 2. Edge cases *)
+let empty = matrix.fromRows(array of :Array(rational.T) end)
+print("0x0: det " <> ratio(q.det(empty)) <> " rank " <> int(q.rank(empty)) <> " solve "
+    <> qText(q.solve(empty array of :rational.T end)) <> " inverse " <> matrix.toString(q.inverse(empty) ratio))
+let one = qs(array of array of 4 end end)
+print("1x1: det " <> ratio(q.det(one)) <> " solve " <> qText(q.solve(one qv(array of 2 end))) <> " inverse "
+    <> matrix.toString(q.inverse(one) ratio))
+let zeros = qs(array of array of 0 0 end array of 0 0 end end)
+print("zeros: rank " <> int(q.rank(zeros)) <> " det " <> ratio(q.det(zeros)) <> "; b = 0: "
+    <> outcomeText(q.trySolve(zeros qv(array of 0 0 end)) qText) <> "; b = (0 1): "
+    <> outcomeText(q.trySolve(zeros qv(array of 0 1 end)) qText))
+let swap = qs(array of array of 0 1 end array of 1 0 end end)
+print("swap: det " <> ratio(q.det(swap)) <> " solve " <> qText(q.solve(swap qv(array of 3 7 end))))
+let late = qs(array of array of 1 2 3 end array of 2 4 7 end array of 1 1 1 end end)
+print("pivot found late: det " <> ratio(q.det(late)) <> " solve " <> qText(q.solve(late qv(array of 6 13 3 end))))
+let duplicate = qs(array of array of 1 2 3 end array of 4 5 6 end array of 1 2 3 end end)
+print("duplicate row: rank " <> int(q.rank(duplicate)) <> " inverse "
+    <> outcomeText(q.tryInverse(duplicate) fun(m: matrix.T(rational.T)): String matrix.toString(m ratio)))
+let bm = qs(array of array of 1 0 end array of 0 1 end array of 1 1 end end)
+print("solveMatrix "
+    <> matrix.toString(q.solveMatrix(late bm) ratio) <> "; singular: "
+    <> outcomeText(q.trySolveMatrix(duplicate qs(array of array of 1 end array of 2 end array of 1 end end))
+            fun(m: matrix.T(rational.T)): String matrix.toString(m ratio)) <> ", "
+    <> outcomeText(q.trySolveMatrix(duplicate bm) fun(m: matrix.T(rational.T)): String matrix.toString(m ratio)))
+print("apply to a 2x3 "
+    <> qText(q.apply(qs(array of array of 1 2 3 end array of 4 5 6 end end) qv(array of 1 1 1 end))))
+
+(* 3. Errors *)
+let caught(what: String f: All() Ok): Ok =
+    print(what <> ": "
+        <> try
+            begin
+                f()
+                "no error"
+            end
+        when matrix.shapeError with message then
+            "shapeError " <> message
+        when linear.singular with rank then
+            "singular, rank " <> int(rank)
+        end)
+let wide = qs(array of array of 1 2 3 end array of 4 5 6 end end)
+caught("solve 2x3" fun(): Ok begin let x = q.solve(wide qv(array of 1 2 end)) ok end)
+caught("det 2x3" fun(): Ok begin let x = q.det(wide) ok end)
+caught("short b" fun(): Ok begin let x = q.solve(one qv(array of 1 2 end)) ok end)
+caught("solveMatrix rows" fun(): Ok begin let x = q.solveMatrix(swap bm) ok end)
+caught("apply short x" fun(): Ok begin let x = q.apply(wide qv(array of 1 end)) ok end)
+caught("solve singular" fun(): Ok begin let x = q.solve(s2 qv(array of 2 4 end)) ok end)
+caught("inverse singular" fun(): Ok begin let x = q.inverse(zeros) ok end)
+caught("solveMatrix singular" fun(): Ok begin let x = q.solveMatrix(duplicate bm) ok end)
+
+(* 4. Exact properties on seeded random integer matrices *)
+(* The generator's state, and the checks' counts *)
+let state = tuple var seed = 12345 var trials = 0 var failures = 0 end
+(* An integer from lo to hi, by a linear congruential generator modulo 2^31 *)
+let random(lo: Int hi: Int): Int =
+    begin
+        let next = {state.seed * 1103515245} + 12345
+        state.seed := next - {{next / 2147483648} * 2147483648}
+        if state.seed < 0 then state.seed := state.seed + 2147483648 end
+        let high = state.seed / 65536
+        let span = {hi - lo} + 1
+        lo + {high - {{high / span} * span}}
+    end
+let randomMatrix(rows: Int cols: Int): matrix.T(rational.T) =
+    begin
+        let m = matrix.new(rows cols rational.zero)
+        for i = 0 upto rows - 1 do for j = 0 upto cols - 1 do matrix.set(m i j rational.fromInt(random(~9 9))) end end
+        m
+    end
+let randomVector(n: Int): Array(rational.T) =
+    begin
+        let xs = array of(n rational.zero)
+        for i = 0 upto n - 1 do xs[i] := rational.fromInt(random(~9 9)) end
+        xs
+    end
+let equalVectors(xs: Array(rational.T) ys: Array(rational.T)): Bool =
+    begin
+        var same = extent xs is extent ys
+        if same then for i = 0 upto extent xs - 1 do if not rational.equal(xs[i] ys[i]) then same := false end end end
+        same
+    end
+let isIdentity(m: matrix.T(rational.T)): Bool =
+    begin
+        var yes = true
+        for i = 0 upto matrix.rows(m) - 1 do
+            for j = 0 upto matrix.cols(m) - 1 do
+                let want = if i is j then rational.one else rational.zero end
+                if not rational.equal(matrix.get(m i j) want) then yes := false end
+            end
+        end
+        yes
+    end
+let multiply(x: matrix.T(rational.T) y: matrix.T(rational.T)): matrix.T(rational.T) =
+    begin
+        let m = matrix.new(matrix.rows(x) matrix.cols(y) rational.zero)
+        for i = 0 upto matrix.rows(x) - 1 do
+            for j = 0 upto matrix.cols(y) - 1 do
+                var s = rational.zero
+                for k = 0 upto matrix.cols(x) - 1 do
+                    s := rational.add(s rational.mul(matrix.get(x i k) matrix.get(y k j)))
+                end
+                matrix.set(m i j s)
+            end
+        end
+        m
+    end
+(* The determinant by cofactor expansion along the first row *)
+let rec cofactorDet(m: matrix.T(rational.T)): rational.T =
+    begin
+        let n = matrix.rows(m)
+        if n is 0 then
+            rational.one
+        else
+            var d = rational.zero
+            for c = 0 upto n - 1 do
+                let minor = matrix.new(n - 1 n - 1 rational.zero)
+                for i = 1 upto n - 1 do
+                    for j = 0 upto n - 1 do
+                        if j < c then matrix.set(minor i - 1 j matrix.get(m i j))
+                        elsif j > c then matrix.set(minor i - 1 j - 1 matrix.get(m i j))
+                        end
+                    end
+                end
+                let term = rational.mul(matrix.get(m 0 c) cofactorDet(minor))
+                d := if {c - {{c / 2} * 2}} is 0 then rational.add(d term) else rational.sub(d term) end
+            end
+            d
+        end
+    end
+let check(what: String holds: Bool): Ok =
+    begin
+        state.trials := state.trials + 1
+        if not holds then
+            state.failures := state.failures + 1
+            print("FAILED: " <> what)
+        end
+    end
+for n = 1 upto 5 do
+    for t = 1 upto 2 do
+        let m = randomMatrix(n n)
+        let b = randomVector(n)
+        let d = q.det(m)
+        case q.trySolve(m b)
+            when solved with s then
+                check("apply(solve) = b, n " <> int(n) equalVectors(q.apply(m s.value) b))
+                check("inverse * a = I, n " <> int(n) isIdentity(multiply(q.inverse(m) m)))
+                check("det nonzero, n " <> int(n) rational.sign(d) isnot 0)
+            when inconsistent then check("det zero, n " <> int(n) rational.sign(d) is 0)
+            when underdetermined then check("det zero, n " <> int(n) rational.sign(d) is 0)
+        end
+        if n <= 4 then check("det by cofactors, n " <> int(n) rational.equal(d cofactorDet(m))) end
+        if n >= 2 then
+            (* A singular matrix of rank at most k: n by k times k by n *)
+            let k = random(1 n - 1)
+            let low = multiply(randomMatrix(n k) randomMatrix(k n))
+            check("rank <= k, n " <> int(n) q.rank(low) <= k)
+            check("det of low rank, n " <> int(n) rational.sign(q.det(low)) is 0)
+            let reachable = q.apply(low randomVector(n))
+            check("reachable b underdetermined, n " <> int(n)
+                    case q.trySolve(low reachable) when underdetermined then true else false end)
+            check("random b inconsistent, n " <> int(n)
+                    case q.trySolve(low randomVector(n)) when inconsistent then true else false end)
+        end
+    end
+end
+print("random checks: " <> int(state.trials) <> " made, " <> int(state.failures) <> " failed")
+
+(* 5. Reals: the tolerance is relative, and the answers are close *)
+let scaled(m: matrix.T(Real) k: Real): matrix.T(Real) = matrix.mapValues(m fun(x: Real): Real x ** k)
+let loose = linear.over(linear.realsWithin(1.0e~9))
+print("near scaled by 1e100 and 1e-100: ranks " <> int(loose.rank(scaled(near 1.0e100))) <> " "
+    <> int(loose.rank(scaled(near 1.0e~100))) <> "; by reals' default " <> int(r.rank(scaled(near 1.0e100))) <> " "
+    <> int(r.rank(scaled(near 1.0e~100))))
+let h6 = hilbert(6)
+let exactInverse = q.inverse(h6)
+let realInverse = r.inverse(matrix.mapValues(h6 rational.toReal))
+var worst = 0.0
+for i = 0 upto 5 do
+    for j = 0 upto 5 do
+        let want = rational.toReal(matrix.get(exactInverse i j))
+        let error = real.abs({matrix.get(realInverse i j) -- want} // want)
+        if error >> worst then worst := error end
+    end
+end
+print("hilbert 6 inverse over reals: worst relative error below 1e-6 " <> conv.bool(worst << 1.0e~6))
+
+(* 6. The integers modulo 7, against the rational determinant *)
+let p = 7
+let reduce(n: Int): Int = begin let m = n - {{n / p} * p} if m < 0 then m + p else m end end
+let inverseMod(n: Int): Int =
+    begin
+        var result = 0
+        for k = 1 upto p - 1 do if reduce(n * k) is 1 then result := k end end
+        result
+    end
+let mod7 =
+    tuple
+        let zero = 0
+        let one = 1
+        let add(a: Int b: Int): Int = reduce(a + b)
+        let sub(a: Int b: Int): Int = reduce(a - b)
+        let mul(a: Int b: Int): Int = reduce(a * b)
+        let div(a: Int b: Int): Int = reduce(a * inverseMod(b))
+        let isZero(a: Int scale: Int): Bool = a is 0
+        let better(a: Int b: Int): Bool = false
+        end
+let m7 = linear.over(mod7)
+var agree = 0
+for t = 1 upto 6 do
+    let n = random(1 4)
+    let m = randomMatrix(n n)
+    let d = q.det(m)
+    let im = matrix.mapValues(m fun(x: rational.T): Int reduce(bignum.toInt(rational.numerator(x))))
+    if m7.det(im) is reduce(bignum.toInt(rational.numerator(d))) then agree := agree + 1 end
+end
+print("mod 7 determinants agreeing with the rationals': " <> int(agree) <> " of 6")
